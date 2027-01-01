@@ -133,6 +133,8 @@ function GoogleForm({ campaignId, onClose, pick }: WayProps) {
   const { session } = useClientRealm();
   const own = useOwnAccess(session, "org:manage", "use this business's Google account");
   const read = useReadFormSheet(session, campaignId);
+  // Its rows say it is reading, and its refusal stands in their place.
+  const reading = useActionFeedback(read, { errorDisplay: "inline" });
   const link = useLinkGoogleForm(session, campaignId);
   const linking = useActionFeedback(link, { errorDisplay: "inline", successToast: "Form linked" });
   const [sheet, setSheet] = useState<ChosenSheet | null>(null);
@@ -185,7 +187,7 @@ function GoogleForm({ campaignId, onClose, pick }: WayProps) {
           </Step>
           {sheet ? (
             <Step n={3} title="Check what it reads">
-              {read.isPending ? <Skeleton rows={3} label="Reading your sheet" /> : null}
+              {reading.status === "pending" ? <Skeleton rows={3} label="Reading your sheet" /> : null}
               {read.error ? <ProblemNotice error={read.error} /> : null}
               {read.data && read.data.tabs.length > 1 ? (
                 <div role="group" aria-label="Which answers" className="mb-2 flex flex-wrap gap-2">
@@ -360,7 +362,7 @@ function Connected({ campaignId, onClose, pick }: WayProps) {
   const link = useLinkSource(session, campaignId);
   const linking = useActionFeedback(link, { errorDisplay: "inline", successToast: "Form linked" });
   const [chosen, setChosen] = useState<string | null>(null);
-  const others = sources.data?.items.filter((source) => source.active && source.campaign_id !== campaignId) ?? [];
+  const free = (source: LeadSource) => source.active && source.campaign_id !== campaignId;
   useEffect(() => {
     // One that left the list meanwhile is no longer chosen.
     if (chosen && sources.data && !sources.data.items.some((source) => source.id === chosen)) setChosen(null);
@@ -395,12 +397,12 @@ function Connected({ campaignId, onClose, pick }: WayProps) {
     >
       {sources.isPending ? <Skeleton rows={2} label="Loading your sources" /> : null}
       {sources.isError ? <ProblemNotice what="Your sources did not load." error={sources.error} onRetry={() => void sources.refetch()} /> : null}
-      {sources.isSuccess && others.length === 0 ? <p className="text-body text-ink-muted">Nothing else is connected yet.</p> : null}
-      {others.length > 0 ? (
+      {sources.isSuccess && !sources.data.items.some(free) ? <p className="text-body text-ink-muted">Nothing else is connected yet.</p> : null}
+      {sources.isSuccess && sources.data.items.some(free) ? (
         <fieldset className="min-w-0">
           <legend className="sr-only">Which one</legend>
           <div className="divide-y divide-line rounded-xl bg-app">
-            {others.map((source) => (
+            {sources.data.items.filter(free).map((source) => (
               <SourceRow key={source.id} source={source} checked={chosen === source.id} onChange={() => setChosen(source.id)} />
             ))}
           </div>

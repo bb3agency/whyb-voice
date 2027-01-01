@@ -126,10 +126,11 @@ async def archive_campaign(
         ),
         {"cid": campaign_id, "by": by, "realm": realm, "reason": reason},
     )
+    # Before its other call-backs are called off, or whoever asked on a form would go with them.
+    await forms.give_back(session, tenant_id=tenant_id, campaign_id=campaign_id)
     called_off = await call_off_for_ended_campaigns(
         session, tenant_id=tenant_id, campaign_id=campaign_id
     )
-    await forms.give_back(session, tenant_id=tenant_id, campaign_id=campaign_id)
     await end_campaign_agent(session, campaign_id=campaign_id)
     return ArchiveResult(
         changed=True,

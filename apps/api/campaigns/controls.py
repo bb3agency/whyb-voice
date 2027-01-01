@@ -713,10 +713,11 @@ async def stop_campaign(session: AsyncSession, *, campaign_id: UUID) -> bool:
                 text("SELECT tenant_id FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
             )
         ).scalar_one()
+        # Before its other call-backs are called off, or whoever asked on a form would go with them.
+        await forms.give_back(session, tenant_id=UUID(str(tenant_id)), campaign_id=campaign_id)
         await call_off_for_ended_campaigns(
             session, tenant_id=UUID(str(tenant_id)), campaign_id=campaign_id
         )
-        await forms.give_back(session, tenant_id=UUID(str(tenant_id)), campaign_id=campaign_id)
         await end_campaign_agent(session, campaign_id=campaign_id)
         await integration_events.emit_campaign_status_changed(
             session, campaign_ids=[campaign_id], change="stopped"

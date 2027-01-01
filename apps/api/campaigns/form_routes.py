@@ -318,15 +318,15 @@ async def link_form_sheet(
 
 
 @router.put(
-    "/{source_id}",
+    "/{webhook_id}",
     status_code=204,
     openapi_extra=permission_meta("org:manage"),
     summary="Move a lead source of the account into this campaign, which alone calls its people",
 )
 async def link_source(
-    campaign_id: UUID, source_id: UUID, session: Session, request: Request, principal: Manager
+    campaign_id: UUID, webhook_id: UUID, session: Session, request: Request, principal: Manager
 ) -> None:
-    before = await forms.link(session, source_id=source_id, campaign_id=campaign_id)
+    before = await forms.link(session, source_id=webhook_id, campaign_id=campaign_id)
     if before != campaign_id:
         await _audited(
             session,
@@ -334,12 +334,12 @@ async def link_source(
             principal,
             campaign_id,
             "campaign.form_linked",
-            {"source_id": str(source_id), "was_in": str(before) if before else None},
+            {"source_id": str(webhook_id), "was_in": str(before) if before else None},
         )
 
 
 @router.delete(
-    "/{source_id}",
+    "/{webhook_id}",
     status_code=204,
     openapi_extra=permission_meta("org:manage"),
     summary="Give a form back to the account's own new-people calls",
@@ -349,16 +349,16 @@ async def link_source(
     ),
 )
 async def unlink_source(
-    campaign_id: UUID, source_id: UUID, session: Session, request: Request, principal: Manager
+    campaign_id: UUID, webhook_id: UUID, session: Session, request: Request, principal: Manager
 ) -> None:
-    if await forms.unlink(session, source_id=source_id, campaign_id=campaign_id):
+    if await forms.unlink(session, source_id=webhook_id, campaign_id=campaign_id):
         await _audited(
             session,
             request,
             principal,
             campaign_id,
             "campaign.form_unlinked",
-            {"source_id": str(source_id)},
+            {"source_id": str(webhook_id)},
         )
         return
     raise ProblemError.not_found("Form")

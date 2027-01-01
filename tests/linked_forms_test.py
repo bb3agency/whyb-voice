@@ -703,6 +703,20 @@ async def test_when_it_ends_its_form_and_whoever_it_never_called_go_to_the_accou
     assert await world.count("follow_up_runs") == 2
 
 
+async def test_somebody_who_asked_again_goes_back_too_when_it_ends() -> None:
+    world = await _world()
+    phone = _phone()
+    await world.fill(phone)
+    await world.called(phone, ago=timedelta(days=3))
+    await world.fill(phone)
+    async with tenant_session(world.tenant) as session:
+        await controls.stop_campaign(session, campaign_id=world.campaign)
+    callback = await world.one("SELECT status, last_refusal_reason FROM scheduled_callbacks")
+    assert tuple(callback) == ("cancelled", forms.GIVEN_BACK_REASON)
+    [job] = await _back(world)
+    assert await linked_forms.call_form_people({}, job) == "started=1 of=1"
+
+
 async def test_it_says_goodbye_once() -> None:
     world = await _world()
     async with tenant_session(world.tenant) as session:

@@ -94,6 +94,14 @@ def _source_check(sources: tuple[str, ...]) -> None:
     _check("inbound_webhooks", "source_enum", f"source IN {sources!r}")
 
 
+def _every_tenants(table: str, statement: str) -> None:
+    """One statement over every tenant's rows: the owner is under the policy too while it is FORCEd
+    (`d3b71c9a5e08`)."""
+    op.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
+    op.execute(statement)
+    op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+
+
 def _tenant(table: str) -> tuple[sa.Column, sa.ForeignKeyConstraint]:  # type: ignore[type-arg]
     return sa.Column("tenant_id", sa.Uuid(), nullable=False), sa.ForeignKeyConstraint(
         ["tenant_id"],
@@ -235,8 +243,9 @@ def downgrade() -> None:
     op.drop_index("ix_campaign_contacts_call_before", table_name="campaign_contacts")
     op.drop_index("ix_campaign_contacts_form", table_name="campaign_contacts")
     op.drop_constraint(op.f("ck_campaign_contacts_left_out_enum"), "campaign_contacts", type_="check")
-    op.execute(
-        "UPDATE campaign_contacts SET left_out = NULL, included = true WHERE left_out = 'late'"
+    _every_tenants(
+        "campaign_contacts",
+        "UPDATE campaign_contacts SET left_out = NULL, included = true WHERE left_out = 'late'",
     )
     _check(
         "campaign_contacts",
@@ -254,8 +263,10 @@ def downgrade() -> None:
         "fk_inbound_webhooks_campaign_same_tenant", "inbound_webhooks", type_="foreignkey"
     )
     op.drop_index("ix_inbound_webhooks_campaign", table_name="inbound_webhooks")
-    op.execute(
-        "UPDATE inbound_webhooks SET source = 'custom', active = false WHERE source = 'google_form'"
+    _every_tenants(
+        "inbound_webhooks",
+        "UPDATE inbound_webhooks SET source = 'custom', active = false "
+        "WHERE source = 'google_form'",
     )
     _source_check(_SOURCES_BEFORE)
     op.drop_constraint(

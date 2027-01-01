@@ -44,8 +44,8 @@ function topicParams(topic: string): Promise<{ slug: string; topic: string }> {
 }
 
 describe("help pages", () => {
-  it("are eight, each dated and each sending the owner to a screen the console has", () => {
-    expect(HELP_PAGES).toHaveLength(8);
+  it("are each dated and each sending the owner to a screen the console has", () => {
+    expect(HELP_PAGES).toHaveLength(9);
     const paths = new Set(clientNavigation("acme").flatMap((g) => g.items.map((i) => i.href)));
     for (const page of HELP_PAGES) {
       expect(page.updated).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
@@ -96,8 +96,8 @@ describe("help pages", () => {
     const point = await screen.findByText("Add credit under Billing.");
     expect(point.closest("ul")).toBeTruthy();
     const more = screen.getByRole("navigation", { name: "More answers" });
-    expect(within(more).getAllByRole("link")).toHaveLength(7);
-    expect(HELP_PAGES.filter((page) => page.steps).map((page) => page.id)).toEqual(["first-agent", "campaigns", "inbound"]);
+    expect(within(more).getAllByRole("link")).toHaveLength(8);
+    expect(HELP_PAGES.filter((page) => page.steps).map((page) => page.id)).toEqual(["first-agent", "campaigns", "forms", "inbound"]);
   });
 
   it("leads the page about the first agent to making it while there is none", async () => {
@@ -110,7 +110,7 @@ describe("help pages", () => {
     await renderClientPage(<HelpTopicPage params={topicParams("nothing")} />, { "/v1/me": OWNER });
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: new RegExp(HELP_PAGES[3].line) })[0].getAttribute("href")).toBe(
-      "/c/acme/help/leads",
+      "/c/acme/help/inbound",
     );
   });
 

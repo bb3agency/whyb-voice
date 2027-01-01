@@ -1711,7 +1711,7 @@ async def _rewrite_schedule(
                     "  WHEN status <> 'scheduled' THEN status "
                     "  WHEN launched_at IS NULL THEN 'draft' ELSE 'completed' END, "
                     # A form linked to it stays open until the day the owner chose (D-1416).
-                    "ends_at = CASE WHEN status = 'running' "
+                    "ends_at = CASE WHEN status <> 'scheduled' "
                     "  THEN CAST(schedule->>'until' AS timestamptz) END, "
                     "updated_at = now() "
                     "WHERE id = :cid AND schedule->>'start_at' = :key RETURNING status"

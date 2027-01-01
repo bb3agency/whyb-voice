@@ -203,7 +203,6 @@ function MoveForm({ campaignId, form, onClose }: { campaignId: string; form: Lin
   const link = useLinkSource(session, campaignId);
   const moving = useActionFeedback(link, { errorDisplay: "inline", successToast: "Form moved" });
   const [to, setTo] = useState("");
-  const others = campaigns.data?.filter((each) => each.id !== campaignId && MAY_TAKE.has(each.status)) ?? [];
   return (
     <ConfirmDialog
       title={`Move ${formName(form)}`}
@@ -220,18 +219,20 @@ function MoveForm({ campaignId, form, onClose }: { campaignId: string; form: Lin
         <Skeleton rows={1} label="Loading your campaigns" />
       ) : campaigns.isError ? (
         <ProblemNotice what="Your campaigns did not load." error={campaigns.error} onRetry={() => void campaigns.refetch()} />
-      ) : others.length === 0 ? (
+      ) : campaigns.data.every((each) => each.id === campaignId || !MAY_TAKE.has(each.status)) ? (
         <p>You have no other campaign to move it to.</p>
       ) : (
         <label className="block">
           <span className={FIELD_LABEL}>To which campaign</span>
           <select className={FIELD} value={to} onChange={(event) => setTo(event.target.value)}>
             <option value="">Choose one</option>
-            {others.map((each) => (
-              <option key={each.id} value={each.id}>
-                {each.name}
-              </option>
-            ))}
+            {campaigns.data
+              .filter((each) => each.id !== campaignId && MAY_TAKE.has(each.status))
+              .map((each) => (
+                <option key={each.id} value={each.id}>
+                  {each.name}
+                </option>
+              ))}
           </select>
         </label>
       )}

@@ -34,6 +34,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, ist_wall_clock
 
+from apps.api.callbacks.service import AGAIN_FOR_FORM_PREFIX
 from apps.api.campaigns.waiting import waiting_reason
 from apps.api.compliance.inquiry_window import inquiry_window
 from apps.api.compliance.worklist import register_planned_work
@@ -62,6 +63,9 @@ BELL_KIND: Final = "form_given_back"
 AGAIN_AIM: Final = (
     "They filled in the form again after that call. Go on from it and help with what they want now."
 )
+
+#: What a call asked for on a form says when its campaign ended before making it.
+GIVEN_BACK_REASON: Final = "Its campaign ended, so your calls to new people take it over."
 
 Outcome = Literal["added", "updated", "again", "late", "dnc", "stopped", "left_out", "done", "team"]
 
@@ -661,7 +665,8 @@ async def give_back(session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
     """Give a campaign's forms, and whoever from one it never called, to the account's own calls.
 
     In the transaction that stops, archives, ends or deletes it, the campaign held. The people
-    leave its list, so starting it again cannot call them too; each is started by a job of its own.
+    leave its list, so starting it again cannot call them too, and whoever had asked again has that
+    call called off here; each is started by a job of its own.
     Somebody too late to call stays and is shown as late. Told once, in the bell."""
     forms = [
         str(name)
@@ -688,7 +693,26 @@ async def give_back(session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
             {"cid": campaign_id},
         )
     ).all()
-    people = [(str(lead), str(form) if form else None) for lead, form in rows if lead is not None]
+    booked = (
+        await session.execute(
+            text(
+                "WITH off AS (UPDATE scheduled_callbacks s SET status = 'cancelled', "
+                "settled_at = now(), last_refusal_reason = :why, updated_at = now() FROM calls k "
+                "WHERE k.id = s.source_call_id AND k.campaign_id = :cid "
+                "AND s.status = 'scheduled' AND starts_with(s.source_execution_id, :again) "
+                "RETURNING s.phone_e164) "
+                f"SELECT ({_LEAD_OF_SQL}), x.form_id FROM campaign_contacts x "
+                "JOIN campaigns c ON c.id = x.campaign_id WHERE x.campaign_id = :cid "
+                "AND x.call_before > now() AND x.phone_e164 IN (SELECT phone_e164 FROM off)"
+            ),
+            {"cid": campaign_id, "again": AGAIN_FOR_FORM_PREFIX, "why": GIVEN_BACK_REASON},
+        )
+    ).all()
+    people = [
+        (str(lead), str(form) if form else None)
+        for lead, form in (*rows, *booked)
+        if lead is not None
+    ]
     handing = str(uuid7())
     for start in range(0, len(people), BACK_AT_ONCE):
         await enqueue_outbox(

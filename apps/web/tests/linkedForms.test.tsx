@@ -5,9 +5,11 @@ import { JobForms, formNotes } from "@/app/c/[slug]/campaigns/JobForms";
 import { campaignRun, runSentence } from "@/app/c/[slug]/campaigns/campaignProgress";
 import { CampaignStatusPill } from "@/app/c/[slug]/campaigns/campaignStatus";
 import { FORM_TOOLS } from "@/app/c/[slug]/campaigns/formTools";
-import LeadSourcesPage from "@/app/c/[slug]/lead-sources/page";
+import { AddSourceDrawer } from "@/app/c/[slug]/lead-sources/AddSourceDrawer";
 import { ToastProvider } from "@/components/arc/toast";
+import { useCreateLeadSource } from "@/lib/api/leadSources";
 import type { LinkedForm } from "@/lib/api/linkedForms";
+import { useClientRealm } from "@/lib/api/session";
 
 import { FIXTURE_CAMPAIGN_ID, progressFixture } from "./campaignFixtures";
 import { OWNER_ME } from "./fixtures/sharedReads";
@@ -196,18 +198,20 @@ describe("a campaign that waits for people", () => {
   });
 });
 
+function AddSource() {
+  const create = useCreateLeadSource(useClientRealm().session);
+  return <AddSourceDrawer open onClose={() => {}} create={create} createStatus="idle" canWrite onFinishMeta={() => {}} />;
+}
+
 it("asks who calls a new source's people, and sends the campaign that was chosen", async () => {
-  const { calls } = await renderClientPage(<LeadSourcesPage />, {
+  const { calls } = await renderClientPage(<AddSource />, {
     "/v1/me": ME,
-    "/v1/lead-sources": { secret_header: "X", items: [] },
-    "/v1/lead-sources/activity?limit=50": { items: [] },
     "/v1/campaigns": [
       { id: "c9", name: "January camp", status: "running", classification: "service", contacts: 1, connected: 0, launched_at: null, created_at: "2026-12-01T00:00:00Z", unconfirmed: false, waiting_for_people: false },
       { id: "c8", name: "Finished one", status: "completed", classification: "service", contacts: 1, connected: 0, launched_at: null, created_at: "2026-12-01T00:00:00Z", unconfirmed: false, waiting_for_people: false },
     ],
     "POST /v1/lead-sources": { id: "s9", source: "website_form", ingest_path: "/x", secret: "s", secret_header: "X", push_path: null },
   });
-  fireEvent.click((await screen.findAllByRole("button", { name: /^Add (a )?source/ }))[0]!);
   fireEvent.click(await screen.findByRole("radio", { name: "One campaign" }));
   const save = screen.getByRole("button", { name: "Save source" }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
