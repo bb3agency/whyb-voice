@@ -113,6 +113,7 @@ async def read(
     found = await people.read(session, tenant_id=tenant_id, now=moment, phone=phone)
     row = next((one for one in found.rows if one.phone_e164 == phone), Row(phone))
     row.name = row.name or (" ".join((name or "").split()) or None)
+    await people.with_last_talk(session, [row])
     thing = row.next
     return Plan(
         row=row,

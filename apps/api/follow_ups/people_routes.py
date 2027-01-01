@@ -262,6 +262,7 @@ async def list_people(
         found, view, when=when, situation=situation, follow_up_id=follow_up_id, how=how
     )
     shown, following = people.page(rows, cursor=cursor, limit=limit)
+    await people.with_last_talk(session, shown)
     return s.FollowUpPeopleOut(
         counts=s.FollowUpPeopleCountsOut(
             needs_you=counts.needs_you,

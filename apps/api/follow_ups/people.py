@@ -169,9 +169,18 @@ class Row:
 class People:
     world: upcoming.World
     rows: list[Row]
+    _by_view: dict[View, list[Row]] = field(default_factory=dict)
 
     def of(self, view: View) -> list[Row]:
-        return sorted((row for row in self.rows if row.view == view), key=_order)
+        """The people of one view, in its order. Sorted once: every count asks as well."""
+        if not self._by_view:
+            self._by_view.update({one: [] for one in VIEWS})
+            for row in self.rows:
+                if row.view is not None:
+                    self._by_view[row.view].append(row)
+            for rows in self._by_view.values():
+                rows.sort(key=_order)
+        return self._by_view[view]
 
 
 def situation_of(starter: str | None, trigger: d.AnyTrigger) -> Situation | None:
@@ -241,7 +250,10 @@ _CALLBACKS_SQL: Final = (
     "s.status, greatest(s.requested_at, coalesce(s.next_attempt_at, s.requested_at)) AS at, "
     "s.last_refusal_rule = :paused AS campaign_paused, s.note, a.name AS agent_name, "
     f"{ASKED_SQL} AS asked FROM scheduled_callbacks s JOIN agents a ON a.id = s.agent_id "
-    "WHERE s.status IN ('scheduled', 'dialing') AND (CAST(:phone AS text) IS NULL "
+    "LEFT JOIN calls k ON k.id = s.last_call_id "
+    # One whose call is over reads `dialing` until the next tick.
+    "WHERE (s.status = 'scheduled' OR (s.status = 'dialing' AND coalesce(k.status, 'queued') IN "
+    "  ('queued', 'ringing', 'in_progress'))) AND (CAST(:phone AS text) IS NULL "
     "OR s.phone_e164 = :phone)"
 )
 #: Bookings still to come, asking for something, or with a call or message planned.
@@ -325,12 +337,9 @@ _NOT_REACHED_SQL: Final = (
 #: Runs over lately, the last of each person first, with what would take them off "Needs you".
 _ENDED_SQL: Final = (
     "SELECT DISTINCT ON (r.phone_e164) r.phone_e164 AS phone, r.id, r.lead_id, r.follow_up_id, "
-    "f.name, f.starter, v.trigger, r.status, r.end_reason, r.goal_reached, r.ended_at, "
+    "f.name, f.starter, r.version_id, v.trigger, r.status, r.end_reason, r.goal_reached, r.ended_at, "
     "EXISTS (SELECT 1 FROM follow_up_run_events h WHERE h.run_id = r.id AND h.kind = 'handled') "
     "  AS handled, "
-    "EXISTS (SELECT 1 FROM calls k WHERE (k.to_e164 = r.phone_e164 OR k.from_e164 = r.phone_e164) "
-    f"  AND k.created_at > r.ended_at AND k.status = 'completed' AND NOT {unserved_sql('k')}) "
-    "  AS talked_since, "
     f"{HOW_SQL} AS how, "
     "(SELECT l.status FROM leads l WHERE l.id = r.lead_id) AS stage "
     "FROM follow_up_runs r JOIN follow_ups f ON f.id = r.follow_up_id "
@@ -340,14 +349,25 @@ _ENDED_SQL: Final = (
     "AND (CAST(:phone AS text) IS NULL OR r.phone_e164 = :phone) "
     "ORDER BY r.phone_e164, r.ended_at DESC, r.id DESC"
 )
-#: Their last conversation: when it was, and what was noted of it.
+#: When each of these people last talked with the business.
+_TALKED_SQL: Final = (
+    "SELECT phone, max(at) AS at FROM (SELECT k.to_e164 AS phone, k.created_at AS at FROM calls k "
+    f"WHERE k.to_e164 = ANY(:phones) AND k.status = 'completed' AND NOT {unserved_sql('k')} "
+    "UNION ALL SELECT k.from_e164, k.created_at FROM calls k "
+    f"WHERE k.from_e164 = ANY(:phones) AND k.status = 'completed' AND NOT {unserved_sql('k')}) t "
+    "GROUP BY phone"
+)
+#: Their last conversation: when it was, and what was noted of it. By each of the two indexes of a
+#: number on a call, never by one condition over both, which reads every call of the account.
 _LAST_TALK_SQL: Final = (
     "SELECT p.phone, k.at, k.words FROM unnest(CAST(:phones AS text[])) AS p(phone) "
     "JOIN LATERAL (SELECT c.created_at AS at, "
     f"coalesce(ce.campaign_answer ->> 'why', {shown_note('c', 'next_step')}) AS words "
-    "FROM calls c LEFT JOIN call_extractions ce ON ce.call_id = c.id "
-    "WHERE (c.to_e164 = p.phone OR c.from_e164 = p.phone) AND c.status = 'completed' "
-    f"AND {REAL_CALL_SQL} ORDER BY c.created_at DESC, c.id DESC LIMIT 1) k ON true"
+    "FROM (SELECT t.id FROM calls t WHERE t.to_e164 = p.phone UNION "
+    "  SELECT f.id FROM calls f WHERE f.from_e164 = p.phone) theirs "
+    "JOIN calls c ON c.id = theirs.id LEFT JOIN call_extractions ce ON ce.call_id = c.id "
+    f"WHERE c.status = 'completed' AND {REAL_CALL_SQL} "
+    "ORDER BY c.created_at DESC, c.id DESC LIMIT 1) k ON true"
 )
 
 
@@ -389,7 +409,8 @@ async def read(
     await _ended(it)
     if phone is not None:
         it.row(phone)
-    await _who(it, tenant_id=tenant_id, backs=backs)
+    writes = [str(one.phone_e164) for one in runs if one.starter == DECIDING_STARTER]
+    await _who(it, tenant_id=tenant_id, backs=backs, written_to=writes)
     await _versions(it, runs)
     resolved = await booking_settings.resolve(session, tenant_id=tenant_id)
     _from_callbacks(it, backs, runs)
@@ -407,7 +428,7 @@ async def stranger(
     """Where somebody stands for whom nothing is planned and nothing has been."""
     it = _Reading(session, world, now, phone)
     row = it.row(phone)
-    await _who(it, tenant_id=tenant_id, backs=())
+    await _who(it, tenant_id=tenant_id, backs=(), written_to=[phone])
     assert row.facts is not None
     return row, row.facts
 
@@ -428,22 +449,40 @@ async def _needs(it: _Reading, bookings: Sequence[Any]) -> None:
 
 
 async def _ended(it: _Reading) -> None:
-    for one in await it.all(
-        _ENDED_SQL, phone=it.phone, since=it.now - timedelta(days=FINISHED_DAYS)
-    ):
+    found = await it.all(_ENDED_SQL, phone=it.phone, since=it.now - timedelta(days=FINISHED_DAYS))
+    open_still: dict[str, Any] = {}
+    situations: dict[UUID, Situation | None] = {}
+    for one in found:
+        if one.version_id not in situations:
+            situations[one.version_id] = situation_of(one.starter, d.load_trigger(one.trigger))
         row = it.row(str(one.phone), one.lead_id)
-        situation = situation_of(one.starter, d.load_trigger(one.trigger))
-        row.ended = Ended(one.how, one.ended_at, FollowUpRef(one.follow_up_id, one.name), situation)
-        open_still = not (one.handled or one.talked_since or one.how == "booked")
-        if row.need is not None or not open_still or one.stage in ("won", "lost"):
-            continue
-        if one.end_reason == "replied":
-            row.need = Need("wrote", one.ended_at)
-        elif one.starter == DECIDING_STARTER and one.end_reason == "finished":
-            row.need = Need("undecided", one.ended_at)
+        row.ended = Ended(
+            one.how,
+            one.ended_at,
+            FollowUpRef(one.follow_up_id, one.name),
+            situations[one.version_id],
+        )
+        for_the_owner = one.end_reason == "replied" or (
+            one.starter == DECIDING_STARTER and one.end_reason == "finished"
+        )
+        seen_to = one.handled or one.how == "booked" or one.stage in ("won", "lost")
+        if for_the_owner and not seen_to and row.need is None:
+            open_still[str(one.phone)] = one
+    if not open_still:
+        return
+    talked = {str(p): at for p, at in await it.all(_TALKED_SQL, phones=list(open_still))}
+    for phone, one in open_still.items():
+        since = talked.get(phone)
+        if since is None or since <= one.ended_at:
+            kind: NeedKind = "wrote" if one.end_reason == "replied" else "undecided"
+            it.rows[phone].need = Need(kind, one.ended_at)
 
 
-async def _who(it: _Reading, *, tenant_id: UUID, backs: Sequence[Any]) -> None:
+async def _who(
+    it: _Reading, *, tenant_id: UUID, backs: Sequence[Any], written_to: Sequence[str]
+) -> None:
+    """Who they are and how they stand. `written_to`: those "Still deciding" is with, whose earlier
+    messages matter."""
     phones = list(it.rows)
     if not phones:
         return
@@ -457,12 +496,10 @@ async def _who(it: _Reading, *, tenant_id: UUID, backs: Sequence[Any]) -> None:
     stand = await it.all(_STANDING_SQL, phones=phones, tid=tenant_id, agreed_since=agreed_since)
     heard = await standing.last_heard(it.session, phones, since=it.now - it.world.quiet)
     had: dict[str, set[str]] = {}
-    for phone, name in await it.all(_HAD_SQL, phones=phones, deciding=DECIDING_STARTER):
-        had.setdefault(str(phone), set()).add(str(name))
-    for one in await it.all(_LAST_TALK_SQL, phones=phones):
-        row = it.rows[str(one.phone)]
-        row.talked_at = one.at
-        row.words = (redact(one.words).text.strip() or None) if one.words else None
+    if written_to:
+        sent = await it.all(_HAD_SQL, phones=list(written_to), deciding=DECIDING_STARTER)
+        for phone, name in sent:
+            had.setdefault(str(phone), set()).add(str(name))
     for one in stand:
         phone = str(one.phone)
         row, lead = it.rows[phone], leads.get(phone)
@@ -481,6 +518,19 @@ async def _who(it: _Reading, *, tenant_id: UUID, backs: Sequence[Any]) -> None:
             heard_at=heard.get(phone),
             had=frozenset(had.get(phone, ())),
         )
+
+
+async def with_last_talk(session: AsyncSession, rows: Sequence[Row]) -> None:
+    """Add when these people last talked with the business and what was noted of it. For the ones
+    about to be shown: no count and no order rests on it."""
+    if not rows:
+        return
+    by_phone = {row.phone_e164: row for row in rows}
+    for one in await session.execute(text(_LAST_TALK_SQL), {"phones": list(by_phone)}):
+        row = by_phone[str(one.phone)]
+        row.talked_at = one.at
+        if row.words is None and one.words:
+            row.words = redact(str(one.words)).text.strip() or None
 
 
 async def _versions(it: _Reading, runs: Sequence[Any]) -> None:
@@ -578,7 +628,7 @@ def _from_callbacks(it: _Reading, backs: Sequence[Any], runs: Sequence[Any]) -> 
             )
         )
         if one.asked and one.note:
-            row.words = redact(str(one.note)).text.strip() or row.words
+            row.words = redact(str(one.note)).text.strip() or None
 
 
 def _from_runs(it: _Reading, runs: Sequence[Any]) -> None:
@@ -893,5 +943,6 @@ __all__ = [
     "read",
     "situation_of",
     "stranger",
+    "with_last_talk",
     "world_of",
 ]

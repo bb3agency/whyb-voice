@@ -95,6 +95,15 @@ _UNDECIDED_SQL: Final = text(
 )
 
 
+#: The call-back `s` they asked for is still to be made, or is being made. One whose call is over
+#: reads `dialing` until the next tick, and waits for nothing any more.
+ASKED_WAITS_SQL: Final = (
+    f"({ASKED_SQL} AND (s.status = 'scheduled' OR (s.status = 'dialing' AND NOT EXISTS ("
+    "SELECT 1 FROM calls k WHERE k.id = s.last_call_id "
+    "AND k.status NOT IN ('queued', 'ringing', 'in_progress')))))"
+)
+
+
 async def undecided(session: AsyncSession, call_id: UUID) -> bool:
     """They talked with the business on this call and left it open (docs/FOLLOW-UPS.md)."""
     row = (await session.execute(_UNDECIDED_SQL, {"cid": call_id})).first()
@@ -124,7 +133,7 @@ async def may_start_deciding(
             "SELECT EXISTS (SELECT 1 FROM appointments WHERE phone_e164 = :phone "
             "AND state NOT IN ('cancelled', 'arrived') AND starts_at > :now) OR EXISTS ("
             "SELECT 1 FROM scheduled_callbacks s WHERE s.phone_e164 = :phone "
-            f"AND s.status IN ('scheduled', 'dialing') AND {ASKED_SQL})"
+            f"AND {ASKED_WAITS_SQL})"
         ),
         {"phone": phone_e164, "now": now},
     )
@@ -179,7 +188,10 @@ async def why_leave_alone(
 #: When each of these people last heard from the business without asking: a call of ours they picked
 #: up, and a message that went. Calls a person pressed for are not automatic.
 #: `:mine` is the call the asking run itself made, whose own message may follow it.
+#: The events are read by all their leads at once: joined one lead at a time, a plan made without
+#: fresh statistics reads the account's whole timeline for each.
 LAST_HEARD_SQL: Final = (
+    "WITH who AS MATERIALIZED (SELECT id, phone_e164 FROM leads WHERE phone_e164 = ANY(:phones)) "
     "SELECT heard.phone, max(heard.at) AS at FROM ("
     "SELECT k.to_e164 AS phone, coalesce(k.ended_at, k.started_at, k.created_at) AS at "
     "FROM calls k "
@@ -187,11 +199,12 @@ LAST_HEARD_SQL: Final = (
     "AND NOT k.placed_by_person AND NOT k.trial_call AND NOT k.paid_test_call "
     "AND k.id IS DISTINCT FROM CAST(:mine AS uuid) "
     f"AND k.status = 'completed' AND NOT {unserved_sql('k')} "
-    "UNION ALL SELECT l.phone_e164, e.created_at FROM leads l "
-    "JOIN lead_events e ON e.lead_id = l.id WHERE l.phone_e164 = ANY(:phones) "
+    "UNION ALL SELECT who.phone_e164, told.created_at FROM (SELECT e.lead_id, e.created_at "
+    "FROM lead_events e WHERE e.lead_id = ANY(ARRAY(SELECT id FROM who)) "
     "AND e.type = 'notification' AND e.created_at > :since "
     "AND e.payload ->> 'channel' = 'whatsapp' AND e.payload ->> 'status' = 'sent' "
     "AND (left(e.actor, 10) = 'follow-up:' OR e.payload ->> 'kind' <> 'client_follow_up') "
+    "OFFSET 0) told JOIN who ON who.id = told.lead_id "
     "UNION ALL SELECT a.phone_e164, m.sent_at FROM appointments a "
     "JOIN appointment_messages m ON m.appointment_id = a.id WHERE a.phone_e164 = ANY(:phones) "
     "AND m.status = 'sent' AND m.sent_at > :since) heard GROUP BY heard.phone"
@@ -199,8 +212,7 @@ LAST_HEARD_SQL: Final = (
 
 _ASKED_FOR_SQL: Final = text(
     "SELECT min(greatest(s.requested_at, coalesce(s.next_attempt_at, s.requested_at))) "
-    "FROM scheduled_callbacks s WHERE s.phone_e164 = :phone "
-    f"AND s.status IN ('scheduled', 'dialing') AND {ASKED_SQL}"
+    f"FROM scheduled_callbacks s WHERE s.phone_e164 = :phone AND {ASKED_WAITS_SQL}"
 )
 
 #: A call with this person is on, or a message to them from another run is leaving, right now.
@@ -274,6 +286,7 @@ async def hold_until(
 
 __all__ = [
     "AFTER_THEIR_TIME",
+    "ASKED_WAITS_SQL",
     "ENDS_SQL",
     "HELD_REASONS",
     "HELD_RULE",
