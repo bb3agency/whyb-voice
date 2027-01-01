@@ -9133,7 +9133,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/campaigns/{campaign_id}/forms/{source_id}": {
+    "/v1/campaigns/{campaign_id}/forms/{webhook_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -9142,13 +9142,13 @@ export interface paths {
         };
         get?: never;
         /** Move a lead source of the account into this campaign, which alone calls its people */
-        put: operations["link_source_v1_campaigns__campaign_id__forms__source_id__put"];
+        put: operations["link_source_v1_campaigns__campaign_id__forms__webhook_id__put"];
         post?: never;
         /**
          * Give a form back to the account's own new-people calls
          * @description Who it brought already stays on the campaign and is called by it. From now on the account's own new-people calls take whoever fills it in.
          */
-        delete: operations["unlink_source_v1_campaigns__campaign_id__forms__source_id__delete"];
+        delete: operations["unlink_source_v1_campaigns__campaign_id__forms__webhook_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -71879,13 +71879,13 @@ export interface operations {
             };
         };
     };
-    link_source_v1_campaigns__campaign_id__forms__source_id__put: {
+    link_source_v1_campaigns__campaign_id__forms__webhook_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 campaign_id: string;
-                source_id: string;
+                webhook_id: string;
             };
             cookie?: never;
         };
@@ -71909,13 +71909,13 @@ export interface operations {
             };
         };
     };
-    unlink_source_v1_campaigns__campaign_id__forms__source_id__delete: {
+    unlink_source_v1_campaigns__campaign_id__forms__webhook_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 campaign_id: string;
-                source_id: string;
+                webhook_id: string;
             };
             cookie?: never;
         };

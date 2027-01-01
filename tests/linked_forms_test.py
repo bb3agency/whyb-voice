@@ -47,6 +47,7 @@ from tests.conftest import (
     verify_kyc_and_pledge_for_tests,
 )
 from tests.lead_dial_routes_test import _client, _dialable_tenant
+from whyb_shared.calling_window import IST
 
 pytestmark = [pytest.mark.rls]
 
@@ -535,13 +536,24 @@ async def test_a_second_call_is_not_made_past_the_days_either() -> None:
     await world.called(phone, ago=timedelta(days=3))
     await world.fill(phone)
     await world.run("UPDATE campaign_contacts SET call_before = now() - interval '1 second'")
-    callback = await world.one(
-        "SELECT source_call_id, source_execution_id FROM scheduled_callbacks"
+    await world.run("UPDATE scheduled_callbacks SET requested_at = now() - interval '1 minute'")
+    assert (await callback_pass.dispatch_due_callbacks(world.tenant, slots=3))["dialled"] == 0
+    row = await world.one("SELECT status, last_refusal_reason FROM scheduled_callbacks")
+    assert row.status == "missed" and "too long ago" in row.last_refusal_reason
+
+
+async def test_in_time_the_agent_goes_on_from_the_last_call() -> None:
+    world = await _world()
+    phone = _phone()
+    await world.fill(phone)
+    await world.called(phone, ago=timedelta(days=3))
+    await world.fill(phone)
+    await world.run("UPDATE scheduled_callbacks SET requested_at = now() - interval '1 minute'")
+    assert (await callback_pass.dispatch_due_callbacks(world.tenant, slots=3))["dialled"] == 1
+    calls = await world.run(
+        "SELECT campaign_id FROM calls WHERE to_e164 = :p ORDER BY created_at DESC", p=f"+91{phone}"
     )
-    async with tenant_session(world.tenant) as session:
-        due = (await callback_pass.callbacks.claim_due(session, limit=5)) or []
-        assert [d.source_execution_id for d in due] == [callback.source_execution_id]
-        assert await callback_pass._asked_too_long_ago(session, due[0])
+    assert [r[0] for r in calls.all()] == [world.campaign, world.campaign]
 
 
 # --- a day's most people --------------------------------------------------------------------
@@ -715,6 +727,102 @@ async def test_somebody_who_asked_again_goes_back_too_when_it_ends() -> None:
     assert tuple(callback) == ("cancelled", forms.GIVEN_BACK_REASON)
     [job] = await _back(world)
     assert await linked_forms.call_form_people({}, job) == "started=1 of=1"
+
+
+async def _handed(world: World, phone: str) -> dict[str, Any]:
+    lead = (await world.one("SELECT id FROM leads WHERE phone_e164 = :p", p=f"+91{phone}"))[0]
+    return {
+        "tenant_id": str(world.tenant),
+        "campaign_id": str(world.campaign),
+        "handing": str(uuid7()),
+        "people": [[str(lead), None]],
+    }
+
+
+async def test_people_handed_to_calls_that_are_off_are_shown_to_the_owner() -> None:
+    world = await _world()
+    plain = await world.new_form(None, kind="signed")
+    phone = _phone()
+    await world.fill(_phone(), form=plain)
+    await world.fill(phone)
+    await world.run("UPDATE follow_ups SET status = 'off' WHERE starter = 'call_new_leads'")
+    assert await linked_forms.call_form_people({}, await _handed(world, phone)) == "started=0 of=1"
+    async with tenant_session(world.tenant) as session:
+        shown = await blocked_leads(session)
+    assert "follow_up_off" in [item.rule for item in shown.items]
+
+
+async def test_somebody_the_account_is_with_already_or_who_was_erased_is_not_started() -> None:
+    world = await _world()
+    plain = await world.new_form(None, kind="signed")
+    phone = _phone()
+    await world.fill(phone, form=plain)
+    assert await linked_forms.call_form_people({}, await _handed(world, phone)) == "started=0 of=1"
+    assert await world.count("follow_up_runs") == 1
+    job = await _handed(world, phone)
+    await world.run("UPDATE leads SET deleted_at = now()")
+    assert await linked_forms.call_form_people({}, job) == "started=0 of=1"
+
+
+async def test_a_key_bound_to_other_agents_may_not_send_to_a_campaign() -> None:
+    world = await _world()
+
+    def refuse(_agent: UUID) -> None:
+        raise ProblemError.not_found("Agent")
+
+    async with tenant_session(world.tenant) as session:
+        config = await load_config(session, world.form)
+        assert config is not None
+        with pytest.raises(ProblemError):
+            await ingest_lead(
+                session,
+                config=config,
+                payload={"mobile": _phone(), "may_we": "yes"},
+                received_at=time.time(),
+                agent_allowed=refuse,
+            )
+    assert await world.count("leads") == 0
+
+
+async def test_a_portal_linked_to_a_campaign_is_as_old_as_the_enquiry_it_sends() -> None:
+    world = await _world()
+    async with tenant_session(world.tenant) as session:
+        source, _secret = await create_lead_source(
+            session,
+            tenant_id=world.tenant,
+            source="indiamart",
+            mapping={},
+            supplied_secret=None,
+        )
+        await forms.link(session, source_id=source, campaign_id=world.campaign)
+    phone = _phone()
+    asked = (datetime.now(IST) - timedelta(days=2)).replace(microsecond=0)
+    async with tenant_session(world.tenant) as session:
+        config = await load_config(session, source)
+        assert config is not None
+        await ingest_lead(
+            session,
+            config=config,
+            payload={
+                "SENDER_MOBILE": phone,
+                "QUERY_TYPE": "W",
+                "QUERY_TIME": asked.strftime("%Y-%m-%d %H:%M:%S"),
+                "UNIQUE_QUERY_ID": uuid.uuid4().hex,
+            },
+            received_at=time.time(),
+        )
+    person = await world.person(phone)
+    assert person.form_asked_at == asked and person.call_before == asked + timedelta(days=7)
+
+
+async def test_everybody_called_once_is_told_while_it_goes_on_waiting() -> None:
+    world = await _world(people=1)
+    await world.tick()
+    await world.run("UPDATE campaign_contacts SET status = 'connected'")
+    await world.tick()
+    assert await world.status() == "running"
+    told = "job = 'notify_campaign_first_round' AND payload ->> 'campaign_id' = :c"
+    assert await world.count("outbox_messages", told, c=str(world.campaign)) == 1
 
 
 async def test_it_says_goodbye_once() -> None:
