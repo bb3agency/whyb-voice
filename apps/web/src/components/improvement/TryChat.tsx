@@ -224,9 +224,8 @@ export function TryChat({
                 <button
                   type="button"
                   data-place="garden"
-                  disabled={sendFeedback.status === "pending"}
                   onClick={() => submit(ask)}
-                  className="press inline-flex max-w-full items-center rounded-full bg-(--place-tint) px-3.5 py-1.5 text-left text-meta text-ink [overflow-wrap:anywhere] [&:not(:disabled)]:hover:bg-brand-soft disabled:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                  className="press inline-flex max-w-full items-center rounded-full bg-(--place-tint) px-3.5 py-1.5 text-left text-meta text-ink [overflow-wrap:anywhere] hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                 >
                   {ask}
                 </button>

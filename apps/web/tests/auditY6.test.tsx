@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
+import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
 import DataRightsPage from "@/app/c/[slug]/data-rights/page";
 import { daysLeftLine } from "@/app/c/[slug]/data-rights/deskCopy";
 import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/BusinessProfileScreen";
@@ -89,11 +90,9 @@ const WORDS: KbUploadText = {
   note: null,
 };
 
-function knowledge(me: Me, uploads: KbUpload[], over: Routes = {}) {
+function knowledge(me: Me, uploads: KbUpload[], over: Routes = {}, page = <KnowledgePage />) {
   return renderClientPage(
-    <ToastProvider>
-      <KnowledgePage />
-    </ToastProvider>,
+    <ToastProvider>{page}</ToastProvider>,
     {
       "/v1/me": me,
       "/v1/kb/notes": { notes: [] },
@@ -108,10 +107,14 @@ function knowledge(me: Me, uploads: KbUpload[], over: Routes = {}) {
       "/v1/agents": [],
       "/v1/kb/uploads/u1/text?page=1": WORDS,
       "/v1/kb/sources/s2/preview": [{ idx: 0, content: "Thali 180" }],
+      "/v1/kb/uploads/u2/photo": problem(503, { title: "Unavailable" }),
       ...over,
     },
   );
 }
+
+/** One file's own page, where it is read, confirmed, replaced, renamed and removed. */
+const source = (me: Me, upload: KbUpload, over: Routes = {}) => knowledge(me, [upload], over, <SourceScreen sourceId={upload.id} />);
 
 /** The multipart seam (`apiUpload` is an XMLHttpRequest): answers 201 with `xhrBody`. */
 let xhrBody: unknown = MENU;
@@ -155,11 +158,11 @@ describe("Y6-01 a file's row offers no change to someone who may not make it", (
     expect(screen.queryByRole("menuitem", { name: /^remove$/i })).toBeNull();
   });
 
-  it("has no Discard this under a photo's reading for staff", async () => {
-    await knowledge(STAFF, [PHOTO]);
-    fireEvent.click(await screen.findByRole("button", { name: "Read it and confirm" }));
+  it("has no Throw this away beside a photo's reading for staff", async () => {
+    await source(STAFF, PHOTO);
     await screen.findByText("Thali 180");
-    expect(screen.queryByRole("button", { name: /discard this/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Throw this away" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Yes, this is right" })).toHaveProperty("disabled", true);
   });
 
   it("still offers Remove to the owner", async () => {
@@ -169,40 +172,29 @@ describe("Y6-01 a file's row offers no change to someone who may not make it", (
   });
 });
 
-describe("Y6-02 what the reader did is said after it closes", () => {
-  async function openReader(over: Routes = {}) {
-    const rendered = await knowledge(OWNER, [MENU], over);
-    fireEvent.click(await screen.findByRole("button", { name: "Menu.pdf" }));
-    const dialog = await screen.findByRole("dialog", { name: "Menu.pdf" });
-    return { ...rendered, dialog };
-  }
-
-  it("says a replacement arrived when Replace file closes the reader", async () => {
+describe("Y6-02 what was done on a file's page is said once it is done", () => {
+  it("says a replacement arrived", async () => {
     xhrBody = { ...MENU, id: "u9", version: 2, is_live: false, read_state: "reading" };
-    const { dialog } = await openReader();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Replace file" }));
+    await source(OWNER, MENU);
     const file = new File(["%PDF-1.4"], "Menu v2.pdf", { type: "application/pdf" });
-    fireEvent.change(within(dialog).getByLabelText(/the new file/i), { target: { files: [file] } });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Menu.pdf" })).toBeNull());
+    fireEvent.change(await screen.findByLabelText(/the new file/i), { target: { files: [file] } });
     expect(await screen.findByText("Reading the new Menu.pdf. It replaces the old one.")).toBeTruthy();
   });
 
   it("says Renamed once the rename form closes", async () => {
-    const { dialog } = await openReader({ "PATCH /v1/kb/uploads/u1": { ...MENU, name: "Lunch menu" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "More actions for Menu.pdf" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
-    fireEvent.change(within(dialog).getByLabelText("New name"), { target: { value: "Lunch menu" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
-    await waitFor(() => expect(within(dialog).queryByLabelText("New name")).toBeNull());
+    await source(OWNER, MENU, { "PATCH /v1/kb/uploads/u1": { ...MENU, name: "Lunch menu" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByLabelText("New name"), { target: { value: "Lunch menu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    await waitFor(() => expect(screen.queryByLabelText("New name")).toBeNull());
     expect(await screen.findByText("Renamed")).toBeTruthy();
   });
 
-  it("says a thrown-away reading was thrown away after its panel closes", async () => {
-    await knowledge(OWNER, [PHOTO], { "DELETE /v1/kb/uploads/u2": { still_in_scripts: [] } });
-    fireEvent.click(await screen.findByRole("button", { name: "Read it and confirm" }));
-    fireEvent.click(await screen.findByRole("button", { name: /discard this/i }));
-    fireEvent.click(await screen.findByRole("button", { name: "Discard it" }));
-    expect(await screen.findByText("Discarded what we read from Price board.jpg")).toBeTruthy();
+  it("says a reading was thrown away", async () => {
+    await source(OWNER, PHOTO, { "DELETE /v1/kb/uploads/u2": { still_in_scripts: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Throw this away" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Throw it away" }));
+    expect(await screen.findByText("Threw away what we read from Price board.jpg")).toBeTruthy();
   });
 });
 
@@ -377,11 +369,12 @@ describe("Y6-06 a refusal about one address does not stand beside the next one t
     await knowledge(OWNER, [], {
       "POST /v1/kb/links": problem(422, { title: "We cannot save that address" }),
     });
-    fireEvent.click(await screen.findByRole("radio", { name: "Website link" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "A website" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Only this page" }));
     const box = screen.getByLabelText("Web address") as HTMLInputElement;
     await waitFor(() => expect(box.disabled).toBe(false));
     fireEvent.change(box, { target: { value: "http://localhost/prices" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read page" }));
     expect(await screen.findByText("We cannot save that address")).toBeTruthy();
     fireEvent.change(box, { target: { value: "https://rytu.in/prices" } });
     expect(screen.queryByText("We cannot save that address")).toBeNull();

@@ -156,6 +156,7 @@ import DevelopersPage from "@/app/c/[slug]/integrations/developers/page";
 import type { ApiActivity, ApiKeys } from "@/app/c/[slug]/integrations/developers/api";
 import LeadSourcesPage from "@/app/c/[slug]/lead-sources/page";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
+import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
 import LeadDetailPage from "@/app/c/[slug]/leads/[leadId]/page";
 import LeadsPage from "@/app/c/[slug]/leads/page";
 import MessagingConsentPage from "@/app/c/[slug]/messaging-consent/page";
@@ -4226,6 +4227,34 @@ const CLIENT_SCREENS: Screen[] = [
           },
         ],
       },
+    },
+  },
+  {
+    // A photo whose words wait for the owner: the picture, the reading, and every press it has.
+    file: "c/[slug]/knowledge/[sourceId]/page.tsx",
+    realm: "client",
+    element: () => <SourceScreen sourceId="u-photo" />,
+    routes: {
+      "/v1/me": ME,
+      "/v1/kb/uploads": [
+        {
+          id: "u-photo",
+          source_id: "s-photo",
+          name: "Rates board",
+          source_kind: "image",
+          ingest_status: "received",
+          ingest_detail: null,
+          review_state: "pending_approval",
+          is_live: false,
+          version: 1,
+          filename: "rates.heic",
+          byte_size: 1_204_112,
+          source_url: null,
+          text_provenance: "ocr",
+          change_detected_at: null,
+        },
+      ],
+      "/v1/kb/sources/s-photo/preview": [{ idx: 0, content: "Haircut 300" }],
     },
   },
   {
