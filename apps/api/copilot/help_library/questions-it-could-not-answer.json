@@ -17,14 +17,14 @@
   "answer": "Knowledge keeps a list of them. Answer a question once, and every agent knows it from the next call.",
   "steps": [
     "Open [[Knowledge]], then [[Questions]].",
-    "Press [[Answer]] beside a question. If Pip has a draft ready, press [[Review answer]].",
+    "The most asked stands open. For another, press [[Answer]]. If Pip has a draft ready, press [[Look at the draft]].",
     "Write the answer in your own words. English is fine.",
     "Press [[Save answer]], or [[Yes, use this]] to keep Pip's draft."
   ],
   "notes": [
     "Press [[Open the call]] to see where a caller asked it.",
     "If you do not answer that kind of question, press [[Not something we answer]], then [[Remove from the list]].",
-    "The owner can let staff add too, under [[Who can add]]."
+    "The owner can let staff add too, under [[Who can add here]]."
   ],
   "screen": "/c/{slug}/knowledge",
   "permission": "kb:write",
@@ -35,6 +35,7 @@
   ],
   "sources": [
     "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
+    "apps/web/src/components/improvement/QuestionsPage.tsx",
     "apps/web/src/components/improvement/QuestionsToAnswer.tsx",
     "apps/web/src/app/c/[slug]/knowledge/permissions.tsx",
     "apps/web/src/lib/clientNav.ts",
