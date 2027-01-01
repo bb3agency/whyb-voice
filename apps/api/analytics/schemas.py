@@ -434,7 +434,7 @@ class QualityWeekOut(Strict):
     to_date: date
     #: Answered calls the after-call read has finished with.
     calls_read: int
-    #: Of those, calls with a goal verdict of yes or no (`unclear` is not a verdict).
+    #: Of those, calls known to have reached a goal or not (`goal_reached.goal_known_sql`).
     judged: int
     goal_reached: int
     #: Calls on which a caller asked something the agent could not answer.
@@ -452,8 +452,8 @@ class QualityGapAgentOut(Strict):
 
 class QualityWeeksOut(Strict):
     weeks: list[QualityWeekOut]
-    #: Whether any call read in these weeks was for a campaign that has a goal. Without one there is
-    #: nothing to judge a call by, which is not the same as no call reaching its goal.
+    #: Whether any call read in these weeks had a goal to reach (`goal_reached.has_goal_sql`).
+    #: Without one there is nothing to judge by, which is not the same as no call reaching it.
     goal_set: bool
     #: Agents with open Questions to answer, most first, at most `MAX_GAP_AGENTS`.
     gap_agents: list[QualityGapAgentOut]

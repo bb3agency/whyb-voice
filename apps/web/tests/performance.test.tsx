@@ -763,7 +763,7 @@ describe("goals and mistakes", () => {
     expect(await within(goals).findByText("The last 2 weeks, 19 Oct – 28 Oct 2026")).toBeTruthy();
     expect(within(goals).getAllByRole("listitem").map(words)).toEqual([
       "10calls read",
-      "3 of 5reached the campaign's goal",
+      "3 of 5reached the goal",
       "2could not answer something",
       "8had a mistake",
     ]);

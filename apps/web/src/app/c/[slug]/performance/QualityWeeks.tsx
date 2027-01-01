@@ -19,15 +19,15 @@ import { CardInfo, NotFiltered, TableToggle } from "./PerformanceCharts";
 export const QUALITY_COPY = {
   title: "Goals and mistakes",
   info:
-    "Always these weeks, whatever dates you choose above. Every answered call is read once after it ends. Reached the goal counts calls with a clear yes or no to their campaign's goal. Your own test calls are left out. India time, weeks start on Monday.",
+    "Always these weeks, whatever dates you choose above. Every answered call is read once after it ends. Reached the goal is out of the calls where it is clear whether they did. Your own test calls are left out. India time, weeks start on Monday.",
   loading: "Reading the weeks",
   error: "Your goals and mistakes did not load.",
   empty: "No answered calls have been read in these weeks.",
   noGoal: "No goal set",
-  noGoalUnder: "on the campaigns of these calls",
+  noGoalUnder: "on the campaigns and lines of these calls",
   noVerdict: "Not clear yet",
   noVerdictUnder: "whether a call reached its goal",
-  reached: "reached the campaign's goal",
+  reached: "reached the goal",
   notKnown: "could not answer something",
   mistakes: "had a mistake",
   fix: "See what to fix",
@@ -35,7 +35,7 @@ export const QUALITY_COPY = {
   questions: "Questions to answer",
 } as const;
 
-const HEADERS = ["Week", "Calls read", "Campaign goal reached", "Could not answer", "With a mistake"] as const;
+const HEADERS = ["Week", "Calls read", "Goal reached", "Could not answer", "With a mistake"] as const;
 
 function goalWords(week: QualityWeek): string {
   if (week.judged === 0) return "—";
@@ -56,8 +56,8 @@ function cells(week: QualityWeek): string[] {
 const sum = (weeks: readonly QualityWeek[], key: "calls_read" | "judged" | "goal_reached" | "calls_not_known" | "calls_with_mistakes") =>
   weeks.reduce((total, week) => total + week[key], 0);
 
-/** What is known of the goal: how many reached it, that no campaign has one, or that one has and no
- *  call said yes or no to it. The last two are both "nothing judged" and are not the same news. */
+/** What is known of the goal: how many reached it, that no campaign or line has one, or that one has and
+ *  no call said yes or no to it. The last two are both "nothing judged" and are not the same news. */
 export function goalTile(data: Pick<QualityWeeksData, "weeks" | "goal_set">): { figure: string; words: string } {
   const judged = sum(data.weeks, "judged");
   if (judged > 0) return { figure: `${formatCount(sum(data.weeks, "goal_reached"))} of ${formatCount(judged)}`, words: QUALITY_COPY.reached };

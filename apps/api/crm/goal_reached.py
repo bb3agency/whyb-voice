@@ -53,18 +53,47 @@ _BOOKED_SQL: Final = (
 )
 
 
+def _job(alias: str) -> str:
+    return f"COALESCE({alias}.campaign_id, {alias}.inbound_line_id, {alias}.agent_id)"
+
+
 def reached_goal_sql(alias: str) -> str:
     """True or false, never NULL, for the `calls` row `alias`."""
     return (
         f"COALESCE({alias}.status = 'completed' AND ("
         f"{alias}.goal_reached = 'yes' OR {alias}.id IN ({_BOOKED_SQL}) "
         f"OR ({alias}.business_outcome IS NOT NULL AND {alias}.goal_reached IS NULL "
-        f"AND (COALESCE({alias}.campaign_id, {alias}.inbound_line_id, {alias}.agent_id), "
+        f"AND ({_job(alias)}, "
         f"{alias}.business_outcome) IN ({_GOALS_SQL}))), false)"
+    )
+
+
+def goal_known_sql(alias: str) -> str:
+    """Whether it is known if the `calls` row `alias` reached its goal: what "N of M" divides by.
+
+    Beside the calls that reached it, one judged yes or no, and one nobody judged that was sorted
+    by a list that marks a goal. Without the last, an Inbound line's calls that ended another way
+    would be in neither number and every line would read "4 of 4"."""
+    return (
+        f"({reached_goal_sql(alias)} OR COALESCE({alias}.status = 'completed' AND ("
+        f"{alias}.goal_reached IN ('yes', 'no') "
+        f"OR ({alias}.goal_reached IS NULL AND {alias}.business_outcome IS NOT NULL "
+        f"AND {_job(alias)} IN (SELECT g.id FROM ({_GOALS_SQL}) AS g(id, key)))), false))"
+    )
+
+
+def has_goal_sql(alias: str) -> str:
+    """Whether the `calls` row `alias` had a goal to reach: its campaign's own sentence, an outcome
+    its campaign's, line's or agent's list marks as one, or a goal it did reach (a booking)."""
+    return (
+        f"({reached_goal_sql(alias)} "
+        f"OR EXISTS (SELECT 1 FROM campaigns g WHERE g.id = {alias}.campaign_id "
+        "AND g.goal IS NOT NULL) "
+        f"OR COALESCE({_job(alias)} IN (SELECT g.id FROM ({_GOALS_SQL}) AS g(id, key)), false))"
     )
 
 
 #: One `calls` row, aliased `c`.
 REACHED_GOAL_SQL: Final = reached_goal_sql("c")
 
-__all__ = ["REACHED_GOAL_SQL", "reached_goal_sql"]
+__all__ = ["REACHED_GOAL_SQL", "goal_known_sql", "has_goal_sql", "reached_goal_sql"]

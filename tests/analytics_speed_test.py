@@ -484,6 +484,58 @@ async def test_quality_weeks_say_whether_a_call_read_had_a_goal_to_reach() -> No
     assert sum(w.judged for w in out.weeks) == 0
 
 
+async def test_an_account_of_inbound_lines_counts_the_calls_that_did_not_reach_the_goal() -> None:
+    """A line has no goal sentence and its calls no verdict, only the endings of its own list. One
+    that marks a goal is a goal to reach, and a call that ended another way is in the "out of"."""
+    tenant_id, _slug, _token = await _make_tenant()
+    at = _base()
+    endings = [
+        {"key": "visit_booked", "label": "Visit booked", "meaning": "", "lead_status": "hot"},
+        {"key": "only_asked", "label": "Only asked", "meaning": "", "lead_status": "contacted"},
+    ]
+    async with tenant_session(tenant_id) as session:
+        acct = await _Account(session, tenant_id).setup()
+
+        async def line(outcomes: list[dict[str, str]]) -> uuid.UUID:
+            line_id = uuid7()
+            await session.execute(
+                text(
+                    "INSERT INTO inbound_lines (id, tenant_id, name, agent_id, business_outcomes) "
+                    "VALUES (:id, :t, :n, :a, CAST(:o AS jsonb))"
+                ),
+                {
+                    "id": line_id,
+                    "t": tenant_id,
+                    "n": f"Line {line_id}",
+                    "a": acct.agent_id,
+                    "o": json.dumps(outcomes),
+                },
+            )
+            return line_id
+
+        async def ended(line_id: uuid.UUID, outcome: str | None) -> None:
+            call_id = await acct.call(None, at=at, direction="inbound", summary_state="ready")
+            await session.execute(
+                text(
+                    "UPDATE calls SET inbound_line_id = :l, business_outcome = :o, "
+                    "business_outcome_label = :o WHERE id = :c"
+                ),
+                {"l": line_id, "o": outcome, "c": call_id},
+            )
+
+        await ended(await line(endings[1:]), "only_asked")
+        without = await today.quality_weeks(session, weeks=2)
+        front_desk = await line(endings)
+        for outcome in ("visit_booked", "only_asked", "only_asked", None):
+            await ended(front_desk, outcome)
+        out = await today.quality_weeks(session, weeks=2)
+
+    assert without.goal_set is False
+    assert sum(w.judged for w in without.weeks) == 0
+    assert out.goal_set is True
+    assert (sum(w.goal_reached for w in out.weeks), sum(w.judged for w in out.weeks)) == (1, 3)
+
+
 async def test_the_speed_read_is_served_by_indexes() -> None:
     """With sequential scans priced out, no table the read walks per lead is scanned whole:
     the runs by tenant, and the calls, events and holds by lead."""
