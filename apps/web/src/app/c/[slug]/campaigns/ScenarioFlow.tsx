@@ -1736,11 +1736,11 @@ function ScenarioEditor({
   const nextChoice = (target: string, text: ReactNode) => (
     <label
       key={target}
-      className="flex items-start gap-2 py-0.5 text-meta text-ink touch:min-h-11 touch:py-2.5"
+      className="flex items-start touch:items-center gap-2 py-0.5 text-meta text-ink touch:min-h-11 touch:py-2.5"
     >
       <input
         type="checkbox"
-        className="mt-0.5 h-4 w-4 shrink-0 accent-brand-strong"
+        className="mt-0.5 touch:mt-0 h-4 w-4 shrink-0 accent-brand-strong"
         checked={next.includes(target)}
         disabled={
           readOnly ||
