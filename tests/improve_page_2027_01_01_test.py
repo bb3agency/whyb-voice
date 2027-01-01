@@ -620,24 +620,24 @@ async def test_a_rule_in_the_agents_own_rules_is_a_fix_and_can_be_taken_out() ->
             text(
                 "INSERT INTO agent_speech_heals (id, tenant_id, agent_id, kinds, block, habits, "
                 "baseline, engine, source, rule_key, applied_at) VALUES (:id, :t, :a, "
-                "ARRAY['restated'], 'Say a point once.', '{}', '{}', 'fake', 'ready', 'ready:1', "
-                ":at)"
+                "ARRAY['suggested_answer'], 'Say a point once.', '{}', '{}', 'fake', 'ready', "
+                "'ready:1', :at)"
             ),
             {"id": heal, "t": tenant, "a": agent, "at": NOW - timedelta(days=1)},
         )
     for call in showed:
-        await _mistake(tenant, agent, call, "restated", NOW - timedelta(days=2))
+        await _mistake(tenant, agent, call, "suggested_answer", NOW - timedelta(days=2))
     await _heard(place, NOW - timedelta(hours=1), shown=0, of=9)
     fix = await _fix(place)
-    assert (fix.kind, fix.state) == ("restated", "fixed")
+    assert (fix.kind, fix.state) == ("suggested_answer", "fixed")
     assert (fix.before.shown, fix.before.of, fix.since.of) == (2, 5, 9)
     async with tenant_session(tenant) as session:
-        (where,) = (await improve_fixes.fix_detail(session, "restated")).places
+        (where,) = (await improve_fixes.fix_detail(session, "suggested_answer")).places
         assert where.repair.rule == "Say a point once." and where.lines == ()
         await improve_fixes.put_back(
             session,
             tenant_id=tenant,
-            kind="restated",
+            kind="suggested_answer",
             place="agent",
             place_id=agent,
             expects=heal,
