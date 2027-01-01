@@ -97,8 +97,8 @@ _CLIENT_SELECT = (
 #: an ops-managed allowlist, so "an operator is removed by deleting the row", and adding a
 #: `deactivated_at` would be "a second way to express the same fact".
 #:
-#: The premise was false against the schema. EIGHT tables reference `admin_users` with
-#: `ON DELETE RESTRICT` — first_campaign_reviews, kyc_records, platform_secrets,
+#: The premise was false against the schema. Many tables reference `admin_users` with
+#: `ON DELETE RESTRICT` — kyc_records, platform_secrets,
 #: platform_settings, preference_scrub_runs, qa_call_samples, tenant_feature_flags,
 #: whatsapp_alert_optin_ledger — each recording WHICH OPERATOR decided something. So the
 #: DELETE raises 23503 for every operator who has ever done the job, and worked only for

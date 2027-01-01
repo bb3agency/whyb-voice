@@ -750,7 +750,7 @@ async def _load_agent(
                 # The authored form of the applied version.
                 "pv.structured_script, "
                 # The call handling settings and the account defaults they inherit (D-751,
-                # F3, F9), in this statement for `default_llm_model`'s reason.
+                # F3, F9).
                 f"{AGENT_SETTING_COLUMNS}, {ORG_SETTING_COLUMNS}, "
                 # The engine numbers bound to the agent, for `holds_a_number` (F1).
                 "ARRAY(SELECT n.engine_number_ref FROM phone_numbers n WHERE n.agent_id = a.id "

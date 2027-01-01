@@ -562,7 +562,7 @@ async def test_a_test_from_a_call_takes_only_the_callers_redacted_lines() -> Non
 
 
 @pytest.mark.rls
-async def test_one_business_never_sees_anothers_teachings_facts_rules_or_tests() -> None:
+async def test_one_business_never_sees_anothers_teachings_facts_or_tests() -> None:
     tenant_a, agent_a = await _tenant()
     tenant_b, _ = await _tenant()
     call_a = await _call(tenant_a, agent_a)
@@ -590,7 +590,7 @@ async def test_one_business_never_sees_anothers_teachings_facts_rules_or_tests()
             created_by=None,
         )
     async with tenant_session(tenant_b) as session:
-        for table in ("kb_facts", "kb_teachings", "agent_rule_proposals", "agent_test_cases"):
+        for table in ("kb_facts", "kb_teachings", "agent_test_cases"):
             seen = (
                 await session.execute(
                     text(f"SELECT count(*) FROM {table} WHERE tenant_id = :a"), {"a": tenant_a}

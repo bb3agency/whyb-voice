@@ -426,11 +426,6 @@ ERASURE_EXEMPT: dict[str, str] = {
         "paths. That test is why this exemption cannot expire silently, and it is the only "
         "reason an exemption of this shape is acceptable at all."
     ),
-    "call_engine_latency": (
-        "The engine's own per-turn timings for one call — milliseconds and a component "
-        "name, nothing else. Numbers about a conversation are not a record of the person "
-        "who had it, and the call row itself is erased."
-    ),
     "call_mistakes": (
         "What the agent got wrong on one call (D-949): a mistake kind and a turn index, "
         "nothing else. No words and no number are stored; the kind names the agent's "
@@ -495,12 +490,6 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "answer. Never about a caller, so a caller's deletion request has nothing to match "
             "here. The rows end with the engagement, which `execute_tenant_erasure` covers."
         ),
-        "agent_rule_proposals": (
-            "A rule the owner taught for one agent's script (how the agent should behave), "
-            "the business's own instruction and never a caller's words; a caller's deletion "
-            "request has nothing to match here. It ends with the engagement, which "
-            "`execute_tenant_erasure` covers."
-        ),
         "script_versions": (
             "Earlier versions of a campaign's or inbound line's call script and who wrote "
             "each (D-1039): the business's own script, never a caller's words or number; a "
@@ -531,13 +520,6 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "deletion request has nothing to match here. It ends with the engagement, which "
             "`execute_tenant_erasure` covers."
         ),
-        "campaign_materials": (
-            "What the BUSINESS gave one campaign to work from (D-992): a note, a link or an "
-            "uploaded document, and the owner's own answers to questions its calls raised. "
-            "It has no number, no call or lead link and no caller's words — the owner wrote "
-            "every field — so a caller's deletion request has nothing to match here. The "
-            "rows end with the engagement, which `execute_tenant_erasure` covers."
-        ),
         "campaign_messages": (
             "What the BUSINESS plays on a campaign's calls (D-1335): the words it typed, or what "
             "was heard in its own recording, the same for everybody it rings. It names no caller "
@@ -549,12 +531,6 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "vendor handle, an outcome from a CHECK and OUR reason code in `reason`. No caller "
             "is named in any field, so a deletion request has nothing to match here. It ends "
             "with the engagement, which `execute_tenant_erasure` covers."
-        ),
-        "company_training_materials": (
-            "What the BUSINESS gave the company training to be written from: a note, a link "
-            "or an uploaded document. The owner wrote every field, so a caller's deletion "
-            "request has nothing to match here. It ends with the engagement, which "
-            "`execute_tenant_erasure` covers."
         ),
         "forwarded_lines": (
             "The business's OWN published phone number, forwarded to its WHYB Voice number "

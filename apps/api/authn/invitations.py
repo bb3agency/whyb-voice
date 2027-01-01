@@ -579,11 +579,6 @@ async def _find_or_create_user(
     to whoever next reaches for this from a route handler. A test and a local-only seed
     script import it deliberately; a request handler must not.
 
-    `clerk_user_id` is not written, which migration `b3d9f6a2c815` made possible and D-177
-    made permanent: nothing anywhere writes that column any more, and the column itself
-    survives one more release under hard rule 8's two-step (recorded in
-    `scripts/check_wiring.UNWIRED_BASELINE`).
-
     `email_verified_at` is NOT set here (D-185) — see the module docstring. The column is
     left NULL here and `accept_with_password` marks it once the password is set, so a
     password the policy refuses leaves the address unproved.
@@ -616,10 +611,6 @@ async def _find_or_create_user(
         inserted = (
             await session.execute(
                 text(
-                    # `clerk_user_id` is absent from the column list rather than written as
-                    # NULL: D-177 says nothing writes it, and naming it here — even to say
-                    # NULL — is what would have to be found and removed when hard rule 8's
-                    # second step drops the column.
                     # `email_verified_at` is absent from the column list, not written as
                     # NULL: the default IS NULL, and naming it would read as a deliberate
                     # value rather than as the absence of a fact (D-185).

@@ -75,7 +75,7 @@ is not, it is the only one.
 | 10 | Consent provenance, template, number, DNC | `campaigns.consent_source`, `dlt_templates`, `phone_numbers`, `dnc_list` | mixed — see step 5 |
 | 12 | A payment dispute, or an unpaid platform fee | **Money > Payments**, the client's **Monthly fee and terms** | the bank's decision, or the client paying (`topup-payments.md` B5) |
 | 13 | A free trial: only test calls until the first payment | the client's Money page | the client's first payment |
-| 11 | *Removed.* The first-campaign manual review (D-51) was removed by D-783 (15 Oct 2026); nothing refuses on it now | `first_campaign_reviews`, kept unread until a later release drops it | n/a |
+| 11 | *Removed.* The first-campaign manual review (D-51) was removed by D-783 (15 Oct 2026); nothing refuses on it now | nothing: D-1414 dropped its table | n/a |
 
 Work them in the order below, which is cheapest-and-most-likely first, not in the order
 of the table.
@@ -322,7 +322,7 @@ verified client too.
 ### Cause 11 — removed
 
 The first-campaign manual review (D-51) was removed by D-783 (founder, 15 Oct 2026). No
-gate asks it, the client read route and the admin release route are gone, and the `first_campaign_reviews` rows are kept unread until a later release
+gate asks it, the client read route and the admin release route are gone, and D-1414 dropped its table.
 drops the table. A self-serve or trial account's campaign launches once KYC, the pledge,
 the agreements and the money gates pass.
 

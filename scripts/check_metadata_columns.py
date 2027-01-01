@@ -94,62 +94,7 @@ ABSENT_TABLE_OP = "add_table"
 #: models one release before the database, so the code running during the drop, or rolled back
 #: to after it, never selects or inserts one (hard rule 8). Only the drop empties this: an
 #: entry the database no longer has fails below.
-AWAITING_DROP: frozenset[str] = frozenset(
-    {
-        "admin_users.clerk_user_id",
-        "agent_speech_heals.previous_id",
-        "agents.escalation_config",
-        "agents.knowledge_pack_recorded_at",
-        "agents.knowledge_pack_sha256",
-        "agents.script_checked_version",
-        "calls.caller_memory_state",
-        "calls.engine_content_delete_requested_at",
-        "calls.engine_content_recordings_pending",
-        "calls.knowledge_state",
-        "campaigns.engine_campaign_ref",
-        "campaigns.script_before_pip",
-        "campaigns.script_before_pip_at",
-        "campaigns.script_live_version",
-        "carrier_compliance_applications.carrier_application_id",
-        "carrier_compliance_applications.document_filename",
-        "carrier_compliance_applications.document_object_ref",
-        "carrier_compliance_applications.signed_application_ref",
-        "engine_agent_routes.call_start_secret_ciphertext",
-        "engine_agent_routes.call_start_secret_dek_nonce",
-        "engine_agent_routes.call_start_secret_dek_wrapped",
-        "engine_agent_routes.call_start_secret_kek_version",
-        "engine_agent_routes.call_start_secret_nonce",
-        "engine_agent_routes.facts_digest",
-        "engine_agent_routes.facts_kb_ref",
-        "engine_agent_routes.kb_drift_checked_at",
-        "engine_agent_routes.kb_drift_detected_at",
-        "engine_agent_routes.kb_drift_state",
-        "engine_agent_routes.left_at",
-        "engine_agent_routes.published_training_cut_chars",
-        "engine_agent_routes.webhook_checked_at",
-        "engine_agent_routes.webhook_secret_ciphertext",
-        "engine_agent_routes.webhook_secret_dek_nonce",
-        "engine_agent_routes.webhook_secret_dek_wrapped",
-        "engine_agent_routes.webhook_secret_kek_version",
-        "engine_agent_routes.webhook_secret_nonce",
-        "kb_uploads.document_key",
-        "kb_uploads.document_sha256",
-        "organizations.call_lines_applied",
-        "organizations.call_lines_applied_at",
-        "organizations.default_llm_model",
-        "pipecat_agents.agent_config_version_id",
-        "platform_state.developer_retention_checked_at",
-        "platform_state.developer_retention_days",
-        "platform_state.developer_retention_plan_days",
-        "platform_state.own_model_developer_checked_at",
-        "platform_state.own_model_developer_enabled_at",
-        "platform_state.own_model_developer_error_code",
-        "platform_state.studio_developer_ready",
-        "platform_voice_catalog.display_label",
-        "platform_voice_catalog.sample_object_key",
-        "users.clerk_user_id",
-    }
-)
+AWAITING_DROP: frozenset[str] = frozenset()
 
 #: Exit code for "refused to reach a verdict", the third outcome `check_coverage_ratchet`
 #: and `check_observability_ready` already use. Distinct from 1 so that "your models and

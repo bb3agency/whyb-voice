@@ -25,6 +25,8 @@ pytestmark = pytest.mark.anyio
 
 REPAIR = "bd9b4b153d5a_lines_and_campaign_sources_under_rls"
 SOURCES = "e3c7a1d9b4f2_campaign_sources"
+#: Its downgrade makes `campaign_materials` again, which both revisions read.
+DROP = "c8f2a6d4e1b7_the_tables_and_columns_nothing_uses"
 
 
 def _run_repair(connection: Connection) -> None:
@@ -52,15 +54,19 @@ async def _number(tenant_id: uuid.UUID, agent_id: uuid.UUID, direction: str) -> 
     return number_id
 
 
-async def _note(tenant_id: uuid.UUID, campaign_id: uuid.UUID, title: str) -> None:
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO campaign_materials (id, tenant_id, campaign_id, kind, title, note) "
-                "VALUES (:id, :t, :c, 'note', :title, 'Bring the price list to the visit.')"
-            ),
-            {"id": uuid7(), "t": tenant_id, "c": campaign_id, "title": title},
-        )
+def _materials_again(connection: Connection) -> None:
+    with Operations.context(MigrationContext.configure(connection)):
+        load_revision(DROP).downgrade()
+
+
+def _note(connection: Connection, tenant_id: uuid.UUID, campaign_id: uuid.UUID, title: str) -> None:
+    connection.execute(
+        text(
+            "INSERT INTO campaign_materials (id, tenant_id, campaign_id, kind, title, note) "
+            "VALUES (:id, :t, :c, 'note', :title, 'Bring the price list to the visit.')"
+        ),
+        {"id": uuid7(), "t": tenant_id, "c": campaign_id, "title": title},
+    )
 
 
 def _line_of(connection: Connection, number_id: uuid.UUID) -> uuid.UUID | None:
@@ -102,6 +108,7 @@ async def test_an_answering_number_gets_a_line_and_a_caller_number_does_not() ->
     outbound_tenant, outbound_agent = await _outbound_tenant()
     on_outbound_agent = await _number(outbound_tenant, outbound_agent, "both")
     with rls_bound_owner() as (connection, become):
+        _materials_again(connection)
         become()
         _run_repair(connection)
         line_id = _line_of(connection, answering)
@@ -121,10 +128,8 @@ async def test_unpicked_campaigns_get_their_notes_and_a_picked_one_is_left_alone
     for a campaign that already has picks."""
     tenant_id, agent_id = await _outbound_tenant()
     unpicked = await _campaign(tenant_id, agent_id)
-    await _note(tenant_id, unpicked, "Visit checklist")
     other_tenant, other_agent = await _outbound_tenant()
     picked = await _campaign(other_tenant, other_agent)
-    await _note(other_tenant, picked, "Visit checklist")
     kept = uuid7()
     async with tenant_session(other_tenant) as session:
         await session.execute(
@@ -143,6 +148,9 @@ async def test_unpicked_campaigns_get_their_notes_and_a_picked_one_is_left_alone
             {"id": uuid7(), "t": other_tenant, "c": picked, "s": kept},
         )
     with rls_bound_owner() as (connection, become):
+        _materials_again(connection)
+        _note(connection, tenant_id, unpicked, "Visit checklist")
+        _note(connection, other_tenant, picked, "Visit checklist")
         become()
         _run_repair(connection)
         assert _picks(connection, unpicked) == ["Visit checklist"]
@@ -154,9 +162,10 @@ async def test_the_shipped_walk_listed_no_tenant_under_an_rls_bound_owner() -> N
     the way `e3c7a1d9b4f2`'s own did."""
     tenant_id, agent_id = await _outbound_tenant()
     campaign_id = await _campaign(tenant_id, agent_id)
-    await _note(tenant_id, campaign_id, "Visit checklist")
     shipped = load_revision(SOURCES)
     with rls_bound_owner() as (connection, become):
+        _materials_again(connection)
+        _note(connection, tenant_id, campaign_id, "Visit checklist")
         become()
         with Operations.context(MigrationContext.configure(connection)):
             shipped._backfill()

@@ -36,6 +36,8 @@ from whyb_shared.config import setting_default
 
 PINNED = "sonic-3.6-2026-08-27"
 DEFAULT = "sonic-3.6"
+#: Its downgrade makes the table of pins again, which both revisions read and write.
+DROP_STEM = "c8f2a6d4e1b7_the_tables_and_columns_nothing_uses"
 LATEST_STEM = "b7d2e9f4a1c6_studio_voice_model_follows_latest"
 STEM = "e5a9c3d7b2f8_studio_voice_model_pinned"
 
@@ -124,35 +126,6 @@ async def test_the_console_s_model_reaches_every_studio_agent(
     assert speaking.model == console_model
 
 
-async def test_the_record_is_invisible_to_another_tenant() -> None:
-    tenant_id, agent_id, _ = await _tenant()
-    other_tenant, _other_agent, _ = await _tenant()
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO studio_voice_model_pins (tenant_id, agent_id, model) "
-                "VALUES (:tid, :aid, :m)"
-            ),
-            {"tid": tenant_id, "aid": agent_id, "m": PINNED},
-        )
-    async with tenant_session(other_tenant) as session:
-        seen = (
-            await session.execute(
-                text("SELECT count(*) FROM studio_voice_model_pins WHERE agent_id = :aid"),
-                {"aid": agent_id},
-            )
-        ).scalar_one()
-    assert seen == 0
-    async with tenant_session(tenant_id) as session:
-        own = (
-            await session.execute(
-                text("SELECT count(*) FROM studio_voice_model_pins WHERE agent_id = :aid"),
-                {"aid": agent_id},
-            )
-        ).scalar_one()
-    assert own == 1
-
-
 # --- migration e5a9c3d7b2f8 ---------------------------------------------------------------
 
 
@@ -224,6 +197,7 @@ async def test_the_migration_pins_studio_agents_and_its_downgrade_reverts_only_t
             transaction = connection.begin()
             try:
                 with Operations.context(MigrationContext.configure(connection)):
+                    _revision(DROP_STEM).downgrade()
                     revision.downgrade()
                     for tenant, agent in (
                         (live_t, live_a),
@@ -283,6 +257,7 @@ async def test_agents_on_the_dated_model_move_to_sonic_3_6_and_the_downgrade_mov
             transaction = connection.begin()
             try:
                 with Operations.context(MigrationContext.configure(connection)):
+                    _revision(DROP_STEM).downgrade()
                     latest.downgrade()
                     for tenant, agent in (
                         (live_t, live_a),

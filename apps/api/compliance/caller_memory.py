@@ -8,11 +8,10 @@ the SPDI refusal (D-507(b)), the owner's versioned statement (D-513, D-900, D-97
 `MEMORY_ON_SQL`, the one predicate every reader of the switch uses. It also lists the callers those
 agents may remember (`remembered_callers`, W7.3), from our own calls, which are the memory.
 
-Our own store of notes is retired (D-973): nothing writes or reads `caller_memories` or
-`calls.caller_memory_state` any more. Rows written before then are still erased by DPDP
-requests and expired on the `caller_memory` clock (`retrieval/caller_erasure.py`,
-`workers/retention.py`) and exported with the subject's data (`compliance/export.py`), until
-the follow-up migration drops both.
+Our own store of notes is retired (D-973): nothing writes or reads `caller_memories` any more.
+Rows written before then are still erased by DPDP requests and expired on the `caller_memory`
+clock (`retrieval/caller_erasure.py`, `workers/retention.py`) and exported with the subject's data
+(`compliance/export.py`), until the follow-up migration drops it.
 """
 
 from __future__ import annotations

@@ -90,8 +90,8 @@ def test_a_column_read_only_by_a_check_constraint_is_not_a_finding(tmp_path: Pat
     """`shape` is inserted and selected by nothing — but a CHECK evaluates it on every
     write and refuses the row, which is a reader, and the sharpest kind.
 
-    Four live columns are in exactly this state (`AuthSession.revoked_reason`,
-    `QaCallSample.reviewed_by_admin_id`, `FirstCampaignReview.decision_source`,
+    Live columns are in exactly this state (`AuthSession.revoked_reason`,
+    `QaCallSample.reviewed_by_admin_id`,
     `RecordingErasureHold.tenant_erasure_id`). Reporting them would have made the first
     run four-fifths noise, which is how a guardrail teaches people to add exemptions.
     """

@@ -99,8 +99,6 @@ _PLANT = (
     "'q', 'a', 'dont_know', now(), now(), 'taught', :w, now(), now())",
     "INSERT INTO agent_speech_heals (id, tenant_id, agent_id, kinds, block, habits, baseline) "
     "VALUES (gen_random_uuid(), :t, :a, ARRAY['long'], :w, '[]'::jsonb, '{}'::jsonb)",
-    "INSERT INTO script_line_changes (tenant_id, agent_id, target, stage_index, before_text, "
-    "after_text) VALUES (:t, :a, 'script', 0, :w, :w)",
     "INSERT INTO lead_field_drafts (id, tenant_id, fields) "
     "VALUES (gen_random_uuid(), :t, jsonb_build_array(CAST(:w AS text)))",
     "INSERT INTO lead_saved_views (id, tenant_id, user_id, name) "

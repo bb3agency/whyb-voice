@@ -17,8 +17,7 @@ unpublished agent before a missing number; a model reading eight facts picks whi
 read last. The FIRST `problem` is the answer, and the card shows the rest as the receipt.
 
 Three outcomes per check, and `unknown` is one of them: a read that failed, a sweep that has
-not run, or a fact we do not record (`calls.knowledge_state` stopped being written when the
-engine started hosting calls) is reported as unknown, never as ok and never as a guess.
+not run, or a fact we do not record is reported as unknown, never as ok and never as a guess.
 
 Reads only. Each check runs inside a SAVEPOINT so one failed query becomes that check's
 `unknown` rather than aborting the transaction the later checks share.

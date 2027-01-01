@@ -4,7 +4,7 @@ A sweep that reads `ORDER BY <age> LIMIT n` and leaves a row exactly as it found
 provider that refuses that one input, a call the engine still calls live, an account not
 finished yet — reads the same row at the head of the next tick. Once `n` such rows exist,
 nothing behind them is ever reached. Where the queue is ordered by a column the sweep may
-write (a visit stamp such as `webhook_checked_at`), stamping it is the fix and this module is
+write (a visit stamp such as `drift_checked_at`), stamping it is the fix and this module is
 not used. This is for queues with no such column, where writing one would record something
 untrue ("checked") or needs a migration for a hint.
 

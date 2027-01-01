@@ -102,11 +102,6 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
     sources = await session.execute(text("DELETE FROM kb_sources"))
     # The websites those pages were found on, and what each says in short.
     await session.execute(text("DELETE FROM kb_sites"))
-    # Two tables nothing else uses, dropped by the next release (`execute_tenant_erasure` asks
-    # the same question of the others).
-    if await session.scalar(text("SELECT to_regclass('script_line_changes')")) is not None:
-        await session.execute(text("DELETE FROM kb_index_documents"))
-        await session.execute(text("DELETE FROM script_line_changes"))
     # What callers asked that the agents could not answer, with the owner's answer to it. The
     # callers' words were emptied with their calls; the topic and the answer are left.
     await session.execute(text("DELETE FROM knowledge_gap_occurrences"))

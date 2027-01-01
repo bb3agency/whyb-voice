@@ -5,8 +5,7 @@ into these models and hand them to `apps/api/worker/in_call_tools.py`, which ans
 the `*Out` models. They live in `packages/shared` because the vocabulary is shared with
 the tests of every engine that reaches those tools.
 
-`KnowledgeState` is the vocabulary of `calls.knowledge_state`, kept for the rows that
-carry it.
+`KnowledgeState` is kept for migration `e2a91c7f45b8`, which writes a CHECK from it.
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ CallerIdentityState = Literal["known", "withheld_by_carrier", "unparsed_by_clien
 
 
 #: WHETHER A CALL HAD ITS CLIENT'S KNOWLEDGE, OR THE NAMED REASON IT DID NOT — the values
-#: `calls.knowledge_state` may hold (its CHECK constraint is built from `KNOWLEDGE_STATES`).
+#: of a column D-1414 dropped; migration `e2a91c7f45b8` still builds its CHECK from them.
 #:
 #: * ``available`` — the knowledge loaded and every question was answered out of it.
 #: * ``no_pack`` — the agent had no knowledge base. Ordinary, not a degradation.

@@ -122,6 +122,9 @@ def _display(path: Path) -> str:
 #: only shrink, and a NEW write-only column fails outright. Every entry says what closes
 #: it — an entry that cannot say that is a defect wearing a comment.
 WRITE_ONLY_BASELINE: dict[str, str] = {
+    "AgentConfigAttestation.agent_config_version_id": (
+        "an append-only record of the loop D-763 removed; no code reads it any more"
+    ),
     "WebhookDelivery.signature_valid": (
         "forensic, and the reader is a person with psql. It records whether an inbound "
         "engine webhook was HMAC-verified or merely IP-allowlisted (SEC-COMP §4), which "
@@ -174,12 +177,11 @@ def _check_constraint_names(model_files: Iterable[Path]) -> set[str]:
 
     **A DATABASE CONSTRAINT IS A READER**, and the sharpest kind: it evaluates the column
     on every write and refuses the row. `AuthSession.revoked_reason`,
-    `QaCallSample.reviewed_by_admin_id`, `FirstCampaignReview.decision_source` and
-    `RecordingErasureHold.tenant_erasure_id` are each written by exactly one statement
-    and selected by none — and each is half of an integrity rule that would fail loudly
-    if the column stopped being written. Counting them as unread would have made this
-    check's first run four-fifths noise, which is how a guardrail teaches people to add
-    exemptions.
+    `QaCallSample.reviewed_by_admin_id` and `RecordingErasureHold.tenant_erasure_id` are each
+    written by exactly one statement and selected by none — and each is half of an integrity
+    rule that would fail loudly if the column stopped being written. Counting them as unread
+    would have made this check's first run four-fifths noise, which is how a guardrail teaches
+    people to add exemptions.
     """
     names: set[str] = set()
     for path in model_files:

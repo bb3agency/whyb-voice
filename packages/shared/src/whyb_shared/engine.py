@@ -815,8 +815,8 @@ GoogleDirectModel = Literal[
 GOOGLE_DIRECT_MODELS: Final[frozenset[str]] = frozenset(get_args(GoogleDirectModel))
 
 #: EVERY MODEL NAME A STORED ROW MAY HOLD: what we run now and what we ran before. The CHECK
-#: constraints on `agents.llm_model` and `organizations.default_llm_model` are stated over it,
-#: so they keep admitting a name written before D-1411. Nothing writes either column now.
+#: constraint on `agents.llm_model` is stated over it, so it keeps admitting a name written
+#: before D-1411. Nothing writes the column now.
 LLM_MODEL_NAMES: Final[frozenset[str]] = GOOGLE_DIRECT_MODELS | frozenset(PAST_LLM_MODELS)
 
 #: The model that READS PHOTOGRAPHS for the knowledge-base upload path (`apps/workers/

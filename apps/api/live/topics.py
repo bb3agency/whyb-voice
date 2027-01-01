@@ -97,7 +97,6 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "campaign_contacts": "campaigns",
     "contact_lists": "campaigns",
     "contact_list_rows": "campaigns",
-    "campaign_materials": "campaigns",
     "campaign_messages": "campaigns",
     "campaign_sources": "campaigns",
     "preference_scrub_runs": "campaigns",
@@ -126,7 +125,6 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "kb_facts": "knowledge",
     "kb_teachings": "knowledge",
     "teach_questions": "knowledge_gaps",
-    "kb_index_documents": "knowledge",
     "engine_kb_routes": "knowledge",
     "pipecat_kb_objects": "knowledge",
     # money
@@ -147,12 +145,10 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "payment_disputes": "wallet",
     # agents
     "agents": "agents",
-    "agent_workspace_moves": "agents",
     "agent_engine_retirements": "agents",
     "company_trainings": "agents",
     "inbound_lines": "agents",
     "inbound_line_sources": "agents",
-    "company_training_materials": "agents",
     "agent_config_versions": "agents",
     "agent_config_attestations": "agents",
     "agent_handoff_members": "agents",
@@ -165,7 +161,6 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     # Tell my team (D-904): an agent's rule shows on its Settings; the addresses are the account's.
     "team_alert_rules": "agents",
     "team_alert_contacts": "account",
-    "agent_rule_proposals": "agents",
     "agent_voice_notes": "agents",
     "agent_test_cases": "agents",
     "call_test_case_drafts": "agents",
@@ -176,7 +171,6 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "prompt_experiment_variants": "agents",
     "call_variant_assignments": "agents",
     "engine_agent_routes": "agents",
-    "engine_voice_clone_copies": "agents",
     "pipecat_agents": "agents",
     "voice_dictionaries": "agents",
     "voice_calls": "calls",
@@ -206,7 +200,6 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "forwarding_test_legs": "numbers",
     "save_number_messages": "numbers",
     "carrier_compliance_applications": "numbers",
-    "tenant_engine_workspaces": "numbers",
     # do-not-call and consent
     "dnc_list": "dnc",
     "consent_ledger": "dnc",
@@ -379,14 +372,6 @@ QUIET_TABLES: Final[dict[str, str]] = {
         "the developer-workspace copy a paid account's test call rides (D-859), republished "
         "before each call; no screen reads it"
     ),
-    "script_line_changes": (
-        "the undo record of example lines migration d7c2e9a4f6b1 changed; written once by "
-        "that migration and no screen reads it"
-    ),
-    "studio_voice_model_pins": (
-        "the undo record of voice models migration e5a9c3d7b2f8 set; written once by that "
-        "migration and no screen reads it"
-    ),
     "announcement_dismissals": "one person's own dismissals; their screen updates on the write",
     "notification_reads": "one person's own read marks; their screen updates on the write",
     "notification_preferences": (
@@ -428,8 +413,6 @@ QUIET_TABLES: Final[dict[str, str]] = {
     "caller_chunks": _DERIVED + " (`caller_memories`)",
     "kb_chunks": _DERIVED + " (`kb_sources`, `kb_documents`)",
     "kb_retrieval_logs": "a read log; writing one is a read, not a change",
-    "call_engine_latency": "no writer since D-770; dropped in a later release",
-    "first_campaign_reviews": "no writer since D-783; dropped in a later release",
 }
 
 #: Redis channel names. The tenant channel carries one client's notes; the operator

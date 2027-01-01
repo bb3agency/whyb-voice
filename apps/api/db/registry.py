@@ -186,18 +186,11 @@ TENANT_TABLES = [
     "calendar_channels",
     # What a campaign plays instead of its agent talking (D-1335).
     "campaign_messages",
-    # Example-line steps the platform changed for an owner, so the change undoes exactly
-    # (migration `d7c2e9a4f6b1`).
-    "script_line_changes",
-    # Studio agents migration `e5a9c3d7b2f8` put on the pinned voice model, so its downgrade
-    # clears exactly those (D-977).
-    "studio_voice_model_pins",
     # The teach box and the improvement loop (founder decisions 9 and 11, migration
-    # a8d3f6c1e924): taught facts, a teaching under review, rules waiting for an agent's
-    # script, and test cases saved from real calls.
+    # a8d3f6c1e924): taught facts, a teaching under review and test cases saved from real
+    # calls.
     "kb_teachings",
     "kb_facts",
-    "agent_rule_proposals",
     "agent_test_cases",
     # A test Pip prepared from a call, waiting for one person to check and save it (D-822,
     # migration b9e4c2d7a316).
@@ -222,10 +215,6 @@ TENANT_TABLES = [
     "calls",
     "transcript_turns",
     "call_extractions",
-    # What the ENGINE reported its own pipeline cost on one call, per turn (migration
-    # b7d3e91c4a05). Numbers and a region code, no text — but derived from a tenant's call,
-    # so it is isolated like everything else derived from one.
-    "call_engine_latency",
     # What the voice platform reported about a call beside its result (migration
     # a5d1c7e93f28): a problem while it was live, or a notice its agent raised.
     "call_engine_signals",
@@ -352,10 +341,6 @@ TENANT_TABLES = [
     # A client's acceptance of the no-cold-calls pledge (D-692). Tenant data, read by every
     # outbound gate. Append-only — see APPEND_ONLY_TABLES below.
     "outbound_pledge_acceptances",
-    # A client's voice-platform workspace and its business-details application of the retired
-    # engine (D-693, migration d93b6f2a4c18). Written by no code since D-1124 and kept until the
-    # next release drops it (hard rule 8). Tenant data with one extra untenanted READ arm.
-    "tenant_engine_workspaces",
     # One number-purchase request in a client's own workspace, keyed by its idempotency key
     # (D-693).
     "engine_number_purchases",
@@ -366,16 +351,11 @@ TENANT_TABLES = [
     # A client business's own sub-account at the phone company (D-1126, migration
     # f3a8c1d6b742): its id there and its state, never its token.
     "carrier_accounts",
-    # One of our cloned voices, cloned again into a client's own workspace (D-693).
-    "engine_voice_clone_copies",
     # This tenant's own compliance application with the telephony carrier (the RESELLER
     # stage, migration c7a4f9e15b03). Tenant data — the business's own registration
     # paperwork and the carrier's decision on it — read by the number-acquisition gate
     # and by the dispatch gate for a number we supplied.
     "carrier_compliance_applications",
-    # The retired first-campaign review (D-51, removed by D-783). Nothing reads or writes
-    # it; it stays registered, with its RLS, until the release that drops it.
-    "first_campaign_reviews",
     # One row per tenant per feature flag they are OFF the platform default for
     # (SURFACES §1, migration 3a91c7e04d58). Tenant data in the sense that matters here:
     # it is OUR configuration decision ABOUT one client, readable only through the admin
@@ -459,9 +439,6 @@ TENANT_TABLES = [
     # no natural key to get wrong: without the policy, forgetting the tenant predicate
     # returns a NEIGHBOUR'S nearest chunk and looks like a working search.
     "kb_chunks",
-    # Ids and digests of chunks once sent to an outside search index (migration
-    # `b5e83f21c4d7`). Nothing writes it since D-1406; it is dropped in a later release.
-    "kb_index_documents",
     # THE CALLER-DATA PROJECTION AND ITS SOURCE (D-503, migration c6b1f0d47e83).
     # `kb_chunks` one line up is the same shape over a client's own uploaded knowledge;
     # these two hold the same shape over a DATA PRINCIPAL's. Both get the FORCEd
@@ -502,10 +479,8 @@ TENANT_TABLES = [
     # append-only: each is a small state machine the worker moves.
     "first_runs",
     "first_run_recordings",
-    # A paying client's agents moving into its own voice workspace, and its go-live guide
-    # (D-859, migration b5d8f2a9c741). Not append-only: each move row is a small state
-    # machine the worker moves, and the guide's marker is the owner's.
-    "agent_workspace_moves",
+    # A client's go-live guide (D-859, migration b5d8f2a9c741). Not append-only: its marker is
+    # the owner's.
     "go_live_guides",
     # A moved agent's developer-workspace copy kept for test calls on the shared trial line
     # while its client has no number (D-859, option A). Not append-only: retired with it.
@@ -619,13 +594,9 @@ TENANT_TABLES = [
     # Which voice stands in for an agent's own after an engine switch (D-1097). Voice ids only;
     # FORCE-RLS'd; NOT append-only, a pair used again moves its `updated_at`.
     "agent_voice_moves",
-    # What a campaign works from (D-992): its documents, links and notes, including notes
-    # learned from its own calls. FORCE-RLS'd; archived, never deleted. Retired by
-    # `campaign_sources`, the sources a campaign picks from Knowledge (ids only).
-    "campaign_materials",
+    # The sources a campaign picks from Knowledge (ids only). FORCE-RLS'd.
     "campaign_sources",
-    # The company training every agent of a client is given (founder, 16 Nov 2026), and its
-    # retired materials table (D-996), kept until a later release drops it. FORCE-RLS'd.
+    # The company training every agent of a client is given (founder, 16 Nov 2026). FORCE-RLS'd.
     "company_trainings",
     # Inbound lines (D-997): what a number says, in one agent's voice, and the knowledge
     # sources each was written from. FORCE-RLS'd; lines archived, never deleted.
@@ -635,7 +606,6 @@ TENANT_TABLES = [
     "script_versions",
     # Pip's paragraph about each IST week of an account, from counts only. FORCE-RLS'd.
     "weekly_summaries",
-    "company_training_materials",
     # A client's existing number forwarded to its WHYB Voice number (D-746, migration
     # d6f2b8a41c73): the line and its findings, each verification-call run (CAS-updated;
     # `audit_log` is the immutable record), and the once-per-caller "save our number"
@@ -738,10 +708,10 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "`INSERT 0 1`), on the table that decides WHICH AGENT AN INBOUND NUMBER REACHES. "
         "c4b70e928a1f wrote that arm down as deliberate because the drift sweeps used "
         "it; what closed it is that they never needed it. The sweeps' cross-tenant leg "
-        "is the BATCH READ (`claim_drift_batch`/`claim_kb_drift_batch`), which the "
+        "is the BATCH READ (`claim_drift_batch`), which the "
         "global-read policy buys and which is still untenanted, and every candidate it "
-        "returns already names its tenant — so `record_drift`/`record_kb_drift` stamp "
-        "`drift_state`/`kb_drift_state` under `tenant_session(candidate.tenant_id)`, the "
+        "returns already names its tenant — so `record_drift` stamps "
+        "`drift_state` under `tenant_session(candidate.tenant_id)`, the "
         "same per-tenant re-scoping `dispatch_scan` (a8d4f21c9b06) chose over a "
         "privileged role. Before c4b70e928a1f a session scoped to tenant A could also "
         "DELETE, deactivate or RE-TENANT tenant B's inbound route — the same bug "
@@ -759,19 +729,11 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "session, and the alternative was an exemption on `agents` itself. Those three "
         "columns hold a verdict from a fixed five-value vocabulary and two timestamps — "
         "no prompt, no disclosure line, no detail sentence, which is why the operator-"
-        "readable sentence stays on the tenant-scoped per-agent endpoint. The KNOWLEDGE "
-        "sweep's record lives here for identical reasons (`kb_drift_state`, "
-        "`kb_drift_checked_at`, `kb_drift_detected_at`; migration a7c31e05b8d4): its unit "
-        "of observation is one `list_kb(agent_ref)` round trip — an AGENT, not a source — "
-        "and the engine-side copy no row of ours names has no `kb_sources` row to be "
-        "written on at all, while `kb_sources` is FORCE-RLS'd and so can answer neither "
-        "the global staleness queue nor the cross-tenant ops summary. Those three hold a "
-        "verdict from a fixed six-value vocabulary and two timestamps: no source name, no "
-        "chunk, and no engine handle. Since migration f3a8c61d2e57 (D-678) the row also "
-        "carries the vendor agent's WEBHOOK ENDPOINT: an id, a check timestamp, a rate key "
-        "from a fixed vocabulary, and the endpoint's signing secret as an AES-GCM ENVELOPE "
-        "under the engine intake key — never plaintext. The voice-runtime receiver must "
-        "find that secret with no tenant in hand to verify a signed delivery, which is "
+        "readable sentence stays on the tenant-scoped per-agent endpoint. "
+        "The row also carries the vendor "
+        "agent's webhook id and a rate key from a fixed vocabulary, and the secret our in-call "
+        "actions are verified with as an AES-GCM ENVELOPE, never plaintext: they arrive with no "
+        "tenant in hand, which is "
         "exactly the read this exemption already grants."
     ),
     "engine_kb_routes": (

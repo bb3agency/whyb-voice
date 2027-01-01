@@ -4,8 +4,7 @@ Version 3.0 · 17 Aug 2026 · **DONE. Clerk is deleted and this is the only auth
 this product has ever going to have without a new decision.** §5 step 6 has run (D-177):
 `core/auth.py` verifies the first-party session cookie, both consoles mount the first-party
 providers, and the vendor's code, settings, routes and dependency are gone from the tree.
-Step 7 — DROPPING the two `clerk_user_id` columns — is the only part of the sequence left,
-and it is deliberately a later release (hard rule 8). See ROADMAP §6 D-170 / D-171 / D-174 /
+Step 7, dropping the two `clerk_user_id` columns, is D-1414 (migration `c8f2a6d4e1b7`). See ROADMAP §6 D-170 / D-171 / D-174 /
 D-177.
 
 > **If you are looking for TOTP, stop.** The second factor is a six-digit code emailed to
@@ -617,11 +616,6 @@ bullet, which is counsel's and not ours.
   sign-up page that used to stand in for it. `/signup`'s stranger panel says so in as many
   words rather than linking to a door that is not there. Invitation redemption is the path
   that works end to end today.
-- **The `clerk_user_id` DROP** (§5 step 7, hard rule 8's second step). Both columns are
-  unwritten and unread since D-177 and are recorded in
-  `scripts/check_wiring.UNWIRED_BASELINE` with this as what closes them. The column
-  survives one more release because dropping it in the same release that stopped writing
-  it is exactly what hard rule 8 forbids.
 - **Turnstile / bot detection and breached-password checks (C-23, C-24).** Unchanged
   accepted risk from §7 — and slightly sharper since D-177, because Clerk's bot mitigation
   was free abuse control on the signup path and there is none in its place

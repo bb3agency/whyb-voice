@@ -834,53 +834,6 @@ class LeadNote(PKMixin, TimestampMixin, Base):
     edited_at: Mapped[datetime | None] = mapped_column()
 
 
-class CallEngineLatency(PKMixin, TimestampMixin, Base):
-    """Per-turn STT/LLM/TTS timings our former Pipecat loop reported for one call.
-
-    **NOTHING WRITES OR READS THIS TABLE ANY MORE (D-770).** D-763 removed the Pipecat
-    loop, the only producer; per-call reply times are kept on `calls.engine_quality` and read
-    by `apps/api/ops/reply_times.py`. The table and this
-    model stay until a later release drops them (hard rule 8: never drop in the release
-    that stops writing). Its rows are numbers only (the CHECK in `b7d3e91c4a05`), and
-    `call_id` is `ON DELETE CASCADE`, so an erased call takes its row with it.
-    """
-
-    __tablename__ = "call_engine_latency"
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
-    )
-    #: UNIQUE: one row per call. The post-call pipeline re-runs on every re-drive and the
-    #: reconciliation poller can drive it a second time, so the write is an upsert onto
-    #: this constraint — a second run must replace the measurement, never append a second
-    #: one that would double every turn in the distribution.
-    call_id: Mapped[UUID] = mapped_column(
-        ForeignKey("calls.id", ondelete="CASCADE"), nullable=False, unique=True
-    )
-    #: OUR name for the adapter (`ExecutionSnapshot.engine`), never a vendor product name.
-    #: Stored because the numbers are not comparable across engines and a distribution
-    #: mixing two of them would be meaningless.
-    engine: Mapped[str] = mapped_column(String, nullable=False)
-    #: Where the engine says it ran (`in`, `us`, ...). NULL = it did not say. THE COLUMN
-    #: THE GATE GROUPS BY — with it the geography question is a `GROUP BY`, without it the
-    #: two pilot calls are two numbers nobody can attribute.
-    region: Mapped[str | None] = mapped_column(String)
-    #: End of the caller's utterance -> start of the agent's audio, as the ENGINE measures
-    #: it. NUMERIC rather than float: it is compared and aggregated, and this repo does not
-    #: keep two numeric habits.
-    time_to_first_audio_ms: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
-    #: `[{"turn": 1, "stt_ms": ..., "llm_ttft_ms": ..., "tts_ttfa_ms": ...}, ...]` —
-    #: One object per turn, numbers only. An empty array is legitimate and
-    #: means the engine returned a latency object with no readable turns in it;
-    #: `parse_warnings` then says why, which is a different fact from "no object at all"
-    #: (that writes no row).
-    turns: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
-    #: What the adapter could not read, in OUR words — never a vendor message. NULL when
-    #: the payload parsed cleanly, so a warning is visible as a warning rather than as an
-    #: empty list nobody looks inside.
-    parse_warnings: Mapped[list[str] | None] = mapped_column(JSONB)
-
-
 #: What the voice platform reports about a call beside its result: a problem while it was
 #: live (`whyb_shared.events.EngineProblemKind`) or a notice its agent raised.
 CALL_ENGINE_SIGNAL_KINDS = (

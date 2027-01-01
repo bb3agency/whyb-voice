@@ -151,14 +151,6 @@ CARRIER_APPLICATION_DOCUMENT_KINDS = (
     "certificate_of_incorporation",
     "udyam_registration",
 )
-# The retired first-campaign review (D-51, removed by D-783; migration c4d9e18a72b6). Exactly
-# the two things a human can decide — "not reviewed yet" is the ABSENCE of a row, not a
-# third status, because a stored `pending` could disagree with the absence and every
-# gate would have to treat the two identically anyway.
-FIRST_CAMPAIGN_REVIEW_STATUSES = ("approved", "rejected")
-# WHO decided. `migration_backfill` exists so a row with no operator is self-describing
-# rather than an anonymous release with the name left off — see the migration.
-FIRST_CAMPAIGN_DECISION_SOURCES = ("operator", "migration_backfill")
 CONSENT_STATUSES = ("granted", "declined", "withdrawn")
 # The CLIENT-side WhatsApp opt-in (migration e6b2d94f31a7) — our own customer's owner
 # agreeing to receive hot-lead alerts from the WHYB Voice WABA. Deliberately a separate
@@ -589,8 +581,7 @@ class PreferenceScrubRun(PKMixin, Base):
     tenant_id: Mapped[UUID] = mapped_column(
         ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    # SET NULL, the answer `first_campaign_reviews.reviewed_campaign_id` already gives
-    # for an evidence pointer, and for the same two reasons. CASCADE would let a DELETE
+    # SET NULL, for two reasons. CASCADE would let a DELETE
     # destroy the record of a scrub calls were placed on (and is what
     # `check_ledger_immutability` refuses on an append-only table); RESTRICT would make
     # a scrubbed campaign undeletable forever, i.e. it would decide a product question
@@ -1028,7 +1019,7 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
         CheckConstraint(
             "status NOT IN ('submitted', 'accepted', 'rejected', 'expired') OR "
             "(document_kind IS NOT NULL AND submitted_at IS NOT NULL)",
-            name="submitted_names_its_documents",
+            name="sent_names_its_paper",
         ),
         CheckConstraint(
             "status <> 'accepted' OR decided_at IS NOT NULL",
@@ -1039,7 +1030,7 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
             name="rejected_names_its_reason",
         ),
         # A decision is a fact a person at WHYB Voice relayed from the carrier. One nobody
-        # signed is not evidence — `FirstCampaignReview` makes the same demand.
+        # signed is not evidence.
         CheckConstraint(
             "status NOT IN ('accepted', 'rejected') OR recorded_by_admin_id IS NOT NULL",
             name="decided_names_its_operator",
@@ -1060,64 +1051,6 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
     )
     submitted_at: Mapped[datetime | None]
     decided_at: Mapped[datetime | None]
-
-
-class FirstCampaignReview(PKMixin, TimestampMixin, Base):
-    """RETIRED (D-783): the first-campaign manual review, which no code reads or writes.
-
-    D-51 held a self-serve account's campaigns until a human at WHYB Voice released it.
-    The founder removed the review on 15 Oct 2026 (ROADMAP D-783). The table, its rows and
-    its RLS stay for one release (hard rule 8: never drop in the release that stops
-    writing); a later release's migration drops it along with this model, its registry
-    entries and the `live/topics.QUIET_TABLES` row.
-
-    One row per tenant, MUTABLE, absent from `APPEND_ONLY_TABLES`; the decisions it held
-    are also in `audit_log` (`first_campaign_review.decided`).
-
-    The CHECK constraints mirror migration c4d9e18a72b6 and the migration is the source
-    of truth (DATA-MODEL §10).
-    """
-
-    __tablename__ = "first_campaign_reviews"
-    __table_args__ = (
-        UniqueConstraint("tenant_id"),
-        CheckConstraint(f"status IN {FIRST_CAMPAIGN_REVIEW_STATUSES!r}", name="status_enum"),
-        CheckConstraint(
-            f"decision_source IN {FIRST_CAMPAIGN_DECISION_SOURCES!r}",
-            name="decision_source_enum",
-        ),
-        # WHO, as a constraint: an operator release that cannot name its operator is not
-        # a review. The only exempt rows say in the same breath that no operator made
-        # them (`migration_backfill`).
-        CheckConstraint(
-            "decision_source <> 'operator' OR decided_by_admin_id IS NOT NULL",
-            name="operator_decision_names_its_operator",
-        ),
-        # WHAT was reviewed. A release nobody can account for later is the audit finding
-        # this table exists to avoid.
-        CheckConstraint(
-            "length(btrim(decision_note)) >= 3", name="decision_says_what_was_reviewed"
-        ),
-    )
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
-    )
-    status: Mapped[str] = mapped_column(String, nullable=False)
-    # EVIDENCE, never the mechanism: which campaign the operator actually read. SET NULL
-    # on delete, because losing the pointer must not change whether the account is
-    # cleared — a hold that a DELETE could clear is not a hold.
-    reviewed_campaign_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("campaigns.id", ondelete="SET NULL")
-    )
-    decision_note: Mapped[str] = mapped_column(Text, nullable=False)
-    decision_source: Mapped[str] = mapped_column(String, nullable=False, server_default="operator")
-    # An `admin_users.id`, not a typed name: an auditor asks who, and a string nobody can
-    # resolve to a person is not an answer.
-    decided_by_admin_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("admin_users.id", ondelete="RESTRICT")
-    )
-    decided_at: Mapped[datetime] = mapped_column(nullable=False)
 
 
 #: The reasons a tenant can be on the retention worklist. Closed, and rendered verbatim

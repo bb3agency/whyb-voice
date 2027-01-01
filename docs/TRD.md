@@ -185,8 +185,7 @@ The VoiceEngine adapter contract, its normalized schemas and the conformance sui
 
 ## 4. Latency Budget (the governing constraint)
 
-> **WHAT IS MEASURED.** `call_engine_latency` has no writer (it
-> stays until its drop migration, hard rule 8). What the engine reports, once per call, is a
+> **WHAT IS MEASURED.** What the engine reports, once per call, is a
 > `CallQuality` (`whyb_shared.events`), stored on `calls.engine_quality` (D-736), and a
 > per-turn timeline (`VoiceEngine.get_call_timeline`, kept on `calls.engine_timeline` by
 > `workers/call_timeline`). Our own loop times every turn itself, from the caller falling
@@ -498,10 +497,6 @@ which tenant uploaded what, which version is published, when it was erased. Four
 
 If `kb_chunks` is ever replaced, it is over three releases, never one (hard rule 8): stop
 reading, stop writing, drop.
-
-`kb_index_documents`, the record of what an outside index was sent, has had no writer since
-D-1406. Erasing an account still empties it (`workers/account_words.erase_account_words`), and a
-later release drops it.
 
 ## 7. Schema-Driven Extraction (the product core)
 

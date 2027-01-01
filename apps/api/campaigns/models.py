@@ -439,48 +439,9 @@ class CampaignMessage(PKMixin, TimestampMixin, Base):
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
-MATERIAL_KINDS = ("file", "link", "note")
-MATERIAL_SOURCES = ("owner", "call")
-
-
-class CampaignMaterial(PKMixin, TimestampMixin, Base):
-    """What the owner gives a campaign to work from (D-992): an uploaded document (held in the
-    client's knowledge, `kb_upload_id`, so the agent can also look it up on a call), a link, or
-    a note. `source = 'call'` is a note learned from the campaign's own calls: an answer the
-    owner gave to a question the agent could not answer. Removed by archiving, never deleted.
-
-    RETIRED: a campaign picks its sources from Knowledge (`CampaignSource`), and
-    nothing reads or writes this table. Kept until a later release drops it (hard rule 8)."""
-
-    __tablename__ = "campaign_materials"
-    __table_args__ = (
-        CheckConstraint(f"kind IN {MATERIAL_KINDS!r}", name="kind_enum"),
-        CheckConstraint(f"source IN {MATERIAL_SOURCES!r}", name="source_enum"),
-        Index("ix_campaign_materials_campaign", "campaign_id", "created_at"),
-    )
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
-    )
-    campaign_id: Mapped[UUID] = mapped_column(
-        ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False
-    )
-    kind: Mapped[str] = mapped_column(String(8), nullable=False)
-    source: Mapped[str] = mapped_column(String(8), nullable=False, server_default="owner")
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    url: Mapped[str | None] = mapped_column(Text)
-    note: Mapped[str | None] = mapped_column(Text)
-    kb_upload_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("kb_uploads.id", ondelete="SET NULL")
-    )
-    created_by: Mapped[UUID | None]
-    archived_at: Mapped[datetime | None]
-
-
 class CampaignSource(PKMixin, TimestampMixin, Base):
     """A source from Knowledge that a campaign is written from (founder, 16 Nov
-    2026: campaigns pick from what the agents know). Replaces `campaign_materials`, whose
-    live rows migration e3c7a1d9b4f2 carried over and which nothing reads any more."""
+    2026: campaigns pick from what the agents know)."""
 
     __tablename__ = "campaign_sources"
     __table_args__ = (UniqueConstraint("campaign_id", "kb_source_id", name="campaign_source"),)

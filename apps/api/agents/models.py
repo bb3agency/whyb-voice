@@ -1362,54 +1362,6 @@ class AgentHotFacts(PKMixin, TimestampMixin, Base):
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class ScriptLineChange(PKMixin, Base):
-    """One step whose example line the platform changed on the owner's behalf, recorded so
-    the change can be undone on exactly that step (migration `d7c2e9a4f6b1`, the stock
-    Telugu opener of D-894). `target` is the autosaved draft or the current script; the
-    lines are the trade plans' own words, never anything a caller said."""
-
-    __tablename__ = "script_line_changes"
-    __table_args__ = (
-        UniqueConstraint("agent_id", "target", "stage_index", name="step"),
-        CheckConstraint("target IN ('draft', 'script')", name="target_enum"),
-        CheckConstraint("stage_index >= 0", name="stage_index_not_negative"),
-    )
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
-    )
-    agent_id: Mapped[UUID] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
-    )
-    target: Mapped[str] = mapped_column(Text, nullable=False)
-    stage_index: Mapped[int] = mapped_column(Integer, nullable=False)
-    before_text: Mapped[str] = mapped_column(Text, nullable=False)
-    after_text: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=text("now()"), nullable=False
-    )
-
-
-class StudioVoiceModelPin(PKMixin, Base):
-    """One Studio agent that migration `e5a9c3d7b2f8` put on the pinned voice model because
-    it had none (D-977), recorded so the downgrade clears exactly those and never a model an
-    operator chose."""
-
-    __tablename__ = "studio_voice_model_pins"
-    __table_args__ = (UniqueConstraint("agent_id", name="agent"),)
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
-    )
-    agent_id: Mapped[UUID] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
-    )
-    model: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=text("now()"), nullable=False
-    )
-
-
 class PhoneNumber(PKMixin, TimestampMixin, Base):
     __tablename__ = "phone_numbers"
     __table_args__ = (
@@ -2134,27 +2086,6 @@ class OutboundSenderAttestation(PKMixin, Base):
     )
 
 
-class EngineVoiceCloneCopy(PKMixin, TimestampMixin, Base):
-    """One of our cloned voices, as cloned again into a client workspace of the engine D-1124
-    removed (D-693).
-
-    LEGACY, no longer written or read (D-797, D-1124); the table goes in the next release
-    (hard rule 8). `voice_id` is OUR catalogue id; the two vendor ids are the copy's in
-    `workspace_id`.
-    """
-
-    __tablename__ = "engine_voice_clone_copies"
-    __table_args__ = (UniqueConstraint("tenant_id", "voice_id", "workspace_id"),)
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
-    )
-    voice_id: Mapped[str] = mapped_column(Text, nullable=False)
-    workspace_id: Mapped[str] = mapped_column(Text, nullable=False)
-    vendor_voice_id: Mapped[str] = mapped_column(Text, nullable=False)
-    vendor_clone_id: Mapped[str] = mapped_column(Text, nullable=False)
-
-
 LIVE_APPLY_SCOPES = ("platform", "tenant", "agent")
 LIVE_APPLY_STATUSES = ("pending", "running", "done", "superseded")
 
@@ -2531,10 +2462,6 @@ class PlatformCallRule(PKMixin, Base):
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-#: What a company training material could be (the table is retired, D-996).
-TRAINING_MATERIAL_KINDS: Final = ("file", "link", "note")
-
-
 class CompanyTraining(PKMixin, TimestampMixin, Base):
     """The one training every agent of a client is given (founder, 16 Nov 2026): the owner's
     overview, the live training text, Pip's background write of it (D-1034) and a version
@@ -2563,31 +2490,6 @@ class CompanyTraining(PKMixin, TimestampMixin, Base):
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     updated_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
-
-
-class CompanyTrainingMaterial(PKMixin, TimestampMixin, Base):
-    """RETIRED (D-996): nothing reads or writes it. The training is written from Knowledge
-    instead of a list of its own. The table shipped in 0.4.24 and is dropped in a later release,
-    never in the one that stopped writing it (hard rule 8)."""
-
-    __tablename__ = "company_training_materials"
-    __table_args__ = (
-        CheckConstraint(f"kind IN {TRAINING_MATERIAL_KINDS!r}", name="kind_enum"),
-        Index("ix_company_training_materials_tenant_id", "tenant_id", "created_at"),
-    )
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
-    )
-    kind: Mapped[str] = mapped_column(String(8), nullable=False)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    url: Mapped[str | None] = mapped_column(Text)
-    note: Mapped[str | None] = mapped_column(Text)
-    kb_upload_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("kb_uploads.id", ondelete="SET NULL")
-    )
-    created_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
-    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class InboundLine(PKMixin, TimestampMixin, Base):

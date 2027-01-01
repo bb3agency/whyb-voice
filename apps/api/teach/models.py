@@ -132,33 +132,6 @@ class KbTeaching(PKMixin, TimestampMixin, Base):
     completed_at: Mapped[datetime | None]
 
 
-class AgentRuleProposal(PKMixin, TimestampMixin, Base):
-    """Rules an owner taught before D-1017, when the teach box also sorted out rules for a
-    script. Nothing writes, reads or applies one since; only an account's erasure deletes them.
-    Kept under hard rule 8 until the migration that drops the table."""
-
-    __tablename__ = "agent_rule_proposals"
-    __table_args__ = (
-        CheckConstraint(f"status IN {RULE_STATUSES!r}", name="status_enum"),
-        CheckConstraint(f"char_length(text) BETWEEN 1 AND {MAX_RULE_CHARS}", name="text_length"),
-    )
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
-    )
-    agent_id: Mapped[UUID] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    teaching_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("kb_teachings.id", ondelete="SET NULL")
-    )
-    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
-    created_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
-    resolved_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
-    resolved_at: Mapped[datetime | None]
-
-
 class AgentTestCase(PKMixin, TimestampMixin, Base):
     """A saved test for one agent: caller lines (usually taken from a real call, redacted and
     edited by the owner) and the behaviour the owner expects. Re-run against the LIVE agent
@@ -337,7 +310,6 @@ __all__ = [
     "TEACH_INPUT_KINDS",
     "TEACH_STATUSES",
     "TEST_CASE_STATUSES",
-    "AgentRuleProposal",
     "AgentTestCase",
     "CallTestCaseDraft",
     "KbFact",

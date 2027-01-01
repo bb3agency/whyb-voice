@@ -105,90 +105,21 @@ _D763_REASON = (
     "rule 8's two-step and dropped by the D-763 drop migration next release"
 )
 
-_D770_REASON = (
-    "D-770: call_engine_latency lost its only writer with Pipecat (D-763) and its reader with "
-    "the stage-budget report; kept under hard rule 8's two-step and dropped next release"
-)
-
 _D775_REASON = (
     "D-775: the outbound sender attestation, its routes and its panel were removed, which "
     "deleted every writer and reader of `outbound_sender_attestations`. Kept with its rows "
     "under hard rule 8's two-step; closes with the migration that drops the table"
 )
 
-_D783_REASON = (
-    "D-783: the first-campaign manual review, its routes, its gate and its screens were "
-    "removed, which deleted every writer and reader of `first_campaign_reviews`. Kept with "
-    "its rows under hard rule 8's two-step; closes with the migration that drops the table"
-)
-
-_D894_OPENER_REASON = (
-    "D-894: script_line_changes is the record migration d7c2e9a4f6b1 writes so its downgrade can "
-    "restore the stock Telugu opener on exactly the recorded steps; only that migration reads "
-    "these columns, in alembic/ which this guard does not scan. Closes when the table is dropped "
-    "once that migration can no longer be downgraded"
-)
-
-_MATERIALS_REASON = (
-    "D-996/D-999: the company training's materials were retired for Knowledge "
-    "(D-996), and a campaign's became picks of it (`campaign_sources`; migration "
-    "e3c7a1d9b4f2 read this column once to carry them over), so nothing reads or writes "
-    "either column now. Kept "
-    "with its rows under hard rule 8's two-step; closes with the migration that drops "
-    "`campaign_materials` and `company_training_materials`"
-)
-
-_D1124_REASON = (
-    "D-1124: a retired engine was taken out (its workspaces, BYOK switches, signed webhooks and "
-    "call-start secrets, content deletion, charge and agent moves, hot facts, the knowledge "
-    "copies on its agents and their drift check), so nothing "
-    "reads or writes these columns now. Kept with their rows under hard rule 8's two-step; "
-    "closes with the next release's migration that drops them"
-)
-
 UNWIRED_BASELINE: dict[str, str] = {
-    # D-1124: one reason, one entry per column.
     # In use, by raw SQL this guard does not trace to a model: never drop these three.
     "AgentHotFacts.budget_chars": "written and read by `agents/hot_facts.py`",
     "AgentHotFacts.used_chars": "written and read by `agents/hot_facts.py`",
-    "AgentWorkspaceMove.alarmed_code": _D1124_REASON,
-    "AgentWorkspaceMove.moved_at": _D1124_REASON,
-    "EngineVoiceCloneCopy.vendor_clone_id": _D1124_REASON,
-    "EngineVoiceCloneCopy.vendor_voice_id": _D1124_REASON,
-    "TenantEngineWorkspace.agent_allowance": _D1124_REASON,
-    "TenantEngineWorkspace.business_checked_at": _D1124_REASON,
-    "TenantEngineWorkspace.business_document_id": _D1124_REASON,
-    "TenantEngineWorkspace.business_review_note": _D1124_REASON,
-    "TenantEngineWorkspace.external_ref": _D1124_REASON,
-    "TenantEngineWorkspace.last_error_code": _D1124_REASON,
-    "TenantEngineWorkspace.own_model_checked_at": _D1124_REASON,
-    "TenantEngineWorkspace.own_model_enabled_at": _D1124_REASON,
-    "TenantEngineWorkspace.own_model_error_code": _D1124_REASON,
-    "TenantEngineWorkspace.provisioned_at": _D1124_REASON,
-    "TenantEngineWorkspace.retention_checked_at": _D1124_REASON,
-    "TenantEngineWorkspace.retention_days": _D1124_REASON,
-    "TenantEngineWorkspace.retention_error_code": _D1124_REASON,
-    "TenantEngineWorkspace.retention_plan_days": _D1124_REASON,
-    "TenantEngineWorkspace.studio_checked_at": _D1124_REASON,
-    "TenantEngineWorkspace.studio_enabled_at": _D1124_REASON,
-    "TenantEngineWorkspace.studio_error_code": _D1124_REASON,
-    "CampaignMaterial.kb_upload_id": _MATERIALS_REASON,
-    "CompanyTrainingMaterial.kb_upload_id": _MATERIALS_REASON,
-    "ScriptLineChange.after_text": _D894_OPENER_REASON,
-    "ScriptLineChange.before_text": _D894_OPENER_REASON,
-    "ScriptLineChange.stage_index": _D894_OPENER_REASON,
-    # D-783: one reason, one entry per table-specific column.
-    "FirstCampaignReview.decided_by_admin_id": _D783_REASON,
-    "FirstCampaignReview.decision_note": _D783_REASON,
-    "FirstCampaignReview.decision_source": _D783_REASON,
-    "FirstCampaignReview.reviewed_campaign_id": _D783_REASON,
     # D-775: one reason, one entry per table-specific column.
     "OutboundSenderAttestation.attested_by": _D775_REASON,
     "OutboundSenderAttestation.phone_number_id": _D775_REASON,
     "OutboundSenderAttestation.state": _D775_REASON,
     "OutboundSenderAttestation.statement_version": _D775_REASON,
-    "CallEngineLatency.parse_warnings": _D770_REASON,
-    "CallEngineLatency.time_to_first_audio_ms": _D770_REASON,
     # D-763: one reason, one entry per column.
     "AgentConfigAttestation.agent_config_version_id": _D763_REASON,
     "AgentConfigAttestation.prompt_sha256": _D763_REASON,

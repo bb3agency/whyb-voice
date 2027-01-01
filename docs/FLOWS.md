@@ -261,8 +261,8 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
     tenant with `kyc_missing`/`kyc_not_verified`. It is not what gets them a number — they
     buy that from their own operator, who runs its own KYC first — and our record exists so
     our gate is not looser than the carrier's. Inbound answering is never gated.
-  - The D-51 manual-review hold (`first_campaign_reviews`) was removed by D-783. The
-    table is kept, unread and unwritten, until a later release drops it (hard rule 8).
+  - The D-51 manual-review hold (`first_campaign_reviews`) was removed by D-783
+    and its table by D-1414.
 
 ## 3. Inbound Call Lifecycle
 

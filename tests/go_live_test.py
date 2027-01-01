@@ -337,23 +337,15 @@ async def test_the_first_payment_owes_the_guide_until_it_is_put_aside() -> None:
 
 
 async def test_another_tenant_reads_zero_rows() -> None:
-    mine, mine_agent = await _agent()
+    mine, _ = await _agent()
     theirs, _ = await _agent()
     async with tenant_session(mine) as session:
-        await session.execute(
-            text(
-                "INSERT INTO agent_workspace_moves (id, tenant_id, agent_id, workspace_id) "
-                "VALUES (:i, :t, :a, 'org_x')"
-            ),
-            {"i": uuid7(), "t": mine, "a": mine_agent},
-        )
         await session.execute(
             text("INSERT INTO go_live_guides (id, tenant_id, owed_at) VALUES (:i, :t, now())"),
             {"i": uuid7(), "t": mine},
         )
     async with tenant_session(theirs) as session:
-        for table in ("agent_workspace_moves", "go_live_guides"):
-            assert (await session.execute(text(f"SELECT count(*) FROM {table}"))).scalar() == 0
+        assert (await session.execute(text("SELECT count(*) FROM go_live_guides"))).scalar() == 0
     with pytest.raises(Exception, match="row-level security"):
         async with tenant_session(theirs) as session:
             await session.execute(

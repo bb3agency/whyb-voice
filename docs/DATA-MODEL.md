@@ -115,10 +115,7 @@ organizations(id, name, slug UNIQUE CHECK (slug ~ '^[a-z0-9-]{3,40}$') IMMUTABLE
   -- `tenancy/closure.due_erasures` tries untried accounts first; three failures in a row
   -- raise `closure_erasure_stuck`.
 reserved_slugs(slug PK)              -- admin, api, login, settings, app, www, ...
-users(id, clerk_user_id UNIQUE, email, name, phone, deactivated_at, email_verified_at)
-  -- clerk_user_id: NOTHING WRITES OR READS IT since D-177. Kept one release under hard
-  -- rule 8's two-step deprecation and recorded in `scripts/check_wiring.UNWIRED_BASELINE`;
-  -- the DROP is step 2 (AUTH-MIGRATION §11). Do not add a reader.
+users(id, email, name, phone, deactivated_at, email_verified_at)
   -- deactivated_at re-checked by the auth guard on EVERY request (BACKEND-PATTERNS §7):
   -- a cached session must not outlive a deactivation. It is also the client realm's whole
   -- liveness rule in `authn/subjects.py`, so signing in and staying signed in agree.
@@ -146,7 +143,7 @@ invitations(id, tenant_id, email, role, token_hash UNIQUE, expires_at DEFAULT no
   -- and NEVER a verification: `users.email_verified_at` stays NULL and D-185's
   -- `email_verify` round trip is still what proves a mailbox. It is only reachable while
   -- `used_at IS NULL` — after redemption the address is a login identity.
-admin_users(id, clerk_user_id UNIQUE, email, name, role ENUM[superadmin,operator],
+admin_users(id, email, name, role ENUM[superadmin,operator],
   deactivated_at, stay_signed_in BOOL NOT NULL DEFAULT false)         -- separate realm
   -- stay_signed_in (D-766, migration b6d2f8a41c97): the operator's own "Stay signed in"
   -- switch. On, their second-factor-complete sessions take the client realm's bounds
@@ -154,8 +151,7 @@ admin_users(id, clerk_user_id UNIQUE, email, name, role ENUM[superadmin,operator
   -- Only the operator may switch it on (fresh second factor); a superadmin may switch it
   -- off. Written only by `authn/stay_signed_in.py`, audited as
   -- `admin.stay_signed_in_changed`. No RLS, like the rest of this table.
-  -- Same two-step deprecation on its clerk_user_id, and the same DROP owed. This table is
-  -- an ops-managed allowlist reconciled from nothing; `scripts/bootstrap_admin.py` writes
+  -- This table is an ops-managed allowlist reconciled from nothing; `scripts/bootstrap_admin.py` writes
   -- the first row (D-171) and the console writes every later one
   -- (`POST /v1/admin/operators`, `admin:operators`, superadmin only).
   -- UNIQUE on lower(email) WHERE deactivated_at IS NULL — one LIVE operator account per
@@ -166,19 +162,6 @@ admin_users(id, clerk_user_id UNIQUE, email, name, role ENUM[superadmin,operator
   -- liveness rule once assumed raises 23503 for exactly the operators somebody would want
   -- removed. The row is evidence; the account ends, and its password, sessions and
   -- outstanding setup link are destroyed with it.
-tenant_engine_workspaces(id, tenant_id → organizations RESTRICT UNIQUE, engine,
-  external_ref UNIQUE, workspace_id UNIQUE NULL,
-  status ENUM[pending,active,plan_limit,failed,offboarding,deleted] DEFAULT 'pending',
-  last_error_code, attempts INT DEFAULT 0, provisioned_at, deleted_at,
-  business_status ENUM[none,draft,submitted,accepted,rejected,suspended,expired,unknown] NULL,
-  business_can_rent BOOL, business_review_note, business_submitted_at, business_checked_at,
-  business_document_id NULL,
-  studio_enabled_at, studio_checked_at, studio_error_code (e9b2c7d4a1f3, D-717),
-  own_model_enabled_at, own_model_checked_at, own_model_error_code (a4c8e1f6b2d9, D-764),
-  created_at, updated_at)
-  -- D-693, migration d93b6f2a4c18. Each client's workspace at the retired engine. Unused since
-  -- D-1124, dropped in the next release; FORCEd §1 RLS stays on it until then. A paying
-  -- client's telephony home is now its own Plivo sub-account (D-1126).
 ```
 
 **The four AUTHENTICATION tables are NOT above, and they are not missing either** — they
@@ -260,7 +243,7 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
     -- operators only; CHECK 100-800. NULL inherits the console's `call_reply_length`
     -- (`agents/reply_length.py`); sent on every publish.
   system_prompt_id → prompt_versions, extraction_schema_id → extraction_schemas,
-  business_hours JSONB, escalation_config JSONB,   -- business_hours: unread since D-695 (the profile)
+  business_hours JSONB,   -- business_hours: unread since D-695 (the profile)
   business_outcomes JSONB,   -- RETIRED on agents (D-1226, migration c8e2a5d7f190): the same three
     -- columns, with `business_outcomes_draft_at` (when the draft's state last moved), are on
     -- `campaigns` and `inbound_lines`, and that is where they are written and read. Here they
@@ -330,7 +313,6 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   live_prompt_id → prompt_versions,          -- a4e7b2c95d18
   live_tts_voice, live_tts_provider,         -- c8b3f14e7a29; NULL = nothing recorded as
                                              -- sent, never "in sync" (no backfill: see D-74)
-  knowledge_pack_sha256 TEXT, knowledge_pack_recorded_at TIMESTAMPTZ,
     -- b5d3a91e7c64, D-599. NO LONGER WRITTEN (D-763); dropped next release. The digest of
     -- the in-call knowledge pack our first engine loaded, and when it was recorded. An
     -- agent now asks our store in the call (`search_knowledge`), so nothing derives a pack.
@@ -366,17 +348,6 @@ agent_hot_facts(id, tenant_id, agent_id FK agents UNIQUE, items JSONB array, dig
   -- knowledge: all of it when it fits, else what its callers ask about most
   -- (`agents/hot_facts.py`, D-1142). FORCEd tenant_isolation; zero-rows proof
   -- `tests/hot_facts_test.py`.
-script_line_changes(id, tenant_id, agent_id FK agents CASCADE, target IN (draft, script),
-  stage_index >= 0, before_text, after_text, created_at, UNIQUE(agent_id, target, stage_index))
-  -- d7c2e9a4f6b1, D-894. Every script step the migration that took the stock Telugu
-  -- "సరే అండి," off changed or queued, so its downgrade restores exactly those steps.
-  -- FORCEd tenant_isolation.
-studio_voice_model_pins(id, tenant_id, agent_id FK agents CASCADE UNIQUE, model, created_at)
-  -- e5a9c3d7b2f8, D-977. Every Studio agent with no voice model that the migration put on
-  -- `sonic-3.6-2026-08-27`, so its downgrade clears exactly those; b7d2e9f4a1c6 (D-983) adds the
-  -- agents given it since and moves all of them to `sonic-3.6`, its downgrade moving back the
-  -- recorded ones. FORCEd tenant_isolation;
-  -- zero-rows proof `tests/studio_model_pin_test.py`.
 team_alert_contacts(id, tenant_id, channel IN (email, whatsapp) DEFAULT email,
   address 3..254, whatsapp_credential_id NULL, whatsapp_template/_language/_number_id/
   _values NULL (all set for whatsapp), is_default, verified_at, code_hash, code_expires_at,
@@ -503,7 +474,7 @@ voice_dictionaries(id, tenant_id UNIQUE → organizations RESTRICT, vendor_id, v
   -- f7b1d9c3a5e8): the whole `AgentConfig`, its dump-excluded fields included, and no secret.
   -- One row per holder (the agent, a line, a campaign, a test copy or an experiment arm);
   -- `engine_agent_ref` is derived from tenant, agent and holder. `script_override` is what a
-  -- stopped agent says until its next publish. `agent_config_version_id` and `variant_id` are
+  -- stopped agent says until its next publish. `variant_id` is
   -- not written. FORCEd RLS.
   -- `agent_config_versions` and `agent_config_attestations` (append-only) and
   -- `pipecat_kb_objects` were written only for the loop D-763 removed.
@@ -652,15 +623,6 @@ engine_number_purchases(id, tenant_id → organizations RESTRICT, idempotency_ke
   -- row and answers its outcome, and an unfinished one is resolved by reading the number
   -- back, never by renting twice. The number itself is the `phone_numbers` row it points at.
   -- FORCEd §1 RLS.
-engine_voice_clone_copies(id, tenant_id → organizations RESTRICT, voice_id,
-  workspace_id, vendor_voice_id, vendor_clone_id, created_at, updated_at,
-  UNIQUE(tenant_id, voice_id, workspace_id))
-  -- D-693, migration d93b6f2a4c18. Copies of our clones in a client's workspace at the retired
-  -- engine. FORCEd §1 RLS. Unused since D-1124 (D-797), dropped in the next release.
-platform_voice_catalog gains sample_object_key TEXT NULL (D-693, migration d93b6f2a4c18):
-  -- the sealed recording an admin clone was made from (`voice-clone-samples/
-  -- <sha256(voice_id)>`). LEGACY since D-797: no longer written; read only to delete the
-  -- object with its clone. Dropped with the table above.
 platform_voice_catalog gains withdrawn_from JSONB NOT NULL DEFAULT '{}' (D-1098, migration
   -- a6d1f8b3e5c7): which engines' own lists dropped the voice, and when. `withdrawn_at` now
   -- means gone on every engine (a deleted clone).
@@ -668,8 +630,7 @@ platform_voice_catalog gains client_number INT NULL, UNIQUE(tts_model, client_nu
   -- migration d7a2c9e4f1b8): the 2 of "Clear 2", which is all a client reads of a voice's name
   -- (`agents/voice_names`). Given the first time the voice is switched on for clients, one more
   -- than its tier's highest; never changed, cleared or given again. NULL = never offered.
-  -- `label` is the platform's own name, for operators only. `display_label` is LEGACY: no longer
-  -- written or read, dropped in the next release.
+  -- `label` is the platform's own name, for operators only.
 platform_voice_catalog gains speech_level_db NUMERIC(5,2) NULL and speech_level_at TIMESTAMPTZ NULL
   -- (D-1242, migration d3a6e9c1f4b8): how loud the voice speaks, in decibels under full scale, and
   -- when a sample of it was measured. A call lifts each voice from this to one common level.
@@ -770,9 +731,7 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
                                        -- subject_ref; written and read only by the erasure.
 --   INDEX ix_calls_erased_subject_ref (tenant_id, erased_subject_ref) WHERE erased_subject_ref
 --   IS NOT NULL — partial because the population is: only erased calls carry a value.
--- Also on `calls`, documented where they are produced: caller_memory_state (§7, D-513; NO LONGER READ OR WRITTEN, D-973, dropped next release),
---   knowledge_state (migration e2a91c7f45b8; NO LONGER WRITTEN, D-763, dropped next
---   release: our own engine reported whether its knowledge pack loaded) and crm_notified_at
+-- Also on `calls`, documented where it is produced: crm_notified_at
 --   (migration e83b5d1a4c07: when the CRM fan-out was promised for this call).
 -- The dial gate counts the engine's outbound lines with its own query under an advisory
 --   lock (`agents.service._hold_engine_line`, `engine/dial_lines.py`); the call row's status
@@ -812,8 +771,6 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
 --   Voice response time report reads it from an `admin_session()`. It also returns
 --   `voice_settings` (b3f9d2a7c41e) and `engine_timeline` (d8f3a6c1e924), each by drop and
 --   re-create because a changed return type cannot be `CREATE OR REPLACE`d.
--- TABLE call_engine_latency (migration b7d3e91c4a05): NO LONGER WRITTEN OR READ (D-770; its
---   only producer was the Pipecat loop, D-763); dropped in a later release (hard rule 8).
 -- INDEX ix_calls_tenant_started (tenant_id, started_at DESC NULLS LAST, id DESC)
 --   (migration c9e2a7b41d63). The calls list and the polled dashboard tiles order by exactly
 --   this key; without it page 1 was a top-N heapsort of every call the tenant has
@@ -905,7 +862,7 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
   complaint_reviewed_at NULL,
     -- the client confirmed they read the opt-outs behind a complaint-spike pause; Resume
     -- is refused until it is set, and both spike windows restart from it.
-  calling_hours JSONB, engine_campaign_ref TEXT, launched_at, first_round_at,  -- everyone called once (D-1315)
+  calling_hours JSONB, launched_at, first_round_at,  -- everyone called once (D-1315)
   consent_source TEXT NULL CHECK (consent_source IS NULL OR consent_source IN
     ('existing_customer','inbound_enquiry','web_form_optin','offline_form_optin',
      'purchased_list','client_confirmed')),
@@ -1013,7 +970,7 @@ kb_sources(id, tenant_id, agent_id NULL, kind ENUM[file,url,text,call_corpus], n
   -- D-689: a source belongs to the TENANT and every agent of the tenant answers from it.
   -- `agent_id` is deprecated (not written since migration e6b2d9f4a1c3; provenance on
   -- older rows; dropped in a later release), as is the same column on kb_uploads,
-  -- kb_chunks (cleared) and kb_index_documents, which nothing writes since D-1406.
+  -- kb_chunks (cleared).
   -- A named source is VERSIONED, and publish eligibility is `approved_at IS NOT NULL`,
   -- not `status = 'approved'`: FLOWS §7's rollback republishes a version that an earlier
   -- publish ARCHIVED, and gating on the current status refused the only rows the
@@ -1060,7 +1017,7 @@ kb_sites(id, tenant_id, home_url, host, state ENUM[reading,ready,failed], detail
   -- digest of a site is here. FORCEd tenant_isolation in migration c3d8f1a6e4b9.
 kb_uploads(id, tenant_id, agent_id, source_id, source_kind ENUM[pdf,url,docx,txt,csv,
   xlsx,image], original_key, original_filename, original_bytes, original_sha256,
-  content_type, source_url, document_key, document_sha256, text_provenance ENUM[parsed,
+  content_type, source_url, text_provenance ENUM[parsed,
   ocr], extractor, ingest_status ENUM[received,converting,conversion_unavailable,
   conversion_failed,processing,processed,error], ingest_detail, content_digest,
   last_checked_at, change_detected_at, read_state ENUM[reading,ready,failed] NULL,
@@ -1079,10 +1036,7 @@ kb_uploads(id, tenant_id, agent_id, source_id, source_kind ENUM[pdf,url,docx,txt
   -- approved, versioned, published, superseded and expired by the machinery above. What
   -- lives here is only what is true of an uploaded ORIGINAL; the review state, the
   -- submitter and the live flag stay on kb_sources and are NOT duplicated.
-  -- WHAT EACH KIND BECOMES: a `pdf` is handed to the engine as the client's own bytes
-  -- (document_key = original_key), so what is published is the file itself; a `url`
-  -- is read by us into kb_documents (no document_key, nothing of ours to upload); every other
-  -- kind has its TEXT extracted by the conversion lane
+  -- WHAT EACH KIND BECOMES: a `url` is read by us into kb_documents; every other kind has its TEXT extracted by the conversion lane
   -- (`whyb_shared.document_ingest`), chunked into kb_documents, and published through
   -- the one renderer — so a client's own bytes pass the same automated text gate as typed
   -- knowledge (`kb/service._FORBIDDEN_CODEPOINTS`).
@@ -1168,10 +1122,9 @@ caller_memories(id, tenant_id, agent_id, subject_ref TEXT, subject_ref_kek_id IN
 -- `agents.caller_memory_enabled`, DEFAULT FALSE — the opposite of the disclosure toggles,
 -- because the posture a silence must not produce here is "remembers".
 -- RETIRED (D-973): caller memory is the voice engine's, the distiller is removed, and
--- nothing writes or reads this table or `calls.caller_memory_state` (pending|remembered|
--- nothing|skipped, migration a1f6c30d92be, the distiller's idempotency marker). Existing
+-- nothing writes or reads this table. Existing
 -- rows are still erased, exported and expired on their 180-day clock until the follow-up
--- migration drops both (hard rule 8).
+-- migration drops it (hard rule 8).
 -- `organizations.caller_memory_attested_at`/`_attested_by` is the per-tenant permission
 -- the enable route requires: on the ORGANISATION because the attested fact is about the
 -- business, so a client with four agents answers once.
@@ -1847,30 +1800,14 @@ carrier_compliance_applications(id, tenant_id → organizations ON DELETE RESTRI
   carrier ENUM[plivo,vobiz] NOT NULL, UNIQUE (tenant_id, carrier),
   status ENUM[not_started,documents_required,submitted,accepted,rejected,expired] NOT NULL
     DEFAULT 'not_started',
-  carrier_application_id TEXT NULL,
   document_kind ENUM[gst_certificate,certificate_of_incorporation,udyam_registration] NULL,
-  document_object_ref TEXT NULL, document_filename TEXT NULL,
-  signed_application_ref TEXT NULL, rejection_reason TEXT NULL,
+  rejection_reason TEXT NULL,
   recorded_by_admin_id → admin_users NULL, submitted_at, decided_at, + the four status CHECKs)
   -- NO LONGER WRITTEN OR GATED ON (D-763); dropped next release. A tenant's compliance
   -- application with our own carrier (migration c7a4f9e15b03, D-662, D-666). Numbers in a
   -- client's own name are now `campaigns/new_number_papers.py`.
-  -- The retention sweep still
-  -- reads the table so any document bytes its two `*_ref` columns point at are erased with
-  -- the tenant; the document bytes were never stored in the row.
-first_campaign_reviews(id, tenant_id UNIQUE → organizations ON DELETE RESTRICT,
-  status ENUM[approved,rejected] NOT NULL,
-  reviewed_campaign_id → campaigns ON DELETE SET NULL,
-  decision_note TEXT NOT NULL, decision_source ENUM[operator,migration_backfill] NOT NULL
-    DEFAULT 'operator',
-  decided_by_admin_id → admin_users NULL, decided_at NOT NULL,
-  CHECK (decision_source <> 'operator' OR decided_by_admin_id IS NOT NULL),
-  CHECK (length(btrim(decision_note)) >= 3))
-  -- NO LONGER READ OR WRITTEN (D-783, 15 Oct 2026); dropped in a later release. It held
-  -- the D-51 manual review of a self-serve account's first campaign (migration
-  -- c4d9e18a72b6): one mutable row per tenant, standard §1 RLS, absence meaning held. The
-  -- founder removed the review; no gate asks it and no route reads or writes it. The
-  -- decisions it recorded are also in `audit_log` (`first_campaign_review.decided`).
+  -- A row here is why an account's erasure looks for its papers in the object store
+  -- (`carrier-compliance/{tenant}/`).
 consent_ledger(id, tenant_id, call_id, phone_e164,
   purpose ENUM[recording,callback,marketing,messaging],
   status ENUM[granted,declined,withdrawn], captured_at, evidence JSONB,
@@ -2076,9 +2013,7 @@ engine_agent_routes(engine, engine_agent_ref, tenant_id, agent_id, active,
   -- engine_own_model TEXT NULL (a4c8e1f6b2d9, D-764, CHECK `^[^[:space:]]{1,128}$`): the
   -- model of OUR language-model key the agent was published on; the meter costs the call's
   -- tokens at its attested price.
-  -- Kept until the next release, written by nothing since D-1124: webhook_id and the sealed
-  -- signing secret, the five call_start_secret_* columns, and facts_kb_ref / facts_digest
-  -- (the knowledge document that held an agent's facts on ThinnestAI).
+  -- webhook_id: written by nothing since D-1124.
   -- rate_key_changed_at TIMESTAMPTZ NULL (d7e2a9c4f1b6): set only when engine_rate_key
   -- takes a new value; the meter bills a call on the voice that ran only when this is
   -- after the call began (D-987). NULL: not known to have changed, read as not moved.
@@ -2099,10 +2034,6 @@ platform_state(id PK CHECK (id = 1), load_shed_mode
     CHECK (tm_registration_status IN
            ('not_registered','submitted','active','suspended','revoked')),
   tm_id TEXT, tm_registered_at, tm_verified_at,
-  developer_retention_days INT NULL, developer_retention_plan_days INT NULL,
-  developer_retention_checked_at NULL,
-  own_model_developer_enabled_at NULL, own_model_developer_checked_at NULL,
-  own_model_developer_error_code TEXT NULL,
   CHECK (tm_registration_status <> 'active'
          OR (tm_id IS NOT NULL AND tm_registered_at IS NOT NULL)))
   -- Single-row global switchboard: the load-shed mode AND the big red switch.
@@ -2117,9 +2048,6 @@ platform_state(id PK CHECK (id = 1), load_shed_mode
   -- session — deliberately NOT through `core.loadshed`'s cache (a compliance fact
   -- checked once per launch must not be 15s stale) and fail-CLOSED on a missing row,
   -- the opposite of that cache's deliberate fail-open.
-  -- developer_retention_*, own_model_developer_* and studio_developer_ready recorded our
-  -- ThinnestAI developer workspace (D-809, D-834). Kept until the next release, written by
-  -- nothing since D-1124.
   -- BACKEND-PATTERNS §6 requires the load-shed mode to be DURABLE in Postgres (Redis is
   -- only its cache) so a Redis flush cannot silently re-open a service an operator shut.
   -- The outbound halt shares the row because it answers the same question — "is the
@@ -2271,11 +2199,6 @@ first_run_recordings(id, tenant_id, first_run_id FK first_runs, status DEFAULT q
   -- worker has heard it, then the words; the key is cleared as the audio is deleted.
   -- FORCEd tenant_isolation; zero-rows proof `tests/first_run_test.py`. Tenant erasure
   -- deletes both tables. `business_copies.last_trigger` admits `first_run`.
-agent_workspace_moves(id, tenant_id, agent_id, workspace_id, status IN (waiting, moved, held,
-  failed) DEFAULT waiting, reason_code, attempts >= 0, alarmed_code, last_attempt_at,
-  moved_at, ..., UNIQUE(agent_id, workspace_id))
-  -- Migration b5d8f2a9c741 (D-859). The move of one agent between the retired engine's
-  -- workspaces. Unused since D-1124, dropped in the next release.
 go_live_guides(id, tenant_id UNIQUE, owed_at, finished_at, dismissed_at, ...)
   -- Written at the first payment; the sign-in junction and dashboard read it as the guide's
   -- marker.
@@ -2310,12 +2233,12 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | Model file under `apps/api/` | Tables |
 |---|---|
 | `actions/models.py` | `action_invocations` (D-1246, migration `e8b3d5f1c7a4`, adds `message_ref`, the one-way handle of the WhatsApp a run sent, and `to_caller`, whether that went to the person on the call; Meta's "not delivered" turns the run's `status` to `not_delivered`), `action_setups`, `action_tools`, `integration_credentials`, `job_actions` (D-1178, migration `e4b9c2d7a615`: one campaign's or line's switch and own settings for one of its agent's integrations; no row is on and shared) |
-| `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_training_materials`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
+| `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
 | `api_keys/models.py` | `api_keys` |
 | `authn/models.py` | `auth_identities` |
 | `billing/models.py` | `koyal_usage_readings`, `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_call_costs`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
 | `billing/payment_models.py` | `auto_recharge_charges`, `auto_recharge_settings`, `payment_disputes`, `razorpay_object_routes` |
-| `campaigns/models.py` | `campaign_materials`, `campaign_messages`, `campaign_sources`, `script_versions`, `weekly_summaries` |
+| `campaigns/models.py` | `campaign_messages`, `campaign_sources`, `script_versions`, `weekly_summaries` |
 | `compliance/carrier_complaint_models.py` | `carrier_complaints` (D-1377, migration `c4dab6c8f135`: `to_e164` is NULL once the person's number is deleted, `erase_asked_at` is when their erasure met a complaint still being answered) |
 | `compliance/models.py` | `data_rights_requests`, `processor_erasure_tasks`, `recording_erasure_holds`, `retention_worklist`, `whatsapp_alert_optin_ledger` |
 | `copilot/models.py` | `admin_copilot_actions`, `admin_copilot_answer_outcomes`, `admin_copilot_conversation_turns`, `admin_copilot_memories`, `admin_copilot_uploads`, `copilot_actions`, `copilot_answer_outcomes`, `copilot_conversation_turns`, `copilot_jobs`, `copilot_memories`, `copilot_uploads` |
@@ -2332,7 +2255,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `ops/models.py` | `call_word_revisions`, `engine_switch_runs`, `fx_rate_observations`, `platform_alerts` (D-1376, migration `c4dab6c8f135`: `mail_failed_at`, `whatsapp_tried_at`, `whatsapp_sent_at`), `platform_config_version`, `platform_engine_health`, `platform_engine_minute_prices`, `platform_engine_model_bands`, `platform_engine_state`, `platform_inr_llm_prices`, `platform_maintenance_windows`, `platform_secrets`, `platform_settings`, `platform_tts_plan_fees`, `platform_voice_comparison_rounds`, `platform_voice_comparison_trials`, `spoken_style_publications`, `spoken_style_revisions` |
 | `public_api/models.py` | `api_requests` |
 | `quality/models.py` | `qa_call_samples`, `qa_reports` |
-| `teach/models.py` | `agent_rule_proposals`, `call_test_case_drafts`, `kb_facts`, `kb_teachings` |
+| `teach/models.py` | `call_test_case_drafts`, `kb_facts`, `kb_teachings` |
 | `tenancy/models.py` | `call_line_requests` |
 | `tenancy/models.py` | `client_requests` |
 | `whatsapp/models.py` | `whatsapp_accounts` (D-1162, migration `c8e4a1f6d2b9`, adds `wording`, the message the AI is writing for the owner, and to `whatsapp_templates` `header`, `footer`, `button` (a call or link button, or since D-1400 `{kind: replies, texts}`), `previous` and `approved_edits`; D-1148, migration `c3f8a1d6e2b7`, adds `signed_in_at`, `name_rejection`, `name_decided_at`, `last_charged_at`, `payment_error_at`, `send_block_code`, and `profile_pending`/`profile_error`: the business details typed before connecting, until Meta's profile takes them; `d5b8e1f3a962` adds `send_block_at` and `pin_set_at`; `b6d1f8a3c5e7` adds `restricted_until`, when Meta says a restriction ends, because it reports no end), `whatsapp_templates`, `caller_message_providers` (D-1152, migration `a4d7c2e9f156`: for a client on a pasted AiSensy, Interakt or Meta key, the name and language one of the two messages to callers has there; deleted with the key), `whatsapp_people` (D-1246, migration `e8b3d5f1c7a4`: `person_ref`, a one-way handle of a person's business-scoped WhatsApp id, UNIQUE per tenant, and the `phone_e164` it stands for, so a STOP that carries no number finds its person; written only while the person may be messaged, deleted when they withdraw, are erased, or the permission lapses, by the nightly sweep) |

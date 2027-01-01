@@ -485,12 +485,6 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
                 {},
             ),
             (
-                "rule_id",
-                "INSERT INTO agent_rule_proposals (id, tenant_id, agent_id, text) "
-                "VALUES (:i, :t, :a, 'Always ask for the area.')",
-                {"a": agent_id},
-            ),
-            (
                 "case_id",
                 "INSERT INTO agent_test_cases (id, tenant_id, agent_id, title, caller_lines, "
                 "expected) VALUES (:i, :t, :a, 'Hours', '[\"When do you open?\"]'::jsonb, "

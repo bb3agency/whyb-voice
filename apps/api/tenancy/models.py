@@ -45,11 +45,6 @@ from apps.api.db.base import Base, PKMixin, TimestampMixin
 CALL_LINES_MIN = 1
 CALL_LINES_MAX = 50
 
-#: The range `tenant_engine_workspaces.agent_allowance` was checked against (migration
-#: c3a9f5e2b7d1); kept with the table's CHECK constraint until that table is dropped.
-AGENT_ALLOWANCE_MIN = 1
-AGENT_ALLOWANCE_MAX = 1000
-
 #: The highest low-balance warning line a client may set, in rupees. Migration f1a6c3e9d204.
 LOW_BALANCE_ALERT_MAX_INR = Decimal("100000.00")
 #: An account's name, however it is given: at sign-up, by an operator, on a later edit.
@@ -767,18 +762,17 @@ class AdminUser(PKMixin, TimestampMixin, Base):
     #: identity read in the admin realm carries `AND deactivated_at IS NULL`
     #: (`authn/subjects._ADMIN_SELECT`, `core/auth._load_admin_principal`).
     #:
-    #: THIS COLUMN REVERSES A STATED POSITION AND THE REVERSAL IS THE POINT.
-    #: `authn/subjects.py` argued that the admin realm's liveness rule is ROW PRESENCE and
-    #: that adding a `deactivated_at` would be "a second way to express the same fact".
-    #: That argument rested on a premise the schema does not support: EIGHT tables
-    #: reference `admin_users` with `ON DELETE RESTRICT` — `first_campaign_reviews`,
-    #: `kyc_records`, `platform_secrets`, `platform_settings`, `preference_scrub_runs`,
-    #: `qa_call_samples`, `tenant_feature_flags`, `whatsapp_alert_optin_ledger` — so the
-    #: DELETE that was supposed to be the removal mechanism raises a foreign-key violation
-    #: for any operator who has ever approved a campaign, verified a KYC record, installed
-    #: a credential or reviewed a call. In other words it worked only for operators nobody
-    #: needed to remove. Those references are evidence about who decided what, and they
-    #: are the reason the row must survive its account.
+    #: THIS COLUMN REVERSES A STATED POSITION AND THE REVERSAL IS THE POINT. `authn/subjects.py`
+    #: argued that the admin realm's liveness rule is ROW PRESENCE and that adding a
+    #: `deactivated_at` would be "a second way to express the same fact". That argument rested on a
+    #: premise the schema does not support: many tables reference `admin_users` with `ON DELETE
+    #: RESTRICT` — `kyc_records`, `platform_secrets`, `platform_settings`, `preference_scrub_runs`,
+    #: `qa_call_samples`, `tenant_feature_flags`, `whatsapp_alert_optin_ledger` — so the DELETE
+    #: that was supposed to be the removal mechanism raises a foreign-key violation for any
+    #: operator who has ever approved a campaign, verified a KYC record, installed a credential or
+    #: reviewed a call. In other words it worked only for operators nobody needed to remove. Those
+    #: references are evidence about who decided what, and they are the reason the row must survive
+    #: its account.
     #:
     #: So there is still ONE way to say "this person may not sign in", and this is it; the
     #: uniformity `subjects.py` cares about is preserved where it was actually promised —
@@ -790,100 +784,6 @@ class AdminUser(PKMixin, TimestampMixin, Base):
     #: sessions take the client realm's bounds and a persistent cookie
     #: (`authn/sessions.session_policy`). Written only by `authn/stay_signed_in.py`.
     stay_signed_in: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
-
-
-class TenantEngineWorkspace(PKMixin, TimestampMixin, Base):
-    """A tenant's customer workspace on the retired voice platform (D-693, D-1124).
-
-    Nothing writes or reads it any more: the platform closed on 31 Dec 2026. The model stays
-    so the table matches its migrations until the release that drops it (hard rule 8).
-    """
-
-    __tablename__ = "tenant_engine_workspaces"
-    __table_args__ = (
-        CheckConstraint(
-            "status IN ('pending', 'active', 'plan_limit', 'failed', 'offboarding', 'deleted')",
-            name="status_enum",
-        ),
-        CheckConstraint(
-            "business_status IS NULL OR business_status IN ('none', 'draft', 'submitted', "
-            "'accepted', 'rejected', 'suspended', 'expired', 'unknown')",
-            name="business_status_enum",
-        ),
-        CheckConstraint(
-            "workspace_id IS NULL OR workspace_id ~ '^org_[^@[:space:]]{1,120}$'",
-            name="workspace_id_shape",
-        ),
-        CheckConstraint(
-            "status <> 'active' OR workspace_id IS NOT NULL", name="active_has_workspace"
-        ),
-        CheckConstraint("external_ref ~ '^[A-Za-z0-9._:-]{1,128}$'", name="external_ref_shape"),
-        CheckConstraint(
-            "last_error_code IS NULL OR char_length(last_error_code) <= 64",
-            name="error_code_bounded",
-        ),
-        CheckConstraint(
-            "business_review_note IS NULL OR char_length(business_review_note) <= 2000",
-            name="review_note_bounded",
-        ),
-        CheckConstraint(
-            "studio_error_code IS NULL OR char_length(studio_error_code) <= 64",
-            name="studio_error_code_bounded",
-        ),
-        CheckConstraint(
-            "own_model_error_code IS NULL OR char_length(own_model_error_code) <= 64",
-            name="own_model_error_code_bounded",
-        ),
-        CheckConstraint(
-            "(retention_days IS NULL OR retention_days >= 1) "
-            "AND (retention_plan_days IS NULL OR retention_plan_days >= 1)",
-            name="retention_days_positive",
-        ),
-        CheckConstraint(
-            "retention_error_code IS NULL OR char_length(retention_error_code) <= 64",
-            name="retention_error_code_bounded",
-        ),
-        CheckConstraint(
-            f"agent_allowance IS NULL OR (agent_allowance >= {AGENT_ALLOWANCE_MIN} "
-            f"AND agent_allowance <= {AGENT_ALLOWANCE_MAX})",
-            name="agent_allowance_range",
-        ),
-    )
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, unique=True
-    )
-    engine: Mapped[str] = mapped_column(Text, nullable=False)
-    external_ref: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    workspace_id: Mapped[str | None] = mapped_column(Text, nullable=True, unique=True)
-    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"))
-    last_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
-    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    provisioned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    business_status: Mapped[str | None] = mapped_column(Text, nullable=True)
-    business_can_rent: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
-    business_review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    business_submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    business_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    business_document_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), nullable=True)
-    #: Our Cartesia key confirmed on in this workspace (D-717, migration e9b2c7d4a1f3); the
-    #: last read of its `GET /byok` that matched; our code for the last failure.
-    studio_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    studio_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    studio_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: The same three for our Google (LLM) key, D-764, migration a4c8e1f6b2d9.
-    own_model_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    own_model_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    own_model_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: The `callRetentionDays` last confirmed on this workspace, the plan's ceiling read with
-    #: it (`planRetentionDays`), when, and our code for the last failure (migration
-    #: e4b7d2a9c160).
-    retention_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    retention_plan_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    retention_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    retention_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
-    agent_allowance: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 #: Why a run of the business copy did not write new copy (D-827). The copy on file stays in

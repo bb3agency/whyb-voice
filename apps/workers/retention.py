@@ -5168,13 +5168,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         await session.execute(text("DELETE FROM client_requests"))
         # Pip's notes (D-936): ids and counts about this account, gone with it.
         await session.execute(text("DELETE FROM copilot_notes"))
-        # Tables nothing else uses, dropped together by the next release. Asked for first, so
-        # an erasure this release runs while that drop is under way, or after it, still ends.
-        if await session.scalar(text("SELECT to_regclass('campaign_materials')")) is not None:
-            await session.execute(text("DELETE FROM agent_rule_proposals"))
-            await session.execute(text("DELETE FROM campaign_materials"))
-            await session.execute(text("DELETE FROM company_training_materials"))
-            await session.execute(text("DELETE FROM agent_workspace_moves"))
         # The teach box and the improvement loop: saved tests hold callers' redacted lines,
         # and the facts and teachings are the business's own words. Test runs
         # carry copies of those saved lines; the owner's "this test is wrong" labels point at

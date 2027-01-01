@@ -337,9 +337,6 @@ async def _upsert_admin(*, email: str, name: str, role: str) -> UUID:
         admin_id = uuid7()
         await session.execute(
             text(
-                # `clerk_user_id` is unnamed for the reason `bootstrap.py` gives: nothing
-                # writes it since D-177 and naming it would be an opinion about a column
-                # hard rule 8's second step is going to drop.
                 "INSERT INTO admin_users (id, email, name, role, created_at, updated_at) "
                 "VALUES (:id, :email, :name, :role, :now, :now)"
             ),

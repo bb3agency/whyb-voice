@@ -224,30 +224,6 @@ class KbChunk(PKMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
 
 
-class KbIndexDocument(PKMixin, TimestampMixin, Base):
-    """What an outside search index was sent for one published chunk: ids and a digest, never
-    the client's words.
-
-    Nothing writes or reads it any more (D-1406); it is dropped in a later release (hard rule
-    8). Until then an erased account's rows are deleted by
-    `workers/account_words.erase_account_words`.
-    """
-
-    __tablename__ = "kb_index_documents"
-    __table_args__ = (UniqueConstraint("document_id", name="uq_kb_index_documents_document_id"),)
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
-    )
-    #: DEPRECATED (D-689): NULL for every document written since; dropped later.
-    agent_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), nullable=True)
-    source_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
-    #: The chunk (`kb_documents.id`) the row is about.
-    document_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
-    content_sha256: Mapped[str] = mapped_column(Text, nullable=False)
-    synced_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
-
-
 #: `kb_uploads.source_kind`. The two kinds the ENGINE takes natively plus the conversion
 #: lane's own `CONVERTIBLE_KINDS`, derived from it rather than retyped so a kind a reader
 #: can serve and a kind this column can hold are one vocabulary — the drift that would

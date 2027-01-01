@@ -391,8 +391,7 @@ cite the same string:
   this list — verified KYC, the accepted no-cold-calls pledge, the agreements, DNC and the
   national preference scrub, calling hours, the spend and concurrency caps, the
   complaint-spike pause that resumes only after the client reviews it (D-773) and the big
-  red switch. `first_campaign_reviews` is kept, unread, until a later release drops it
-  (hard rule 8).
+  red switch.
 - **The client has accepted the agreements that bind them** — `agreements_not_accepted`.
   The four blocking documents are the Terms of Service, the Privacy Policy, the Data
   Processing Addendum and the Acceptable Use Policy (LEGAL-OPS-PLAYBOOK §13, which lists

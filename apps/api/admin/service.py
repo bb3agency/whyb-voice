@@ -638,9 +638,8 @@ class ResentInvitation:
 #: `vertical_template` — and every remaining column is either the slug, a surface with its
 #: own route and permission (`status`, `plan_tier`, the closure four,
 #: `caller_memory_attested_*`, `staff_may_curate_knowledge`), a system column
-#: (`created_by`, `deleted_at`), one nothing writes now (`default_llm_model`, D-1411), or the
-#: intake answer sheet, which is edited on the intake screen where an operator can see the
-#: questions the answers belong to.
+#: (`created_by`, `deleted_at`), or the intake answer sheet, which is edited on the intake
+#: screen where an operator can see the questions the answers belong to.
 #:
 #: **THERE IS NO `phone` AND NO `language` COLUMN ON `organizations`, AND THIS LIST WILL
 #: NOT INVENT ONE.** The business's telephone numbers live in the `intake` answer sheet

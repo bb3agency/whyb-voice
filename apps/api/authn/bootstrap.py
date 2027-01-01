@@ -216,10 +216,6 @@ async def bootstrap_first_admin(
             admin_id, created = uuid7(), True
             await session.execute(
                 text(
-                    # `clerk_user_id` is not named at all (D-177). It was written as an
-                    # explicit NULL while the column still had a writer elsewhere; nothing
-                    # writes it now, the column is nullable, and naming it here would be a
-                    # statement that this INSERT has an opinion about it.
                     "INSERT INTO admin_users (id, email, name, role, "
                     "created_at, updated_at) "
                     "VALUES (:id, :email, :name, :role, :now, :now)"
