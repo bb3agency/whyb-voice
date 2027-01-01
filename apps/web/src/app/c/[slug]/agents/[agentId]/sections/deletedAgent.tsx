@@ -4,7 +4,6 @@ import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { Disclosure } from "@/components/ui";
 import { DIRECTION_COPY } from "@/lib/agentState";
 import type { Agent } from "@/lib/api/agents";
-import { agentLlmView } from "@/lib/api/llmModels";
 import { languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 
@@ -27,7 +26,6 @@ export function DeletedAgentBody({ agent }: { agent: Agent }) {
         <SettingRow label="What it did" value={lookup(DIRECTION_COPY, agent.direction)?.label ?? agent.direction} />
         {purpose && <SettingRow label="What it was for" value={purpose} />}
         <SettingRow label="Languages" value={agent.reply_languages.map(languageLabel).join(", ")} />
-        <SettingRow label="How well it thought" value={agentLlmView(agent).label} />
       </SettingRows>
     </Disclosure>
   );

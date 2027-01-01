@@ -334,7 +334,6 @@ const DASHBOARD_DATA_USE: DashboardDataUseList = {
       provider: "azure_openai",
       eligible: true,
       blocked_reason: null,
-      dashboard_leg_built: true,
       vendor_account_ref: "whyb-eastus2",
       paid_tier_confirmed: true,
       no_training_opt_in_confirmed: true,

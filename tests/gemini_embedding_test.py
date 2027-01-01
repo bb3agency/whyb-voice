@@ -18,7 +18,6 @@ from apps.api.billing.rates import LlmPriceAttestation, install_llm_price_attest
 from apps.api.core.settings import get_settings
 from apps.api.retrieval import embedding
 from apps.workers import chat, gemini_native
-from tests.gemini_serving import gemini_serves
 from whyb_shared.engine import EMBEDDING_MODELS, google_native_base_url
 
 _KEY = "gk-test"
@@ -62,11 +61,9 @@ def test_no_leg_without_the_google_data_use_attestation(monkeypatch: pytest.Monk
         install_dashboard_data_use_reader(None)
 
 
-def test_azure_credentials_do_not_make_an_embedding_leg(monkeypatch: pytest.MonkeyPatch) -> None:
-    """One encoder: with Azure configured and no Gemini key there is nothing to embed with."""
-    settings = get_settings()
-    gemini_serves(monkeypatch)
-    monkeypatch.setattr(settings, "gemini_api_key", None, raising=False)
+def test_without_our_key_there_is_no_embedding_leg(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One encoder: with no Gemini key there is nothing to embed with."""
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None, raising=False)
     install_dashboard_data_use_reader(lambda: frozenset({"google"}))
     try:
         assert embedding.embedding_leg() is None

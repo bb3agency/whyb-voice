@@ -25,7 +25,7 @@ import {
   type EngineMinutePrice,
   type EngineMinutePrices,
 } from "@/lib/api/engineMinutePricing";
-import { providerLabel } from "@/lib/api/llmModels";
+import { providerLabel } from "@/lib/providerLabels";
 import { stepPhrase } from "@/lib/billingStep";
 import { lookup } from "@/lib/lookup";
 import { withoutPadding } from "@/lib/numberDisplay";

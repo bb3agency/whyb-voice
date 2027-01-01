@@ -8,7 +8,7 @@ import type { PeRegistration } from "@/lib/api/dltRegistration";
 import { EMPTY_SCRIPT } from "@/lib/api/script";
 import type { KycRecord } from "@/lib/api/kyc";
 import type { LeadFields } from "@/lib/api/leadFields";
-import type { ClientLlmDefaults } from "@/lib/api/llmModels";
+import type { ClientLlmDefaults } from "@/lib/providerLabels";
 import type { ClientMaintenance } from "@/lib/api/maintenance";
 import type { HostedVoices } from "@/lib/api/opsHostedVoices";
 import type { OwnNumbersStatus } from "@/lib/api/ownNumbers";
@@ -502,11 +502,6 @@ export function agentRow(over: Partial<Agent> = {}): Agent {
     published: true,
     inbound_number_count: 1,
     extraction_fields: [],
-    llm_tier: null,
-    llm_tier_effective: "standard",
-    llm_tier_label: "Standard",
-    llm_tier_source: "platform",
-    llm_surcharged: false,
     ...over,
   };
 }

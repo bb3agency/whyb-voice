@@ -83,13 +83,7 @@ function ModelRow({ tenantId }: { tenantId: string }) {
       icon={BrainCircuit}
       failed={defaults.isError && !data}
       value={
-        data === undefined
-          ? null
-          : data.chosen_on === "engine"
-            ? "One for every agent, set on the engine"
-            : data.chosen_on === "account"
-              ? data.effective_default
-              : "Chosen on each agent"
+        data === undefined ? null : "One for every agent, set on the engine"
       }
       hint="Which model this client's agents use."
     >

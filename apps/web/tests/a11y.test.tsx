@@ -939,11 +939,6 @@ const AGENT = {
   archived_at: null,
   inbound_number_count: 2,
   // D-680: the agent's AI model as the TIER a client reads, never a model id.
-  llm_tier: null,
-  llm_tier_effective: "standard",
-  llm_tier_label: "Standard",
-  llm_tier_source: "platform",
-  llm_surcharged: false,
   extraction_fields: [
     { key: "name", label: "Name", type: "string", required: true },
   ],
@@ -1778,7 +1773,6 @@ const OPS_DASHBOARD_DATA_USE = {
       provider: "azure_openai",
       eligible: true,
       blocked_reason: null,
-      dashboard_leg_built: true,
       vendor_account_ref: "whyb-eastus2",
       paid_tier_confirmed: true,
       no_training_opt_in_confirmed: true,
@@ -1791,7 +1785,6 @@ const OPS_DASHBOARD_DATA_USE = {
       eligible: false,
       blocked_reason:
         "This platform cannot yet build a dashboard chat request for Google.",
-      dashboard_leg_built: false,
       vendor_account_ref: null,
       paid_tier_confirmed: null,
       no_training_opt_in_confirmed: null,

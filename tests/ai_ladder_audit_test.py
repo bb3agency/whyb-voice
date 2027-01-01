@@ -44,7 +44,7 @@ ANSWER = json.dumps({"summary": "The caller wants a table.", "caller_name": None
 
 @pytest.fixture(autouse=True)
 def _keys(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Gemini and Sarvam keyed, no Azure leg: the production shape of the dashboard ladder."""
+    """Gemini and Sarvam keyed: the production shape of the dashboard ladder."""
     settings = get_settings()
     monkeypatch.setattr(settings, "gemini_api_key", "g-test", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
@@ -300,15 +300,15 @@ async def test_the_teach_sort_answers_on_the_google_rung(monkeypatch: pytest.Mon
         "We open at 9.", capability=capability, tenant_leg=GOOGLE_LEG, quota_exhausted=False
     )
     assert dialects == ["google"]
-    assert result.answered and result.model == GEMINI
+    assert result.paid is not None and result.paid.model == GEMINI
     assert result.items == [{"kind": "fact", "text": "We open at 9."}]
 
 
 async def test_the_lead_field_draft_runs_on_the_accounts_google_leg(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """FAILS IF: the draft has its own Azure-then-standby ladder that never reaches the
-    account's Google leg, so a deployment without Azure drafts on the standby."""
+    """FAILS IF: the draft has its own ladder that never reaches our Gemini leg, so it drafts on the
+    standby."""
     dialects: list[str] = []
     body = {
         "fields": [
@@ -353,7 +353,7 @@ async def test_the_business_type_suggestion_asks_on_the_accounts_leg(
     async def _context(tenant_id: Any, *, include_type: bool = True) -> tuple[str, None]:
         return "Business name: Raghava Farms\nSells or offers: seeds", None
 
-    async def _leg(session: Any) -> TenantModelLeg:
+    def _leg() -> TenantModelLeg:
         return GOOGLE_LEG
 
     async def _ask(*args: Any, **kwargs: Any) -> Any:

@@ -6,7 +6,7 @@ This file is about the WRITE side: which chunks earn a gloss, what a re-run cost
 whether a call we paid for reached the ledger.
 
 NO NETWORK. `chat.complete` is substituted, because what is under test is the sweep's
-decisions — claim, classify, store, meter — and none of them is a fact about Azure. The
+decisions — claim, classify, store, meter — and none of them is a fact about a vendor. The
 substitute COUNTS ITS CALLS, which is how "re-running the worker does not re-pay" is
 asserted as a number rather than as an absence of new rows.
 """
@@ -36,6 +36,7 @@ from apps.api.kb.gloss import (
 from apps.workers import kb_gloss
 from sqlalchemy import text
 from tests.conftest import turn_pip_off_for_tests, turn_pip_on_for_tests
+from tests.gemini_serving import GEMINI_LEG, gemini_is_off, gemini_serves
 from tests.kb_workflow_test import _tenant_with_published_agent
 
 #: One Telugu-script fact and one English fact, both real sentences a clinic would write.
@@ -71,6 +72,7 @@ class _FakeOutcome:
     content: str | None
     finish_reason: str = "stop"
     usage: _FakeUsage | None = None
+    service_tier: str = "standard"
 
 
 class _RecordingProvider:
@@ -165,7 +167,7 @@ async def _run_sweep(
     under test. The real worklist query is asserted separately, on its own, below.
     """
     monkeypatch.setattr(kb_gloss.chat, "complete", provider)
-    monkeypatch.setattr(kb_gloss, "azure_credentials", lambda: ("res", "key", "deployment-abc"))
+    gemini_serves(monkeypatch)
     if only is not None:
         # The account under test has Pip on: a gloss is bought only for one that does.
         await turn_pip_on_for_tests(only)
@@ -245,7 +247,7 @@ async def test_a_telugu_chunk_is_glossed_and_an_english_chunk_costs_nothing(
     """Both directions of the per-chunk decision, and the English one pays no provider.
 
     That asymmetry is the feature's cost model: an English-speaking account's knowledge
-    base is closed out for free by a character count, and only Telugu text reaches Azure.
+    base is closed out for free by a character count, and only Telugu text reaches the model.
     """
     tenant_id, _, (telugu, english) = await _tenant_with_pending_chunks(TELUGU_BODY, ENGLISH_BODY)
     provider = _RecordingProvider()
@@ -259,9 +261,8 @@ async def test_a_telugu_chunk_is_glossed_and_an_english_chunk_costs_nothing(
     # stub's English leaves out (`gloss_key` restores every dropped number).
     assert telugu_row[1] == gloss_key(telugu, provider.reply, max_chars=kb_gloss.MAX_GLOSS_CHARS)
     assert telugu_row[1].startswith(provider.reply) and telugu_row[1] != provider.reply
-    # The MODEL, not the deployment: `rates.llm_inr_per_ktok` publishes no price for a
-    # deployment name, and this column is what a reviewer's screen labels the gloss with.
-    assert telugu_row[2] and telugu_row[2] != "deployment-abc"
+    # The model that wrote it, which is what a reviewer's screen labels the gloss with.
+    assert telugu_row[2] == GEMINI_LEG.model
     assert english_row[1] is None and english_row[2] is None
     assert provider.seen.count(telugu) == 1
     assert english not in provider.seen, "an English chunk reached the provider"
@@ -276,7 +277,7 @@ async def test_knowledge_is_not_glossed_while_the_owner_has_pip_off(
     tenant_id, _, (telugu,) = await _tenant_with_pending_chunks(TELUGU_BODY, pip_on=False)
     provider = _RecordingProvider()
     monkeypatch.setattr(kb_gloss.chat, "complete", provider)
-    monkeypatch.setattr(kb_gloss, "azure_credentials", lambda: ("res", "key", "deployment-abc"))
+    gemini_serves(monkeypatch)
 
     async def _one() -> list[uuid.UUID]:
         return [tenant_id]
@@ -316,7 +317,8 @@ async def test_a_closed_accounts_knowledge_is_sent_nowhere(
         await session.execute(text("UPDATE organizations SET status = 'churned'"))
     provider = _RecordingProvider()
     monkeypatch.setattr(kb_gloss.chat, "complete", provider)
-    chosen = kb_gloss.background_leg(("res", "key", "deployment-abc"), call="kb_gloss")
+    gemini_serves(monkeypatch)
+    chosen = kb_gloss.background_leg(call="kb_gloss")
     assert chosen is not None
     done = await kb_gloss.gloss_tenant(tenant_id, chosen=chosen, limit=5, set_aside_chunks=[])
     assert (done.asked, provider.seen) == (0, [])
@@ -412,7 +414,7 @@ async def test_a_later_gloss_failing_does_not_unrecord_a_gloss_already_paid_for(
         return await succeed(leg, messages, **kwargs)
 
     monkeypatch.setattr(kb_gloss.chat, "complete", _second_fails)
-    monkeypatch.setattr(kb_gloss, "azure_credentials", lambda: ("res", "key", "deployment-abc"))
+    gemini_serves(monkeypatch)
 
     async def _one() -> list[uuid.UUID]:
         return [tenant_id]
@@ -468,7 +470,7 @@ async def test_a_deployment_with_no_language_credential_runs_without_glossing(
 ) -> None:
     """Tolerant boot (BACKEND-PATTERNS §2): no credential is a configuration state, not a
     crash and not an alert — every other queue still runs."""
-    monkeypatch.setattr(kb_gloss, "azure_credentials", lambda: None)
+    gemini_is_off(monkeypatch)
     assert await kb_gloss.write_knowledge_glosses({"job_try": 1}) == "no_provider"
 
 
@@ -528,7 +530,7 @@ async def test_one_tick_over_two_tenants_glosses_and_bills_each_on_its_own_side(
             return _FakeOutcome(content=f"gloss number {len(self.seen)}", usage=_FakeUsage())
 
     monkeypatch.setattr(kb_gloss.chat, "complete", _PerCallReply())
-    monkeypatch.setattr(kb_gloss, "azure_credentials", lambda: ("res", "key", "deployment-abc"))
+    gemini_serves(monkeypatch)
 
     async def _both() -> list[uuid.UUID]:
         return [tenant_a, tenant_b]
@@ -589,7 +591,7 @@ async def test_a_chunk_the_provider_refuses_is_set_aside_and_the_rest_are_glosse
 
     monkeypatch.setattr(kb_gloss, "MAX_CHUNKS_PER_TENANT", 1)
     monkeypatch.setattr(kb_gloss.chat, "complete", _refuses_one)
-    monkeypatch.setattr(kb_gloss, "azure_credentials", lambda: ("res", "key", "deployment-abc"))
+    gemini_serves(monkeypatch)
 
     async def _one() -> list[uuid.UUID]:
         return [tenant_id]
@@ -629,7 +631,7 @@ async def test_a_chunk_refused_again_and_again_is_closed_out_so_it_can_be_embedd
         return [tenant_id]
 
     monkeypatch.setattr(kb_gloss.chat, "complete", _always_refuses)
-    monkeypatch.setattr(kb_gloss, "azure_credentials", lambda: ("res", "key", "deployment-abc"))
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(kb_gloss, "set_aside_ids", _nothing_set_aside)
     monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _one)
 

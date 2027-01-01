@@ -74,10 +74,6 @@ export const REQUEST_WORDS: Record<RequestKind, RequestWords> = {
     body: "We tell you here when it is ready to connect.",
     note: { label: "Anything we should know?", hint: "Optional.", required: false },
   },
-  model_tier: {
-    title: "Ask us to switch this model on?",
-    body: "Your calls use our standard model until then.",
-  },
   phone_number: {
     title: "Ask us for a phone number?",
     body: "We add one here for you.",

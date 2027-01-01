@@ -20,7 +20,7 @@ import {
   formatPhone,
 } from "@/components/ui";
 import { useTenantNames, useTenants } from "@/lib/api/admin";
-import { providerLabel } from "@/lib/api/llmModels";
+import { providerLabel } from "@/lib/providerLabels";
 import type { ConfigField } from "@/lib/api/opsConfig";
 import { useTrialNumber } from "@/lib/api/opsTrialNumber";
 import { DefaultVoicePicker } from "./DefaultVoicePicker";

@@ -314,7 +314,7 @@ async def test_a_redis_outage_never_breaks_the_caller(
     await _fail(5)
     await provider_health.note_success("copilot", "google")
     with pytest.raises(httpx.HTTPStatusError):
-        async with provider_health.watch("embeddings", "azure"):
+        async with provider_health.watch("embeddings", "google"):
             raise _status_error(500)
     _drain()
     assert transport.sent == []

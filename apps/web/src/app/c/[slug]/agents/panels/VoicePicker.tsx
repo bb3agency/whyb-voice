@@ -18,7 +18,7 @@ import { PickChip } from "@/components/callSentence";
 import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { RUNGS, loadedState, saveControl, savedWords, shortReason, useVoiceSurcharge } from "@/components/engineCatalogueList";
+import { RUNGS, loadedState, saveControl, savedWords, shortReason } from "@/components/engineCatalogueList";
 import { FootedDrawer, FormFoot } from "@/components/formFoot";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice } from "@/components/ui";
@@ -85,7 +85,6 @@ function AgentVoices({
   const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: savedWords(catalogue) });
   const control = saveControl(save, feedback.status, lockReason, "engine_voice_id", onSaved);
   const price = useVoiceMinutePrices(session);
-  const surcharge = useVoiceSurcharge(session, agent);
   return (
     <Voices
       session={session}
@@ -94,7 +93,6 @@ function AgentVoices({
       held={held}
       lockReason={lockReason}
       price={price}
-      surcharge={surcharge}
       status={control.status}
       error={control.error}
       onTouch={control.clear}
@@ -130,7 +128,6 @@ export function VoiceChooser({
         held={null}
         lockReason={null}
         price={null}
-        surcharge={null}
         status="idle"
         error={null}
         onTouch={() => undefined}
@@ -150,7 +147,6 @@ function Voices({
   held,
   lockReason,
   price,
-  surcharge,
   status,
   error,
   onTouch,
@@ -163,7 +159,6 @@ function Voices({
   lockReason: string | null;
   /** Null where a minute's price is not what this voice costs. */
   price: ((rung: Rung["value"]) => VoiceMinutePrice) | null;
-  surcharge: string | null;
   status: FeedbackStatus;
   error: unknown;
   /** Another voice was picked, so what the last save came to is over. */
@@ -229,7 +224,7 @@ function Voices({
     >
       <ReadAgainFailed what="The voices did not load again." read={catalogue} />
       {rungs.length > 1 ? <RungTabs rungs={rungs} value={rungNow} price={price} onChange={setRungPick} /> : null}
-      {price ? <Extras price={price(rungNow)} figure={rungs.length < 2} surcharge={surcharge} /> : null}
+      {price ? <Extras price={price(rungNow)} figure={rungs.length < 2} /> : null}
       <Filters
         rung={rung}
         choices={choices}
@@ -347,20 +342,14 @@ function RungTabs({
   );
 }
 
-/** What goes with the price: a trial, the AI model's own charge, or when a price will show. */
-function Extras({ price, figure, surcharge }: { price: VoiceMinutePrice; figure: boolean; surcharge: string | null }) {
+/** What goes with the price: a trial, or when a price will show. */
+function Extras({ price, figure }: { price: VoiceMinutePrice; figure: boolean }) {
   const said = [
     price.kind === "unknown" || figure ? priceWords(price) : null,
     price.kind === "card" && price.trial ? FREE_ON_TRIAL : null,
   ].filter(Boolean);
-  const more = surcharge !== null && price.kind !== "unknown" && price.kind !== "loading";
-  if (said.length === 0 && !more) return null;
-  return (
-    <div className="text-meta text-ink-muted">
-      {said.length > 0 ? <p>{said.join(". ")}</p> : null}
-      {more ? <p>+ {formatINRExact(surcharge)} a minute for the AI model</p> : null}
-    </div>
-  );
+  if (said.length === 0) return null;
+  return <p className="text-meta text-ink-muted">{said.join(". ")}</p>;
 }
 
 const GENDER_CHIPS = [

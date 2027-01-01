@@ -578,22 +578,10 @@ class Plan(PKMixin, TimestampMixin, Base):
     # WAYS: a live column absent from its model is `--autogenerate` proposing a DROP in a
     # diff a human is asked to skim.
     overage_rate_value: Mapped[Decimal | None] = mapped_column(MONEY)
-    # WHAT A CLIENT PAYS, PER MINUTE, FOR CHOOSING A DEARER LANGUAGE MODEL (D-455,
-    # migration e4a91c6b02d7). D-454 gave them the choice; this is the only place billing
-    # can put a price on it. `billing/rates.py::llm_surcharge_applies` decides WHICH
-    # minutes carry it, from the ledger's own `meta.llm_model` / `meta.llm_model_source`
-    # stamp and never from `agents.llm_model` — the live column would re-price every
-    # closed month the day a client switched.
-    #
-    # **IT ADDS TO `overage_rate`, it does not replace it.** The plan's per-minute rate is
-    # the base and the base-rate model (`rates.BASE_RATE_LLM_MODEL`) carries no surcharge
-    # at all, which is what makes the column safe on a live database: every plan that
-    # existed before it is NULL and bills exactly as it did.
-    #
-    # **NULL means "this plan quotes no model surcharge"** — an upgraded minute is billed
-    # at `overage_rate` like any other. It is NOT "the surcharge is zero": giving the
-    # better model away is a decision, never having been asked is not. The number is a
-    # founder decision and no default is invented here, for `overage_rate_second`'s reason.
+    # What a minute cost EXTRA when the client had chosen a dearer language model (D-455). No new
+    # minute takes it and no terms may quote it (D-1411); it prices the past minutes whose ledger
+    # stamp says a client chose the model (`rates.CLIENT_CHOSEN_LLM_SOURCES`). Added to
+    # `overage_rate`, never instead of it. NULL is "this plan quotes none", which is not zero.
     llm_model_surcharge: Mapped[Decimal | None] = mapped_column(MONEY)
     # ADMIN-owned ceilings. The client cannot move these — that is what makes them a
     # ceiling rather than a suggestion.

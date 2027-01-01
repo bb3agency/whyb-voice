@@ -520,7 +520,7 @@ async def test_a_refusal_over_credit_in_any_leg_has_the_account_looked_at(
         "script", "google", refusal(429, "Quota exceeded per minute")
     )
     await provider_health.note_failure("extraction", "sarvam", refusal(402, "{}"))
-    await provider_health.note_failure("standby", "azure", refusal(402, "{}"))
+    await provider_health.note_failure("standby", "a-third-model", refusal(402, "{}"))
     assert doubted == ["gemini", "sarvam"]
 
 

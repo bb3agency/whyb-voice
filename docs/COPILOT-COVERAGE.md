@@ -63,7 +63,6 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | agents | Delete an agent | agents_do:agent_delete | confirm | COVERED |
 | agents | Restore a deleted agent | agents_do:agent_restore | now | COVERED |
 | agents | Rewrite the opening line in another language | agents_do:agent_edit / agent_edit_live | now / confirm | COVERED |
-| agents | Account default AI model tier | settings_do:account_model_tier_set | confirm | BUILT (D-938) |
 
 ### First agent `/agents/first`
 
@@ -345,7 +344,6 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | business | Branches, services, FAQs, staff, rules, languages | settings_do:business_profile_set | confirm | COVERED |
 | business | Rewrite the account's examples | settings_do:business_copy_refresh | confirm | COVERED |
 | business | "What's in my business profile?" | knowledge_find:knowledge_sources | read | COVERED |
-| models | Account default AI model tier | settings_do:account_model_tier_set | confirm | BUILT (D-938) |
 | team | "Who is on the team?" | team_find:team_members | read | COVERED |
 | team | Invite | team_do:team_invite | confirm | COVERED |
 | team | Change role | team_do:team_member_role | confirm | COVERED |

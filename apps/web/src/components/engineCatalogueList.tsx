@@ -33,8 +33,6 @@ import { formatINRExact } from "@/lib/numberDisplay";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import { viewAsSession } from "@/lib/api/admin";
 import { useAgent, useUpdateAgent, type Agent, type AgentUpdated } from "@/lib/api/agents";
-import { agentInForceSurcharge, agentLlmView, useOrganizationLlmDefaults } from "@/lib/api/llmModels";
-import { compareRates } from "@/lib/llmRates";
 import { FREE_ON_TRIAL, priceWords, useVoiceMinutePrices, type VoiceMinutePrice } from "@/lib/voiceMinutePrice";
 import type { Session } from "@/lib/api/client";
 import {
@@ -125,7 +123,6 @@ export function EngineVoiceList({
   held = null,
   unnamed = false,
   price,
-  surcharge = null,
   agentLanguage = null,
   staff = false,
 }: {
@@ -145,8 +142,6 @@ export function EngineVoiceList({
   previewSession?: Session;
   /** What a minute on each rung costs this account (`voiceMinutePrice`); absent, no price. */
   price?: (rung: "clear" | "studio") => VoiceMinutePrice;
-  /** The agent's AI model surcharge a minute, when it has one: said apart, never summed. */
-  surcharge?: string | null;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   // Null until the reader moves a filter: the shelf then opens on the agent's language.
@@ -253,7 +248,7 @@ export function EngineVoiceList({
             In use now
           </h3>
           <p className="text-meta text-ink-muted">A {ownRung?.label} voice.</p>
-          {price && ownRung && <RungPrice price={price(ownRung.value)} surcharge={surcharge} />}
+          {price && ownRung && <RungPrice price={price(ownRung.value)} />}
           <VoiceGrid>{[card(own)]}</VoiceGrid>
         </div>
       ) : unnamed ? (
@@ -284,7 +279,7 @@ export function EngineVoiceList({
                 {rung.label} voices
               </h3>
               <p className="text-meta text-ink-muted">{rung.blurb}</p>
-              {price && <RungPrice price={price(rung.value)} surcharge={surcharge} />}
+              {price && <RungPrice price={price(rung.value)} />}
               {studioClosed && (
                 <p className="mt-2 text-body text-ink-muted">
                   {data.studio_note ?? "Studio voices are not available on this account yet."}
@@ -536,17 +531,6 @@ export function TenantEngineVoices({
   );
 }
 
-/**
- * The AI model's own charge a minute, when this agent pays one. It is asked for only when the
- * server says so (`llm_surcharged`); the amount is the plan's, from the tier read.
- */
-export function useVoiceSurcharge(session: Session, agent: Agent | undefined): string | null {
-  const surcharged = agent?.llm_surcharged === true;
-  const llm = useOrganizationLlmDefaults(session, surcharged);
-  const inForce = agent && surcharged && llm.data ? agentInForceSurcharge(agentLlmView(agent), llm.data) : null;
-  return inForce !== null && compareRates(inForce, "0") === "dearer" ? inForce : null;
-}
-
 /** The voices, through a client's own session. A client never sees the models (D-679). */
 export function ClientEngineVoices({
   session,
@@ -568,7 +552,6 @@ export function ClientEngineVoices({
   const voiceId = agent.data?.engine_voice_id ?? null;
   const held = useHeldVoiceRead(session, clientCatalogueAudience(session), agentId, voiceId, catalogue.data);
   const price = useVoiceMinutePrices(session);
-  const surcharge = useVoiceSurcharge(session, agent.data);
   return (
     <EngineVoiceList
       catalogue={catalogue}
@@ -579,25 +562,21 @@ export function ClientEngineVoices({
       previewSession={session}
       agentLanguage={agent.data?.language_primary ?? null}
       price={price}
-      surcharge={surcharge}
     />
   );
 }
 
 /**
- * The line under a rung's heading: its price a minute, said once for the rung, then the AI
- * model's own charge on a line of its own when the agent pays one. Nothing while loading.
+ * The line under a rung's heading: its price a minute, said once for the rung.
+ * Nothing while loading.
  */
-function RungPrice({ price, surcharge }: { price: VoiceMinutePrice; surcharge: string | null }) {
+function RungPrice({ price }: { price: VoiceMinutePrice }) {
   const words = priceWords(price);
   if (words === null) return null;
   const trial = price.kind === "card" && price.trial;
   return (
     <div className="mt-1 text-meta">
       <p className="font-semibold text-ink">{trial ? `${words}. ${FREE_ON_TRIAL}.` : words}</p>
-      {surcharge !== null && price.kind !== "unknown" && (
-        <p className="text-ink-muted">+ {formatINRExact(surcharge)} a minute for the AI model</p>
-      )}
     </div>
   );
 }

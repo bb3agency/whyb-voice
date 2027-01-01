@@ -8,7 +8,7 @@ import { adminLlmDefaultsPath } from "@/lib/api/llmDefaults";
 import type {
   LlmModelOption,
   OrganizationLlmDefaults,
-} from "@/lib/api/llmModels";
+} from "@/lib/providerLabels";
 
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { problem, type Routes } from "./harness";

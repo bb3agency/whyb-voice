@@ -23,7 +23,7 @@ import { useFxRate, type FxRate } from "@/lib/api/opsFxRate";
  *
  * ## Why an operator needs this screen at all
  *
- * Cartesia and Azure invoice this business in dollars; every figure the platform records is
+ * Cartesia and Google invoice this business in dollars; every figure the platform records is
  * rupees. One multiplier stands between the two. It is pulled automatically, so the ways
  * to be wrong are a feed that stops publishing and a puller that stops running, and this
  * panel keeps them apart: "Published for" is the SOURCE's date and moves once a business

@@ -100,8 +100,8 @@ def test_a_fixture_naming_a_tool_the_realm_lacks_is_refused(tmp_path: Path) -> N
 def test_a_provider_without_a_credential_refuses_rather_than_scoring(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(service, "chat_leg", lambda provider, *, model: None)
-    assert harness.main(["--provider=azure"]) == harness.CANNOT_RUN
+    monkeypatch.setattr(service, "chat_leg", lambda *, model: None)
+    assert harness.main(["--provider=google", "--model=gemini-3.1-flash-lite"]) == harness.CANNOT_RUN
     assert "CANNOT RUN" in capsys.readouterr().out
 
 
@@ -111,7 +111,7 @@ def test_a_model_run_sends_the_production_turn_and_records_names_only(
     leg = chat.ChatLeg(
         url="https://model.invalid/v1", api_key="k", wire_model="m", dialect="google"
     )
-    monkeypatch.setattr(service, "chat_leg", lambda provider, *, model: leg)
+    monkeypatch.setattr(service, "chat_leg", lambda *, model: leg)
     sent: list[tuple[str, int]] = []
 
     async def fake_turn(
@@ -289,7 +289,7 @@ def test_an_overloaded_vendor_is_retried_rather_than_ending_the_run(
     monkeypatch.setattr(service, "streamed_turn", streamed_turn)
     monkeypatch.setattr(asyncio, "sleep", no_wait)
 
-    choose = harness.model_turn("google", "gemini-3.1-flash-lite")
+    choose = harness.model_turn("gemini-3.1-flash-lite")
     assert choose is not None
     case = harness.load_cases()[0]
 
@@ -395,7 +395,7 @@ def test_a_refused_call_is_handed_back_and_the_next_turn_is_what_is_scored(
 
     monkeypatch.setattr(service, "chat_leg", lambda *_a, **_k: object())
     monkeypatch.setattr(service, "streamed_turn", streamed_turn)
-    choose = harness.model_turn("google", "gemini-3.1-flash-lite")
+    choose = harness.model_turn("gemini-3.1-flash-lite")
     assert choose is not None
 
     async def ask() -> harness.Choice:

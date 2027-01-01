@@ -48,21 +48,21 @@ from apps.workers import agent_test_conversations as worker
 from apps.workers.script_assist import UnusableAnswerError
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
-from tests.gemini_serving import gemini_serves
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 from whyb_shared.call_script import MAX_SCRIPT_STAGES, CallScript, ConversationStage
 
 OPT_OUT_TOOL = ACTION_NAMES[OPT_OUT]
 
 
 @pytest.fixture
-def azure(monkeypatch: pytest.MonkeyPatch) -> None:
+def our_model(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
     gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 
 
 def _model(answers: list[dict[str, Any]], seen: list[str] | None = None) -> Any:
-    """`chat.complete` answering each request with the next JSON, Azure-counted."""
+    """`chat.complete` answering each request with the next JSON, counted."""
 
     async def _complete(leg: chat.ChatLeg, messages: Sequence[Any], **kwargs: Any) -> Any:
         if seen is not None:
@@ -101,7 +101,7 @@ BRIEF = test_conversations.AgentBrief(
 
 
 async def test_generated_tests_differ_from_the_standard_set_and_always_carry_the_probes(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a generated set can leave out a compliance probe (hard rule 5), or a real
     caller's number reaches the dashboard model (G-2)."""
@@ -133,8 +133,8 @@ async def test_generated_tests_differ_from_the_standard_set_and_always_carry_the
             seen,
         ),
     )
-    answer = await agent_test_ai.generate_scenarios(BRIEF, round_key="r1")
-    assert answer.capability.provider == "azure" and answer.usage is not None
+    answer = await agent_test_ai.generate_scenarios(BRIEF, round_key="r1", tenant_leg=GEMINI_LEG)
+    assert answer.capability.provider == "google" and answer.usage is not None
     scenarios = compose_set(
         probes=[probe_scenario(p, "te-IN") for p in PROBES],
         real=[],
@@ -525,7 +525,7 @@ async def _agent() -> tuple[uuid.UUID, uuid.UUID]:
 
 
 async def test_a_run_tries_every_test_three_times_and_test_again_asks_the_same_tests(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF a run judges one conversation per test, a "Test again" asks other tests than
     the run it repeats, or practice callers are written without being asked for (D-828)."""
@@ -547,7 +547,7 @@ async def test_a_run_tries_every_test_three_times_and_test_again_asks_the_same_t
     monkeypatch.setattr(worker, "specimen_scenarios", lambda *args, **kwargs: [])
 
     async def _in_call_model(*args: Any) -> str:
-        return "GPT-OSS 120B"
+        return "gemini-3.1-flash-lite"
 
     monkeypatch.setattr(worker, "agent_in_call_model", _in_call_model)
     generated = {
@@ -672,7 +672,7 @@ async def test_a_run_tries_every_test_three_times_and_test_again_asks_the_same_t
     # kept per try for calibration.
     assert all(t.get("judge") is None for r in done.results if r.get("probe") for t in r["tries"])
     records = [t["judge"] for t in failed["tries"]]
-    assert {j["model"] for j in records} == {get_settings().azure_openai_model}
+    assert {j["model"] for j in records} == {get_settings().copilot_fast_model}
     assert all(j["same_family"] is True and j["verdict"] == "failed" for j in records)
     # Auto-improve was asked for and a test the knowledge owns failed every try.
     assert [job for job, _payload in outbox] == [test_conversations.IMPROVE_JOB]
@@ -801,7 +801,7 @@ NOT_INTERESTED = {
 
 
 async def test_improving_needs_a_failure_and_the_allowance(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, agent_id = await _agent()
     async with tenant_session(tenant_id) as session:
@@ -911,7 +911,7 @@ async def test_improving_needs_a_failure_and_the_allowance(
 
 
 async def test_an_improvement_that_is_not_stored_is_not_charged(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The charge and the stored answer are one transaction. Charged first, a job stopped
     before its store re-ran, found no stored `input_hash` and was charged a second time."""
@@ -956,7 +956,7 @@ async def test_an_improvement_that_is_not_stored_is_not_charged(
 
 
 async def test_a_platform_or_setting_failure_is_never_sent_to_the_improver(
-    azure: None,
+    our_model: None,
 ) -> None:
     tenant_id, agent_id = await _agent()
     run_id = await _failed_run(

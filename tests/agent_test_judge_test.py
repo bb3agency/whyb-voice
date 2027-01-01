@@ -1,7 +1,6 @@
 """The test-conversation judge (gaps D1-D5 of docs/evidence/prompting-practices-2026-10.md):
-reason before verdict, the platform rules left to code (D-823), a judge from another model
-family, the shuffled order, the account's own Gemini leg on the JSON ladder, and the
-calibration report.
+reason before verdict, the platform rules left to code (D-823), the shuffled order, our Gemini leg
+on the JSON ladder, and the calibration report.
 
 The model is replaced at `chat.complete`, so no credential or network is involved.
 """
@@ -17,7 +16,7 @@ from typing import Any
 
 import httpx
 import pytest
-from apps.api.agents import assist_leg, lifecycle, test_conversations
+from apps.api.agents import lifecycle, test_conversations
 from apps.api.agents.llm_models import install_dashboard_data_use_reader
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -32,7 +31,6 @@ from tests.conftest import (
     create_org_with_receptionist,
 )
 from tests.gemini_serving import gemini_serves
-from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 
 @pytest.fixture(autouse=True)
@@ -43,22 +41,12 @@ def _nothing_attested() -> Any:
 
 
 @pytest.fixture
-def azure(monkeypatch: pytest.MonkeyPatch) -> Any:
+def gemini(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Our Gemini serves, with the standby behind it."""
     settings = get_settings()
     gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
     return settings
-
-
-@pytest.fixture
-def gemini(monkeypatch: pytest.MonkeyPatch, azure: Any) -> Any:
-    """Google's dashboard leg attested and keyed, and one Google model offerable."""
-    monkeypatch.setattr(azure, "gemini_api_key", "g-test", raising=False)
-    install_dashboard_data_use_reader(lambda: frozenset({"google"}))
-    monkeypatch.setattr(
-        assist_leg, "off_call_offerable_models", lambda: frozenset({COPILOT_FAST_MODEL_DEFAULT})
-    )
-    return azure
 
 
 GOOGLE_LEG = TenantModelLeg(
@@ -183,55 +171,14 @@ async def test_the_hand_over_check_expects_whom_the_publish_put_on_duty() -> Non
     )
 
 
-# --- D3: a judge from another family -----------------------------------------------------
+# --- D3: which family wrote the calls ----------------------------------------------------
 
 
 def test_a_models_family_is_read_from_its_name_or_left_unknown() -> None:
-    assert agent_test_ai.model_family("GPT-OSS 120B") == "openai"
-    assert agent_test_ai.model_family("gpt-4o-mini") == "openai"
     assert agent_test_ai.model_family("gemini-2.5-flash-lite") == "google"
     assert agent_test_ai.model_family("sarvam-105b") == "sarvam"
     assert agent_test_ai.model_family("Prana [Voice]") is None
     assert agent_test_ai.model_family(None) is None
-
-
-def test_an_agent_of_unknown_family_keeps_the_accounts_judge(azure: Any) -> None:
-    assert agent_test_ai.judge_leg(GOOGLE_LEG, agent_model=None, quota_exhausted=False) is (
-        GOOGLE_LEG
-    )
-    assert agent_test_ai.judge_leg(None, agent_model="Prana [Voice]", quota_exhausted=False) is (
-        None
-    )
-
-
-def test_a_gemini_agent_is_judged_off_gemini(gemini: Any) -> None:
-    """FAILS IF: our own Gemini agent (D-764) is graded by the same Gemini model."""
-    assert agent_test_ai.answering_model(GOOGLE_LEG, quota_exhausted=False) == (
-        "gemini-2.5-flash-lite"
-    )
-    leg = agent_test_ai.judge_leg(
-        GOOGLE_LEG, agent_model="gemini-2.5-flash-lite", quota_exhausted=False
-    )
-    assert leg is None
-    assert agent_test_ai.answering_model(leg, quota_exhausted=False) == (
-        get_settings().azure_openai_model
-    )
-
-
-def test_an_openai_family_agent_is_judged_on_gemini_when_it_may_be(gemini: Any) -> None:
-    leg = agent_test_ai.judge_leg(None, agent_model="GPT-OSS 120B", quota_exhausted=False)
-    assert leg is not None and leg.model == COPILOT_FAST_MODEL_DEFAULT and leg.serves_dashboard
-
-
-def test_with_no_other_family_the_judge_stays_and_never_drops_to_the_standby(
-    azure: Any, caplog: pytest.LogCaptureFixture
-) -> None:
-    """Sarvam is another family but the disclosed standby; the judge is not moved there."""
-    caplog.set_level("INFO")
-    assert agent_test_ai.judge_leg(None, agent_model="GPT-OSS 120B", quota_exhausted=False) is (
-        None
-    )
-    assert any(r.message == "agent_tests_judge_same_family" for r in caplog.records)
 
 
 # --- D5: the order the judge reads -------------------------------------------------------
@@ -244,7 +191,7 @@ def test_the_judge_reads_a_shuffled_order_that_a_run_can_replay() -> None:
     assert agent_test_ai.judge_order(10, seed="run-b") != first
 
 
-# --- the account's own Gemini leg on the JSON ladder --------------------------------------
+# --- our Gemini leg on the JSON ladder --------------------------------------
 
 
 async def test_an_account_on_gemini_is_answered_by_gemini_and_says_so(
@@ -284,10 +231,10 @@ async def test_a_silent_gemini_leg_falls_to_the_disclosed_standby(
 
 def test_agreement_is_scored_only_over_labelled_rows() -> None:
     judged = {
-        "r:a": {"verdict": "passed", "model": "gpt-4o-mini", "position": 0, "of": 3},
-        "r:b": {"verdict": "failed", "model": "gpt-4o-mini", "position": 1, "of": 3},
-        "r:c": {"verdict": "needs_fix", "model": "gpt-4o-mini", "position": 2, "of": 3},
-        "r:d": {"verdict": "passed", "model": "gpt-4o-mini", "position": 2, "of": 3},
+        "r:a": {"verdict": "passed", "model": "gemini-3.1-flash-lite", "position": 0, "of": 3},
+        "r:b": {"verdict": "failed", "model": "gemini-3.1-flash-lite", "position": 1, "of": 3},
+        "r:c": {"verdict": "needs_fix", "model": "gemini-3.1-flash-lite", "position": 2, "of": 3},
+        "r:d": {"verdict": "passed", "model": "gemini-3.1-flash-lite", "position": 2, "of": 3},
     }
     labels = [
         {"run_id": "r", "key": "a", "human_verdict": "pass", "probe": ""},

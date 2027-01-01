@@ -68,11 +68,6 @@ function agent(id: string, name: string): Agent {
     archived_at: null,
     inbound_number_count: 1,
     extraction_fields: [],
-    llm_tier: null,
-    llm_tier_effective: "standard",
-    llm_tier_label: "Standard",
-    llm_tier_source: "platform",
-    llm_surcharged: false,
   };
 }
 

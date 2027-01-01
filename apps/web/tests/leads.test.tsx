@@ -121,11 +121,6 @@ const DIALER: Agent = {
   // D-454: the model this agent runs on. `null` + source "platform" is an agent
   // inheriting all the way up, which is what every pre-D-454 fixture described
   // implicitly by having no opinion at all.
-  llm_tier: null,
-  llm_tier_effective: "standard",
-  llm_tier_label: "Standard",
-  llm_tier_source: "platform",
-  llm_surcharged: false,
 };
 
 /**

@@ -385,7 +385,6 @@ function dashboardDataUse(): DashboardDataUseList {
         provider: "azure_openai",
         eligible: true,
         blocked_reason: null,
-        dashboard_leg_built: true,
         vendor_account_ref: "whyb-eastus2",
         paid_tier_confirmed: true,
         no_training_opt_in_confirmed: true,
@@ -398,7 +397,6 @@ function dashboardDataUse(): DashboardDataUseList {
         eligible: false,
         blocked_reason:
           "This platform cannot yet build a dashboard chat request for Google.",
-        dashboard_leg_built: false,
         vendor_account_ref: null,
         paid_tier_confirmed: null,
         no_training_opt_in_confirmed: null,

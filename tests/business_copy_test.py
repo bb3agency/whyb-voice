@@ -676,10 +676,10 @@ def _ok(raw: dict[str, Any]) -> bool:
     return True
 
 
-async def test_gemini_only_never_reaches_the_standby_or_azure(
+async def test_gemini_only_never_reaches_the_standby(
     keyed: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """FAILS IF: a Gemini failure on this job falls to Sarvam (ToS s.17.5) or Azure."""
+    """FAILS IF: a Gemini failure on this job falls to Sarvam (ToS s.17.5)."""
     dialects: list[str] = []
 
     async def _complete(leg: chat.ChatLeg, messages: Sequence[Any], **kw: Any) -> Any:

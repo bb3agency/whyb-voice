@@ -182,11 +182,6 @@ function agent(over: Partial<Agent> = {}): Agent {
     extraction_fields: [],
     // D-454: inheriting all the way up — what this fixture always meant
     // implicitly, back when an agent had no opinion about its model.
-    llm_tier: null,
-    llm_tier_effective: "standard",
-    llm_tier_label: "Standard",
-    llm_tier_source: "platform",
-    llm_surcharged: false,
     ...over,
   };
 }
@@ -1219,10 +1214,6 @@ describe("the order of the page (founder, 26 Dec 2026)", () => {
         "/v1/agents/agent-1": agent({
           reply_languages: ["te-IN", "hi-IN"],
           inbound_number_count: 3,
-          llm_tier: "plus",
-          llm_tier_effective: "plus",
-          llm_tier_label: "Plus",
-          llm_tier_source: "agent",
         }),
         "/v1/agents/agent-1/pending": settled({
           voice_tier_rates: [{ voice_tier: "studio", label: "Studio", inr_per_min: "6.00", further_open_lots: 0 }],
