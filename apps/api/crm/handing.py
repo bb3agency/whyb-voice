@@ -29,7 +29,7 @@ TELL_JOB: Final = "tell_people_given"
 
 
 def with_somebody_sql(phone: str) -> str:
-    """True while a member of the account has the person on the number `phone` (a column) to call."""
+    """True while a member of the account has the person on the number `phone` (a column)."""
     return (
         "EXISTS (SELECT 1 FROM leads held JOIN memberships hm ON hm.user_id = held.assigned_to "
         f"AND hm.tenant_id = held.tenant_id WHERE held.phone_e164 = {phone} "

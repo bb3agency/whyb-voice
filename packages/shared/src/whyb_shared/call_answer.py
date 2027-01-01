@@ -93,40 +93,37 @@ def answer_section(brief: AnswerBrief | None) -> str:
         if names
     ]
     listed = "\n".join(known) if known else "      none yet"
-    return (
-        '- "campaign_answer": what this person answered the business, an object. '
-        f"{offer}\n"
-        "  Find the evidence first and decide last, in this order:\n"
-        '    "who": the_person when the one speaking is who the call was for, someone_else when a\n'
-        "      relative, a colleague or a wrong number answered, not_known when it cannot be told.\n"
-        '    "lines_for": the [number]s of the CALLER\'s lines that accept the offer or ask for\n'
-        "      its next step, [] when none does.\n"
-        '    "lines_against": the [number]s of the CALLER\'s lines that refuse it, put it off, doubt\n'
-        "      it or set a condition, [] when none does.\n"
-        '    "group": where they stood at the END of the call, one of:\n'
-        "      interested      they heard the offer and accepted it, or asked for its next step;\n"
-        "      undecided       they heard the offer and left it open: they will think about it, must\n"
-        "                      ask somebody, have a doubt or a condition, it is not the time, or\n"
-        "                      they asked to be called later and said nothing more of it;\n"
-        "      not_interested  they heard the offer and refused it, however politely;\n"
-        "      unclear         somebody else answered, the offer was never put to them, their words\n"
-        "                      could not be made out, the call ended before they answered it, or\n"
-        "                      their answers pull both ways and the last one does not settle it.\n"
-        "      A short yes counts only as the answer to the question just before it: to a greeting,\n"
-        "      to whether they can hear or can talk, or while listening, it accepts nothing. A\n"
-        "      polite word with no step to it is not interest. When two groups both fit, unclear.\n"
-        '    "why": at most 12 English words on what they said that puts them there, such as what\n'
-        "      they want to ask, whom they must ask or what stops them; never a name, a number or\n"
-        "      an address.\n"
-        '    "known_reason": the key of the reason below that says the same, from the same group,\n'
-        "      else null:\n"
-        f"{listed}\n"
-        '    "new_reason": only when none of those fits, the reason as a heading of 1 to 4 plain\n'
-        "      English words that would fit other people too, without a name or a number; else\n"
-        "      null. Null for unclear.\n"
-        '    "again_on": the day they gave for deciding or for talking again, as YYYY-MM-DD worked\n'
-        "      out from the call's date, null when they gave none.\n"
-    )
+    return f"""- "campaign_answer": what this person answered the business, an object. {offer}
+  Find the evidence first and decide last, in this order:
+    "who": the_person when the one speaking is who the call was for, someone_else when a
+      relative, a colleague or a wrong number answered, not_known when it cannot be told.
+    "lines_for": the [number]s of the CALLER's lines that accept the offer or ask for its
+      next step, [] when none does.
+    "lines_against": the [number]s of the CALLER's lines that refuse it, put it off, doubt it
+      or set a condition, [] when none does.
+    "group": where they stood at the END of the call, one of:
+      interested      they heard the offer and accepted it, or asked for its next step;
+      undecided       they heard the offer and left it open: they will think about it, must
+                      ask somebody, have a doubt or a condition, it is not the time, or they
+                      asked to be called later and said nothing more of it;
+      not_interested  they heard the offer and refused it, however politely;
+      unclear         somebody else answered, the offer was never put to them, their words
+                      could not be made out, the call ended before they answered it, or
+                      their answers pull both ways and the last one does not settle it.
+      A short yes counts only as the answer to the question just before it: to a greeting, to
+      whether they can hear or can talk, or while listening, it accepts nothing. A polite word
+      with no step to it is not interest. When two groups both fit, unclear.
+    "why": at most 12 English words on what they said that puts them there, such as what they
+      want to ask, whom they must ask or what stops them; never a name, a number or an address.
+    "known_reason": the key of the reason below that says the same, from the same group, else
+      null:
+{listed}
+    "new_reason": only when none of those fits, the reason as a heading of 1 to 4 plain English
+      words that would fit other people too, without a name or a number; else null. Null for
+      unclear.
+    "again_on": the day they gave for deciding or for talking again, as YYYY-MM-DD worked out
+      from the call's date, null when they gave none.
+"""
 
 
 def answer_property(brief: AnswerBrief) -> dict[str, Any]:
@@ -177,8 +174,8 @@ def read_answer(
     speakers: Mapping[int, str],
     called_at: datetime | None = None,
 ) -> CallAnswer | None:
-    """The model's `campaign_answer`, held to what code can check. None when it gave none at all, which is
-    a call read without the question and not an unclear one.
+    """The model's `campaign_answer`, held to what code can check. None when it gave none at all,
+    which is a call read without the question and not an unclear one.
 
     `speakers` is who said each numbered line (`extraction.line_speakers`). Every line cited must
     be there and be the caller's: one that is not means the verdict was written and then given

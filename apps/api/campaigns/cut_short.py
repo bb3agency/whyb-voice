@@ -278,8 +278,16 @@ async def spoken_before_dial(
         return None
     if not written:
         return "being_written"
-    await session.execute(_UNCLAIM_SPOKEN_SQL, {"contact": contact_id, "prior_at": prior_at})
+    await settle_unrung(session, contact_id, prior_at=prior_at)
     return "spoken"
+
+
+async def settle_unrung(
+    session: AsyncSession, contact_id: UUID, *, prior_at: datetime | None
+) -> None:
+    """A contact claimed for a try nobody needs any more: the try is handed back, and the campaign
+    is through with them."""
+    await session.execute(_UNCLAIM_SPOKEN_SQL, {"contact": contact_id, "prior_at": prior_at})
 
 
 async def claim_for_call(session: AsyncSession, *, cut: UUID, call_id: UUID) -> UUID | None:
@@ -312,6 +320,7 @@ __all__ = [
     "put_back",
     "settle_answered",
     "settle_spoken",
+    "settle_unrung",
     "spoken_before_dial",
     "spoken_since",
 ]

@@ -3838,8 +3838,10 @@ SAID_FIRST_LINE: Final = (
 SAID_FIRST_RULE: Final = " Said first, if filled, replaces that first turn."
 
 #: `REASON_LINE`'s own room: for a call that follows another it also holds what was said on that
-#: one and what was left to do (`crm/why_call`), which 150 characters cut in half.
-CALL_REASON_MAX: Final = 600
+#: one and what was left to do (`crm/why_call`), which 150 characters cut in half, and for a person
+#: a campaign calls again what stood in their way and what to do now (`campaigns/call_again`). Each
+#: part has its own room, and together they fit in this, so the aim at the end is never cut.
+CALL_REASON_MAX: Final = 1_400
 
 #: The longest one per-call value may be. Values are cut on a whole item or word, so no word
 #: is cut in half.

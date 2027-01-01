@@ -1129,6 +1129,7 @@ def build_extraction_prompt(
     evidence = _evidence_line(spec) if moments is not None else ""
     date_rule = _date_field_rule(spec, called_at)
     theirs = _WILL_CALL_LINE if caller_will_call else ""
+    came_to = _business_outcome_section(outcomes, goal=goal) + answer_section(answer)
     return f"""You are extracting structured data from a phone call transcript.
 {_language_context(languages)} Do not translate; extract.
 {_business_line(business_name, agent_name)}{_call_day_line(called_at)}{_outbound_line(direction)}
@@ -1197,7 +1198,7 @@ Also include:
     other           some other reason.
   Null when they agreed, when nothing was asked of them, and when the call never got that
   far. Never guess a reason they did not give: a plain "no" is not_interested.
-{_goal_section(goal)}{_business_outcome_section(outcomes, goal=goal)}{answer_section(answer)}{_OUT_OF_SCOPE_LINE}
+{_goal_section(goal)}{came_to}{_OUT_OF_SCOPE_LINE}
 - "callback_requested": true only when the caller asked the BUSINESS to call them: they
   asked to be called back, in any language or script, or said they are busy and to call
   later. False when the caller will call or get in touch themselves ("I'll call you"), when

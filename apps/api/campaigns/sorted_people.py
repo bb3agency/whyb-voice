@@ -99,7 +99,7 @@ _CALL_REASON: Final = (
 )
 
 #: One row per person on the list. `:gone` holds the calls whose number does not exist.
-_PEOPLE_SQL: Final = f"""
+PEOPLE_SQL: Final = f"""
 WITH camp AS MATERIALIZED (SELECT id, agent_id FROM campaigns WHERE id = :cid),
 answered AS MATERIALIZED (
   SELECT DISTINCT ON (k.to_e164) k.to_e164 AS phone, k.id, k.lead_id,
@@ -160,7 +160,7 @@ people AS MATERIALIZED (
   ) l ON true)
 """
 #: The day they are to be called on, when somebody said one: the business, then the person.
-_CALL_ON: Final = (
+CALL_ON: Final = (
     "COALESCE(p.result_day, (p.call_back_at AT TIME ZONE 'Asia/Kolkata')::date, "
     "CAST(p.answer ->> 'again_on' AS date))"
 )
@@ -270,25 +270,31 @@ class _Reasons:
     """Every key a person's reason may be stored under, as the one it is shown by."""
 
     def __init__(self, campaign: Campaign) -> None:
-        self._own = {(r.group, key): r for r in campaign.reasons for key in r.keys}
+        self._own: dict[tuple[str, str], answer_reasons.Reason] = {
+            (r.group, key): r for r in campaign.reasons for key in r.keys
+        }
 
     def shown(self, group: str, stored: str | None, *, unclear: bool) -> tuple[str, str]:
         if unclear:
             return NOT_CLEAR, str(WORDS[NOT_CLEAR])
-        own = self._own.get((group, stored or ""))  # type: ignore[arg-type]
+        key = stored or ""
+        own = self._own.get((group, key))
         if own is not None:
             return own.key, own.label
-        if group == "not_reached" and stored in WORDS["not_reached"]:
-            return stored, str(WORDS["not_reached"][stored])
-        if stored in WORDS["refused"]:
-            return stored, str(WORDS["refused"][stored])
-        if stored is not None and stored.removeprefix(_SAID_BEFORE) in WORDS["said_before"]:
-            return stored, str(WORDS["said_before"][stored.removeprefix(_SAID_BEFORE)])
+        if group == "not_reached" and key in WORDS["not_reached"]:
+            return key, str(WORDS["not_reached"][key])
+        if key in WORDS["refused"]:
+            return key, str(WORDS["refused"][key])
+        before = key.removeprefix(_SAID_BEFORE)
+        if before != key and before in WORDS["said_before"]:
+            return key, str(WORDS["said_before"][before])
         return NO_REASON, str(WORDS[NO_REASON])
 
     def stored(self, group: str, key: str) -> list[str]:
         """The keys behind one that is shown."""
-        return next((list(r.keys) for r in self._own.values() if (r.group, r.key) == (group, key)), [key])
+        return next(
+            (list(r.keys) for r in self._own.values() if (r.group, r.key) == (group, key)), [key]
+        )
 
     def named(self) -> list[str]:
         """Every stored key that has words of its own."""
@@ -300,13 +306,13 @@ async def overview(session: AsyncSession, campaign: Campaign) -> Overview:
     rows = (
         await session.execute(
             text(
-                f"{_PEOPLE_SQL} SELECT p.grp, p.reason, p.unclear, "
+                f"{PEOPLE_SQL} SELECT p.grp, p.reason, p.unclear, "
                 "CASE WHEN p.done THEN p.done_label END, p.done, count(*), "
                 f"count(*) FILTER (WHERE {_TO_CALL}), "
                 "count(*) FILTER (WHERE p.held AND NOT p.unclear), "
-                f"count({_CALL_ON}) FILTER (WHERE {_TO_CALL}), "
-                f"min({_CALL_ON}) FILTER (WHERE {_TO_CALL}), "
-                f"max({_CALL_ON}) FILTER (WHERE {_TO_CALL}) "
+                f"count({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
+                f"min({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
+                f"max({CALL_ON}) FILTER (WHERE {_TO_CALL}) "
                 "FROM people p GROUP BY 1, 2, 3, 4, 5"
             ),
             campaign.params,
@@ -376,7 +382,7 @@ class Person:
 #: The people a filter leaves. `reason` is asked by the keys it is stored under; "not clear" and "no
 #: reason" are asked by what they are.
 _FILTER: Final = (
-    "WHERE p.grp = :group AND (CASE :asked WHEN 'not_clear' THEN p.unclear "
+    "WHERE p.grp = :group AND (CASE CAST(:asked AS text) WHEN 'not_clear' THEN p.unclear "
     "WHEN 'no_reason' THEN NOT p.unclear AND NOT p.done "
     "  AND (p.reason IS NULL OR p.reason <> ALL(CAST(:named AS text[]))) "
     "WHEN '' THEN NOT p.unclear "
@@ -398,7 +404,7 @@ def _filter(campaign: Campaign, group: PeopleGroup, reason: str | None) -> dict[
 
 _PERSON_COLUMNS: Final = (
     "p.id, p.lead_id, p.name, p.phone_e164, p.grp, p.unclear, p.reason, p.answer, p.goal_reason, "
-    f"p.attempts, {_CALL_ON} AS call_on, CASE WHEN p.held THEN p.assigned_to END AS with_id, "
+    f"p.attempts, {CALL_ON} AS call_on, CASE WHEN p.held THEN p.assigned_to END AS with_id, "
     "p.result_id, p.result_label, p.call_id, p.at, p.by_hand, p.result_by, p.done_label, p.done"
 )
 
@@ -416,9 +422,9 @@ async def page(
     rows = (
         await session.execute(
             text(
-                f"{_PEOPLE_SQL} SELECT {_PERSON_COLUMNS}, count(*) OVER () AS total "
+                f"{PEOPLE_SQL} SELECT {_PERSON_COLUMNS}, count(*) OVER () AS total "
                 f"FROM people p {_FILTER} "
-                f"ORDER BY {_CALL_ON} NULLS LAST, p.at DESC NULLS LAST, p.id "
+                f"ORDER BY {CALL_ON} NULLS LAST, p.at DESC NULLS LAST, p.id "
                 "LIMIT :limit OFFSET :offset"
             ),
             {**_filter(campaign, group, reason), "limit": limit, "offset": offset},
@@ -433,7 +439,7 @@ async def people_of(
     rows = (
         await session.execute(
             text(
-                f"{_PEOPLE_SQL} SELECT {_PERSON_COLUMNS} FROM people p "
+                f"{PEOPLE_SQL} SELECT {_PERSON_COLUMNS} FROM people p "
                 "WHERE p.id = ANY(CAST(:ids AS uuid[]))"
             ),
             {**campaign.params, "ids": list(contact_ids)},
@@ -539,8 +545,8 @@ async def chosen(
     rows = (
         await session.execute(
             text(
-                f"{_PEOPLE_SQL} SELECT p.id, p.lead_id, p.phone_e164, p.grp, p.call_id, "
-                f"{_CALL_ON}, p.call_back_at, {may} AS may FROM people p {which} "
+                f"{PEOPLE_SQL} SELECT p.id, p.lead_id, p.phone_e164, p.grp, p.call_id, "
+                f"{CALL_ON}, p.call_back_at, {may} AS may FROM people p {which} "
                 "ORDER BY p.at NULLS LAST, p.id"
             ),
             params,
@@ -561,10 +567,12 @@ def today_ist(now: datetime) -> date:
 
 
 __all__ = [
+    "CALL_ON",
     "MOVES",
     "NOT_CLEAR",
     "NO_REASON",
     "PEOPLE_GROUPS",
+    "PEOPLE_SQL",
     "WORDS",
     "Campaign",
     "Chosen",

@@ -173,6 +173,17 @@ def _insights(value: object, *, subject_phone: str) -> dict[str, Any] | None:
     return document
 
 
+def _answer(value: object, *, subject_phone: str) -> dict[str, Any] | None:
+    """What we took a person's answer to a campaign to be, and why in our words (D-1413)."""
+    if not isinstance(value, dict):
+        return None
+    return {
+        "group": str(value.get("group") or ""),
+        "why": mask_foreign_numbers(value.get("why"), subject_phone=subject_phone),
+        "asked_for_day": value.get("again_on"),
+    }
+
+
 def _moments(value: object, *, subject_phone: str) -> list[dict[str, Any]]:
     """The points marked in one call's recording (`call_extractions.moments`). Their redacted
     words, never the raw label, which can quote the caller (decision 1)."""
@@ -277,7 +288,7 @@ async def build_subject_export(
                 "c.summary, (c.recording_url IS NOT NULL), c.summary_local, c.headline, "
                 "c.next_step, c.goal_reason, c.insights, ce.data, "
                 "COALESCE(ce.unlisted, '{}'::jsonb) || COALESCE(ce.data_said, '{}'::jsonb), "
-                "ce.moments "
+                "ce.moments, ce.campaign_answer "
                 "FROM calls c "
                 "LEFT JOIN call_extractions ce ON ce.call_id = c.id "
                 f"WHERE {SUBJECT_CALLS_SQL} "
@@ -309,6 +320,7 @@ async def build_subject_export(
             # call. The lead carries only the latest value of each detail, so an address
             # given on an earlier call and since replaced lives here and nowhere else.
             "goal_reason": mask_foreign_numbers(row[10], subject_phone=phone_e164),
+            "campaign_answer": _answer(row[15], subject_phone=phone_e164),
             "insights": _insights(row[11], subject_phone=phone_e164),
             # Verbatim, like `lead.data` (decision 3): fields the client defined to
             # describe this caller.
@@ -490,14 +502,18 @@ async def build_subject_export(
         await session.execute(
             text(
                 "SELECT c.id, ca.name, c.status, c.attempts, c.last_attempt_at, "
-                "(c.custom IS NOT NULL AND c.custom <> '{}'::jsonb), c.created_at, c.name "
+                "(c.custom IS NOT NULL AND c.custom <> '{}'::jsonb), c.created_at, c.name, "
+                # What the business wrote down of its own calls with them (D-1413).
+                "ARRAY(SELECT m.result_label FROM campaign_people_marks m "
+                " WHERE m.contact_id = c.id AND m.kind = 'result' AND m.undone_at IS NULL "
+                " ORDER BY m.created_at, m.id) "
                 "FROM campaign_contacts c JOIN campaigns ca ON ca.id = c.campaign_id "
                 "WHERE c.phone_e164 = :phone UNION ALL "
                 # On a list its owner has not added yet (D-1313): held about them all the same.
                 "SELECT r.id, ca.name, 'not_added_yet', 0, NULL, "
                 "(r.details IS NOT NULL AND r.details <> '{}'::jsonb), r.created_at, "
                 # A row found by a number in another of its cells is named after somebody else.
-                "CASE WHEN r.phone_e164 = :phone THEN r.name END "
+                "CASE WHEN r.phone_e164 = :phone THEN r.name END, '{}'::text[] "
                 "FROM contact_list_rows r JOIN contact_lists l ON l.id = r.list_id "
                 "JOIN campaigns ca ON ca.id = l.campaign_id "
                 f"WHERE r.id IN (SELECT id FROM contact_list_rows WHERE {LIST_ROW_OF_PERSON_SQL}) "
@@ -514,6 +530,7 @@ async def build_subject_export(
             "attempts": int(row[3]),
             "last_attempt_at": _iso(row[4]),
             "has_custom_fields": bool(row[5]),
+            "results": [str(label) for label in row[8]],
             "added_at": _iso(row[6]),
         }
         for row in contact_rows

@@ -205,17 +205,15 @@ def test_lead_status_moves_by_rules() -> None:
             after_call_status(
                 outcome="call_back_booked",
                 connected=True,
-                callback_requested=False,
                 sentiment=None,
                 purpose=purpose,
             )
-            == "interested"
-        )
+            == "contacted"
+        ), "a call back by itself is no interest (D-1413)"
         assert (
             after_call_status(
                 outcome="answered",
                 connected=True,
-                callback_requested=False,
                 sentiment="neutral",
                 purpose=purpose,
             )
@@ -225,7 +223,6 @@ def test_lead_status_moves_by_rules() -> None:
             after_call_status(
                 outcome="missed",
                 connected=False,
-                callback_requested=False,
                 sentiment=None,
                 purpose=purpose,
             )
@@ -238,7 +235,6 @@ def test_a_pleased_caller_is_interested_only_on_a_sales_agent() -> None:
         return after_call_status(
             outcome="answered",
             connected=True,
-            callback_requested=False,
             sentiment="positive",
             purpose=purpose,
             **extra,

@@ -65,6 +65,7 @@ JOBS: Final = frozenset(
         "send_payment_notice",
         "tell_about_commitment",
         "tell_our_team",
+        "tell_people_given",
         "tell_urgent_missed",
     }
 )
