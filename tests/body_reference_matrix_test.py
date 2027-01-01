@@ -83,7 +83,7 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         {
             "place": "campaign",
             "place_id": "{their:campaign_id}",
-            "expects": "00000000-0000-4000-8000-000000000001",
+            "expects": "{their:script_version_id}",
         },
     ),
     (
