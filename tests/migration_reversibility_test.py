@@ -164,6 +164,11 @@ DATA_ONLY_REPAIRS: dict[str, str] = {
         "Settings no longer declares since D-1408; no DDL, the DELETE is a no-op once done, and "
         "the release they belong to reads its own defaults without them"
     ),
+    "f3a8d1c6b7e2": (
+        "deletes the platform_settings rows of the second language-model provider and of the "
+        "model choice, which Settings no longer declares since D-1411; no DDL, the DELETE is a "
+        "no-op once done, and the release they belong to reads its own defaults without them"
+    ),
     "c7e4a2b9f603": (
         "deletes the one platform_settings row stored under closed_engines, which Settings no "
         "longer declares since D-1408; no DDL, the DELETE is a no-op once done, and the release "
