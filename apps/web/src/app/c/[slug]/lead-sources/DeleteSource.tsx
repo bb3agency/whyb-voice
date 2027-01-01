@@ -43,7 +43,10 @@ export function DeleteSource({
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
-      <p>{`Everyone it brought stays in ${own.People}. New ${own.people} from it are no longer saved or called, and this cannot be undone.`}</p>
+      <p>
+        {`Everyone it brought stays in ${own.People}.`} {`New ${own.people} from it are no longer saved or called.`}{" "}
+        This cannot be undone.
+      </p>
       {source.campaign_name ? <p>{`${source.campaign_name} gets nobody new from it.`}</p> : null}
       {chosen.length > 0 ? <p>{`It no longer starts ${chosen.join(", ")}.`}</p> : null}
       {unread > 0 ? (

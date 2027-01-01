@@ -46,7 +46,9 @@ export function SourceAddress({
     >
       <div className="space-y-4 text-body">
         {inside ? (
-          <p className="text-ink">Its address was shown once, when it was made. Lost it? Issue a new one.</p>
+          <p className="text-ink">
+            {"It was shown once, when it was made."} {"Lost it? Issue a new one."}
+          </p>
         ) : (
           <>
             <p className="text-ink">Send these to whoever looks after your form.</p>
