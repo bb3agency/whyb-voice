@@ -17,7 +17,7 @@ import {
 
 import { NEUTRAL_WORDING, profileDigests } from "./businessProfileFixture";
 import { problem, renderClientPage } from "./harness";
-import { everyRowOpen } from "./rows";
+import { everyRowOpen, openAnswer } from "./rows";
 
 /**
  * The client's business profile (D-695): the setup wizard, the Business details screen
@@ -349,23 +349,23 @@ describe("the setup wizard", () => {
 });
 
 describe("the business profile screen", () => {
-  it("lists each missing fact once, linked to the step that fixes it", async () => {
-    // E2E audit OB-25: the blockers were listed twice, in "Finish your business profile"
-    // and again in "Your setup". The setup list carries them, marked as needed for calls.
+  it("says each missing fact once, on the card that is marked and answers it", async () => {
     const { container } = await renderClientPage(<BusinessProfileScreen />, {
       "/v1/me": OWNER,
       "/v1/business-profile": profile({
-        blockers: [
-          { code: "service_missing", step: "services", message: "Add at least one thing you offer." },
-        ],
+        services: [],
+        blockers: [{ code: "service_missing", step: "services", message: "Add at least one thing you offer." }],
       }),
     });
-    const detail = await screen.findByText("Add at least one thing you offer.");
-    expect(screen.queryByText("Finish your business profile")).toBeNull();
-    expect(screen.getAllByText("Add at least one thing you offer.")).toHaveLength(1);
-    const row = detail.closest("li") as HTMLElement;
-    const link = within(row).getByRole("link", { name: /Open/ });
-    expect(link.getAttribute("href")).toContain("/c/acme/settings/business?mode=steps&step=services");
+    expect(await screen.findAllByText("Add at least one thing you offer.")).toHaveLength(1);
+    const card = container.querySelector("#answers-services") as HTMLElement;
+    expect(card.textContent).toContain("Add at least one thing you offer.");
+    expect(within(card).getByText("Needed")).toBeTruthy();
+    // Only what the server calls needed is marked, and the sign counts the same.
+    expect(screen.getAllByText("Needed")).toHaveLength(1);
+    expect(screen.getByText("Your agents need the one marked Needed to take calls.")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Add one: what you offer" }));
+    expect(within(card).getByRole("button", { name: /^Add a/ })).toBeTruthy();
     expect(container.textContent).toContain("Sunrise Dental");
   });
 
@@ -377,19 +377,19 @@ describe("the business profile screen", () => {
         branches: [{ label: "Main", address: "14 MG Road, Hyderabad" }],
       }),
     });
-    await screen.findByDisplayValue("12 MG Road, Hyderabad");
-    const textboxesOf = (index: number) =>
-      within(container.querySelectorAll("form")[index] as HTMLElement).getAllByRole("textbox");
-    const address = textboxesOf(1).find(
+    await openAnswer("branches");
+    await openAnswer("booking");
+    const textboxesOf = (id: string) => within(container.querySelector(`#answers-${id} form`) as HTMLElement).getAllByRole("textbox");
+    const address = textboxesOf("branches").find(
       (box) => (box as HTMLInputElement).value === "12 MG Road, Hyderabad",
     ) as HTMLInputElement;
     fireEvent.change(address, { target: { value: "14 MG Road, Hyderabad" } });
-    fireEvent.submit(container.querySelectorAll("form")[1] as HTMLFormElement);
+    fireEvent.submit(container.querySelector("#answers-branches form") as HTMLFormElement);
     // Before the save answers, the owner is already typing in another section.
-    const other = textboxesOf(5)[0] as HTMLInputElement | HTMLTextAreaElement;
+    const other = textboxesOf("booking")[0] as HTMLInputElement | HTMLTextAreaElement;
     fireEvent.change(other, { target: { value: "Walk-ins before noon only" } });
     await screen.findByText("Saved. Your agents use this now.");
-    expect((textboxesOf(5)[0] as HTMLInputElement).value).toBe("Walk-ins before noon only");
+    expect((textboxesOf("booking")[0] as HTMLInputElement).value).toBe("Walk-ins before noon only");
   });
 
   it("marks the row a refusal is about when an empty row stood above it", async () => {
@@ -401,7 +401,7 @@ describe("the business profile screen", () => {
         fields: [{ field: "services.0.price_inr", message: "Use digits only." }],
       }),
     });
-    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    await openAnswer("services");
     const section = () => container.querySelector("#answers-services form") as HTMLFormElement;
     const button = within(section()).getByRole("button", { name: /^Add / });
     fireEvent.click(button);
@@ -429,7 +429,7 @@ describe("the business profile screen", () => {
         fields: [{ field: "services.0.price_inr", message: "Use digits only." }],
       }),
     });
-    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    await openAnswer("services");
     const section = () => container.querySelector("#answers-services form") as HTMLFormElement;
     fireEvent.click(within(section()).getByRole("button", { name: /^Add / }));
     fireEvent.change(within(section()).getAllByRole("textbox")[0], { target: { value: "Cleaning" } });
@@ -452,7 +452,7 @@ describe("the business profile screen", () => {
         ],
       }),
     });
-    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    await openAnswer("services");
     const section = () => container.querySelector("#answers-services form") as HTMLFormElement;
     fireEvent.click(within(section()).getByRole("button", { name: /^Add / }));
     fireEvent.change(within(section()).getByLabelText(/₹/), { target: { value: "four hundred" } });
@@ -467,8 +467,14 @@ describe("the business profile screen", () => {
     const done = profile();
     done.setup = { ...done.setup, steps: STEPS.map((id) => ({ id, state: "done" as const })) };
     const { container } = await renderClientPage(<BusinessProfileScreen />, { "/v1/me": OWNER, "/v1/business-profile": done });
-    await screen.findByDisplayValue("12 MG Road, Hyderabad");
-    expect((container.querySelector("#answers-booking") as HTMLElement).textContent).toContain("None yet");
+    await screen.findByText("8 of 8 answers given");
+    const card = (id: string) => container.querySelector(`#answers-${id}`) as HTMLElement;
+    expect(within(card("booking")).queryByRole("img", { name: "Done" })).toBeNull();
+    expect(within(card("booking")).getByRole("button", { name: /^Write them/ })).toBeTruthy();
+    // Five days of the week have no answer, whatever the count says.
+    expect(within(card("hours")).queryByRole("img", { name: "Done" })).toBeNull();
+    expect(within(card("hours")).getAllByText("Not set")).toHaveLength(5);
+    expect(within(card("branches")).getByRole("img", { name: "Done" })).toBeTruthy();
   });
 
   it("follows a newer profile where nothing was typed, so an old answer is never put back", async () => {
@@ -480,6 +486,7 @@ describe("the business profile screen", () => {
       "acme",
       client,
     );
+    await openAnswer("branches");
     await screen.findByDisplayValue("12 MG Road, Hyderabad");
     answer = profile({ branches: [{ label: "Main", address: "14 MG Road, Hyderabad" }] });
     await act(() => client.invalidateQueries({ queryKey: ["business-profile"] }));
@@ -498,6 +505,7 @@ describe("the business profile screen", () => {
         facts: [{ slot: "batches", label: "Batch timings", value: "Evenings, 6 to 8" }],
       }),
     });
+    await openAnswer("facts");
     const box = await screen.findByLabelText("Batch timings");
     fireEvent.change(box, { target: { value: "Evenings, 6 to 8" } });
     const section = box.closest("form") as HTMLFormElement;
@@ -735,6 +743,7 @@ describe("business profile answers", () => {
       "/v1/me": OWNER,
       "/v1/business-profile": { ...held, faqs: [{ question: "Is there parking?", answer: "Yes, behind the shop." }] },
     });
+    await openAnswer("faqs");
     const question = (await screen.findByDisplayValue("Is there parking?")) as HTMLTextAreaElement;
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
@@ -792,6 +801,7 @@ describe("business details somebody else changed meanwhile", () => {
       client,
     );
     const patches = () => calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(c.body ?? "{}"));
+    if (save === "Save") await openAnswer("services");
     const price = (await screen.findByDisplayValue("8000")) as HTMLInputElement;
     fireEvent.change(price, { target: { value: "8500" } });
     // Somebody else saves, and this screen reads the profile again behind the typing.

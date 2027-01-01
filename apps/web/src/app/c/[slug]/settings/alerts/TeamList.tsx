@@ -30,6 +30,7 @@ import {
   type TeamContacts,
 } from "@/lib/api/teamAlerts";
 import { templateBlanks, templateLanguageLabel, useWhatsAppTemplates } from "@/lib/api/whatsapp";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { say } from "@/lib/words/say";
 
 /** What fills a WhatsApp message's blanks, in order, by how many it has. */
@@ -38,10 +39,19 @@ const FILLS: Record<number, { slots: ("name" | "phone" | "why" | "link")[]; said
   4: { slots: ["name", "phone", "why", "link"], said: "the caller's name, number, why, and a link to the call" },
 };
 
-export function TeamList({ canWrite, reason }: { canWrite: boolean; reason: string | null }) {
+export function TeamList({
+  canWrite,
+  reason,
+  adding: addFirst = false,
+}: {
+  canWrite: boolean;
+  reason: string | null;
+  /** Opened to add somebody, so the form stands there at once. */
+  adding?: boolean;
+}) {
   const session = useClientSession();
   const contacts = useTeamContacts(session);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(addFirst);
   // Held by the list, not the form: the form closes on success, and "Code sent" is said
   // after it has gone.
   const add = useAddTeamContact(session);
@@ -260,6 +270,7 @@ function AddContact({
   const { session, href } = useClientRealm();
   const [channel, setChannel] = useState<"email" | "whatsapp">("email");
   const [address, setAddress] = useState("");
+  useUnsavedGuard(address.trim() !== "");
   const [account, setAccount] = useState(accounts[0]?.id ?? "");
   const [chosen, setChosen] = useState("");
   const accountId = useId();

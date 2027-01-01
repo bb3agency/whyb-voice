@@ -2,6 +2,7 @@ import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { soonestFirst } from "@/app/c/[slug]/data-rights/RightsDesk";
 import DataRightsPage from "@/app/c/[slug]/data-rights/page";
 import { readAgainAfterDoubt } from "@/lib/api/afterWrite";
 import type { Me } from "@/lib/api/client";
@@ -765,5 +766,18 @@ describe("data rights — the obligations printed on the screen", () => {
         /Do not tell the person it is done yet/,
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("the order of the desk", () => {
+  it("puts the most overdue first and what is closed last", () => {
+    const request = (id: string, status: string, due_at: string) => ({ id, status, due_at }) as never;
+    const items = [
+      request("closed", "answered", "2026-01-01T00:00:00Z"),
+      request("later", "open", "2026-12-01T00:00:00Z"),
+      request("overdue", "open", "2026-08-01T00:00:00Z"),
+      request("soon", "open", "2026-10-01T00:00:00Z"),
+    ];
+    expect(soonestFirst(items).map(({ id }) => id)).toEqual(["overdue", "soon", "later", "closed"]);
   });
 });

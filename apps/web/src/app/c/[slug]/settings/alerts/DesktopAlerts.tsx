@@ -1,67 +1,52 @@
 "use client";
 
-import { TEXT_ACTION } from "@/components/console/section";
-import { useOwnWords } from "@/lib/api/ownWords";
-import { capitalised, leadWords } from "@/lib/ownWords";
-import { turnOffDesktopAlerts, turnOnDesktopAlerts, useDesktopAlertState } from "@/lib/desktopAlerts";
+import { SECONDARY_BUTTON, ToggleSwitch } from "@/components/ui";
 import { useClientSession } from "@/lib/api/session";
+import { turnOffDesktopAlerts, turnOnDesktopAlerts, useDesktopAlertState } from "@/lib/desktopAlerts";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-
-import { DeviceRow } from "./DeviceRow";
-import { LINK, type DeviceLinkProps } from "./deviceLink";
 
 /**
  * DESKTOP ALERTS on this computer (`lib/desktopAlerts.ts`): the bell's urgent items as browser
- * notifications while the console is open. The browser's permission is asked from the
- * button and nowhere else; a denied permission is said plainly and never re-asked.
+ * notifications while the console is open. The browser's permission is asked from the button and
+ * nowhere else; a denied permission is said plainly and never asked again.
  */
 
-/** Turns them on where that takes one press; else opens what there is to know or change. A phone is no
- *  computer: it is said there only while they are on. */
-export function DesktopAlertsLink({ open, onPress }: DeviceLinkProps) {
+const WORD = { on: "On", off: "Off", denied: "Blocked", unsupported: "Not available" } as const;
+
+/** A phone is no computer: there the card says nothing of one, except while it is on. */
+function useHere() {
   const session = useClientSession();
   const state = useDesktopAlertState(session.orgSlug);
   const onPhone = useMediaQuery("(pointer: coarse)");
-  if (onPhone && state !== "on") return null;
-  if (state === "off") {
-    return (
-      <button type="button" className={LINK} onClick={() => void turnOnDesktopAlerts(session.orgSlug)}>
-        Turn on for this computer
-      </button>
-    );
-  }
-  return (
-    <button type="button" className={LINK} aria-expanded={open} onClick={onPress}>
-      {state === "on" ? "On for this computer" : "Turn on for this computer"}
-    </button>
-  );
+  return { slug: session.orgSlug, state, away: onPhone && state !== "on" };
 }
 
-export function DesktopAlerts() {
-  const session = useClientSession();
-  const state = useDesktopAlertState(session.orgSlug);
-  const top = leadWords(useOwnWords()).hotLeads;
+export function useComputerWord(): (typeof WORD)[keyof typeof WORD] | null {
+  const { state, away } = useHere();
+  return away ? null : WORD[state];
+}
+
+export function ComputerPart() {
+  const { slug, state, away } = useHere();
+  if (away) return null;
   return (
-    <DeviceRow
-      label="On this computer, while this page is open"
-      hint={
-        state === "denied"
-          ? "Blocked by your browser. Allow it in site settings."
-          : state === "unsupported"
-            ? "This browser cannot show them."
-            : `${capitalised(top)}, failed calls, low credit.`
-      }
-      state={state === "on" ? "On" : state === "off" ? "Off" : "Not available"}
-    >
+    <div className="mt-auto space-y-3 pt-4">
+      {state === "on" ? (
+        <ToggleSwitch label="On for this computer" hint="While this page is open." checked onChange={() => turnOffDesktopAlerts(slug)} />
+      ) : (
+        <p className="text-meta text-ink-muted">
+          {state === "denied"
+            ? "Blocked by your browser. Allow it in site settings."
+            : state === "unsupported"
+              ? "This browser cannot show them."
+              : "While this page is open."}
+        </p>
+      )}
       {state === "off" ? (
-        <button type="button" className={`${TEXT_ACTION} mx-0`} onClick={() => void turnOnDesktopAlerts(session.orgSlug)}>
-          Switch on desktop alerts
-        </button>
-      ) : state === "on" ? (
-        <button type="button" className={`${TEXT_ACTION} mx-0`} onClick={() => turnOffDesktopAlerts(session.orgSlug)}>
-          Switch off
+        <button type="button" className={`${SECONDARY_BUTTON} max-sm:w-full`} onClick={() => void turnOnDesktopAlerts(slug)}>
+          Turn on for this computer
         </button>
       ) : null}
-    </DeviceRow>
+    </div>
   );
 }

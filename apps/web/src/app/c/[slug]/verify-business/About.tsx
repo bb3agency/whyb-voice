@@ -3,9 +3,10 @@
 import { AskUs } from "@/components/askUs/AskUs";
 import { useClientSession } from "@/lib/api/session";
 import type { ComponentType, ReactNode } from "react";
-import { PhoneIncoming, PhoneOutgoing, PhoneOff } from "lucide-react";
+import { PhoneIncoming, PhoneOutgoing, PhoneOff, ShieldCheck } from "lucide-react";
 
-import { ListCard, RowInfo, SentenceList, ThingRow } from "@/components/callSentence";
+import { InfoRow, InfoRows } from "@/components/console/infoRows";
+import { PlainCard } from "@/components/console/lightCards";
 import { MonoValue, formatIST } from "@/components/ui";
 import { documentKindLabel, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
 import { Term } from "@/lib/glossary";
@@ -49,16 +50,15 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
     },
   );
   return (
-    <ListCard heading="h2" title="About verification">
-      <SentenceList bare label="About verification">
+    <PlainCard icon={ShieldCheck} place="evening" title="About verification">
+      <InfoRows label="About verification">
         {items.map((item) => (
-          <ThingRow key={item.id}>
-            {item.title}
-            <RowInfo about={item.title.charAt(0).toLowerCase() + item.title.slice(1)}>{item.content}</RowInfo>
-          </ThingRow>
+          <InfoRow key={item.id} title={item.title}>
+            {item.content}
+          </InfoRow>
         ))}
-      </SentenceList>
-    </ListCard>
+      </InfoRows>
+    </PlainCard>
   );
 }
 

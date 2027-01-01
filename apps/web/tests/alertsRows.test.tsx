@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import AlertsPage from "@/app/c/[slug]/settings/alerts/page";
 import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
@@ -8,12 +8,9 @@ import { WHATSAPP_ALERTS_PATH } from "@/lib/api/whatsappAlerts";
 import { expectNoA11yViolations } from "./a11y";
 import { ALERTS_PAGE_READS, alertPreferencesFixture } from "./fixtures/alertPreferences";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
-/**
- * ALERTS AS SENTENCES (D-1229): each says what it is set to, and somebody on the list who gets nothing
- * is said without opening it.
- */
+/** THE TILES ON THE LIGHT OF ALERTS: who hears, and the daily summary, each saying what is set now. */
 
 const contact = (over: Record<string, unknown> = {}) => ({
   id: "c1",
@@ -34,64 +31,96 @@ const render = (contacts: unknown[], over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-describe("the sentences of Alerts", () => {
-  it("say who hears and when the summary comes, and open what they are set with", async () => {
-    await render([contact()]);
-    const who = await screen.findByRole("button", { name: "Change: Who hears" });
-    await waitFor(() => expect(who.textContent).toBe("you and 1 other"));
-    expect((await screen.findByRole("button", { name: "Change: Daily summary" })).textContent).toBe("in the evening, 9pm");
+const optIn = (on: boolean) => ({
+  status: on ? "granted" : "none",
+  channel: null,
+  captured_at: on ? "2026-08-12T09:00:00Z" : null,
+  notice_version: null,
+  messageable: on,
+  current_notice_version: "v1",
+  current_notice_text: "I agree.",
+  delivery_available: true,
+  delivery_unavailable_reason: null,
+});
+const person = async (name: string) => (await screen.findByText(name)).closest("li")!;
+
+describe("who hears", () => {
+  it("names each person and where theirs arrive, and takes the changes in a drawer", async () => {
+    await render([contact(), contact({ id: "c2", channel: "whatsapp", address: "+919000000011", whatsapp_account_id: "w1" })], {
+      [WHATSAPP_ALERTS_PATH]: optIn(true),
+    });
+    expect((await person("You")).textContent).toBe("YYouby emailby WhatsApp");
+    expect((await person("team@rytu.in")).textContent).toBe("Tteam@rytu.inby email");
+    expect((await person("+91 90000 00011")).textContent).toBe("+91 90000 00011by WhatsApp");
     expect(screen.queryByRole("button", { name: "Remove team@rytu.in" })).toBeNull();
-    fireEvent.click(who);
+    fireEvent.click(screen.getByRole("button", { name: /^Change: who hears/ }));
     expect(await screen.findByRole("button", { name: "Remove team@rytu.in" })).toBeTruthy();
   });
 
-  it("say under a WhatsApp that looks on that nothing is sent yet, and open what puts it right", async () => {
-    await render([], { [WHATSAPP_ALERTS_PATH]: problem(422, { type: "urn:whyb:error/alert_optin_needs_a_number", title: "No number" }) });
-    expect((await screen.findByText(/WhatsApp is not on yet: it needs your mobile number\./)).closest("[role=row]")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Set it up" }));
-    expect(await screen.findByRole("link", { name: "Add your mobile number" })).toBeTruthy();
-    // Switched off, one promises nothing.
-    // Once, however many alerts have WhatsApp on: under the first that has.
-    const [first, second] = screen.getAllByRole("checkbox", { name: /by WhatsApp$/ });
-    fireEvent.click(first);
-    expect(screen.getByText(/WhatsApp is not on yet/).closest("[role=row]")).toBe(second.closest("[role=row]"));
-    fireEvent.click(second);
-    expect(screen.queryByText(/WhatsApp is not on yet/)).toBeNull();
+  it("says only the owner hears, and by what, while nobody else is on it", async () => {
+    await render([], { [WHATSAPP_ALERTS_PATH]: optIn(false) });
+    expect(await screen.findByText("Only you")).toBeTruthy();
+    expect(await screen.findByText("By email")).toBeTruthy();
   });
 
-  it("read as a page with every part open", async () => {
-    const { container } = await render([contact({ verified: false })]);
-    for (const name of ["Change: Who hears", "Change: Daily summary", "Open: Alerts on answers", "Change: Alert emails in a day", "Send me a sample"]) {
-      fireEvent.click(await screen.findByRole("button", { name }));
-    }
-    await expectNoA11yViolations(container, "alerts: every part open");
-  });
-
-  it("keep what is typed in one when it is closed and opened again", async () => {
-    await render([contact()]);
-    fireEvent.click(await screen.findByRole("button", { name: "Change: Who hears" }));
-    const add = (await screen.findByRole("button", { name: "Add someone from your team" })) as HTMLButtonElement;
-    await waitFor(() => expect(add.disabled).toBe(false));
-    fireEvent.click(add);
-    fireEvent.change(screen.getByLabelText("Their email"), { target: { value: "new@rytu.in" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close: Who hears" }));
-    fireEvent.click(screen.getByRole("button", { name: "Change: Who hears" }));
-    expect((screen.getByLabelText("Their email") as HTMLInputElement).value).toBe("new@rytu.in");
-  });
-
-  it.each([
-    [contact({ verified: false }), "Code to enter"],
-    [contact({ channel: "whatsapp" }), "WhatsApp disconnected"],
-  ])("say that somebody on the list gets nothing", async (person, word) => {
-    await render([person]);
-    expect((await screen.findByText(word)).closest("li")?.id).toBe("who-hears");
-  });
-
-  it("says whether the owner's email is on, as the list above has it", async () => {
+  it("does not say the owner hears by email once that is off", async () => {
     const off = alertPreferencesFixture();
     off.kinds[0]!.cells = { ...off.kinds[0]!.cells, email: "off" };
     await render([], { "/v1/notifications/preferences": off });
-    fireEvent.click(await screen.findByRole("button", { name: "Change: Who hears" }));
-    expect((await screen.findByText(/^Email to your account email/)).textContent).toBe("Email to your account email · Off in the list above");
+    expect(await screen.findByText("Email is off on the card below")).toBeTruthy();
+    expect(screen.queryByText("By email")).toBeNull();
+  });
+
+  it.each([
+    [contact({ verified: false }), "Code to enter", "Enter the code"],
+    [contact({ channel: "whatsapp", address: "+919000000011" }), "WhatsApp disconnected", "Change"],
+  ])("says that somebody on the list gets nothing", async (who, word, press) => {
+    await render([who]);
+    const row = (await screen.findByText(word)).closest("li")!;
+    expect(row.textContent).not.toMatch(/by email|by WhatsApp/);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${press}: who hears`) }));
+    expect(await screen.findByRole("button", { name: /^Remove / })).toBeTruthy();
+  });
+
+  it("asks before an address being typed is closed away", async () => {
+    await render([contact()]);
+    const add = (await screen.findByRole("button", { name: "Add someone from your team" })) as HTMLButtonElement;
+    await waitFor(() => expect(add.disabled).toBe(false));
+    fireEvent.click(add);
+    fireEvent.change(await screen.findByLabelText("Their email"), { target: { value: "new@rytu.in" } });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect((screen.getByLabelText("Their email") as HTMLInputElement).value).toBe("new@rytu.in");
+  });
+});
+
+describe("the page", () => {
+  it("says the daily summary as it is saved, and moves it with one press", async () => {
+    const { calls } = await render([], { [`PUT ${DAILY_SUMMARY_PATH}`]: { enabled: true, slot: "morning", email_addresses: 1, whatsapp: false } });
+    expect(await screen.findByText("Evening, 9pm")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "At 8am" }));
+    expect(await screen.findByText("Morning, 8am")).toBeTruthy();
+    expect(screen.getByText("By email, for the day before. Nothing on a quiet day.")).toBeTruthy();
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ enabled: true, slot: "morning" });
+  });
+
+  it("says that a browser blocks the alerts of this computer, and offers nothing to press", async () => {
+    vi.stubGlobal("Notification", Object.assign(function Notification() {}, { permission: "denied" }));
+    await render([]);
+    const computer = await screen.findByRole("region", { name: "Computer" });
+    expect(within(computer).getByText("Blocked")).toBeTruthy();
+    expect(within(computer).getByText("Blocked by your browser. Allow it in site settings.")).toBeTruthy();
+    expect(within(computer).queryByRole("button")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("reads as a page with every part open", async () => {
+    const { container } = await render([contact({ verified: false })], {
+      "/v1/inbound-lines": { lines: [{ id: "l1", name: "Front desk" }] },
+      "/v1/inbound-lines/l1/team-alert": stillLoading(),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Set quiet hours/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Front desk/ }));
+    expect(screen.getByRole("group", { name: "Front desk" })).toBeTruthy();
+    await expectNoA11yViolations(container, "alerts: every part open");
   });
 });

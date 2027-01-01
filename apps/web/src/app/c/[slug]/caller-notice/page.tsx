@@ -138,10 +138,10 @@ function Draft({ notice }: { notice: CallerNotice }) {
       <PageTop
         summary={COPY.description}
       />
-      {/* The version a caller reads comes first. */}
-      <ShortNotice session={session} values={values} />
+      {/* What is typed once fills both notices under it. */}
       <FillPanel keys={keys} values={values} onClear={clearTyped} />
       <AccountFacts notice={notice} />
+      <ShortNotice session={session} values={values} />
           <Section
             panel
             title={COPY.fullHeading}

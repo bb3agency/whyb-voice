@@ -36,7 +36,7 @@
     "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
     "apps/web/src/app/c/[slug]/campaigns/JobAlerts.tsx",
     "apps/web/src/app/c/[slug]/settings/alerts/AlertsScreen.tsx",
-    "apps/web/src/app/c/[slug]/settings/alerts/AlertTable.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/AlertCards.tsx",
     "apps/api/notifications/preferences.py",
     "apps/workers/campaign_round.py",
     "apps/api/campaigns/scheduling.py",

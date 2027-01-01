@@ -1,7 +1,10 @@
 "use client";
 
+import { TriangleAlert } from "lucide-react";
+
+import { InfoTip } from "@/components/console/infoTip";
+import { TintCard } from "@/components/console/lightCards";
 import { Panel } from "@/components/console/panel";
-import { ListCard, SentenceList, ThingRow } from "@/components/callSentence";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   type NoticeTone,
@@ -57,42 +60,43 @@ export function Complaints({ session }: { session: Session }) {
   const phone = support.data?.available ? support.data.phone : null;
 
   return (
-    <ListCard
-      heading="h2"
+    <TintCard
+      icon={TriangleAlert}
+      place="sunrise"
       title="Complaints about your calls"
-      info={
-        <p>
-          Someone told their phone company they did not agree to your call. We stopped calling
-          them. Send proof they agreed by the date shown, or your calls can be stopped.
-        </p>
+      end={
+        <InfoTip label="complaints about your calls" align="end">
+          <p>
+            Someone told their phone company they did not agree to your call. We stopped calling
+            them. Send proof they agreed by the date shown, or your calls can be stopped.
+          </p>
+        </InfoTip>
       }
     >
-      <SentenceList bare label="Complaints">
+      <ul aria-label="Complaints" className="mt-3 divide-y divide-(--place)/20">
         {complaints.data.map((c) => {
           const status = lookup(STATUS, c.status) ?? { label: plainWords(c.status), tone: "neutral" as const };
           const due = formatISTDate(c.proof_due_at);
           return (
-            <ThingRow
-              key={c.id}
-              end={
-                AWAITING_PROOF.has(c.status) && !support.isLoading ? (
-                  <a href={proofHref(phone, c.id)} target="_blank" rel="noopener noreferrer" className={SECONDARY_BUTTON_SM}>
-                    Send proof
-                  </a>
-                ) : null
-              }
-            >
-              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span className="font-semibold whitespace-nowrap tabular-nums">{c.to_number ? formatPhone(c.to_number) : "Number deleted"}</span>
-                <StatusPill tone={status.tone}>{status.label}</StatusPill>
-              </span>
-              {AWAITING_PROOF.has(c.status) && due ? (
-                <span className="mt-0.5 block text-meta text-ink-muted">Send it by {due}</span>
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 first:pt-0 last:pb-0">
+              <div className="min-w-0 text-body text-ink">
+                <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="font-semibold whitespace-nowrap tabular-nums">{c.to_number ? formatPhone(c.to_number) : "Number deleted"}</span>
+                  <StatusPill tone={status.tone} className="bg-surface!">
+                    {status.label}
+                  </StatusPill>
+                </p>
+                {AWAITING_PROOF.has(c.status) && due ? <p className="mt-0.5 text-meta">Send it by {due}</p> : null}
+              </div>
+              {AWAITING_PROOF.has(c.status) && !support.isLoading ? (
+                <a href={proofHref(phone, c.id)} target="_blank" rel="noopener noreferrer" className={SECONDARY_BUTTON_SM}>
+                  Send proof
+                </a>
               ) : null}
-            </ThingRow>
+            </li>
           );
         })}
-      </SentenceList>
-    </ListCard>
+      </ul>
+    </TintCard>
   );
 }

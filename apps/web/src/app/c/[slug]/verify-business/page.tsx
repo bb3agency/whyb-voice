@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PhoneOutgoing } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { SentenceCard, SentenceRow } from "@/components/callSentence";
+import { SentenceCard } from "@/components/callSentence";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -19,6 +19,7 @@ import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientSession } from "@/lib/api/session";
 import { outboundSteps, useOutboundPledge, type OutboundPledge } from "@/lib/api/verifyBusiness";
 import { useShellWallet } from "@/lib/api/wallet";
+import type { Place } from "@/lib/places";
 import { useScrollToHash } from "@/lib/scrollToHash";
 import { useWayBack } from "@/lib/useWayBack";
 
@@ -193,8 +194,11 @@ export default function VerifyBusinessPage() {
           leads={!numbersStopCalls}
         />
       )}
-      {/* One failed read is one notice: with no record there is nothing for the rest to add to. */}
-      {numbersStopCalls || (!record && declaration.error) ? null : callingNumbers}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 [&>:only-child]:col-span-full">
+        {/* One failed read is one notice: with no record there is nothing for the rest to add to. */}
+        {numbersStopCalls || (!record && declaration.error) ? null : callingNumbers}
+        <AboutVerification record={record} outgoingOpen={outgoingOpen === true} />
+      </div>
       {numbersRow || dltRow ? (
         <SentenceCard heading="h2" title="Your numbers and registration">
           {numbersRow}
@@ -206,7 +210,6 @@ export default function VerifyBusinessPage() {
           <ProblemNotice what="Your DLT registration did not load." error={dlt.error} onRetry={() => void dlt.refetch()} />
         </Panel>
       ) : null}
-      <AboutVerification record={record} outgoingOpen={outgoingOpen === true} />
     </PageStack>
   );
 }
@@ -288,14 +291,11 @@ function OutgoingSummary({
   if (open) {
     const checked = describeVerification(record);
     return (
-      <SentenceCard heading="h2" title="Outgoing calls">
-        <SentenceRow icon={PhoneOutgoing} place="green" plain>
-          <span className="font-semibold">Outgoing calls are open</span>
-          <span className="mt-0.5 block text-meta text-ink-muted">
-            Verified, and the pledge is accepted.{checked ? ` ${checked}` : ""}
-          </span>
-        </SentenceRow>
-      </SentenceCard>
+      <OutgoingBanner place="green" title="Outgoing calls are open">
+        <p className="text-ink-muted">
+          Verified, and the pledge is accepted.{checked ? ` ${checked}` : ""}
+        </p>
+      </OutgoingBanner>
     );
   }
   const next = stepStatuses(record, pledge).find((step) => step.state === "todo");
@@ -306,38 +306,60 @@ function OutgoingSummary({
   // The row's own words say "paused"; the other two states need a word of their own.
   const state = refused ? "Not accepted" : paused ? null : "Not open yet";
   return (
-    <SentenceCard heading="h2" title="Outgoing calls">
-      <SentenceRow icon={PhoneOutgoing} place={paused || refused ? "rose" : "festival"} plain endBelow end={jump}>
-        <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="font-semibold">{paused ? "Outgoing calls are paused" : "Outgoing calls"}</span>
-          {state ? <StatusPill tone={refused ? "stop" : "warn"}>{state}</StatusPill> : null}
-        </span>
-        <span className="mt-1 block space-y-0.5 text-meta text-ink-muted">
-          {verdict && (
-            <span className="block text-ink">
-              <span>{verdict.headline}</span>
-              {verdict === UNNAMED_STATUS && <span> {verdict.next}</span>}
-            </span>
-          )}
-          {verdict && record.rejection_reason && (
-            <span className="block text-body text-ink">
-              <span className="font-semibold">What we said:</span> {record.rejection_reason}
-            </span>
-          )}
-          <span className="block">
-            <span>
-            {next
-              ? nextSentence(next, record, pledge)
-              : stepsLeft || numbers === null
-                ? "Nothing to do. We will tell you when it is reviewed."
-                : numbers.rule === "a2p_declaration_not_yet_effective"
-                  ? numbers.reason
-                  : "Next: confirm your calling numbers."}
-            </span>{" "}
-            {answersCalls ? <span>Incoming calls still work.</span> : null}
-          </span>
-        </span>
-      </SentenceRow>
-    </SentenceCard>
+    <OutgoingBanner
+      place={paused || refused ? "rose" : "festival"}
+      title={paused ? "Outgoing calls are paused" : "Outgoing calls"}
+      pill={
+        state ? (
+          <StatusPill tone={refused ? "stop" : "warn"} className="bg-surface!">
+            {state}
+          </StatusPill>
+        ) : null
+      }
+      end={jump}
+    >
+      {verdict && record.rejection_reason ? (
+        <p>
+          <span className="font-semibold">What we said:</span> {record.rejection_reason}
+        </p>
+      ) : null}
+      <p>
+        {verdict ? <span>{verdict.headline} </span> : null}
+        {verdict === UNNAMED_STATUS ? <span>{verdict.next} </span> : null}
+        <span>
+          {next
+            ? nextSentence(next, record, pledge)
+            : stepsLeft || numbers === null
+              ? "Nothing to do. We will tell you when it is reviewed."
+              : numbers.rule === "a2p_declaration_not_yet_effective"
+                ? numbers.reason
+                : "Next: confirm your calling numbers."}
+        </span>{" "}
+        {answersCalls ? <span>Incoming calls still work.</span> : null}
+      </p>
+    </OutgoingBanner>
+  );
+}
+
+/** Where outgoing calls stand, across the page over the steps. */
+function OutgoingBanner({ place, title, pill, end, children }: { place: Place; title: string; pill?: ReactNode; end?: ReactNode; children: ReactNode }) {
+  return (
+    <section
+      data-place={place}
+      aria-label="Outgoing calls"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5"
+    >
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center self-start rounded-[0.5625rem] bg-surface text-(--place) sm:self-center">
+        <PhoneOutgoing className="size-4.5" />
+      </span>
+      <div className="min-w-0 flex-1 basis-52 text-body text-ink [overflow-wrap:anywhere]">
+        <h2 className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold">
+          {title}
+          {pill}
+        </h2>
+        {children}
+      </div>
+      {end}
+    </section>
   );
 }

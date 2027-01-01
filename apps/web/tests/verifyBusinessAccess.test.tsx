@@ -120,6 +120,7 @@ describe("who may act on Verify your business", () => {
       expect(input.disabled).toBe(true);
     }
     // Saving the details is not withheld from an operator: no reason is attached to it.
+    fireEvent.click(screen.getByRole("button", { name: "Change: business details" }));
     expect(screen.getByRole("button", { name: "Save details" }).getAttribute("title")).toBeNull();
   });
 });
@@ -147,7 +148,8 @@ describe("sending the details and the certificate", () => {
     };
     await renderClientPage(<VerifyBusinessPage />, routes(OWNER, refused));
     const chip = await screen.findByText("Needs another");
-    expect(within(chip.closest("li") as HTMLElement).getByText(/cut off at the edge/)).toBeTruthy();
+    expect(chip.closest("li")?.textContent).toContain("Business certificate");
+    expect(within(document.getElementById("step-certificate") as HTMLElement).getByText(/cut off at the edge/)).toBeTruthy();
     expect(screen.getByText("1 of 4 done")).toBeTruthy();
   });
 
@@ -173,8 +175,10 @@ describe("sending the details and the certificate", () => {
     const accept = screen.getByRole("button", { name: "Accept the pledge" });
     accept.focus();
     fireEvent.click(accept);
-    const heading = screen.getByRole("heading", { name: /No-cold-calls pledge/ });
-    await waitFor(() => expect(document.activeElement).toBe(heading));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^Step 4:\s*No-cold-calls pledge/ })));
+    // Folded with its step, and read again from there.
+    fireEvent.click(screen.getByRole("button", { name: /^Read it: no-cold-calls pledge/ }));
+    expect(within(document.getElementById("step-pledge") as HTMLElement).getByText(/^Accepted/)).toBeTruthy();
   });
 });
 
@@ -409,8 +413,16 @@ describe("DigiLocker asked for and unavailable", () => {
 });
 
 describe("the business certificate on file", () => {
+  it("opens from a link that names its step, though it is done", async () => {
+    window.history.replaceState(null, "", "/#step-certificate");
+    await renderClientPage(<VerifyBusinessPage />, routes(OWNER, READY_FOR_OWNER));
+    expect(await screen.findByText("gst.pdf")).toBeTruthy();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("stays on the page with its details and a View action, and can be replaced before review", async () => {
     await renderClientPage(<VerifyBusinessPage />, routes(OWNER, READY_FOR_OWNER));
+    fireEvent.click(await screen.findByRole("button", { name: "Change: business certificate" }));
     expect(await screen.findByText("gst.pdf")).toBeTruthy();
     expect(screen.getByText(/PDF · 1000 bytes/)).toBeTruthy();
     expect(screen.getByText("Not sent for review yet")).toBeTruthy();
@@ -423,6 +435,7 @@ describe("the business certificate on file", () => {
       <VerifyBusinessPage />,
       routes(OWNER, { ...READY_FOR_OWNER, status: "verified", is_verified: true, recorded: true }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "See it: business certificate" }));
     expect(await screen.findByText("gst.pdf")).toBeTruthy();
     // The certificate's own review state, beside the file it describes.
     expect(within(document.getElementById("step-certificate") as HTMLElement).getByText("Verified")).toBeTruthy();

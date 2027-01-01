@@ -36,12 +36,12 @@ export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadine
   );
 
   if (outstanding.length === 0) {
-    return <p className="border-t border-line py-3 text-meta text-ink-muted">{COPY.askAgain}</p>;
+    return <p className="mt-3 text-meta text-ink-muted">{COPY.askAgain}</p>;
   }
 
   if (!readiness.can_accept) {
     return (
-      <div className="border-t border-line py-3">
+      <div className="mt-3">
         <RestrictionNote reason={readiness.can_accept_reason} />
       </div>
     );
@@ -85,7 +85,7 @@ export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadine
   return (
     <form
       noValidate
-      className="border-t border-line py-4"
+      className="mt-3 rounded-[1.125rem] border border-line bg-surface p-4 sm:p-5"
       onSubmit={(event) => {
         event.preventDefault();
         if (ticked && !accept.isPending) void submit();
