@@ -24,6 +24,7 @@ from apps.api.appointments.rules import next_open
 from apps.api.callbacks import on_call
 from apps.api.callbacks import service as callbacks
 from apps.api.callbacks.service import ASKED_SQL, NOT_A_BOOKINGS_SQL
+from apps.api.campaigns import controls
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -576,37 +577,64 @@ async def _this_is_its_call(
 class Stopped:
     follow_ups: int
     calls: int
+    #: Bookings nothing more is called or sent about. None of them is cancelled.
     bookings: int
+    #: Campaigns they were left out of.
+    campaigns: int
 
 
 async def stop_all(
     session: AsyncSession, *, tenant_id: UUID, lead_id: UUID, user_id: UUID | None
 ) -> Stopped:
     """Nothing more goes out to this person by itself: every Follow-up ends, every waiting call is
-    called off, and their bookings stand without a reminder."""
+    called off, every campaign still to try them leaves them out, and their bookings stand with
+    nothing more said about them."""
     phone, _name = await lead_phone(session, lead_id)
     runs = await runner.stop_everywhere(session, phone_e164=phone, reason="stopped_by_client")
     gone = (
-        (
-            await session.execute(
-                text(
-                    "UPDATE scheduled_callbacks s SET status = 'cancelled', settled_at = now(), "
-                    "last_refusal_reason = :why, updated_at = now() WHERE s.status = 'scheduled' "
-                    f"AND s.phone_e164 = :phone AND {NOT_A_BOOKINGS_SQL} RETURNING s.id"
-                ),
-                {"phone": phone, "why": STOPPED_HERE},
-            )
+        await session.execute(
+            text(
+                "UPDATE scheduled_callbacks s SET status = 'cancelled', settled_at = now(), "
+                "last_refusal_reason = :why, updated_at = now() WHERE s.status = 'scheduled' "
+                f"AND s.phone_e164 = :phone RETURNING s.id, {NOT_A_BOOKINGS_SQL} AS theirs"
+            ),
+            {"phone": phone, "why": STOPPED_HERE},
         )
-        .scalars()
-        .all()
-    )
-    await on_call.restate(session, gone)
-    quiet = 0
+    ).all()
+    await on_call.restate(session, [one.id for one in gone])
     by = bookings.Actor("person" if user_id is not None else "system", user_id=user_id)
-    for row in await bookings.ahead_for_phone(session, phone, now=datetime.now(UTC)):
-        await bookings.stop_contact(session, row, tenant_id=tenant_id, by=by)
-        quiet += 1
-    return Stopped(follow_ups=runs, calls=len(gone), bookings=quiet)
+    quiet = await bookings.stop_contact(
+        session, phone_e164=phone, tenant_id=tenant_id, by=by, now=datetime.now(UTC)
+    )
+    return Stopped(
+        follow_ups=runs,
+        calls=sum(bool(one.theirs) for one in gone),
+        bookings=quiet,
+        campaigns=await _leave_out_of_campaigns(session, tenant_id=tenant_id, phone=phone),
+    )
+
+
+async def _leave_out_of_campaigns(session: AsyncSession, *, tenant_id: UUID, phone: str) -> int:
+    """Leave them out of every campaign that may still try them, as its own page does, where the
+    owner can put them back. One being rung now has its next try taken away."""
+    waiting = (
+        await session.execute(
+            text(
+                "SELECT c.id FROM campaign_contacts cc JOIN campaigns c ON c.id = cc.campaign_id "
+                "WHERE cc.phone_e164 = :phone AND cc.status IN ('pending', 'dialing') "
+                "AND cc.included AND cc.left_out IS NULL "
+                "AND c.status NOT IN ('cancelled', 'completed') ORDER BY c.id"
+            ),
+            {"phone": phone},
+        )
+    ).scalars()
+    left = 0
+    for campaign_id in waiting.all():
+        done = await controls.leave_out(
+            session, tenant_id=tenant_id, campaign_id=campaign_id, phones=[phone]
+        )
+        left += done["left_out"]
+    return left
 
 
 async def handled(

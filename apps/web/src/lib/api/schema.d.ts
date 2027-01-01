@@ -49796,10 +49796,18 @@ export interface components {
         };
         /** StopOut */
         StopOut: {
-            /** Bookings */
+            /**
+             * Bookings
+             * @description Bookings nothing more is called or sent about. The bookings themselves stand.
+             */
             bookings: number;
             /** Calls */
             calls: number;
+            /**
+             * Campaigns
+             * @description Campaigns they were left out of. Each campaign's page can put them back.
+             */
+            campaigns: number;
             /** Follow Ups */
             follow_ups: number;
         };

@@ -1474,12 +1474,52 @@ async def wants_time(
     return await get(session, row.id)
 
 
-async def stop_contact(session: AsyncSession, row: Row, *, tenant_id: UUID, by: Actor) -> None:
+async def stop_contact(
+    session: AsyncSession, *, phone_e164: str, tenant_id: UUID, by: Actor, now: datetime
+) -> int:
     """Somebody of the business stopped everything that goes out to this person by itself (D-1418):
-    the booking stands, and nothing more is said of the time it holds. Another time starts anew."""
-    await note(session, row.id, "stopped", by, tenant_id=tenant_id)
-    if row.call_booked_at is None:
-        await _set_plan(session, row.id, "off")
+    each booking stands, and nothing more is called or sent about the time it holds. Another time
+    starts anew. How many bookings had something stopped."""
+    since = now - timedelta(minutes=get_settings().appointment_change_after_minutes)
+    rows = (
+        await session.execute(
+            text(
+                # One they have come to may still have its call afterwards to come.
+                f"SELECT {_COLUMNS} FROM appointments WHERE phone_e164 = :phone "
+                "AND state <> 'cancelled' AND ((starts_at > :since AND state <> 'arrived') "
+                "OR next_call_at IS NOT NULL OR call_booked_at IS NOT NULL) "
+                "ORDER BY starts_at, id FOR UPDATE"
+            ),
+            {"phone": phone_e164, "since": since},
+        )
+    ).mappings()
+    # A call that is ringing now is left to end and be read back.
+    ringing = await session.scalar(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM scheduled_callbacks WHERE phone_e164 = :phone "
+            "AND status = 'dialing' AND left(source_execution_id, 12) = 'appointment:')"
+        ),
+        {"phone": phone_e164},
+    )
+    stopped = 0
+    for row in [_row(one) for one in rows]:
+        already = await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM appointment_steps WHERE appointment_id = :id "
+                "AND kind = 'stopped' AND at >= coalesce((SELECT max(at) FROM appointment_steps "
+                "WHERE appointment_id = :id AND kind IN ('booked', 'moved', 'new_number')), "
+                "'-infinity'))"
+            ),
+            {"id": row.id},
+        )
+        if already and row.next_call_at is None and row.call_booked_at is None:
+            continue
+        if not already:
+            await note(session, row.id, "stopped", by, tenant_id=tenant_id)
+        if row.call_booked_at is None or not ringing:
+            await _set_plan(session, row.id, "off")
+        stopped += 1
+    return stopped
 
 
 async def steps(session: AsyncSession, appointment_id: UUID) -> list[dict[str, Any]]:

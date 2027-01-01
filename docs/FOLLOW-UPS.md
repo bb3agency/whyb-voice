@@ -485,7 +485,7 @@ tick, `check_dispatch` and `dispatch_call`, and every message through `send_lead
 | - | - | - | - | - |
 | 1 | One next thing | What is planned is read from `scheduled_callbacks`, `follow_up_runs`, `appointments` and the next tries of `campaign_contacts`, each as the time it will really go: opening hours, a time they named and the quiet time moved it, and what would be refused is left out | nothing read them together | `follow_ups/upcoming` |
 | 2 | Their words win | A waiting call back they asked for (`callbacks.service.ASKED_SQL`) holds every other call and message of every Follow-up. What a booking sends still goes. A campaign's own next try does not ask yet: it is the campaign dispatcher's to ask (`hold_until`) | `runner._promised_call`, for the call a run itself placed; D-1382 for bookings | `follow_ups/standing.hold_until`, asked before each call and message, and again at the dial |
-| 3 | Stop everywhere | A booking, a no, asking for a person and being given to a colleague end every run of that number; each run also asks again before a wait, a call or a message | do-not-call (`stop_for_phones`), won and lost (`stop_for_won_lost`), a reply (`stop_for_reply`) | `runner.stop_everywhere`, `standing.why_leave_alone` |
+| 3 | Stop everywhere | A booking, a no, asking for a person and being given to a colleague end every run of that number; each run also asks again before a wait, a call or a message. The owner's "Stop it all" (`plan.stop_all`) also calls off every waiting call, leaves them out of every campaign still to try them (`campaigns/controls.leave_out`) and silences their bookings, which stand | do-not-call (`stop_for_phones`), won and lost (`stop_for_won_lost`), a reply (`stop_for_reply`) | `runner.stop_everywhere`, `standing.why_leave_alone` |
 | 4 | Quiet time | `follow_up_quiet_hours` (console, 3) after a call they picked up or a message that went, whichever Follow-up, campaign or booking it was of | `person_daily_call_cap`, for rings only | `standing.hold_until` |
 | 5 | Still deciding | The ready-made `still_deciding`: `call_ended` with `answers: ["undecided"]`, messages on console days, then the team is told | nothing | `follow_ups/deciding`, `standing.undecided` |
 | 6 | Buttons | A client's own message may have two reply buttons, by place: the first asks for a call, the second says not now | buttons of a booking's messages (D-1400) | `follow_ups/replies`; making such a message (`template_edit.FOLLOW_UP_REPLIES`) |
@@ -538,23 +538,25 @@ Times are instants; the page shows India time. Today is the India day.
 | GET | `/v1/follow-ups/people/{lead_id}` | `{person, next, held, said, happened, after}` |
 | POST | `/v1/follow-ups/people/{lead_id}/next` | `{token, at?, by?: "call"}` → the same plan |
 | POST | `/v1/follow-ups/people/{lead_id}/call-now` | `{token?}` with `Idempotency-Key` → `{status: "moved" \| "queued" \| "blocked", reason, call_id}` |
-| POST | `/v1/follow-ups/people/{lead_id}/stop` | → `{follow_ups, calls, bookings}`, how many of each stopped |
+| POST | `/v1/follow-ups/people/{lead_id}/stop` | → `{follow_ups, calls, bookings, campaigns}`: Follow-ups ended, waiting calls called off, bookings nothing more is called or sent about (each booking stands), campaigns they were left out of (each campaign's page can put them back). A second press answers four zeros |
 | POST | `/v1/follow-ups/people/{lead_id}/handled` | takes them off Needs you → the plan |
 | GET | `/v1/follow-ups/situations` | `{items: [six], others: [...], enquiry_call_days}` |
 | PUT | `/v1/follow-ups/situations/{key}` | `{on?, tries?, retry_minutes?, wait_minutes?, messages?: [{after_days, template_id, values?}]}`; for `booked` and `after` only `{on}` → the situation |
 | GET | `/v1/follow-ups/{id}/try` | `lead_id` → `{person, starts, steps}`; writes nothing |
 | GET | `/v1/follow-ups/{id}/now` | `{in_it, here: [{step_id, people}], ended: {booked, said_no, asked_for_person, goal, no_answer, stopped, with_colleague, other}, days}` |
 
-**People.** A person is in exactly one view. `needs_you`: a call that needs the owner and is not
+**People.** Each is `{lead_id, name, phone_e164, view, next, needs, waits, ended, words, talked_at,
+booking_at}`, and is in exactly one view. `needs_you`: a call that needs the owner and is not
 marked handled, a booking only the owner can settle, a WhatsApp they wrote, or Still deciding that
 came to its end. `next`: anything automatic that will go out. `waiting`: nothing will go out until
-something else happens (`for`: `colleague`, `visit`, `date`, `paused`, `release`). `finished`: the last
+something else happens (`waits.kind`: `colleague`, `visit`, `date`, `paused`, `release`). `finished`: the last
 Follow-up of theirs ended in the last 30 days. `today` + `later` is the length of `next`;
 `today_calls` + `today_messages` is `today`. `purpose`, `booking_at`, `talked_at` and `words` (the note
 of their last talk or request, redacted) are what the page writes its second line from; `said`, on
 one person's plan, is their own redacted line from the call they asked on.
 
-**Next.** `{source, by, purpose, at, agent_name, message, follow_up, situation, can, token}`. `token`
+**Next.** `{source, by, purpose, at, moved, agent_name, message, follow_up, situation,
+appointment_id, can, token}`; `moved` says what put it off (`their_time`, `quiet`, `hours`). `token`
 changes when the thing does; a stale one is 409 `next_changed`. `can.time` and `can.call_instead` say
 which changes this one takes. A booking's reminder is changed in Appointments, by moving the booking.
 
@@ -598,4 +600,5 @@ business rules `whatsapp_not_connected`, `situation_needs_message`, `feature_swi
 | "Everything stops the moment they book, pay or say no" | We do not see payments | "book, say no or ask for you" |
 | "It stops when they" as four switches | Only Reply is a choice | Three facts and one switch |
 | "never answered" | Nobody who got messages was asked to answer | "ended with no answer" |
+| Change turns any next thing into another | A message can be a call instead. A call cannot be booked as a later message: no message waits on its own | Offer "Call instead" where `can.call_instead`, and a WhatsApp now from the person's page |
 | "On since you joined" | Kept only as when it was last published | "On" |

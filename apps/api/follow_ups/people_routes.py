@@ -9,6 +9,7 @@ before `routes.py`, so these literal segments are matched before a Follow-up's i
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -383,9 +384,9 @@ async def stop_person(
         "follow_up.person_stopped",
         object_type="lead",
         object_id=str(lead_id),
-        summary={"follow_ups": done.follow_ups, "calls": done.calls, "bookings": done.bookings},
+        summary=asdict(done),
     )
-    return s.StopOut(follow_ups=done.follow_ups, calls=done.calls, bookings=done.bookings)
+    return s.StopOut(**asdict(done))
 
 
 @router.post(
