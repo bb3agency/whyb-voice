@@ -237,12 +237,14 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 if step_call is not None
                 else "dial"
             )
-            if wanted == "stale":
+            if wanted in ("stale", "with_colleague"):
                 await callbacks.settle(
                     session,
                     callback.id,
                     status="cancelled",
-                    reason=follow_up_runner.STALE_CALLBACK_REASON,
+                    reason=people_moves.WITH_A_COLLEAGUE
+                    if wanted == "with_colleague"
+                    else follow_up_runner.STALE_CALLBACK_REASON,
                 )
                 continue
             if wanted == "being_written":

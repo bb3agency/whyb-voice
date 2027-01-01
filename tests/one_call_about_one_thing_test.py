@@ -115,7 +115,8 @@ async def test_the_call_back_they_asked_for_is_the_next_call_they_get(
     heard: list[CallContext], reached: bool
 ) -> None:
     """FAILS IF: somebody asks to be called at five, is, and a day later the Follow-up rings them
-    again as if they had only sent an enquiry."""
+    again as if they had only sent an enquiry; or the Follow-up rings them while the call they asked
+    for, which nobody picked up, is still to be tried again."""
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await publish(
         tenant_id,
@@ -182,7 +183,15 @@ async def test_the_call_back_they_asked_for_is_the_next_call_they_get(
         assert (rung, done["status"], done["last_call_id"]) == (0, "done", theirs)
         assert (await _events(tenant_id, run_id))[-1] == ("s3", "call", "answered")
     else:
-        assert (rung, done["step_id"]) == (1, "s3")
+        assert (rung, done["status"], done["step_id"]) == (0, "waiting", "s3")
+        async with tenant_session(tenant_id) as session:
+            again = await session.scalar(
+                text(
+                    "SELECT count(*) FROM scheduled_callbacks WHERE status = 'scheduled' "
+                    "AND source_execution_id LIKE 'asked-again:1:%'"
+                )
+            )
+        assert again == 1
 
 
 async def _remind_the_day_before(tenant_id: UUID, agent_id: UUID) -> UUID:

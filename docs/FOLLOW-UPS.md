@@ -533,16 +533,18 @@ Times are instants; the page shows India time. Today is the India day.
 | GET | `/v1/follow-ups/{id}/try` | `lead_id` → `{person, starts, steps}`; writes nothing |
 | GET | `/v1/follow-ups/{id}/now` | `{in_it, here: [{step_id, people}], ended: {booked, said_no, asked_for_person, goal, no_answer, stopped, with_colleague, other}, days}` |
 
-**People.** A person is in exactly one view. `needs_you`: a call that needs the owner and is not
+**People.** Each is `{lead_id, name, phone_e164, view, next, needs, waits, ended, words, talked_at,
+booking_at}`, and is in exactly one view. `needs_you`: a call that needs the owner and is not
 marked handled, a booking only the owner can settle, a WhatsApp they wrote, or Still deciding that
 came to its end. `next`: anything automatic that will go out. `waiting`: nothing will go out until
-something else happens (`for`: `colleague`, `visit`, `date`, `paused`, `release`). `finished`: the last
+something else happens (`waits.kind`: `colleague`, `visit`, `date`, `paused`, `release`). `finished`: the last
 Follow-up of theirs ended in the last 30 days. `today` + `later` is the length of `next`;
 `today_calls` + `today_messages` is `today`. `purpose`, `booking_at`, `talked_at` and `words` (the note
 of their last talk or request, redacted) are what the page writes its second line from; `said`, on
 one person's plan, is their own redacted line from the call they asked on.
 
-**Next.** `{source, by, purpose, at, agent_name, message, follow_up, situation, can, token}`. `token`
+**Next.** `{source, by, purpose, at, moved, agent_name, message, follow_up, situation,
+appointment_id, can, token}`; `moved` says what put it off (`their_time`, `quiet`, `hours`). `token`
 changes when the thing does; a stale one is 409 `next_changed`. `can.time` and `can.call_instead` say
 which changes this one takes. A booking's reminder is changed in Appointments, by moving the booking.
 
@@ -586,4 +588,5 @@ business rules `whatsapp_not_connected`, `situation_needs_message`, `feature_swi
 | "Everything stops the moment they book, pay or say no" | We do not see payments | "book, say no or ask for you" |
 | "It stops when they" as four switches | Only Reply is a choice | Three facts and one switch |
 | "never answered" | Nobody who got messages was asked to answer | "ended with no answer" |
+| Change turns any next thing into another | A message can be a call instead. A call cannot be booked as a later message: no message waits on its own | Offer "Call instead" where `can.call_instead`, and a WhatsApp now from the person's page |
 | "On since you joined" | Kept only as when it was last published | "On" |

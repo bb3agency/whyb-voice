@@ -648,6 +648,11 @@ async def test_still_deciding_writes_on_its_days_then_tells_the_owner_and_stops(
     assert await s.runs_of(tenant_id, number) == [("done", "finished")]
     row = await s.seen(tenant_id, number)
     assert row is not None and row.need is not None and row.need.kind == "undecided"
+    async with tenant_session(tenant_id) as session:
+        bell = await session.scalar(
+            text("SELECT title FROM notification_deliveries WHERE kind = 'follow_up_undecided'")
+        )
+    assert bell == "Asha has not decided yet"
 
     # Undecided once more, much later: nobody reads the same words twice.
     again = await s.talk(tenant_id, agent_id, lead_id, number, business="interested")
@@ -671,3 +676,37 @@ async def test_nobody_who_has_not_agreed_is_taken_into_still_deciding() -> None:
 
 def test_every_view_has_people_in_it_once() -> None:
     assert len(set(people.VIEWS)) == len(people.VIEWS) == 4
+
+
+async def test_a_message_of_the_business_may_ask_with_two_buttons_and_no_other_number() -> None:
+    """FAILS IF: a button could be made whose tap nobody acts on."""
+    from apps.api.core.errors import ProblemError
+    from apps.api.whatsapp import template_edit
+
+    def made(*texts: str, fresh: bool = True) -> Any:
+        button = template_edit.ReplyButtons(kind="replies", texts=list(texts))
+        return template_edit.check_extras(template_edit.MessageExtras(button=button), fresh=fresh)
+
+    assert made("Call me", "Not now") == {"kind": "replies", "texts": ["Call me", "Not now"]}
+    for texts, fresh in ((("Call me",), True), (("A", "B", "C"), True), (("A", "B"), False)):
+        with pytest.raises(ProblemError) as refused:
+            made(*texts, fresh=fresh)
+        assert refused.value.code == "whatsapp_template_replies_new"
+
+
+async def test_pip_says_the_pages_own_numbers() -> None:
+    """FAILS IF: Pip counts people another way than the page does."""
+    from apps.api.copilot.follow_up_actions import _people_lines
+
+    tenant_id, agent_id = await _dialable_tenant()
+    held = await s.whatsapp(tenant_id, "offer")
+    lead_id, number = await s.person(tenant_id, agent_id, name="Meera")
+    await _in_three(tenant_id, agent_id, lead_id, held["offer"])
+    needs, its_number = await s.person(tenant_id, agent_id, name="Harish")
+    await s.talk(tenant_id, agent_id, needs, its_number, outcome="needs_you")
+    async with tenant_session(tenant_id) as session:
+        first, *rest = await _people_lines(session)
+    assert first.startswith("People: 1 need the owner, ")
+    assert any("Harish" in line and "needs you" in line for line in rest)
+    assert any("Meera" in line and "next: " in line for line in rest)
+    assert number not in "".join(rest)

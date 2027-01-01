@@ -1029,7 +1029,7 @@ async def call_answered_elsewhere(session: AsyncSession, ref: CallbackRef) -> No
 
 #: `being_written`: they were just on a call with the business, and whether they talked on it is
 #: known within minutes.
-CallbackVerdict = Literal["dial", "stale", "being_written"]
+CallbackVerdict = Literal["dial", "stale", "with_colleague", "being_written"]
 
 
 async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> CallbackVerdict:
@@ -1053,8 +1053,9 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     ):
         await _call_no_more(session, ref)
         return "stale"
-    if await _ended_for_them(session, ref.run_id):
-        return "stale"
+    ended = await _ended_for_them(session, ref.run_id)
+    if ended is not None:
+        return "with_colleague" if ended == "with_colleague" else "stale"
     if ref.attempt > 0:
         return "dial"
     talked = (
@@ -1067,19 +1068,18 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     return "being_written" if False in talked else "dial"
 
 
-async def _ended_for_them(session: AsyncSession, run_id: UUID) -> bool:
-    """End this run where something has ended it for its person since it began. True when it did.
-    Read without a lock: the dial that may follow links the run to its call in a transaction of its
-    own, and would wait for this one."""
+async def _ended_for_them(session: AsyncSession, run_id: UUID) -> str | None:
+    """End this run where something has ended it for its person since it began, and say what.
+    Read without a lock: the dial that may follow links the run to its call in a transaction of
+    its own, and would wait for this one."""
     run = await load_run(session, run_id)
     if run is None:
-        return True
+        return "gone"
     trigger = (await version(session, run.version_id)).trigger
     reason = await standing.why_leave_alone(session, run.id, for_a_result=_for_a_result(trigger))
-    if reason is None:
-        return False
-    await end_run(session, run.id, reason=reason)
-    return True
+    if reason is not None:
+        await end_run(session, run.id, reason=reason)
+    return reason
 
 
 def _for_a_result(trigger: d.AnyTrigger) -> bool:
