@@ -51,6 +51,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from tests.outbound_consent_policy_test import _fresh_phone, _tenant
+from whyb_shared.calling_window import day_words
 from whyb_shared.config import Settings
 
 pytestmark = pytest.mark.rls
@@ -605,7 +606,7 @@ async def test_readiness_lists_the_declaration_as_due_before_the_date_and_blocki
         due = await a2p_readiness_row(session, tenant_id=tenant_id)
         rows = await readiness_rows(session, tenant_id=tenant_id, platform=platform)
     assert due is not None and due[1] is False
-    assert due[0].title == "Confirm your calling numbers before 17 Nov"
+    assert due[0].title == f"Confirm your calling numbers before {day_words(ENFORCED)}"
     assert A2P_DECLARATION_MISSING_RULE not in {r.rule for r in rows}
 
     _today(monkeypatch, ENFORCED)

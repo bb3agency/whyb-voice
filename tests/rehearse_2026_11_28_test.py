@@ -14,6 +14,7 @@ SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -28,6 +29,7 @@ from tests.agent_lifecycle_test import _fresh_engine
 from tests.campaign_engine_agents_test import _campaign, _live_agent
 from tests.inbound_lines_test import _line
 from whyb_shared.call_script import CallScript
+from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     CONFIDENTIALITY_MARKER,
@@ -172,6 +174,7 @@ async def test_a_reply_with_two_actions_is_flagged_for_the_script(
     campaign_id = await _campaign(
         tenant_id, agent_id, script=SCRIPT, overrides={"language_primary": "en-IN"}
     )
+    day = ist_wall_clock(datetime.now(UTC)).date().replace(month=12, day=3)
     recorded = _Chat(
         TestChatTurn(
             session="s-2",
@@ -181,7 +184,7 @@ async def test_a_reply_with_two_actions_is_flagged_for_the_script(
                 TestChatTool(
                     name=ACTION_NAMES[CALLBACK],
                     status="done",
-                    arguments=(("callback_date", "2026-12-03"), ("callback_time", "17:00")),
+                    arguments=(("callback_date", day.isoformat()), ("callback_time", "17:00")),
                 ),
                 TestChatTool(name=ACTION_NAMES[OPT_OUT], status="done"),
             ),
