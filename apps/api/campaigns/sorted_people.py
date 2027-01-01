@@ -631,6 +631,44 @@ async def chosen(
     return taken, len(rows) - len(taken)
 
 
+@dataclass(frozen=True, slots=True)
+class Standing:
+    """Somebody the campaign has called, as their new request finds them."""
+
+    phone_e164: str
+    agent_id: UUID
+    lead_id: UUID | None
+    #: The call a new one goes on from; None when none of theirs was ever placed.
+    call_id: UUID | None
+    #: A call to them is booked already.
+    booked: bool
+    refusal: Literal["done", "stopped", "team"] | None
+
+
+async def standing(session: AsyncSession, campaign_id: UUID, contact_id: UUID) -> Standing:
+    campaign = await campaign_of(session, campaign_id)
+    row = (
+        await session.execute(
+            text(
+                f"{PEOPLE_SQL} SELECT p.phone_e164, p.lead_id, p.call_id, "
+                "p.booked_again OR p.call_back_at IS NOT NULL AS booked, "
+                "CASE WHEN p.stopped OR p.never OR p.reason = 'do_not_call' THEN 'stopped' "
+                "WHEN p.done THEN 'done' WHEN p.held THEN 'team' END AS refusal "
+                "FROM people p WHERE p.id = :id"
+            ),
+            {**campaign.params, "id": contact_id},
+        )
+    ).one()
+    return Standing(
+        str(row.phone_e164),
+        campaign.agent_id,
+        row.lead_id,
+        row.call_id,
+        bool(row.booked),
+        row.refusal,
+    )
+
+
 def today_ist(now: datetime) -> date:
     return ist_wall_clock(now).date()
 
@@ -653,10 +691,12 @@ __all__ = [
     "Person",
     "Reason",
     "Said",
+    "Standing",
     "campaign_of",
     "chosen",
     "overview",
     "page",
     "people_of",
+    "standing",
     "today_ist",
 ]

@@ -188,7 +188,7 @@ class SheetIn(Strict):
     spreadsheet_id: str = Field(pattern=r"^[A-Za-z0-9_-]{20,200}$")
 
 
-class SheetTabOut(Strict):
+class FormSheetTabOut(Strict):
     name: str
     columns: list[str]
     #: Our reading of the columns: `phone`, `name` or `first_name` and `last_name`,
@@ -196,21 +196,21 @@ class SheetTabOut(Strict):
     suggestion: dict[str, str]
 
 
-class SheetTabsOut(Strict):
+class FormSheetTabsOut(Strict):
     """The tabs of the spreadsheet that hold a Google Form's answers. Names only, no answer."""
 
-    tabs: list[SheetTabOut]
+    tabs: list[FormSheetTabOut]
 
 
 @router.post(
     "/google-sheet/read",
-    response_model=SheetTabsOut,
+    response_model=FormSheetTabsOut,
     openapi_extra=permission_meta("org:manage"),
     summary="See which columns a Google Form's sheet has, before linking it",
 )
 async def read_form_sheet(
     campaign_id: UUID, payload: SheetIn, session: Session, principal: Owner
-) -> SheetTabsOut:
+) -> FormSheetTabsOut:
     await forms.assert_linkable(session, campaign_id)
     token = await sheets_token(session, principal, payload.credential_id)
     async with form_sheets.google() as client:
@@ -222,9 +222,9 @@ async def read_form_sheet(
             raise _unreadable(exc) from exc
     if not found.tabs:
         raise ProblemError.business_rule("not_a_forms_sheet", form_sheets.NOT_A_FORMS_SHEET)
-    return SheetTabsOut(
+    return FormSheetTabsOut(
         tabs=[
-            SheetTabOut(name=tab.name, columns=tab.columns, suggestion=tab.suggestion)
+            FormSheetTabOut(name=tab.name, columns=tab.columns, suggestion=tab.suggestion)
             for tab in found.tabs
         ]
     )

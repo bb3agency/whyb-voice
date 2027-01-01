@@ -40,6 +40,7 @@ export function SheetChooser({
   value: ChosenSheet | null;
   onChange: (next: ChosenSheet) => void;
   disabled?: boolean;
+  /** Empty where the step it stands in names it already. */
   label?: string;
   /** The connected Google account to open; without one, the first. */
   credentialId?: string;
@@ -94,7 +95,7 @@ export function SheetChooser({
 
   return (
     <div className="space-y-2">
-      <p className="text-body font-semibold text-ink">{label}</p>
+      {label ? <p className="text-body font-semibold text-ink">{label}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         {value ? (
           <span className="inline-flex min-w-0 items-center gap-2 rounded-md border border-line bg-app px-3 py-2 text-sm text-ink">

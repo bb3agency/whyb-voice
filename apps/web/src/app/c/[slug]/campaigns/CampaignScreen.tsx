@@ -455,6 +455,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           canWrite={write.allowed}
           refusal={refusal}
           total={data.total}
+          status={data.status}
           plays={plays}
         />
       </FoldGroup>
@@ -634,6 +635,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
                   pauseReason={data.pause_reason}
                   notCalling={data.not_calling.length > 0}
                   phoneServiceDown={phoneServiceDown}
+                  waitingForPeople={data.waiting_for_people}
                 />
               </span>
             }

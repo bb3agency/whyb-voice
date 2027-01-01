@@ -1100,11 +1100,11 @@ class LeadSourceOut(BaseModel):
     id: UUID
     source: str
     #: The owner's own name for it; null when they gave none.
-    name: str | None
+    name: str | None = None
     #: The campaign it is linked to, which alone calls its people; both null when the account's
     #: own "Call new leads" does (D-1416).
-    campaign_id: UUID | None
-    campaign_name: str | None
+    campaign_id: UUID | None = None
+    campaign_name: str | None = None
     # Where the sender posts, built by `ingest_path` like the create response's, so the
     # screen can offer it again later without re-deriving the route in the browser.
     ingest_path: str

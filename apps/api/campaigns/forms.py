@@ -503,11 +503,11 @@ async def _asked_again(
     "Call again" books; never reached by any call, there is nothing to go on from, so they wait on
     the list with their tries whole."""
     # Imported here: it reads the calls through modules that read `campaigns.service`.
-    from apps.api.campaigns import call_again
+    from apps.api.campaigns import call_again, sorted_people
 
     asked = {"id": contact_id, "form": source_id, "asked": asked_at, "before": call_before}
     if called:
-        standing = await call_again.standing(session, owner.campaign_id, contact_id)
+        standing = await sorted_people.standing(session, owner.campaign_id, contact_id)
         if standing.refusal is not None:
             return Joined(standing.refusal, contact_id)
         if standing.booked:

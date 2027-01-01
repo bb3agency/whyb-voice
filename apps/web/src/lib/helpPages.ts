@@ -1,5 +1,5 @@
 /**
- * "How WHYB Voice works" (W12.3): eight short pages in the owner's words, reached from the
+ * "How WHYB Voice works" (W12.3): short pages in the owner's words, reached from the
  * Help menu. Each names the date it was last checked against the product, and ends on the
  * screen that does what it describes. No provider is named (D-679), and nothing here
  * states a price or a limit: those are read from the server on the screens they belong to.
@@ -50,6 +50,20 @@ export const HELP_PAGES: readonly HelpPage[] = [
     ],
     next: { path: "/campaigns", label: "Open Campaigns" },
     updated: CHECKED,
+  },
+  {
+    id: "forms",
+    title: "Linking a form",
+    line: "Whoever fills it in is called.",
+    steps: true,
+    points: [
+      "Open the campaign, then People, and press Link a form.",
+      "Pick your Google Form, or paste our address in your website's form.",
+      "That campaign calls whoever fills it in. Nobody else does.",
+      "Someone who says no to calls is saved, not called.",
+    ],
+    next: { path: "/campaigns", label: "Open Campaigns" },
+    updated: "1 Jan 2027",
   },
   {
     id: "inbound",

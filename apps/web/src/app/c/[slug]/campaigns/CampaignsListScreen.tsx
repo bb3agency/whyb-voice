@@ -430,6 +430,7 @@ function CampaignRow({
         pauseReason={campaign.pause_reason}
         startsAt={campaign.scheduled_start_at}
         phoneServiceDown={phoneServiceDown}
+        waitingForPeople={campaign.waiting_for_people}
       />
     );
   return (

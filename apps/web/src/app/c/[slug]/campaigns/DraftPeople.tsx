@@ -5,11 +5,13 @@ import { useState } from "react";
 import { StatusPill } from "@/components/console/statusPill";
 import { FilterChip, RestrictionNote, formatCount } from "@/components/ui";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
+import type { CampaignProgress } from "@/lib/api/campaigns";
 import { useContactLists } from "@/lib/api/contactLists";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { FoldSection } from "./FoldSection";
+import { JobForms } from "./JobForms";
 import { LeaveOut } from "./LeaveOut";
 import { ContactResults } from "./ContactResults";
 import { ListCheck } from "./ListCheck";
@@ -33,6 +35,7 @@ export function DraftPeople({
   canWrite,
   refusal,
   total,
+  status,
   stopped = false,
   live = false,
   plays = false,
@@ -45,6 +48,7 @@ export function DraftPeople({
   refusal: string | undefined;
   /** People already on the draft. People to call is left out while there are none. */
   total: number;
+  status: CampaignProgress["status"];
   /** Stopped: people are still saved, and the note says they are not called. */
   stopped?: boolean;
   /** Running or paused: each person's row follows the calls as they happen. */
@@ -92,6 +96,7 @@ export function DraftPeople({
                 <AddLists campaignId={campaignId} canWrite={canWrite} refusal={refusal} />
               </div>
             )}
+            <JobForms campaignId={campaignId} status={status} />
             {/* Shown when the lists did not load too: their own place says so and tries again. */}
             {(total > 0 || lists.isError || (held !== null && held.length > 0)) && (
               <div className="space-y-4">

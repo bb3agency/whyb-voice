@@ -41621,6 +41621,54 @@
         "title": "FormOut",
         "type": "object"
       },
+      "FormSheetTabOut": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suggestion": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Suggestion",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "columns",
+          "suggestion"
+        ],
+        "title": "FormSheetTabOut",
+        "type": "object"
+      },
+      "FormSheetTabsOut": {
+        "additionalProperties": false,
+        "description": "The tabs of the spreadsheet that hold a Google Form's answers. Names only, no answer.",
+        "properties": {
+          "tabs": {
+            "items": {
+              "$ref": "#/components/schemas/FormSheetTabOut"
+            },
+            "title": "Tabs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tabs"
+        ],
+        "title": "FormSheetTabsOut",
+        "type": "object"
+      },
       "FormsOut": {
         "additionalProperties": false,
         "properties": {
@@ -52056,9 +52104,6 @@
         "required": [
           "id",
           "source",
-          "name",
-          "campaign_id",
-          "campaign_name",
           "ingest_path",
           "caller",
           "active",
@@ -79857,34 +79902,21 @@
         "title": "SheetListIn",
         "type": "object"
       },
-      "SheetTabOut": {
+      "SheetTabsOut": {
         "additionalProperties": false,
         "properties": {
-          "columns": {
+          "tabs": {
             "items": {
               "type": "string"
             },
-            "title": "Columns",
+            "title": "Tabs",
             "type": "array"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "suggestion": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Suggestion",
-            "type": "object"
           }
         },
         "required": [
-          "name",
-          "columns",
-          "suggestion"
+          "tabs"
         ],
-        "title": "SheetTabOut",
+        "title": "SheetTabsOut",
         "type": "object"
       },
       "SheetsPickerOut": {
@@ -98783,23 +98815,6 @@
         "title": "SwitchIn",
         "type": "object"
       },
-      "apps__api__actions__routes__SheetTabsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "tabs": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Tabs",
-            "type": "array"
-          }
-        },
-        "required": [
-          "tabs"
-        ],
-        "title": "SheetTabsOut",
-        "type": "object"
-      },
       "apps__api__admin__routes__KycRecordOut": {
         "additionalProperties": false,
         "properties": {
@@ -98936,24 +98951,6 @@
           "reply"
         ],
         "title": "TestTurnOut",
-        "type": "object"
-      },
-      "apps__api__campaigns__form_routes__SheetTabsOut": {
-        "additionalProperties": false,
-        "description": "The tabs of the spreadsheet that hold a Google Form's answers. Names only, no answer.",
-        "properties": {
-          "tabs": {
-            "items": {
-              "$ref": "#/components/schemas/SheetTabOut"
-            },
-            "title": "Tabs",
-            "type": "array"
-          }
-        },
-        "required": [
-          "tabs"
-        ],
-        "title": "SheetTabsOut",
         "type": "object"
       },
       "apps__api__campaigns__improve_routes__SwitchIn": {
@@ -125458,7 +125455,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/apps__api__campaigns__form_routes__SheetTabsOut"
+                  "$ref": "#/components/schemas/FormSheetTabsOut"
                 }
               }
             },
@@ -139122,7 +139119,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/apps__api__actions__routes__SheetTabsOut"
+                  "$ref": "#/components/schemas/SheetTabsOut"
                 }
               }
             },

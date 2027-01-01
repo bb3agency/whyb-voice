@@ -34349,6 +34349,25 @@ export interface components {
             /** Waiting For A Day */
             waiting_for_a_day: number;
         };
+        /** FormSheetTabOut */
+        FormSheetTabOut: {
+            /** Columns */
+            columns: string[];
+            /** Name */
+            name: string;
+            /** Suggestion */
+            suggestion: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * FormSheetTabsOut
+         * @description The tabs of the spreadsheet that hold a Google Form's answers. Names only, no answer.
+         */
+        FormSheetTabsOut: {
+            /** Tabs */
+            tabs: components["schemas"]["FormSheetTabOut"][];
+        };
         /** FormsOut */
         FormsOut: {
             /** Forms */
@@ -38058,9 +38077,9 @@ export interface components {
             active: boolean;
             caller: components["schemas"]["LeadSourceCallerOut"];
             /** Campaign Id */
-            campaign_id: string | null;
+            campaign_id?: string | null;
             /** Campaign Name */
-            campaign_name: string | null;
+            campaign_name?: string | null;
             /**
              * Consent Basis
              * @enum {string}
@@ -38083,7 +38102,7 @@ export interface components {
                 [key: string]: string;
             };
             /** Name */
-            name: string | null;
+            name?: string | null;
             /** Previous Secret Expires At */
             previous_secret_expires_at: string | null;
             /** Secret Fingerprint */
@@ -47719,16 +47738,10 @@ export interface components {
             /** Spreadsheet Id */
             spreadsheet_id: string;
         };
-        /** SheetTabOut */
-        SheetTabOut: {
-            /** Columns */
-            columns: string[];
-            /** Name */
-            name: string;
-            /** Suggestion */
-            suggestion: {
-                [key: string]: string;
-            };
+        /** SheetTabsOut */
+        SheetTabsOut: {
+            /** Tabs */
+            tabs: string[];
         };
         /**
          * SheetsPickerOut
@@ -54524,11 +54537,6 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
-        /** SheetTabsOut */
-        apps__api__actions__routes__SheetTabsOut: {
-            /** Tabs */
-            tabs: string[];
-        };
         /** KycRecordOut */
         apps__api__admin__routes__KycRecordOut: {
             /** Document Kind */
@@ -54577,14 +54585,6 @@ export interface components {
             reply: string;
             /** Said */
             said: string;
-        };
-        /**
-         * SheetTabsOut
-         * @description The tabs of the spreadsheet that hold a Google Form's answers. Names only, no answer.
-         */
-        apps__api__campaigns__form_routes__SheetTabsOut: {
-            /** Tabs */
-            tabs: components["schemas"]["SheetTabOut"][];
         };
         /** SwitchIn */
         apps__api__campaigns__improve_routes__SwitchIn: {
@@ -71802,7 +71802,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["apps__api__campaigns__form_routes__SheetTabsOut"];
+                    "application/json": components["schemas"]["FormSheetTabsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -81790,7 +81790,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["apps__api__actions__routes__SheetTabsOut"];
+                    "application/json": components["schemas"]["SheetTabsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
