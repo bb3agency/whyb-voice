@@ -84,7 +84,7 @@ run is due the sidebar sends there to `agents/first`. View-as sees it, writes ar
 - Row: Try it (opens What it knows) and ⋯ Open, Open its settings, Delete….
 - Delete dialog: working agent gets "X is taking calls", "Switch it off", "Keep it" instead; otherwise "Delete X?" with 4 consequence lines, refusal, error. Toasts "X deleted", "X switched off".
 - "Deleted (n)" fold: "No calls. Open one to bring it back."; same rows plus "Deleted <date>", no menu, no Try it; its own error.
-- "When changes reach callers" fold (only with agents): scripts line, agent settings line, server's precedence rule, lists "Waits to be applied", "Applies straight away", "Ask us", call limit sentence; loading and error.
+- "When changes reach callers" fold (only with agents): a white tile on the sea light (the next-call sentence, what a call already on keeps, the server's precedence rule behind an (i), You save to Next call) and one tinted card per lane the server sends (Voice, What it knows, Script, Call length with the call limits); a lane that waits or is unknown says so and the tile claims nothing; loading and error.
 - Deep link: `OPEN_SETTINGS` query with exactly one agent goes straight to its Settings. Row entrance animation. Pip facts (counts, directions).
 
 **Wrong today**: no colour or mark tells agents apart; three grey lines per agent carry equal weight; the state chip floats alone with no sentence; three chips side by side (readiness, voice, live) compete; the page stops at 56rem on a wide screen.
