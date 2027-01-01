@@ -271,38 +271,6 @@ describe("Training, as rows", () => {
   });
 });
 
-describe("Business details, as rows", () => {
-  const screenAt = (over: Parameters<typeof businessProfileFixture>[0] = {}) =>
-    renderClientPage(<BusinessProfileScreen />, { "/v1/me": ME, "/v1/business-profile": businessProfileFixture(over), "/v1/agents": [] });
-
-  it("says each answer on its line, and what one still lacks", async () => {
-    await screenAt();
-    expect((await row("Opening hours")).line()).toBe("6 days not set");
-    expect((await row("What you offer")).line()).toBe("Consultation");
-    expect((await row("Common questions")).line()).toBe("None yet");
-    expect((await row("Business name")).line()).toBe("Sri ClinicNo legal name yet");
-    fireEvent.click((await row("Business name")).button);
-    expect(screen.getByRole("link", { name: "Verify your business" }).getAttribute("href")).toBe("/c/acme/verify-business");
-  });
-
-  it("marks the answer an agent needs before it takes calls", async () => {
-    await screenAt({ contacts: [], blockers: [{ code: "no_contact", step: "contacts", message: "Add somebody callers can reach." }] });
-    expect((await row("People who take calls")).line()).toBe("None yetNeeded");
-  });
-
-  it("says on a folded row that what is typed in it is not saved", async () => {
-    const { container } = await screenAt();
-    const branches = await row("Branches and address");
-    fireEvent.click(branches.button);
-    fireEvent.change(await screen.findByDisplayValue("1 Test Road, Hyderabad"), { target: { value: "2 Test Road, Hyderabad" } });
-    fireEvent.click(branches.button);
-    expect(branches.open()).toBe(false);
-    expect(branches.line()).toBe("MainNot saved");
-    fireEvent.click(screen.getByRole("button", { name: "Open all" }));
-    await expectNoA11yViolations(container, "Business details, every row open");
-  });
-});
-
 describe("Improve, as rows", () => {
   it("answers on each line, with what to fix as a chip, and keeps the people waiting in sight", async () => {
     await renderClientPage(<ImprovePage params={Promise.resolve({ slug: "acme" })} />, {

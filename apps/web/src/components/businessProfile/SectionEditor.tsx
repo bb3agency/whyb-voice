@@ -114,9 +114,12 @@ export function SectionEditor({
             onChange={(services) => onChange({ ...draft, services })}
           >
             {(row, i, patch) => (
-              <>
+              // One line where there is room for it, in the setup steps and on the card alike.
+              <div className="@container">
+              <div className={`grid grid-cols-1 gap-3 ${priced ? "sm:grid-cols-[10rem_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,2fr)_8.5rem_minmax(0,3fr)]" : "@2xl:grid-cols-2"}`}>
+                <div className={priced ? "sm:col-span-2 @2xl:col-span-1" : ""}>
                 {line(`services.${i}.name`, wording.offer_label, row.name, (name) => patch({ name }), example(eg.offer_name))}
-                <div className={priced ? "grid grid-cols-1 gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]" : undefined}>
+                </div>
                   {priced && (
                     <Field
                       id={profileFieldId(`services.${i}.price_inr`)}
@@ -138,8 +141,8 @@ export function SectionEditor({
                     </Field>
                   )}
                   {line(`services.${i}.notes`, "Note", row.notes, (notes) => patch({ notes }), example(eg.offer_note))}
-                </div>
-              </>
+              </div>
+              </div>
             )}
           </RowList>
         </div>

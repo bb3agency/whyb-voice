@@ -39,7 +39,7 @@
     "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
     "apps/web/src/app/c/[slug]/knowledge/WhatItKnows.tsx",
     "apps/web/src/app/c/[slug]/knowledge/UploadList.tsx",
-    "apps/web/src/app/c/[slug]/settings/business/ProfileSection.tsx",
+    "apps/web/src/app/c/[slug]/settings/business/AnswerCard.tsx",
     "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
     "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
     "apps/web/src/app/c/[slug]/agents/[agentId]/sections/tryOn.tsx",

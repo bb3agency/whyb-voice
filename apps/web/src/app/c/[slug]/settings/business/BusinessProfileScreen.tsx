@@ -14,18 +14,18 @@ import {
   PhoneForwarded,
   Tag,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { LightBand } from "@/components/console/lightCards";
 import { PageTop } from "@/components/console/pageTop";
-import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
-import { ProblemNotice, RestrictionNote, Skeleton, formatCountOf } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import {
+  DAYS,
   FACTS_SECTION,
   STEPS_MODE,
   setupHref,
@@ -35,22 +35,22 @@ import {
   useProfileEdit,
   wordingFacts,
   type BusinessProfile,
-  type ProfileDraft,
+  type SectionCopy,
   type SectionId,
 } from "@/lib/api/businessProfile";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { useNamedPart } from "@/lib/useNamedPart";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
 
-import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
 import { say } from "@/lib/words/say";
-import { FoldGroup, FoldSection, type FoldTone } from "../../campaigns/FoldSection";
-import { SetupChecklist } from "../../SetupChecklist";
+import { AnswerCard, type AnswerLook, type AnswerSays } from "./AnswerCard";
 import { BusinessCopySection } from "./BusinessCopySection";
-import { ProfileSection, type AnswerSays } from "./ProfileSection";
-import { SetupWizard } from "./SetupWizard";
+import { savedAnswer } from "./SavedAnswer";
+import { SetupWizard, splitHint } from "./SetupWizard";
+import { WeekBars, dayWords } from "./WeekBars";
 
 const MODES: SegmentedOption[] = [
   { value: "all", label: "All answers" },
@@ -85,13 +85,18 @@ export function BusinessProfileScreen() {
   const [pending, setPending] = useState<string | null>(null);
   const go = (mode: string) =>
     window.history.replaceState(null, "", mode === STEPS_MODE ? setupHref(href) : href("/settings/business"));
+  const to = (mode: string) => {
+    if (mode === (steps ? STEPS_MODE : "all")) return;
+    if (drafts.current.size > 0) setPending(mode);
+    else go(mode);
+  };
   // The same read both ways make, from the cache.
   const read = useBusinessProfile(session);
   const answers = read.data?.setup.steps;
   return (
     <PageStack>
       <PageTop
-        // Over all the answers the same is said on the line above them.
+        // Over all the answers the same is said on the business's own tile.
         summary={
           steps && answers ? (
             <>
@@ -108,17 +113,13 @@ export function BusinessProfileScreen() {
             label="How to answer"
             options={MODES}
             value={steps ? STEPS_MODE : "all"}
-            onValueChange={(mode) => {
-              if (mode === (steps ? STEPS_MODE : "all")) return;
-              if (drafts.current.size > 0) setPending(mode);
-              else go(mode);
-            }}
+            onValueChange={to}
             fill
           />
         }
       />
       <UnsavedRegistry.Provider value={registry}>
-        {steps ? <SetupWizard /> : <AllAnswers />}
+        {steps ? <SetupWizard /> : <AllAnswers onSteps={() => to(STEPS_MODE)} />}
       </UnsavedRegistry.Provider>
       {pending !== null ? (
         <ConfirmDialog
@@ -130,10 +131,9 @@ export function BusinessProfileScreen() {
           error={null}
           onCancel={() => setPending(null)}
           onConfirm={() => {
-            const to = pending;
             setPending(null);
             drafts.current.clear();
-            go(to);
+            go(pending);
           }}
         >
           <p>Your changes to the business profile have not been saved.</p>
@@ -146,7 +146,7 @@ export function BusinessProfileScreen() {
 /** Every topic on one page, each saved on its own, so fixing a price never resends the
  *  hours. Readable by everyone on the account; editable by an owner, and by an operator in
  *  a view-as session. */
-function AllAnswers() {
+function AllAnswers({ onSteps }: { onSteps: () => void }) {
   const { session, href: realmHref } = useClientRealm();
   // Paths below are relative to this account: "/verify-business" is /c/<slug>/verify-business.
   const href = (path: string) => realmHref(`/c/${session.orgSlug}${path}`);
@@ -196,195 +196,212 @@ function AllAnswers() {
   return (
     <>
     {profile.error ? <ProblemNotice what="Your business profile did not load." error={profile.error} onRetry={() => void profile.refetch()} /> : null}
-    <Profile profile={profile.data} href={href} canWrite={write.allowed} reason={write.reason}>
+    <Profile profile={profile.data} href={href} canWrite={write.allowed} reason={write.reason} onSteps={onSteps}>
       <BusinessCopySection session={session} canWrite={write.allowed} />
     </Profile>
     </>
   );
 }
 
+/** The cards under the light, in the order they stand. Pip's examples come after them. */
+const CARDS = ["services", "faqs", "branches", "contacts", "staff", "booking", "languages", "facts"] as const;
+
+const LOOKS: Record<SectionId, AnswerLook> = {
+  hours: { icon: Clock, place: "green", add: "Add your hours" },
+  services: { icon: Tag, place: "sea", add: "Add one" },
+  faqs: { icon: MessageCircleQuestion, place: "evening", add: "Add a question" },
+  branches: { icon: MapPin, place: "festival", add: "Add a place" },
+  contacts: { icon: PhoneForwarded, place: "rose", add: "Add a person" },
+  staff: { icon: Users, place: "garden", add: "Add a name" },
+  booking: { icon: ListChecks, place: "sunrise", add: "Write them" },
+  languages: { icon: Languages, place: "sea", add: "Choose them" },
+  facts: { icon: Info, place: "evening", add: "Add a fact" },
+};
+
 function Profile({
   profile,
   href,
   canWrite,
   reason,
+  onSteps,
   children,
 }: {
   profile: BusinessProfile;
   href: (path: string) => string;
   canWrite: boolean;
   reason: string | null;
-  /** The last row, under the topics it points back up to. */
+  /** To the same answers one at a time. */
+  onSteps: () => void;
+  /** The last card, after the topics its words come from. */
   children: ReactNode;
 }) {
-  // Each section saves its own topic, and this draft keeps whatever is being typed in the
+  // Each card saves its own topic, and this draft keeps whatever is being typed in the
   // others. A topic nobody has touched follows the newer profile: left at its old copy it
   // would read as unsaved, and its Save would put the old answer back.
   const edit = useProfileEdit(profile);
   const { draft, saved, setDraft } = edit;
   const languages = useAgentLanguageChoices(useClientRealm().session);
+  const [open, setOpen] = useState<ReadonlySet<SectionId>>(new Set());
+  const show = (id: SectionId, on: boolean) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const sections = new Map<SectionId, SectionCopy>([...stepsFor(profile.wording), FACTS_SECTION].map((step) => [step.id, step]));
+  useNamedPart(true, (id) => {
+    const named = id.startsWith("answers-") ? (id.slice("answers-".length) as SectionId) : null;
+    if (named && sections.has(named)) show(named, true);
+  });
+
   const states: Partial<Record<SectionId, "done" | "skipped" | "todo">> = stepStates(profile);
   // "Needed" is not asked of somebody who cannot answer.
-  const blocking = new Set<SectionId>(reason === null ? profile.blockers.map((blocker) => blocker.step) : []);
-  const sections = [...stepsFor(profile.wording), FACTS_SECTION];
+  const readOnly = reason !== null;
+  const blocking = new Map<SectionId, string>(readOnly ? [] : profile.blockers.map((blocker) => [blocker.step, blocker.message]));
+  const nudged = new Map<SectionId, string>(readOnly ? [] : profile.setup.nudges.map((nudge) => [nudge.step, nudge.message]));
 
-  const answers = profile.setup.steps;
+  const says = (step: SectionCopy): AnswerSays => {
+    const needed = blocking.has(step.id);
+    const state = states[step.id];
+    const notSet = step.id === "hours" ? saved.business_hours.filter((day) => dayWords(day) === null).length : 0;
+    const answer =
+      step.id === "hours"
+        ? { body: <WeekBars week={saved.business_hours} />, more: null }
+        : savedAnswer(saved, step.id, languages);
+    const empty = answer.body === null || notSet === DAYS.length;
+    return {
+      empty,
+      saved: answer.body,
+      more: answer.more,
+      asks: blocking.get(step.id) ?? nudged.get(step.id) ?? splitHint(step.hint).lead,
+      chip: needed ? { tone: "warn", words: "Needed" } : state === "skipped" ? { tone: "neutral", words: "Skipped" } : null,
+      // The server counts the week as answered from its first day, and a topic gone through with
+      // nothing in it as done: neither gets a tick here.
+      done: (state === "done" || (step.id === "facts" && !empty)) && !empty && notSet === 0,
+    };
+  };
+  const card = (id: SectionId, onLight = false) => {
+    const step = sections.get(id);
+    if (!step) return null;
+    const said = says(step);
+    return (
+      <AnswerCard
+        key={id}
+        step={step}
+        look={LOOKS[id]}
+        edit={edit}
+        canWrite={canWrite}
+        readOnly={readOnly}
+        problem={stepProblem(draft, id)}
+        says={said}
+        open={open.has(id)}
+        onOpen={(on) => show(id, on)}
+        onLight={onLight}
+        render={(errorAt) => (
+          <SectionEditor
+            step={id}
+            draft={draft}
+            onChange={setDraft}
+            disabled={!canWrite}
+            readOnly={readOnly}
+            errorAt={errorAt}
+            wording={profile.wording}
+            languages={languages}
+          />
+        )}
+      />
+    );
+  };
 
   return (
     <>
       {reason && <RestrictionNote reason={reason} />}
-      {profile.setup.complete && profile.blockers.length === 0 ? null : (
-        <Panel>
-          <SetupChecklist />
-        </Panel>
-      )}
-      <div>
-        {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12">
-          {answers.filter((step) => step.state === "done").length} of {answers.length} answers given
-        </p>
-        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
-          <FoldSection
-            id="answers-name"
-            title="Business name"
-            tone="settings"
-            icon={Building2}
-            value={
-              <RowValue chip={profile.legal_name ? null : "No legal name yet"} tone="neutral">
-                {profile.business_name}
-              </RowValue>
-            }
-          >
-            <dl className="space-y-3">
-              <div>
-                <dt className="text-meta text-ink-muted">Business name</dt>
-                <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{profile.business_name}</dd>
-              </div>
-              <div>
-                <dt className="text-meta text-ink-muted">Legal name</dt>
-                <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
-                  {profile.legal_name ?? (
-                    <Link
-                      href={href("/verify-business")}
-                      className="font-emphasis text-brand-strong hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
-                    >
-                      Verify your business
-                    </Link>
-                  )}
-                </dd>
-                <dd className="text-meta text-ink-muted">
-                  {profile.legal_name ? "From your verification." : "We take it from your papers."}
-                </dd>
-              </div>
-            </dl>
-          </FoldSection>
-          {sections.map((step) => (
-            <ProfileSection
-              key={step.id}
-              step={step}
-              look={LOOKS[step.id]}
-              edit={edit}
-              canWrite={canWrite}
-              problem={stepProblem(draft, step.id)}
-              says={answerSays(saved, step.id, states[step.id], blocking.has(step.id), languages)}
-              render={(errorAt) => (
-                <SectionEditor
-                  step={step.id}
-                  draft={draft}
-                  onChange={setDraft}
-                  disabled={!canWrite}
-                  readOnly={reason !== null}
-                  errorAt={errorAt}
-                  wording={profile.wording}
-                  languages={languages}
-                />
-              )}
-            />
-          ))}
-          {children}
-        </FoldGroup>
+      <LightBand light="garden" className="lg:grid-cols-[11fr_12fr]">
+        <NameTile profile={profile} needed={blocking.size} href={href} onSteps={readOnly || profile.setup.complete ? null : onSteps} wide={open.has("hours")} />
+        {card("hours", true)}
+      </LightBand>
+      {/* Dense, so a card opened across the page leaves no hole in the row it stood in. */}
+      <div className="grid grid-flow-dense grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+        {CARDS.map((id) => card(id))}
+        {children}
       </div>
     </>
   );
 }
 
-const LOOKS: Record<SectionId, { tone: FoldTone; icon: LucideIcon }> = {
-  hours: { tone: "task", icon: Clock },
-  branches: { tone: "materials", icon: MapPin },
-  services: { tone: "compliance", icon: Tag },
-  faqs: { tone: "script", icon: MessageCircleQuestion },
-  staff: { tone: "agent", icon: Users },
-  booking: { tone: "test", icon: ListChecks },
-  contacts: { tone: "people", icon: PhoneForwarded },
-  languages: { tone: "settings", icon: Languages },
-  facts: { tone: "details", icon: Info },
-};
-
-/** What is stored for one topic, for its folded row, and what is still to be done about it. */
-function answerSays(
-  saved: ProfileDraft,
-  section: SectionId,
-  state: "done" | "skipped" | "todo" | undefined,
-  needed: boolean,
-  languages: ReturnType<typeof useAgentLanguageChoices>,
-): AnswerSays {
-  const open = section === "hours" ? daysNotSet(saved) : 0;
-  const empty = isEmpty(saved, section) || (section === "hours" && open === 7);
-  return {
-    value: (empty ? "" : answerWords(saved, section, languages)) || "None yet",
-    chip: needed ? { tone: "warn", words: "Needed" } : state === "skipped" ? { tone: "neutral", words: "Skipped" } : null,
-    // The server counts the week as answered from its first day, and a topic gone through with nothing
-    // in it as done: neither gets a tick here.
-    done: state === "done" && !empty && open === 0,
-  };
-}
-
-function answerWords(saved: ProfileDraft, section: SectionId, languages: ReturnType<typeof useAgentLanguageChoices>): string {
-  const named = (words: (string | null | undefined)[]) => words.map((word) => word?.trim()).filter(Boolean).join(", ");
-  switch (section) {
-    case "hours": {
-      const open = daysNotSet(saved);
-      return open === 0 ? "Every day set" : `${formatCountOf(open, "day")} not set`;
-    }
-    case "branches":
-      return named(saved.branches.map((branch) => branch.label || branch.address)) || formatCountOf(saved.branches.length, "branch", "branches");
-    case "services":
-      return named(saved.services.map((service) => service.name));
-    case "faqs":
-      return formatCountOf(saved.faqs.length, "question");
-    case "staff":
-      return named(saved.staff.map((person) => person.name));
-    case "booking":
-      return saved.booking_rules.trim();
-    case "contacts":
-      return named(saved.escalation_contacts.map((contact) => contact.name));
-    case "languages":
-      return named(saved.languages.map((tag) => languages.find((choice) => choice.value === tag)?.label ?? tag));
-    case "facts": {
-      const given = saved.facts.filter((fact) => fact.value.trim() !== "").length;
-      return given > 0 ? formatCountOf(given, "fact") : "";
-    }
-  }
-}
-
-/** A topic the owner went through and left with nothing in it. */
-function isEmpty(profile: ProfileDraft, section: SectionId): boolean {
-  switch (section) {
-    case "branches":
-    case "services":
-    case "faqs":
-    case "staff":
-      return profile[section].length === 0;
-    case "contacts":
-      return profile.escalation_contacts.length === 0;
-    case "booking":
-      return profile.booking_rules.trim() === "";
-    default:
-      return false;
-  }
-}
-
-/** Days with no answer: neither closed nor given its times. */
-function daysNotSet(profile: ProfileDraft): number {
-  return profile.business_hours.filter((row) => !row.closed && (row.opens === "" || row.closes === "")).length;
+/** The business as its sign: its name, its legal name once the papers say it, and how much is answered. */
+function NameTile({
+  profile,
+  needed,
+  href,
+  onSteps,
+  wide,
+}: {
+  profile: BusinessProfile;
+  /** How many topics the server says an agent cannot take calls without. */
+  needed: number;
+  href: (path: string) => string;
+  onSteps: (() => void) | null;
+  /** The hours stand open under it, so it takes the whole width. */
+  wide: boolean;
+}) {
+  const { steps } = profile.setup;
+  const done = steps.filter((step) => step.state === "done").length;
+  return (
+    <section
+      id="answers-name"
+      aria-label="Business name"
+      className={`flex min-w-0 scroll-mt-24 flex-col rounded-[0.9375rem] bg-brand-strong px-5 py-4.5 text-white ${wide ? "lg:col-span-full" : ""}`}
+    >
+      <h2 className="flex items-center gap-2.5 text-body font-semibold">
+        <Building2 aria-hidden className="size-4.5" />
+        Business name
+      </h2>
+      <p className="mt-3 text-[1.625rem] leading-8 font-semibold tracking-[-0.015em] [overflow-wrap:anywhere] sm:text-[1.875rem] sm:leading-9">
+        {profile.business_name}
+      </p>
+      <p className="mt-1 text-body text-white/85 [overflow-wrap:anywhere]">
+        {profile.legal_name ? (
+          `Legal name: ${profile.legal_name}, from your verification`
+        ) : (
+          <>
+            No legal name yet. We take it from your papers.{" "}
+            <Link
+              href={href("/verify-business")}
+              className="rounded-sm font-semibold text-white underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white touch:inline-flex touch:min-h-11 touch:items-center"
+            >
+              Verify your business
+            </Link>
+          </>
+        )}
+      </p>
+      <div className="mt-auto pt-6">
+        <div aria-hidden className="flex gap-1">
+          {steps.map((step) => (
+            <span key={step.id} data-done={step.state === "done" || undefined} className={`h-2 flex-1 rounded-full ${step.state === "done" ? "bg-white" : "bg-white/25"}`} />
+          ))}
+        </div>
+        <p className="mt-2.5 text-body font-semibold tabular-nums">
+          {done} of {steps.length} answers given
+        </p>
+        <p className="text-meta text-white/85">
+          {needed === 0
+            ? "Your agents answer with these."
+            : needed === 1
+              ? "Your agents need the one marked Needed to take calls."
+              : `Your agents need the ${needed} marked Needed to take calls.`}
+        </p>
+        {onSteps ? (
+          <button
+            type="button"
+            onClick={onSteps}
+            className="press mt-4 inline-flex min-h-9 items-center justify-center rounded-md bg-white px-4 text-body font-semibold text-brand-strong hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-strong max-sm:w-full touch:min-h-11"
+          >
+            Answer one at a time
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
 }
