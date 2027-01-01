@@ -47,7 +47,7 @@ from whyb_shared.business_outcomes import (
 )
 from whyb_shared.call_words import LivePattern, say
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.call_outcomes import dump_outcomes
 from apps.api.agents.draft_checks import (
     carries_personal_data,
@@ -397,7 +397,7 @@ async def _run(tenant_id: UUID, job: Job) -> str:
     )
     description = await job_context(tenant_id, job)
     async with tenant_session(tenant_id) as session:
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         caps = await capabilities_for(session, tenant_id)
     try:
         answer: JsonAnswer[list[BusinessOutcome]] = await ask_json(
@@ -405,7 +405,7 @@ async def _run(tenant_id: UUID, job: Job) -> str:
             system_prompt(caps),
             parse=_drafted,
             salvage=_salvaged,
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {
                     "name": "business_outcomes_draft",

@@ -20,6 +20,7 @@ from apps.api.copilot import service
 from apps.api.copilot.schemas import CopilotAskIn, CopilotFillItem
 from apps.api.core.settings import get_settings
 from apps.workers import chat
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 from whyb_shared.spoken_guard import SPOKEN_LINE_RULES, generation_guidance
 from whyb_shared.spoken_style import style_for
 
@@ -139,11 +140,9 @@ def test_a_refused_fill_names_only_the_screens_own_fields() -> None:
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 
@@ -177,7 +176,7 @@ def _scripted(
 
 
 async def test_the_repair_is_told_the_word_to_say_and_both_steps_name_their_fields(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     formal, spoken = _swap()
     both = ("script-opening_line", "script-stages-0-sounds_like")
@@ -188,7 +187,7 @@ async def test_the_repair_is_told_the_word_to_say_and_both_steps_name_their_fiel
             _turn("call-b", _fill(dict(zip(both, ("?", "?"), strict=True)), because="fixed")),
         ],
     )
-    events = [event async for event in service.run_copilot(_script_tab())]
+    events = [event async for event in service.run_copilot(_script_tab(), tenant_leg=GEMINI_LEG)]
     assert len(sent) == 2
     told = str(sent[1][-1]["content"])
     assert "NOTHING was written" in told and spoken.strip("()") in told
@@ -203,7 +202,7 @@ async def test_the_repair_is_told_the_word_to_say_and_both_steps_name_their_fiel
 
 
 async def test_a_model_that_keeps_the_textbook_word_stops_at_the_turn_cap(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a refusal the model never mends loops past `MAX_TURNS`."""
     formal, _spoken = _swap()
@@ -211,7 +210,7 @@ async def test_a_model_that_keeps_the_textbook_word_stops_at_the_turn_cap(
     sent = _scripted(
         monkeypatch, [_turn(f"call-{n}", refused) for n in range(service.MAX_TURNS + 2)]
     )
-    events = [event async for event in service.run_copilot(_script_tab())]
+    events = [event async for event in service.run_copilot(_script_tab(), tenant_leg=GEMINI_LEG)]
     assert len(sent) == service.MAX_TURNS
     assert not [e.fill for e in events if e.fill]
     said = "".join(e.text for e in events if e.text)

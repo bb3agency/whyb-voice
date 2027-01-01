@@ -98,11 +98,6 @@ function agent(over: Partial<Agent> = {}): Agent {
     extraction_fields: [],
     // D-454: inheriting all the way up — what this fixture always meant
     // implicitly, back when an agent had no opinion about its model.
-    llm_tier: null,
-    llm_tier_effective: "standard",
-    llm_tier_label: "Standard",
-    llm_tier_source: "platform",
-    llm_surcharged: false,
     ...over,
   };
 }

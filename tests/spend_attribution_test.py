@@ -48,12 +48,18 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import create_org_with_receptionist
+from tests.gemini_serving import record_gemini_prices
 
 # Anything whose NAME would be our supplier pricing. Substrings rather than an exact
 # match: the field this test exists to catch would be called `cost_inr`, `unit_cost_paid`,
 # `supplier_cost` or `margin_inr`, and an exact-name list would miss every one of those
 # spellings but the one somebody happened to write down.
 COST_SHAPED = ("cost", "paid", "margin", "supplier")
+
+
+@pytest.fixture(autouse=True)
+def _our_models_are_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_gemini_prices(monkeypatch)
 
 
 def _client() -> AsyncClient:
@@ -238,7 +244,7 @@ async def _metered_assist(
             ref=new_assist_ref(),
             tokens_in=tokens_in,
             tokens_out=tokens_out,
-            model=get_settings().azure_openai_model,
+            model=get_settings().copilot_fast_model,
             feature=feature or ASSIST_FEATURE_COPILOT,
         )
     assert metered.recorded, "the assist did not land"

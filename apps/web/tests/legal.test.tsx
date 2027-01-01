@@ -475,11 +475,9 @@ describe("what each document must contain", () => {
   });
 
   /**
-   * OUR OWN PROGRAM RUNS THE CALL; THE BACKUP AND THE FORMER PLATFORM ARE SAID AS WHAT THEY
-   * ARE (D-1124, D-1125).
+   * OUR OWN PROGRAM RUNS THE CALL, AND THE FORMER PLATFORM IS SAID AS WHAT IT IS (D-1124, D-1410).
    *
-   * The backup platform runs nothing until calls are switched to it, so its status is not
-   * Core. The platform used until December 2026 may still hold past calls, and
+   * The platform used until December 2026 may still hold past calls, and
    * `runbooks/processor-erasure.md` §6 forbids saying a vendor's copy is gone before it
    * confirms: so it stays as a Former row, and no document may adopt its statements as
    * terms.
@@ -491,15 +489,17 @@ describe("what each document must contain", () => {
     const platform = rows.filter((row) => (row[0] ?? "") === "Voice platform");
     expect(platform, "the voice-platform category must have one row").toHaveLength(1);
     expect(platform[0]?.[4] ?? "").toMatch(/^Core: every call runs on our program/);
-    expect(platform[0]?.[4] ?? "").toMatch(/backup platform is configured, not enabled/);
     const carrier = rows.filter((row) => (row[0] ?? "") === "Telephony");
-    expect(carrier[0]?.[4] ?? "").toMatch(/^Core: every call is carried by the carrier/);
+    expect(carrier[0]?.[4] ?? "").toMatch(/^Core: every call is carried by this carrier/);
     const former = rows.filter((row) => (row[0] ?? "") === "Former voice platform");
     expect(former, "the former platform must stay listed until its deletion is recorded")
       .toHaveLength(1);
     expect(former[0]?.[4] ?? "").toMatch(/^Former\. It may still hold the records/);
     expect(former[0]?.[4] ?? "").toMatch(/only once it confirms the deletion in writing/);
 
+    for (const slug of ["terms", "dpa", "subprocessors"]) {
+      expect(textOf(bySlug(slug)), `/legal/${slug}`).not.toMatch(/backup (?:voice )?platform|second carrier/i);
+    }
     const dpa = textOf(bySlug("dpa")).replace(/\s+/g, " ");
     expect(dpa).toMatch(
       /until it is signed we do not represent to you that one is in place with it/,
@@ -723,14 +723,10 @@ describe("what each document must contain", () => {
         ).not.toMatch(pattern);
       }
     }
-    // And the correction is PINNED, not merely un-banned: deleting the clause that says
-    // WHICH resource is a setting is how the over-claim comes back looking like a trim.
+    // And what replaces it is PINNED: nobody can choose where the one provider processes.
     for (const slug of ["dpa", "privacy", "subprocessors"]) {
-      expect(
-        textOf(bySlug(slug)),
-        `/legal/${slug} no longer says the resource is ours to set`,
-      ).toMatch(
-        /resource[^.]{0,120}\b(operational setting|setting of ours|setting our own operators)\b/i,
+      expect(textOf(bySlug(slug)), `/legal/${slug} no longer says that no region can be chosen`).toMatch(
+        /names no region we can request|lets us choose no\s+region/,
       );
     }
   });
@@ -782,37 +778,28 @@ describe("what each document must contain", () => {
     );
   });
 
-  /**
-   * THE MODEL PICKER'S PRICE IS OUR COST, AND THE CONTRACT HAS TO SAY WHICH (F-15).
-   *
-   * Clause 6.1 may NOT say a model choice never changes the bill: `plans.
-   * llm_model_surcharge` exists (D-455), so that sentence is true only while every plan
-   * leaves the column NULL. A contract term whose truth depends on a column nobody has
-   * filled in yet is not a term, it is a countdown — the first operator to price a
-   * surcharge ships a false one without touching the document.
-   *
-   * So 6.1 is true in BOTH states — no surcharge means nothing changes, a surcharge
-   * means the order form quotes it — and this pins the properties that must survive
-   * either way: only a commercial term can introduce it, and a model WE chose is never
-   * surcharged (`CLIENT_CHOSEN_LLM_SOURCES` excludes `platform`, so flipping the platform
-   * default cannot raise the bill of a client who never touched the picker).
-   */
-  it("prices the model choice as a plan term, and only as a plan term", () => {
-    const terms = textOf(bySlug("terms"));
-    expect(terms).toMatch(/changes what you pay only if your plan says so/);
-    expect(terms).toMatch(
-      /no model\s+list, setting or screen can introduce or raise it/,
+  /** The founder's words (D-1410): the model is ours to choose, and costs nothing extra. */
+  it("says the AI model is included, and offers no choice of one", () => {
+    const terms = textOf(bySlug("terms")).replace(/\s+/g, " ");
+    expect(terms).toContain(
+      "Your agents and the in-app assistant run on models we choose. They are included in your per-minute price, and no model adds a charge.",
     );
-    expect(terms).toMatch(/model we choose for you\s+is never surcharged/);
-    // The old promise must not survive anywhere: it is the sentence that goes false the
-    // moment a number is set, and its return would be silent.
-    expect(terms).not.toMatch(/does not change what you pay/);
-    // The DPA points at that clause rather than restating the figure — two statements of
-    // what a client pays is the drift clause 6.1 exists to prevent.
-    expect(
-      textOf(bySlug("dpa")),
-      "/legal/dpa does not point at the fees clause",
-    ).toMatch(/clause 6\.1 of the\s+Terms of Service/i);
+    expect(terms).not.toMatch(/surcharge|which of our AI models/);
+    expect(textOf(bySlug("subprocessors")).replace(/\s+/g, " ")).toContain(
+      "There is no model for you to pick, so nothing you set in the product changes which company handles the words of a call or where. No model adds a charge.",
+    );
+  });
+
+  /** Two companies for public facts on calls are listed before they are used (D-1410). */
+  it("lists live information on calls as not enabled, with what it receives", () => {
+    const row = blocksOf(bySlug("subprocessors"))
+      .flatMap((block) => (block.kind === "table" ? block.rows : []))
+      .find((cells) => cells[0] === "Live information on calls");
+    expect(row?.[2]).toContain("Never audio, a transcript or a recording.");
+    expect(row?.[3]).toContain("says it keeps questions for up to 90 days");
+    expect(row?.[4]).toBe(
+      "Configured, not enabled. It is switched on only after clients have had their 30 days' notice, and then only for agents whose owner switches it on.",
+    );
   });
 
   /**
@@ -857,15 +844,6 @@ describe("what each document must contain", () => {
     expect(terms).toMatch(/We show you the date it lapses when you buy it/);
     expect(terms, "the old promise must not survive beside the new term").not.toMatch(
       /Credit does not expire\./,
-    );
-
-    // Two rates, one per voice — the singular reading is the defect this replaced, and it
-    // would read as a promise that a Studio minute costs a Clear minute's rate.
-    expect(terms).toMatch(
-      /not the rates\s+your credit balance is drawn down at/,
-    );
-    expect(terms, "the singular rate must not come back").not.toMatch(
-      /not the rate your credit balance is drawn down at/,
     );
 
     // The refunds policy describes the same money and must not describe it differently:
@@ -1162,36 +1140,22 @@ describe("what each document must contain", () => {
     );
   });
 
-  /**
-   * WHICH PROVIDER SERVES WHICH LEG, AND THE ONE THE REGISTER GOT WRONG (F-16).
-   *
-   * The register told a client that the OpenAI row served "the dashboard assistant on
-   * redacted data". `agents/llm_models.DASHBOARD_TERMS_UNREAD` holds `{"openai"}` and
-   * `dashboard_leg_reason` bars it — deliberately fail-closed, because nobody here has
-   * read that vendor's data-use position from a primary source and an unread position is
-   * not a permission. Over-disclosing a data flow is a smaller wrong than hiding one and
-   * it is still wrong: it tells a buyer's counsel that a vendor receives content it never
-   * sees, on the page whose entire job is saying where data goes.
-   */
-  it("does not claim the unread-terms provider serves the in-app assistant", () => {
+  /** One provider answers callers and the in-app assistant (the founder's sentences, D-1410). */
+  it("describes one language-model provider, and a standby that gets masked text only", () => {
     const rows = blocksOf(bySlug("subprocessors")).flatMap((block) =>
-      block.kind === "table"
-        ? block.rows.filter((row) => (row[0] ?? "") === "Language models")
-        : [],
+      block.kind === "table" ? block.rows.filter((row) => (row[0] ?? "") === "Language models") : [],
     );
     expect(rows, "the language-model category row").toHaveLength(1);
     const row = rows[0] as readonly string[];
-    expect(
-      row[1] ?? "",
-      "the row must say one provider does not serve the assistant leg",
-    ).toMatch(/does not serve the in-app assistant/);
-    expect(
-      row[2] ?? "",
-      "the row must not claim assistant content reaches that provider",
-    ).toMatch(/Nothing from the in-app\s+assistant reaches it/);
-
-    // And the page must state the general rule the bar comes from, so the next vendor
-    // added is measured against it rather than against this one row.
+    expect(row[1] ?? "").toContain("both run on our own account with one provider");
+    expect(row[2] ?? "").toContain("the standby receives only masked conversation text");
+    expect(row[2] ?? "").toContain("Neither receives the recording.");
+    for (const slug of ["privacy", "dpa", "subprocessors", "terms"]) {
+      expect(textOf(bySlug(slug)), `/legal/${slug}`).not.toMatch(
+        /hyperscale|East US|three providers|second provider|default (?:provider|model)|which\s+of the AI models/i,
+      );
+    }
+    // And the page must state the general rule the next provider is measured against.
     expect(textOf(bySlug("subprocessors"))).toMatch(
       /provider serves it only where somebody here has read/,
     );

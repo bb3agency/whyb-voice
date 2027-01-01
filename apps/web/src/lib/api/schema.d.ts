@@ -2150,26 +2150,10 @@ export interface paths {
         };
         /**
          * Which language model one client's agents run
-         * @description The language model one client's agents run when the agent itself names none, with the real model identifiers the client realm never sees (it reads tiers).
-         *
-         *     Each row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs WHYB VOICE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.
-         *
-         *     A row with `is_available: false` cannot be chosen; `unavailable_reason` says what is missing.
+         * @description `effective_default` is the model set for the call loop, which answers for every agent an operator has not put on another one; `agents` lists each agent with the model it answers with. Nothing here is chosen for a client, and no model adds a charge.
          */
         get: operations["admin_get_llm_defaults_v1_admin_organizations__org_id__llm_defaults_get"];
-        /**
-         * Set the language model one client's agents run by default
-         * @description The language model one client's agents run when the agent itself names none, with the real model identifiers the client realm never sees (it reads tiers).
-         *
-         *     Each row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs WHYB VOICE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.
-         *
-         *     A row with `is_available: false` cannot be chosen; `unavailable_reason` says what is missing.
-         *
-         *     Send `null` to put the account back on the platform's model. A model this platform does not run is refused with `llm_model_not_available`; one it supports but cannot serve yet with `llm_model_not_deployed`. Recorded in the audit ledger against the client's account, because it changes what their calls cost and how their agents answer.
-         *
-         *     The choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.
-         */
-        put: operations["admin_set_llm_default_v1_admin_organizations__org_id__llm_defaults_put"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4728,8 +4712,6 @@ export interface paths {
          * @description Applies immediately. A live agent is re-published to the voice platform in the same transaction — including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.
          *
          *     `reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.
-         *
-         *     `llm_tier` is the one field where sending `null` MEANS something: it clears this agent's own AI model tier so it follows the account default again. Omit the field entirely to leave the current choice alone. A tier that is not switched on yet is refused with `llm_tier_not_available` — `GET /v1/organization/llm-defaults` marks those tiers `is_available: false`. Choosing the tier the agent is already on changes nothing. Where that read says `tier_choosable: false`, any tier is refused with `llm_tier_not_chosen_here` and only `null` is accepted.
          *
          *     `engine_voice_id` and `engine_model_id` choose from the voice platform's own list (`GET /v1/agents/engine-catalogue`, whose model ids are opaque) where it supplies one; `null` clears a choice that has not yet been published. An entry that list marks unavailable is refused with its reason.
          *
@@ -16832,7 +16814,7 @@ export interface paths {
         };
         /**
          * Every LLM leg's dashboard-assist eligibility and its latest data-use attestation
-         * @description Lists every declared LLM leg with whether the in-app AI assistant may run on it, the ground if it may not, and the latest operator attestation about that vendor's data-use terms. Eligibility needs BOTH an attestation and a dashboard leg this platform can actually build — `dashboard_leg_built` says whether the second is true, so attesting a provider whose leg is not built is not mistaken for enabling it. Calls on our own model, which send raw caller speech, are attested separately at `/v1/ops/in-call-data-use`.
+         * @description Lists every declared LLM leg with whether the in-app AI assistant may run on it, the ground if it may not, and the latest operator attestation about that vendor's data-use terms. A provider we no longer use is listed with `removed` while an old attestation names it. Calls on our own model, which send raw caller speech, are attested separately at `/v1/ops/in-call-data-use`.
          */
         get: operations["list_dashboard_data_use_v1_ops_dashboard_data_use_get"];
         put?: never;
@@ -19068,46 +19050,6 @@ export interface paths {
         patch: operations["set_call_notices_v1_organization_call_notices_patch"];
         trace?: never;
     };
-    "/v1/organization/llm-defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Which AI model tier this account's agents run, and which tiers it could choose
-         * @description The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is WHYB Voice's, and is not part of this response.
-         *
-         *     Resolution is three levels: the agent's own choice, then this account default, then WHYB Voice's default. `effective_tier` is what an agent that has chosen nothing runs.
-         *
-         *     `client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs — the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following WHYB Voice's default is never surcharged.
-         *
-         *     A tier with `is_available: false` cannot be chosen yet; `unavailable_reason` says so.
-         */
-        get: operations["get_organization_llm_defaults_v1_organization_llm_defaults_get"];
-        /**
-         * Choose the AI model tier this account's agents run by default
-         * @description The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is WHYB Voice's, and is not part of this response.
-         *
-         *     Resolution is three levels: the agent's own choice, then this account default, then WHYB Voice's default. `effective_tier` is what an agent that has chosen nothing runs.
-         *
-         *     `client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs — the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following WHYB Voice's default is never surcharged.
-         *
-         *     A tier with `is_available: false` cannot be chosen yet; `unavailable_reason` says so.
-         *
-         *     Send `null` to go back to following WHYB Voice's default. A tier that is not switched on yet is refused with `llm_tier_not_available`. Choosing the tier the account is already on changes nothing. Where `tier_choosable` is false (a voice platform that runs its own models, whose model is included in the per-minute price) any tier is refused with `llm_tier_not_chosen_here`; `null` is still accepted.
-         *
-         *     The choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.
-         */
-        put: operations["set_organization_llm_default_v1_organization_llm_defaults_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/organization/notes-language": {
         parameters: {
             query?: never;
@@ -21251,8 +21193,7 @@ export interface components {
         };
         /**
          * AgentLlmModelOut
-         * @description Which model one of the account's agents runs, for the operator. The client realm
-         *     reads the same facts as tiers on `AgentOut`.
+         * @description Which model one of the account's agents answers with.
          */
         AgentLlmModelOut: {
             /**
@@ -21260,15 +21201,8 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
-            /** Llm Model */
-            llm_model: string | null;
             /** Llm Model Effective */
             llm_model_effective: string;
-            /**
-             * Llm Model Source
-             * @enum {string}
-             */
-            llm_model_source: "agent" | "organization" | "platform";
         };
         /** AgentMistakeOut */
         AgentMistakeOut: {
@@ -21378,22 +21312,6 @@ export interface components {
              * @enum {string}
              */
             language_primary: "te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN";
-            /** Llm Surcharged */
-            llm_surcharged: boolean;
-            /** Llm Tier */
-            llm_tier: ("standard" | "plus" | "pro") | null;
-            /**
-             * Llm Tier Effective
-             * @enum {string}
-             */
-            llm_tier_effective: "standard" | "plus" | "pro";
-            /** Llm Tier Label */
-            llm_tier_label: string;
-            /**
-             * Llm Tier Source
-             * @enum {string}
-             */
-            llm_tier_source: "agent" | "organization" | "platform";
             /** Name */
             name: string;
             /** Opening Line */
@@ -21836,18 +21754,9 @@ export interface components {
          *     one moved, and a PATCH that could only send all three would make renaming an agent a
          *     read-modify-write race against a direction change.
          *
-         *     ⚠ **`llm_tier` IS THE ONE FIELD WHERE `null` IS A VALUE AND NOT AN ABSENCE** (D-454),
-         *     because it is the only one whose column is nullable and whose NULL MEANS something:
-         *     "inherit the account's default". On every other field here `null` and "omitted" are
-         *     the same request, so the model can read them the same way; on this one they are
-         *     opposite requests — clear my choice, versus do not touch it — and a model that could
-         *     not tell them apart would leave an owner unable to go back to the account default
-         *     once they had chosen. `model_fields_set` is Pydantic v2's answer to exactly this and
-         *     is what `set_llm_tier` below reads: it carries which keys the CLIENT SENT, so an
-         *     explicit `"llm_tier": null` is distinguishable from a body that never mentioned it.
-         *     The rejected alternative was a sentinel default (`UNSET = object()`), which works but
-         *     puts a non-JSON-schema type in the OpenAPI document and therefore in every generated
-         *     client.
+         *     `engine_voice_id` and `engine_model_id` are the two fields where `null` is a value, "the
+         *     platform's default", and not an absence. `model_fields_set` carries which keys the CLIENT
+         *     SENT, so an explicit `null` is distinguishable from a body that never mentioned the field.
          */
         AgentUpdateIn: {
             /** Direction */
@@ -21858,8 +21767,6 @@ export interface components {
             engine_voice_id?: string | null;
             /** Language Primary */
             language_primary?: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN") | null;
-            /** Llm Tier */
-            llm_tier?: ("standard" | "plus" | "pro") | null;
             /** Name */
             name?: string | null;
             /** Purpose */
@@ -21938,22 +21845,6 @@ export interface components {
              * @enum {string}
              */
             language_primary: "te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN";
-            /** Llm Surcharged */
-            llm_surcharged: boolean;
-            /** Llm Tier */
-            llm_tier: ("standard" | "plus" | "pro") | null;
-            /**
-             * Llm Tier Effective
-             * @enum {string}
-             */
-            llm_tier_effective: "standard" | "plus" | "pro";
-            /** Llm Tier Label */
-            llm_tier_label: string;
-            /**
-             * Llm Tier Source
-             * @enum {string}
-             */
-            llm_tier_source: "agent" | "organization" | "platform";
             /** Name */
             name: string;
             /** Opening Line */
@@ -27653,45 +27544,14 @@ export interface components {
             open: number;
         };
         /**
-         * ClientLlmDefaultIn
-         * @description The tier for every agent that chooses none, or `null` to follow the WHYB Voice default.
-         *     Required for `LlmDefaultIn`'s reason. A `Literal` here is right where a model allow-list
-         *     was not: the tier vocabulary is ours and closed, and which model each tier runs is not
-         *     on the wire at all.
+         * ClientLlmModelsOut
+         * @description The model the call loop runs by default, and what each agent answers with.
          */
-        ClientLlmDefaultIn: {
-            /** Default Llm Tier */
-            default_llm_tier: ("standard" | "plus" | "pro") | null;
-        };
-        /**
-         * ClientLlmDefaultsOut
-         * @description The client's model settings, in tiers.
-         */
-        ClientLlmDefaultsOut: {
-            /** Available */
-            available: components["schemas"]["LlmTierOptionOut"][];
-            /** Default Llm Tier */
-            default_llm_tier: ("standard" | "plus" | "pro") | null;
-            /** Effective Is Available */
-            effective_is_available: boolean;
-            /**
-             * Effective Tier
-             * @enum {string}
-             */
-            effective_tier: "standard" | "plus" | "pro";
-            /** Effective Tier Label */
-            effective_tier_label: string;
-            /** In Force Surcharge Inr Per Minute */
-            in_force_surcharge_inr_per_minute: string;
-            /**
-             * Tier Choosable
-             * @default true
-             */
-            tier_choosable: boolean;
-            /** Tier Note */
-            tier_note?: string | null;
-            /** Upgrade Surcharge Inr Per Minute */
-            upgrade_surcharge_inr_per_minute: string;
+        ClientLlmModelsOut: {
+            /** Agents */
+            agents: components["schemas"]["AgentLlmModelOut"][];
+            /** Effective Default */
+            effective_default: string;
         };
         /**
          * ClientMaintenanceOut
@@ -27803,7 +27663,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "commitment";
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "commitment";
             /** Note */
             note?: string | null;
             /**
@@ -27833,7 +27693,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "commitment";
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "commitment";
             /** Note */
             note: string | null;
             /** Resolved At */
@@ -28083,7 +27943,11 @@ export interface components {
             hard_cap_spend_inr?: number | string | null;
             /** Included Minutes */
             included_minutes?: number | null;
-            /** Llm Model Surcharge Inr */
+            /**
+             * Llm Model Surcharge Inr
+             * @deprecated
+             * @description DEPRECATED — no model adds a charge, so a figure here is refused.
+             */
             llm_model_surcharge_inr?: number | string | null;
             /** Monthly Fee Inr */
             monthly_fee_inr?: number | string | null;
@@ -28484,10 +28348,9 @@ export interface components {
          * @description One value a closed setting accepts.
          *
          *     For a language-model setting, `provider` and `unavailable_reason` come from the offer
-         *     seam (`agents/llm_models.unofferable_reason`), so the console shows whether clients can
-         *     actually be given the model without re-deriving it. The value stays selectable either
-         *     way: the validator accepts it, and pointing a tier at a model before its key or price
-         *     lands is a legitimate order of work.
+         *     seam (`agents/llm_models.unofferable_reason`), so the console shows whether the model
+         *     can run here without re-deriving it. The value stays selectable either way: the validator
+         *     accepts it, and setting a model before its key or price lands is a legitimate order of work.
          */
         ConfigOptionOut: {
             /** Hint */
@@ -30671,8 +30534,6 @@ export interface components {
             attested_by: string | null;
             /** Blocked Reason */
             blocked_reason: string | null;
-            /** Dashboard Leg Built */
-            dashboard_leg_built: boolean;
             /** Eligible */
             eligible: boolean;
             /** No Training Opt In Confirmed */
@@ -30681,6 +30542,8 @@ export interface components {
             paid_tier_confirmed: boolean | null;
             /** Provider */
             provider: string;
+            /** Removed */
+            removed: boolean;
             /** Source Note */
             source_note: string | null;
             /** Vendor Account Ref */
@@ -38607,86 +38470,6 @@ export interface components {
              */
             published_at: string;
         };
-        /**
-         * LlmDefaultIn
-         * @description The account's choice, or `null` to go back to following the platform.
-         *
-         *     REQUIRED RATHER THAN OPTIONAL, and that is what makes this a PUT rather than a PATCH:
-         *     the body states the whole of the resource, so `null` is unambiguously "clear it".
-         */
-        LlmDefaultIn: {
-            /** Default Llm Model */
-            default_llm_model: string | null;
-        };
-        /**
-         * LlmDefaultsOut
-         * @description What this account has chosen, what that resolves to, and what else it could run.
-         */
-        LlmDefaultsOut: {
-            /** Agents */
-            agents: components["schemas"]["AgentLlmModelOut"][];
-            /** Available */
-            available: components["schemas"]["LlmModelOptionOut"][];
-            /**
-             * Chosen On
-             * @enum {string}
-             */
-            chosen_on: "engine" | "account";
-            /** Default Llm Model */
-            default_llm_model: string | null;
-            /** Effective Default */
-            effective_default: string;
-        };
-        /**
-         * LlmModelOptionOut
-         * @description One model an account may run, with what a minute of it costs. ADMIN REALM ONLY.
-         *
-         *     Every field is required on the wire: a Pydantic default here would generate an
-         *     OPTIONAL TypeScript property and the screen would have to branch on a case the server
-         *     never emits.
-         */
-        LlmModelOptionOut: {
-            /** Client Surcharge Inr Per Minute */
-            client_surcharge_inr_per_minute: string;
-            /** Is Available */
-            is_available: boolean;
-            /** Is Platform Default */
-            is_platform_default: boolean;
-            /** Model */
-            model: string;
-            /** Platform Cost Inr Per Minute */
-            platform_cost_inr_per_minute: string;
-            /** Provider */
-            provider: string;
-            /** Tier */
-            tier: ("standard" | "plus" | "pro") | null;
-            /** Unavailable Reason */
-            unavailable_reason: string | null;
-        };
-        /**
-         * LlmTierOptionOut
-         * @description One tier a client may choose. No model id and no provider: which model answers a tier
-         *     is ours, and changing it must not be a client-visible rename (D-679, D-680).
-         */
-        LlmTierOptionOut: {
-            /** Client Surcharge Inr Per Minute */
-            client_surcharge_inr_per_minute: string;
-            /** Description */
-            description: string;
-            /** Is Available */
-            is_available: boolean;
-            /** Is Platform Default */
-            is_platform_default: boolean;
-            /** Label */
-            label: string;
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "standard" | "plus" | "pro";
-            /** Unavailable Reason */
-            unavailable_reason: string | null;
-        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -39522,6 +39305,8 @@ export interface components {
             reference_output_usd_per_mtok: string;
             /** Reference Verified */
             reference_verified: boolean;
+            /** Removed */
+            removed: boolean;
             /** Source Note */
             source_note: string | null;
             /** Used By */
@@ -58101,44 +57886,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LlmDefaultsOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    admin_set_llm_default_v1_admin_organizations__org_id__llm_defaults_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path: {
-                org_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LlmDefaultIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LlmDefaultsOut"];
+                    "application/json": components["schemas"]["ClientLlmModelsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -89788,68 +89536,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["OpeningIntroducesOnAgent"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    get_organization_llm_defaults_v1_organization_llm_defaults_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientLlmDefaultsOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    set_organization_llm_default_v1_organization_llm_defaults_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClientLlmDefaultIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientLlmDefaultsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

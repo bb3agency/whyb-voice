@@ -1,25 +1,8 @@
-"""The ledger names the language model a call ran, and says which level chose it (D-454).
+"""The ledger names the language model a call ran, and no model adds a charge (D-454, D-1411).
 
-**THE GAP THESE TESTS CLOSE.** D-454 made the in-call language model a CLIENT'S choice —
-`agents.llm_model`, falling back to `organizations.default_llm_model`, falling back to the
-platform's own — and the two selectable models differ by 2.7x on both token legs. Both of
-those columns are editable at any moment from two screens, in two realms. So on the day
-after a call, "which model did that call run" is not answerable from the live rows: they
-have moved on. `usage_events` is append-only (hard rule 4), which means the answer cannot
-be back-filled by an UPDATE either — it is stamped at metering time or it is gone.
-
-That is the identical argument `tts_tier`/`tts_tier_source` already won for the voice rung
-(`tests/tts_tier_metering_test.py`), arriving on a second, dearer leg. These tests are the
-tripwire for it: delete either meta key from `pipeline._meter` and a month in which a
-client switched models becomes one nobody can take apart, silently.
-
-**WHAT IS AND IS NOT CLAIMED.** `llm_model` is the model the call was CONFIGURED to run,
-resolved at metering time — not a measurement. No execution payload names the model that
-served the call (`billing/rates.py` argues that vendor hole at length), so `llm_model_source`
-carries the provenance in the open: `agent` and `organization` mean somebody chose at that
-level, `platform` means nobody did. Nothing here is a price. The in-call leg is BYOK — the
-engine pays nothing for it and reports no token count — so this is the identifier a future
-reconciliation against the Azure invoice would be keyed on, never a charge.
+`usage_events` is append-only, so the model is stamped when the call is metered or it is gone.
+The model is ours to choose: whatever an old column of the agent or the account still names, the
+stamp says `platform`, which is the one source nothing surcharges.
 
 Run: uv run pytest -q tests/llm_model_metering_test.py
 """
@@ -30,33 +13,26 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from apps.api.agents.llm_models import platform_default_model
+import pytest
+from apps.api.agents.own_model import own_model_for
+from apps.api.billing.rates import PLATFORM_LLM_SOURCE
+from apps.api.billing.service import usage_summary
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.pipeline import _meter
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
-from whyb_shared.engine import AZURE_OPENAI_MODELS, CostBreakdown, ExecutionSnapshot
+from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 
-#: A model that is NOT the platform's own, so "the agent chose" and "nobody chose" can
-#: never be told apart by accident. Derived from the allow-list rather than typed, for
-#: D-104's reason: a third model added to the Literal must not leave this fixture pinning
-#: a string that is no longer the alternative.
-#:
-#: `min` rather than `next(iter(...))`, which is the idiom elsewhere: that one is
-#: deterministic only while the difference holds exactly one member, and Python randomises
-#: string hashing per process — so the day a third model lands, an `iter` over a frozenset
-#: would make WHICH model this suite exercises vary run to run, and the failure would look
-#: like flakiness rather than like the fixture it is.
-_OTHER_MODEL = min(AZURE_OPENAI_MODELS - {platform_default_model()})
+#: The dearest model a client could once pick for a charge.
+_OLD_CHOICE = "gpt-5.4-mini"
 
 
 def _snapshot() -> ExecutionSnapshot:
     """A priced, billable execution — the only shape `_meter` writes rows for.
 
-    `llm_inr` is zero and stays zero: the in-call language leg is BYOK, so the engine
-    charges us nothing for it and reports nothing about it. That is exactly why the model
-    has to be recorded as an IDENTIFIER rather than derived from a cost.
+    `llm_inr` is zero: the in-call language leg runs on our own key, so the engine charges us
+    nothing for it, which is why the model is recorded by NAME.
     """
     return ExecutionSnapshot(
         engine_call_id=f"exec_{uuid.uuid4().hex[:12]}",
@@ -81,15 +57,16 @@ def _snapshot() -> ExecutionSnapshot:
 
 
 async def _metered_call(
-    label: str, *, agent_model: str | None = None, org_model: str | None = None
-) -> list[dict[str, Any]]:
-    """Seed a tenant at one rung of the resolution, meter one call, return its rows.
+    label: str,
+    *,
+    agent_model: str | None = None,
+    org_model: str | None = None,
+    surcharge: Decimal | None = None,
+) -> tuple[uuid.UUID, list[dict[str, Any]]]:
+    """Seed a tenant whose old columns name these models, meter one call, return its rows.
 
-    The two model columns are written by UPDATE rather than by a route so that this test
-    exercises the METER against a database state, not the API's own validation — the
-    columns are what `_meter` reads, and a fixture that could only reach them through a
-    validated write would stop covering the arm where an operator's edit outlives a
-    published agent.
+    The columns are written by UPDATE because nothing in the app writes them any more; a value
+    from before D-1411 is what a real row can hold.
     """
     tenant_id, agent_id = await _seed_tenant(f"fakeagent_{label}_{uuid.uuid4().hex[:8]}")
     call_id = uuid7()
@@ -110,83 +87,83 @@ async def _metered_call(
             ),
             {"i": call_id, "t": tenant_id, "a": agent_id, "e": f"exec_{uuid.uuid4().hex[:12]}"},
         )
+        if surcharge is not None:
+            await session.execute(
+                text("UPDATE organizations SET plan_tier = 'managed' WHERE id = :t"),
+                {"t": tenant_id},
+            )
+            await session.execute(
+                text(
+                    "INSERT INTO plans (id, tenant_id, monthly_fee, included_min, overage_rate, "
+                    "llm_model_surcharge, concurrency_ceiling, created_at, updated_at) "
+                    "VALUES (:i, :t, 1000.00, 0, 8.0000, :sur, 10, now(), now())"
+                ),
+                {"i": uuid7(), "t": tenant_id, "sur": surcharge},
+            )
     await _meter(tenant_id, call_id, _snapshot())
     async with tenant_session(tenant_id) as session:
         rows = (
             await session.execute(
                 text(
-                    "SELECT unit_type, meta FROM usage_events "
+                    "SELECT unit_type, meta, qty, unit_cost_paid FROM usage_events "
                     "WHERE tenant_id = :t AND call_id = :c ORDER BY unit_type"
                 ),
                 {"t": tenant_id, "c": call_id},
             )
         ).all()
     assert rows, "the call metered something"
-    return [{"unit_type": r[0], "meta": r[1] or {}} for r in rows]
+    return tenant_id, [
+        {"unit_type": r[0], "meta": r[1] or {}, "qty": r[2], "unit_cost_paid": r[3]} for r in rows
+    ]
 
 
-async def test_an_agents_own_choice_is_the_model_on_every_row() -> None:
-    """The top rung. `source` says `agent`, so a reader knows this was a deliberate
-    per-agent selection and not an account default that has since moved."""
-    rows = await _metered_call("agentpick", agent_model=_OTHER_MODEL)
-    assert {row["meta"]["llm_model"] for row in rows} == {_OTHER_MODEL}
-    assert {row["meta"]["llm_model_source"] for row in rows} == {"agent"}
+OLD_CHOICES = pytest.mark.parametrize(
+    ("agent_model", "org_model"),
+    [(None, None), (_OLD_CHOICE, None), (None, _OLD_CHOICE), (_OLD_CHOICE, "gpt-4.1-mini")],
+    ids=["nothing on file", "the agent's old choice", "the account's", "both"],
+)
 
 
-async def test_an_account_default_is_recorded_as_the_accounts_choice() -> None:
-    """The middle rung, and the one a later read cannot reconstruct: the agent row holds
-    nothing, so once `organizations.default_llm_model` moves there is no trace left of
-    what this call ran except this one."""
-    rows = await _metered_call("orgpick", org_model=_OTHER_MODEL)
-    assert {row["meta"]["llm_model"] for row in rows} == {_OTHER_MODEL}
-    assert {row["meta"]["llm_model_source"] for row in rows} == {"organization"}
+@OLD_CHOICES
+async def test_every_row_names_our_model_and_says_we_chose_it(
+    agent_model: str | None, org_model: str | None
+) -> None:
+    _, rows = await _metered_call("stamp", agent_model=agent_model, org_model=org_model)
 
-
-async def test_an_agents_choice_beats_its_accounts() -> None:
-    """Both rungs set, and they disagree. The agent wins — the same precedence
-    `agents/llm_models.resolve_llm_model` publishes, asserted where the money is."""
-    rows = await _metered_call(
-        "bothpick", agent_model=platform_default_model(), org_model=_OTHER_MODEL
-    )
-    assert {row["meta"]["llm_model"] for row in rows} == {platform_default_model()}
-    assert {row["meta"]["llm_model_source"] for row in rows} == {"agent"}
-
-
-async def test_nobody_choosing_is_recorded_as_the_platform_rung_and_says_so() -> None:
-    """The default state of every account that has never opened the picker.
-
-    `platform` is the honest label rather than a silent copy of the model name: on a
-    deployment with an Azure leg it IS `Settings.azure_openai_model`, and on one with no
-    Azure credential `in_call_llm` sends no model at all, so the engine's own default
-    runs. One string cannot be true under both; the string plus its level is.
-    """
-    rows = await _metered_call("nopick")
-    assert {row["meta"]["llm_model"] for row in rows} == {platform_default_model()}
-    assert {row["meta"]["llm_model_source"] for row in rows} == {"platform"}
-
-
-async def test_the_model_is_on_every_row_of_the_call_not_just_one() -> None:
-    """`_tier_totals` and every other reader group these rows freely, so a fact carried
-    by only one unit type is a fact a `WHERE unit_type = ...` silently loses — the same
-    property `tts_tier` holds and for the same reason."""
-    rows = await _metered_call("everyrow", agent_model=_OTHER_MODEL)
     assert len(rows) > 1, "the fixture must meter more than one unit type to prove this"
-    assert all(row["meta"].get("llm_model") == _OTHER_MODEL for row in rows)
-    assert all(row["meta"].get("llm_model_source") == "agent" for row in rows)
+    assert {row["meta"]["llm_model"] for row in rows} == {own_model_for(None)}
+    assert {row["meta"]["llm_model_source"] for row in rows} == {PLATFORM_LLM_SOURCE}
 
 
-async def test_recording_the_model_does_not_move_the_money() -> None:
-    """Attribution is meta, and meta is not money. The margin panel sums
-    `qty * unit_cost_paid`; a model label appearing on the row must not change a paisa of
-    it — least of all because the two selectable models differ by 2.7x and a reader could
-    reasonably expect that to land somewhere. It does not: the in-call leg is BYOK and
-    the engine's figures are what they were.
-    """
-    cheap = await _metered_call("moneycheap", agent_model=platform_default_model())
-    dear = await _metered_call("moneydear", agent_model=_OTHER_MODEL)
+@OLD_CHOICES
+async def test_no_new_call_can_take_a_model_charge(
+    agent_model: str | None, org_model: str | None
+) -> None:
+    """The Terms say no model adds a charge. Held in the worst case the database can hold: the
+    plan still quotes a surcharge and the old columns still name a model that once carried it."""
+    tenant_id, _ = await _metered_call(
+        "nocharge", agent_model=agent_model, org_model=org_model, surcharge=Decimal("1.5000")
+    )
 
-    async def _cost(rows: list[dict[str, Any]]) -> dict[str, Any]:
-        return {row["unit_type"]: row["meta"].get("source_amount") for row in rows}
+    async with tenant_session(tenant_id) as session:
+        month = await usage_summary(session, tenant_id=tenant_id)
+        counter = (
+            await session.execute(
+                text("SELECT billed_inr FROM spend_state WHERE tenant_id = :t"), {"t": tenant_id}
+            )
+        ).scalar_one()
 
-    assert await _cost(cheap) == await _cost(dear)
-    assert {row["unit_type"] for row in cheap} == {row["unit_type"] for row in dear}
+    assert month["minutes_used"] > 0, "nothing was metered, so this proved nothing"
+    assert month["llm_surcharge_minutes"] == month["llm_surcharge_inr"] == 0
+    assert month["llm_surcharge_models"] == []
+    assert counter == month["overage_cost_inr"] > 0
+
+
+async def test_an_old_choice_does_not_move_our_cost() -> None:
+    _, plain = await _metered_call("plain")
+    _, chosen = await _metered_call("chosen", agent_model=_OLD_CHOICE)
+
+    def _cost(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        return {row["unit_type"]: (row["qty"], row["unit_cost_paid"]) for row in rows}
+
+    assert _cost(plain) == _cost(chosen)

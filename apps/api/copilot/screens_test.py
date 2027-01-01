@@ -356,8 +356,8 @@ def test_a_detail_route_resolves_to_its_own_screen() -> None:
     """Longest prefix wins, exactly as `lib/nav.ts` resolves it for the sidebar."""
     call = screens_module.match_route("/c/acme/calls/0198f000-0000-7000-8000-000000000000")
     assert call is not None and call.name == "Calls"
-    settings = screens_module.match_route("/c/acme/settings/models")
-    assert settings is not None and settings.name == "AI model"
+    settings = screens_module.match_route("/c/acme/settings/business")
+    assert settings is not None and settings.name == "Business details"
 
 
 def test_a_route_that_belongs_to_no_screen_is_not_guessed_at() -> None:

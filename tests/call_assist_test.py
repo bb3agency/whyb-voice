@@ -27,13 +27,6 @@ WHAT IS PROVED HERE, and each one is a property somebody could break silently:
 5. **`usage is None` on the PAID leg is an alert, not a zero.** The one case where "we
    do not know" and "it was free" would otherwise meter the same.
 
-WHAT D-410 CHANGED IN THIS FILE, and it is smaller than the diff suggests. Every property
-above is unchanged; the provider under them moved from Gemini on Vertex to Azure OpenAI,
-and one assertion class GENUINELY DISAPPEARED rather than being relaxed — there is no
-bearer to mint, so "even the token exchange did not happen" is not a thing a refusal can
-be checked against any more. A static key is why (D-410), and the tests that used to make
-that check now check the one request that remains.
-
 CONCURRENCY AND SHARED STATE: every test mints its own tenant. `platform_ai_spend` is the
 one row that is not per-tenant, and the autouse fixture severs this file's dependency on
 it for the reason `ai_quota_test` records at length — a suite whose result depends on how
@@ -69,7 +62,7 @@ from apps.workers.extraction import (
     SARVAM_PROVIDER,
     AssistCapability,
     AssistResult,
-    AzureOpenAIExtractor,
+    GoogleCompatExtractor,
     SarvamExtractor,
 )
 from apps.workers.redaction import redact
@@ -77,11 +70,13 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 
-# ONE fake Azure in this repo. It records the request objects httpx was actually handed,
+# ONE fake Gemini in this repo. It records the request objects httpx was actually handed,
 # which is the artefact test 1 needs, and a second copy here would drift from the response
 # shape the client parses. Same reason `route_shape_test` imports `view_as_headers`.
-from tests.azure_extraction_test import API_KEY, DEPLOYMENT, RESOURCE, FakeAzure
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, LLM_MODELS
+from tests.gemini_extraction_test import API_KEY, FakeGemini
+from tests.gemini_extraction_test import _patch_client as use_fake_gemini
+from tests.gemini_serving import gemini_serves
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT, LLM_MODELS
 from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 
 #: A Telugu turn with a real-shaped Indian mobile in it — the exact pair hard rule 6
@@ -182,62 +177,11 @@ def _the_platform_brake_is_not_this_suites_business(monkeypatch: pytest.MonkeyPa
 
 
 @pytest.fixture
-def azure_configured(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deployment holding an Azure OpenAI credential and NO Sarvam key: the top rung of
-    the ladder, so anything that falls off it has to say so.
-
-    THE THREE FIELDS ARE SET TOGETHER because `azure_credentials()` requires all three —
-    a half-set deployment is a distinct state with its own test in
-    `tests/azure_extraction_test.py`, and reaching it here by accident would silently
-    move every test in this file onto the fallback rung.
-
-    ⚠ **IT MUST ALSO PIN `platform_llm_model`, AND THAT IS NEW (D-530).** Holding an Azure
-    credential no longer puts an account ON the Azure leg: the platform default moved to
-    `gemini-2.5-flash-lite`, so an account that has chosen no model of its own resolves to
-    the GOOGLE leg, finds no Google credential, and the assistant correctly falls to its
-    disclosed substitution. That is the ladder working — but it is not what these tests are
-    about, and without this line they assert Azure metering against an answer Azure never
-    produced.
-
-    IT NO LONGER RESETS A TOKEN CACHE. The fixture beside this one used to, because the
-    Vertex bearer was process-level state shared between tests; an Azure key is static
-    and is read per request, so there is nothing to go stale. That is a deleted class of
-    test flakiness rather than an omission.
-    """
-    settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", RESOURCE, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", API_KEY, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", DEPLOYMENT, raising=False)
-    monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "platform_llm_model", AZURE_OPENAI_DEFAULT_MODEL, raising=False)
-
-
-def use_fake_azure(monkeypatch: pytest.MonkeyPatch, azure: FakeAzure) -> None:
-    """Drive the REAL Azure client through httpx's own plumbing.
-
-    Patching the class rather than its `run` method is deliberate: the URL, the
-    authorization header and the request body are all built inside the constructor and
-    `run`, and a hand-written stand-in for them could not get any of them wrong — which
-    is exactly what test 1 is trying to catch.
-    """
-
-    # `timeout_s` is accepted and forwarded rather than dropped: `azure_extractor()` now
-    # passes it (the assist path asks for the tighter user-facing budget), and a stand-in
-    # that swallowed the keyword would make every one of these tests pass while the real
-    # constructor's signature had moved. It has no effect on the request here — the
-    # injected client owns its own timeout, which is the adapter's stated ownership rule.
-    def _stand_in(
-        resource: str,
-        api_key: str,
-        deployment: str,
-        model: str,
-        timeout_s: float = extraction_module.EXTRACTION_TIMEOUT_S,
-    ) -> AzureOpenAIExtractor:
-        return AzureOpenAIExtractor(
-            resource, api_key, deployment, model, client=azure.client(), timeout_s=timeout_s
-        )
-
-    monkeypatch.setattr(extraction_module, "AzureOpenAIExtractor", _stand_in)
+def gemini_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our Gemini serves and there is NO Sarvam key: the top rung of the ladder, so anything
+    that falls off it has to say so."""
+    gemini_serves(monkeypatch, key=API_KEY)
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", None, raising=False)
 
 
 # --------------------------------------------------------------------- fixtures: a call
@@ -376,11 +320,11 @@ async def _at_the_ceiling(tenant_id: UUID, monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setitem(ai_quota.AI_QUOTA_INR, "self_serve", Decimal("0.00"))
 
 
-# ----------------------------------------- 1. G-2: raw transcript text never reaches Azure
+# ----------------------------------------- 1. G-2: raw transcript text never reaches Gemini
 
 
 async def test_the_model_is_sent_the_redacted_turns_and_never_the_raw_column(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE test this whole route exists under (D-127 G-2/G-7).
 
@@ -395,14 +339,14 @@ async def test_the_model_is_sent_the_redacted_turns_and_never_the_raw_column(
     """
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
 
     response = await _ask(tenant_id, token, call_id)
 
     assert response.status_code == 200, response.text
-    sent = azure.sent.content.decode()
-    assert CALLER_NUMBER not in sent, "the raw transcript column reached Azure"
+    sent = gemini.sent.content.decode()
+    assert CALLER_NUMBER not in sent, "the raw transcript column reached Gemini"
     assert json.dumps(CALLER_NUMBER)[1:-1] not in sent
     assert "[phone ••23]" in sent, (
         "the redacted turn is missing too — the assertion above proves nothing if the "
@@ -412,25 +356,25 @@ async def test_the_model_is_sent_the_redacted_turns_and_never_the_raw_column(
 
 
 async def test_the_model_is_told_the_language_the_agent_speaks(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE agents SET language_primary = 'hi-IN'"))
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
 
     response = await _ask(tenant_id, token, call_id)
 
     assert response.status_code == 200, response.text
-    sent = azure.sent.content.decode()
+    sent = gemini.sent.content.decode()
     assert "The call is in Hindi" in sent
     assert "The call is in Telugu" not in sent
 
 
 async def test_a_turn_whose_redacted_copy_still_holds_a_number_is_refused_before_the_model(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The SECOND guard, which had no caller in the tree until this route existed.
 
@@ -446,33 +390,33 @@ async def test_a_turn_whose_redacted_copy_still_holds_a_number_is_refused_before
     """
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id, redacted=[RAW_TURNS[0][1], RAW_TURNS[1][1]])
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
 
     response = await _ask(tenant_id, token, call_id)
 
     assert response.status_code == 422, response.text
     assert response.json()["type"].endswith("/assist_input_not_redacted")
-    assert azure.requests == [], "the provider was reached with unredacted text"
+    assert gemini.requests == [], "the provider was reached with unredacted text"
     assert await _usage_rows(tenant_id) == []
 
 
 async def test_a_turn_with_no_redacted_copy_at_all_fails_closed(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`transcript_turns.text_redacted` is NULLable, and the two wrong answers are
     obvious: send `text` instead (the residency inversion), or skip the turn and hand the
     client a summary of part of a call presented as a summary of the call."""
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id, redacted=[redact(RAW_TURNS[0][1]).text, None])
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
 
     response = await _ask(tenant_id, token, call_id)
 
     assert response.status_code == 422, response.text
     assert response.json()["type"].endswith("/assist_transcript_not_redacted")
-    assert azure.requests == []
+    assert gemini.requests == []
 
 
 def test_the_transcript_the_model_reads_is_speaker_prefixed_lines() -> None:
@@ -488,7 +432,7 @@ def test_the_transcript_the_model_reads_is_speaker_prefixed_lines() -> None:
 
 
 async def test_a_tenant_at_the_ceiling_is_refused_before_a_token_is_spent(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """G-5's block, from the outside, and the three things a refusal must not do.
 
@@ -499,8 +443,8 @@ async def test_a_tenant_at_the_ceiling_is_refused_before_a_token_is_spent(
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
     await _at_the_ceiling(tenant_id, monkeypatch)
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
     spend_before = await _platform_spend()
 
     response = await _ask(tenant_id, token, call_id)
@@ -509,21 +453,15 @@ async def test_a_tenant_at_the_ceiling_is_refused_before_a_token_is_spent(
     assert response.json()["type"].endswith("/ai_quota_exceeded")
     assert response.json()["remediation"], "a refusal a person can act on, not a bare code"
     # In this order: the provider first, because a ledger assertion alone passes on a path
-    # that paid Microsoft and then failed to record it.
-    #
-    # THIS USED TO BE TWO ASSERTIONS and the second one is deleted rather than weakened:
-    # under Vertex a refusal also had to prove no BEARER was minted, because minting one
-    # was a second network round trip on the same path. A static Azure key is read out of
-    # settings, so there is exactly one request a refusal can fail to avoid, and it is
-    # this one (D-410).
-    assert azure.requests == [], "the model was called for a refused request"
+    # that paid Google and then failed to record it.
+    assert gemini.requests == [], "the model was called for a refused request"
     assert await _usage_rows(tenant_id) == []
     assert await _platform_spend() == spend_before
     assert await _audit_actions(call_id) == []
 
 
 async def test_a_call_with_no_transcript_is_refused_for_that_reason_and_not_for_money(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """SUBJECT before GATE, which is the one ordering choice that is not about money.
 
@@ -587,9 +525,9 @@ async def test_a_staff_member_cannot_spend_the_accounts_ai_allowance() -> None:
 
 
 async def test_a_successful_assist_is_metered_in_ktok_at_the_published_price(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The join, end to end: Azure's own token count becomes two `usage_events` rows and
+    """The join, end to end: Gemini's own token count becomes two `usage_events` rows and
     one movement of the platform counter, under a server-minted key.
 
     The quantities are asserted as exact `Decimal`s in THOUSANDS of tokens, because that
@@ -598,8 +536,8 @@ async def test_a_successful_assist_is_metered_in_ktok_at_the_published_price(
     """
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()  # 1,200 prompt / 800 completion, 500 of them reasoning
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()  # 1,200 prompt / 800 completion, 500 of them reasoning
+    use_fake_gemini(monkeypatch, gemini)
     spend_before, requests_before = await _platform_spend()
 
     response = await _ask(tenant_id, token, call_id)
@@ -617,7 +555,7 @@ async def test_a_successful_assist_is_metered_in_ktok_at_the_published_price(
     # BREAKDOWN of `completion_tokens`, never an addition to it — adding them would bill
     # 1.3 ktok for 0.8 ktok of output, which is the regression this number exists to fail.
     assert rows[1][1] == Decimal("0.8000")
-    prices = rates.llm_inr_per_ktok(get_settings().azure_openai_model)
+    prices = rates.llm_inr_per_ktok(get_settings().copilot_fast_model)
     assert rows[0][2] == prices["in"]
     assert rows[1][2] == prices["out"]
     assert rows[0][3] == rows[1][3], "both legs of one assist share one key"
@@ -629,21 +567,10 @@ async def test_a_successful_assist_is_metered_in_ktok_at_the_published_price(
     # rounding is a property of the column and is what the brake will actually accumulate,
     # and a tolerance would also pass on an arithmetic error.
     #
-    # THE LITERAL THAT USED TO SIT HERE IS NOW A SECOND DERIVATION, and that is a
-    # strengthening rather than a retreat (D-410). `₹0.2258` was pinned beside the
-    # `LLM_INR_PER_KTOK` arithmetic so the two had to agree; the price is now per MODEL and
-    # `azure_openai_model` is a live console switch between two models 2.7x apart, so a
-    # single literal would pin one model's price into a test about metering arithmetic and
-    # fail on a config change that is supposed to be free. What replaces it is the same
-    # cross-check taken one step further back — from the VENDOR'S dollars and the exchange
-    # rate, not from the rupee table this row was written out of — so an arithmetic error
-    # anywhere in the chain still fails here.
+    # Cross-checked one step further back than the rupee table this row was written out of:
+    # from the vendor's dollars and the exchange rate.
     expected = exact.quantize(Decimal("0.0001"))
-    # THE VENDOR'S DOLLARS, now read off the model's own catalogue entry (D-456)
-    # instead of a price table beside it. The cross-check is unchanged and so is its
-    # point: this derives from further back than the rupee table the metering row was
-    # written out of, so an arithmetic error anywhere in the chain still fails here.
-    from_vendor_usd = LLM_MODELS[get_settings().azure_openai_model].price
+    from_vendor_usd = LLM_MODELS[get_settings().copilot_fast_model].price
     per_ktok = {
         leg: (usd * rates.PLANNING_USD_INR / 1000).quantize(
             Decimal("0.0001"), rounding=rates.ROUNDING
@@ -663,7 +590,7 @@ async def test_a_successful_assist_is_metered_in_ktok_at_the_published_price(
 
 
 async def test_the_stored_summary_and_extraction_are_left_exactly_as_they_were(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A re-summarise is a VIEW, not a rewrite (`crm/assist.py` argues why).
 
@@ -675,9 +602,9 @@ async def test_the_stored_summary_and_extraction_are_left_exactly_as_they_were(
     """
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    azure.answer = {**azure.answer, "summary": "A completely different second reading."}
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    gemini.answer = {**gemini.answer, "summary": "A completely different second reading."}
+    use_fake_gemini(monkeypatch, gemini)
 
     response = await _ask(tenant_id, token, call_id)
 
@@ -696,7 +623,7 @@ async def test_the_stored_summary_and_extraction_are_left_exactly_as_they_were(
 
 
 async def test_the_answer_goes_out_through_the_same_redaction_pass_as_every_summary(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Belt to the braces. The model cannot copy a digit it never saw, so this pass should
     never have anything to do — which is exactly why it has to be tested: a guard that is
@@ -704,9 +631,9 @@ async def test_the_answer_goes_out_through_the_same_redaction_pass_as_every_summ
     phone-shaped run (or a future prompt that quotes one back) must not print it."""
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    azure.answer = {**azure.answer, "summary": f"Ravi asked us to ring {CALLER_NUMBER}."}
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    gemini.answer = {**gemini.answer, "summary": f"Ravi asked us to ring {CALLER_NUMBER}."}
+    use_fake_gemini(monkeypatch, gemini)
 
     response = await _ask(tenant_id, token, call_id)
 
@@ -717,7 +644,7 @@ async def test_the_answer_goes_out_through_the_same_redaction_pass_as_every_summ
 
 
 async def test_the_second_reading_spells_the_business_name_the_businesss_way(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The model hears the name by ear; the answer restores the business's spelling, as the
     post-call pipeline does for the first summary."""
@@ -727,9 +654,9 @@ async def test_the_second_reading_spells_the_business_name_the_businesss_way(
             text("UPDATE organizations SET name = 'Rytu Khata' WHERE id = :i"), {"i": tenant_id}
         )
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    azure.answer = {**azure.answer, "summary": "The caller uses the Raitu Khata app daily."}
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    gemini.answer = {**gemini.answer, "summary": "The caller uses the Raitu Khata app daily."}
+    use_fake_gemini(monkeypatch, gemini)
 
     response = await _ask(tenant_id, token, call_id)
 
@@ -740,16 +667,16 @@ async def test_the_second_reading_spells_the_business_name_the_businesss_way(
 
 
 async def test_one_confirmation_is_paid_for_once(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Deduping AFTER the provider has been paid hides the spend rather than saving it
     (`billing/ai_quota.ASSIST_REF_PREFIX`), so a second press of the same Confirm must not
-    reach Azure at all — asserted on the request count, not only on the ledger. Since
+    reach Gemini at all — asserted on the request count, not only on the ledger. Since
     D-821 the card's token is what dedupes (`write_tools.confirm` burns it once)."""
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
     spend_before, requests_before = await _platform_spend()
     principal = _principal(tenant_id, token)
     proposal = await _card(principal, call_id)
@@ -761,7 +688,7 @@ async def test_one_confirmation_is_paid_for_once(
             await write_tools.confirm(session, proposal.token, principal=principal, ip=None)
 
     assert again.value.code == "copilot_proposal_already_used"
-    assert len(azure.requests) == 1, "the second press was paid for"
+    assert len(gemini.requests) == 1, "the second press was paid for"
     rows = await _usage_rows(tenant_id)
     assert len(rows) == 2, "one assist is two rows (in and out), not four"
     spend_after, requests_after = await _platform_spend()
@@ -770,14 +697,14 @@ async def test_one_confirmation_is_paid_for_once(
 
 
 async def test_asking_again_about_the_same_call_is_a_second_reading(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The other half: asking twice about one call is legitimate — the first answer was
     thin, the caller rang back — so dedupe is per CONFIRMATION, never per call."""
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
     spend_before, requests_before = await _platform_spend()
 
     first = await _ask(tenant_id, token, call_id)
@@ -785,7 +712,7 @@ async def test_asking_again_about_the_same_call_is_a_second_reading(
 
     assert first.status_code == 200, first.text
     assert second.status_code == 200, second.text
-    assert len(azure.requests) == 2, "the second ask was answered from a cache"
+    assert len(gemini.requests) == 2, "the second ask was answered from a cache"
     rows = await _usage_rows(tenant_id)
     assert len(rows) == 4, "two assists are four rows under two distinct keys"
     assert len({row[3] for row in rows}) == 2, "both assists metered under one key"
@@ -797,8 +724,8 @@ async def test_asking_again_about_the_same_call_is_a_second_reading(
 # -------------------------- 5. G-6: the fallback is disclosed, and it is not metered
 
 
-async def test_an_azure_outage_answers_with_sarvam_and_the_disclosure_reaches_the_client(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+async def test_a_gemini_outage_answers_with_sarvam_and_the_disclosure_reaches_the_client(
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """G-6 forbids a silent fallback, so the sentence is part of the RESPONSE and not a
     thing the screen is trusted to remember to compose.
@@ -811,10 +738,10 @@ async def test_an_azure_outage_answers_with_sarvam_and_the_disclosure_reaches_th
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
     spend_before = await _platform_spend()
 
-    async def _azure_down(
-        self: AzureOpenAIExtractor, spec: ExtractionSchemaSpec, transcript: str, **_: Any
+    async def _gemini_down(
+        self: GoogleCompatExtractor, spec: ExtractionSchemaSpec, transcript: str, **_: Any
     ) -> dict[str, Any]:
-        raise httpx.ConnectError("azure is unreachable")
+        raise httpx.ConnectError("gemini is unreachable")
 
     sarvam_saw: list[str] = []
 
@@ -824,7 +751,7 @@ async def test_an_azure_outage_answers_with_sarvam_and_the_disclosure_reaches_th
         sarvam_saw.append(transcript)
         return {"summary": "Ravi wants a Tuesday slot.", "sentiment": "neutral"}
 
-    monkeypatch.setattr(AzureOpenAIExtractor, "run", _azure_down)
+    monkeypatch.setattr(GoogleCompatExtractor, "run", _gemini_down)
     monkeypatch.setattr(SarvamExtractor, "run", _sarvam_run)
 
     response = await _ask(tenant_id, token, call_id)
@@ -850,9 +777,7 @@ async def test_no_provider_at_all_is_a_refusal_with_something_to_do_about_it(
     renders verbatim, and the client's copy of it names an action a CLIENT can take."""
     settings = get_settings()
     for field in (
-        "azure_openai_resource",
-        "azure_openai_api_key",
-        "azure_openai_deployment",
+        "gemini_api_key",
         "sarvam_api_key",
     ):
         monkeypatch.setattr(settings, field, None, raising=False)
@@ -867,16 +792,16 @@ async def test_no_provider_at_all_is_a_refusal_with_something_to_do_about_it(
     assert await _usage_rows(tenant_id) == []
 
 
-# -------------------------------- 6. `usage is None` on Azure: an alert, never a zero
+# -------------------------------- 6. `usage is None` on Gemini: an alert, never a zero
 
 
-async def test_an_azure_answer_azure_did_not_count_alerts_instead_of_metering_zero(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+async def test_a_gemini_answer_gemini_did_not_count_alerts_instead_of_metering_zero(
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE decision this join had to make, and the one D-140 named in advance.
 
     `AssistResult.usage is None` has two causes and they are not the same event. A Sarvam
-    fallback is free (test above). An AZURE answer with no `usage` block is money we
+    fallback is free (test above). A GEMINI answer with no `usage` block is money we
     spent and cannot account for: the tenant's ceiling and the platform brake are both
     blind to it. Metering it as zero would be a fabricated quantity in an append-only
     ledger, and estimating it from the transcript length is exactly what D-140 refused —
@@ -888,9 +813,9 @@ async def test_an_azure_answer_azure_did_not_count_alerts_instead_of_metering_ze
     """
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    azure.usage = None  # a 200 whose body carries no `usage` block at all
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    gemini.usage = None  # a 200 whose body carries no `usage` block at all
+    use_fake_gemini(monkeypatch, gemini)
     spend_before = await _platform_spend()
 
     fired: list[tuple[str, str, dict[str, str]]] = []
@@ -913,7 +838,7 @@ async def test_an_azure_answer_azure_did_not_count_alerts_instead_of_metering_ze
 
 
 async def test_a_sarvam_fallback_is_unmetered_without_waking_an_operator(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The other side of the same `if`, asserted separately because the two outcomes look
     identical in the ledger and must not look identical to a person on call: a free leg is
@@ -922,17 +847,17 @@ async def test_a_sarvam_fallback_is_unmetered_without_waking_an_operator(
     call_id = await _call_with_transcript(tenant_id)
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
 
-    async def _azure_down(
-        self: AzureOpenAIExtractor, spec: ExtractionSchemaSpec, transcript: str, **_: Any
+    async def _gemini_down(
+        self: GoogleCompatExtractor, spec: ExtractionSchemaSpec, transcript: str, **_: Any
     ) -> dict[str, Any]:
-        raise httpx.ConnectError("azure is unreachable")
+        raise httpx.ConnectError("gemini is unreachable")
 
     async def _sarvam_run(
         self: SarvamExtractor, spec: ExtractionSchemaSpec, transcript: str, **_: Any
     ) -> dict[str, Any]:
         return {"summary": "Sarvam answered."}
 
-    monkeypatch.setattr(AzureOpenAIExtractor, "run", _azure_down)
+    monkeypatch.setattr(GoogleCompatExtractor, "run", _gemini_down)
     monkeypatch.setattr(SarvamExtractor, "run", _sarvam_run)
     fired: list[str] = []
     monkeypatch.setattr(
@@ -970,7 +895,7 @@ def test_the_action_declares_a_mutating_permission_that_exists_and_is_granted() 
 
 
 async def test_a_failure_after_the_provider_was_paid_does_not_let_the_same_card_pay_again(
-    azure_configured: None, monkeypatch: pytest.MonkeyPatch
+    gemini_configured: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CORRECTNESS 1 (D-181), on the path that replaced the route (D-821).
 
@@ -982,8 +907,8 @@ async def test_a_failure_after_the_provider_was_paid_does_not_let_the_same_card_
     """
     tenant_id, _slug, token = await _make_tenant()
     call_id = await _call_with_transcript(tenant_id)
-    azure = FakeAzure()
-    use_fake_azure(monkeypatch, azure)
+    gemini = FakeGemini()
+    use_fake_gemini(monkeypatch, gemini)
     principal = _principal(tenant_id, token)
     proposal = await _card(principal, call_id)
 
@@ -995,19 +920,19 @@ async def test_a_failure_after_the_provider_was_paid_does_not_let_the_same_card_
     with pytest.raises(RuntimeError):
         async with tenant_session(tenant_id) as session:
             await write_tools.confirm(session, proposal.token, principal=principal, ip=None)
-    assert len(azure.requests) == 1, "the provider was paid once"
+    assert len(gemini.requests) == 1, "the provider was paid once"
     monkeypatch.setattr(write_tools, "write_audit", real_write_audit)
     with pytest.raises(ProblemError) as again:
         async with tenant_session(tenant_id) as session:
             await write_tools.confirm(session, proposal.token, principal=principal, ip=None)
     assert again.value.code == "copilot_proposal_already_used"
-    assert len(azure.requests) == 1, "the same card paid Microsoft a second time"
+    assert len(gemini.requests) == 1, "the same card paid Google a second time"
 
 
 async def test_a_provider_this_meter_does_not_know_is_not_quietly_free(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The free branch used to be a bare `else`, which SAID "not Azure" and MEANT "Sarvam".
+    """The free branch used to be a bare `else`, which SAID "not the paid one" and MEANT "Sarvam".
 
     That fact is owned by `assist_capability`'s ladder in `apps/workers/extraction.py` and
     was depended on here with nothing comparing the two, so the DEFAULT for an
@@ -1032,6 +957,7 @@ async def test_a_provider_this_meter_does_not_know_is_not_quietly_free(
     monkeypatch.setattr(assist, "alert", _capture)
     tenant_id = uuid.uuid4()
     result = AssistResult(
+        model="a-third-model",
         output=ExtractionOutput(summary="Answered by something new."),
         capability=AssistCapability(available=True, provider="a-third-model"),
         usage=None,
@@ -1042,6 +968,7 @@ async def test_a_provider_this_meter_does_not_know_is_not_quietly_free(
         tenant_id=tenant_id,
         ref="assist-unknown-provider",
         result=result,
+        model=result.model,
     )
 
     assert metering.metered is False
@@ -1059,12 +986,13 @@ async def test_a_sarvam_fallback_is_still_the_recognised_free_case(
 
     FAILS IF: the Sarvam arm is deleted or its provider constant is mistyped — either
     would route the ordinary, correct, free fallback into the unknown-provider alert and
-    page an operator for a non-event every time Azure blinks.
+    page an operator for a non-event every time Gemini blinks.
     """
     fired: list[str] = []
     monkeypatch.setattr(assist, "alert", lambda stage, code, **kw: fired.append(code))
 
     result = AssistResult(
+        model="sarvam-105b",
         output=ExtractionOutput(summary="Sarvam answered."),
         capability=AssistCapability(
             available=True,
@@ -1078,6 +1006,7 @@ async def test_a_sarvam_fallback_is_still_the_recognised_free_case(
         tenant_id=uuid.uuid4(),
         ref="assist-sarvam",
         result=result,
+        model=result.model,
     )
 
     assert metering.metered is False
@@ -1087,8 +1016,8 @@ async def test_a_sarvam_fallback_is_still_the_recognised_free_case(
 async def test_a_gemini_answer_the_provider_did_not_count_is_unmeterable_not_unknown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-478's paid third leg. A Gemini answer that carried no usage block is a metering
-    OUTAGE — the same severity as Azure's, NOT the unknown-provider case — so it fires
+    """A Gemini answer that carried no usage block is a metering
+    OUTAGE, not the unknown-provider case — so it fires
     `ai_assist_unmeterable` with the provider named, never `ai_assist_unknown_provider` and
     never a fabricated zero.
 
@@ -1101,6 +1030,7 @@ async def test_a_gemini_answer_the_provider_did_not_count_is_unmeterable_not_unk
 
     monkeypatch.setattr(assist, "alert", _capture)
     result = AssistResult(
+        model=COPILOT_FAST_MODEL_DEFAULT,
         output=ExtractionOutput(summary="Gemini answered but sent no usage."),
         capability=AssistCapability(available=True, provider=GOOGLE_PROVIDER),
         usage=None,
@@ -1111,7 +1041,7 @@ async def test_a_gemini_answer_the_provider_did_not_count_is_unmeterable_not_unk
         tenant_id=uuid.uuid4(),
         ref="assist-gemini-uncounted",
         result=result,
-        model="gemini-2.5-flash",
+        model=result.model,
     )
 
     assert metering.metered is False
@@ -1119,14 +1049,14 @@ async def test_a_gemini_answer_the_provider_did_not_count_is_unmeterable_not_unk
     assert fired[0][1]["provider"] == GOOGLE_PROVIDER
 
 
-async def test_a_gemini_answer_meters_under_the_gemini_model_not_the_azure_setting(
+async def test_a_gemini_answer_meters_under_the_model_that_answered(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """THE PRICE HALF (hard rule 7). A Gemini answer with usage must reach
     `record_ai_assist_usage` under the GEMINI model id the run named — `rates.llm_inr_per_ktok`
-    prices it directly — NOT `azure_openai_model`, which would put a wrong `unit_cost_paid`
-    and a wrong `meta.model` on an append-only row. Proved by capturing the model that reaches
-    the ledger writer, with no database: the writer is the one place the price is derived."""
+    prices it directly, because a wrong `meta.model` on an append-only row stays wrong. Proved by
+    capturing the model that reaches the ledger writer, with no database: the writer is the one
+    place the price is derived."""
     captured: dict[str, Any] = {}
 
     async def _fake_record(session: Any, **kwargs: Any) -> Any:
@@ -1140,6 +1070,7 @@ async def test_a_gemini_answer_meters_under_the_gemini_model_not_the_azure_setti
 
     monkeypatch.setattr(assist, "record_ai_assist_usage", _fake_record)
     result = AssistResult(
+        model=COPILOT_FAST_MODEL_DEFAULT,
         output=ExtractionOutput(summary="Gemini answered."),
         capability=AssistCapability(available=True, provider=GOOGLE_PROVIDER),
         usage=TokenUsage(prompt_tokens=100, output_tokens=40),
@@ -1150,10 +1081,9 @@ async def test_a_gemini_answer_meters_under_the_gemini_model_not_the_azure_setti
         tenant_id=uuid.uuid4(),
         ref="assist-gemini-metered",
         result=result,
-        model="gemini-2.5-flash",
+        model=result.model,
     )
 
     assert metering.metered is True
-    assert captured["model"] == "gemini-2.5-flash"
-    assert captured["model"] != get_settings().azure_openai_model
+    assert captured["model"] == COPILOT_FAST_MODEL_DEFAULT
     assert captured["tokens_in"] == 100 and captured["tokens_out"] == 40

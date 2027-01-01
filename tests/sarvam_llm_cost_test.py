@@ -110,6 +110,7 @@ def _standby(usage: TokenUsage | None) -> AssistResult:
             fallback_reason=extraction_module.PROVIDER_UNAVAILABLE_REASON,
         ),
         usage=usage,
+        model=SARVAM_DEFAULT_LLM,
     )
 
 
@@ -172,6 +173,7 @@ async def test_the_standby_is_recorded_at_its_cost_and_not_charged_to_the_client
             tenant_id=tenant_id,
             ref=new_assist_ref(),
             result=_standby(USAGE),
+            model=SARVAM_DEFAULT_LLM,
             feature=assist.ASSIST_FEATURE_COPILOT,
         )
 
@@ -208,6 +210,7 @@ async def test_an_unattested_standby_writes_nothing() -> None:
             tenant_id=tenant_id,
             ref=new_assist_ref(),
             result=_standby(USAGE),
+            model=SARVAM_DEFAULT_LLM,
         )
     assert metering.metered is False
     assert metering.cost_inr == 0

@@ -75,7 +75,7 @@ def test_the_sse_keepalive_fits_inside_the_edge_read_timeout() -> None:
 
 def test_the_per_frame_idle_budget_also_fits() -> None:
     """Our own read timeout on the UPSTREAM leg has to be shorter than the edge's on OURS,
-    or the edge gives up on us before we give up on Azure — and the person gets a 504
+    or the edge gives up on us before we give up on the model — and the person gets a 504
     instead of the authored `copilot_interrupted` problem body."""
     assert _proxy_read_timeout_s() > service.STREAM_IDLE_S
 

@@ -284,7 +284,7 @@ class OutcomesAsk:
     instruction: str
     parse: Callable[[dict[str, Any]], Any]
     salvage: Callable[[dict[str, Any]], Any]
-    azure_format: dict[str, object]
+    json_format: dict[str, object]
     max_tokens: int
     task: str = "step_outcomes"
 
@@ -1013,7 +1013,7 @@ async def _ask_steps(
             request,
             instruction,
             parse=task_steps_text,
-            azure_format=TASK_STEPS_FORMAT,
+            json_format=TASK_STEPS_FORMAT,
             tenant_leg=context.tenant_leg,
             quota_exhausted=context.quota_exhausted,
             max_tokens=TASK_STEPS_MAX_TOKENS,
@@ -1035,7 +1035,7 @@ async def _ask_steps(
         instruction,
         parse=parse,
         salvage=task_steps_text,
-        azure_format=OUTLINE_FORMAT,
+        json_format=OUTLINE_FORMAT,
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,
         max_tokens=TASK_STEPS_MAX_TOKENS,
@@ -2279,7 +2279,7 @@ async def _outcomes(request: WriteRequest) -> WriteResult:
         ask.instruction,
         parse=ask.parse,
         salvage=ask.salvage,
-        azure_format=ask.azure_format,
+        json_format=ask.json_format,
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,
         max_tokens=ask.max_tokens,
@@ -2445,7 +2445,7 @@ async def edit_map(
         edit_map_request(context.request, script, context.language),
         EDIT_MAP_INSTRUCTION,
         parse=lambda raw: parsed_edit_map(raw, script),
-        azure_format=_EDIT_MAP_FORMAT,
+        json_format=_EDIT_MAP_FORMAT,
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,
         max_tokens=1_200,

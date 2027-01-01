@@ -12,7 +12,6 @@ import { useBusinessProfile } from "@/lib/api/businessProfile";
 import { useRightsDesk } from "@/lib/api/compliancePack";
 import { DNC_LIST_LIMIT, useDncList } from "@/lib/api/dnc";
 import { useKycRecord } from "@/lib/api/kyc";
-import { useOrganizationLlmDefaults } from "@/lib/api/llmModels";
 import { useMembers, usePendingInvitations } from "@/lib/api/members";
 import { notesLanguageName, useNotesLanguage } from "@/lib/api/notesLanguage";
 import { useOwnWords } from "@/lib/api/ownWords";
@@ -37,7 +36,7 @@ type Now = { value?: string; chip?: string; done?: boolean };
 /** The rows, by the last word of their address, in the menu's own order under each heading. */
 const PARTS: readonly { heading: string; fold?: ReactNode; rows: readonly string[] }[] = [
   { heading: "Business", fold: <><BookingsPageRow /><BookingMessagesRow /></>, rows: ["business", "your-words", "team", "alerts"] },
-  { heading: "Calls", fold: <NotesLanguageRow />, rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
+  { heading: "Calls", fold: <NotesLanguageRow />, rows: ["call-notices", "do-not-call", "messaging-consent"] },
   { heading: "Papers", rows: ["agreements", "verify-business", "data-rights", "caller-notice", "breach-playbook"] },
   { heading: "Account", fold: <><AppLanguageRow /><PipRow /><BillingAddressRow /></>, rows: ["close-account"] },
 ];
@@ -116,7 +115,6 @@ function useNow(): Record<string, Now> {
   const invited = usePendingInvitations(session).data;
   const contacts = useTeamContacts(session).data?.contacts.filter((contact) => contact.verified).length;
   const notices = useCallNotices(session).data;
-  const model = useOrganizationLlmDefaults(session).data;
   const dnc = useDncList(session).data;
   const papers = useAgreementsReadiness(session).data;
   const kyc = useKycRecord(session).data;
@@ -145,7 +143,6 @@ function useNow(): Record<string, Now> {
             : `AI notice ${notices.ai_disclosure_enabled ? "on" : "off"}, recording notice ${notices.recording_notice_enabled ? "on" : "off"}`,
         }
       : {},
-    models: model ? { value: model.effective_tier_label } : {},
     "do-not-call": Array.isArray(dnc) ? { value: dnc.length === 0 ? "No numbers" : dnc.length >= DNC_LIST_LIMIT ? `${formatCount(DNC_LIST_LIMIT)} numbers or more` : formatCountOf(dnc.length, "number") } : {},
     "messaging-consent": { value: "Who agreed to your WhatsApp messages" },
     agreements: papers

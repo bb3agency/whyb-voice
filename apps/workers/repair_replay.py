@@ -535,7 +535,7 @@ async def _ask[T](
             instruction,
             task=task,
             parse=parse,
-            azure_format=answer_format,
+            json_format=answer_format,
             tenant_leg=google_assist_leg(),
             max_tokens=max_tokens,
             timeout_s=ASK_TIMEOUT_S,

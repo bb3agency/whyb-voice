@@ -280,7 +280,7 @@ def _model(monkeypatch: pytest.MonkeyPatch, module: Any, answer: dict[str, Any])
         assert kwargs["gemini_only"]
         value = kwargs["parse"](answer)
         assert value is not None
-        return JsonAnswer(value=value, capability=cast(Any, _Capability()))
+        return JsonAnswer(value=value, capability=cast(Any, _Capability()), model="fake")
 
     async def nothing(*args: Any, **kwargs: Any) -> None:
         return None

@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import Any, Final
 from uuid import UUID
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.test_conversations import Scenario, get_run, load_brief
 from apps.api.core.platform_config import refresh as refresh_platform_config
 from apps.api.db.session import tenant_session
@@ -57,7 +57,6 @@ from apps.api.engine import get_engine
 from apps.workers.agent_test_ai import (
     conversation_text,
     judge_conversations,
-    judge_leg,
     safe_line,
 )
 from apps.workers.agent_test_conversations import agent_in_call_model, judge_entry
@@ -343,7 +342,7 @@ async def _rejudge_run(
     tenant_id, agent_id = UUID(tenant), UUID(agent)
     async with tenant_session(tenant_id) as session:
         brief = await load_brief(session, agent_id)
-        account_leg = await account_assist_leg(session)
+        account_leg = google_assist_leg()
         stored = await get_run(session, agent_id, UUID(run))
     by_key = {str(r.get("key")): r for r in stored.results}
     chosen = [by_key[k] for k in keys if k in by_key]
@@ -364,7 +363,7 @@ async def _rejudge_run(
         brief,
         texts,
         {str(r.get("key")) for r in chosen},
-        tenant_leg=judge_leg(account_leg, agent_model=model, quota_exhausted=False),
+        tenant_leg=account_leg,
     )
     out: dict[str, dict[str, Any]] = {}
     for position, r in enumerate(chosen):

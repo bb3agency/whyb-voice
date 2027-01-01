@@ -207,7 +207,7 @@ def attest_confirmation(model: str) -> str:
 
     A named function with a test pinning the literal, like `config_confirmation` and
     `secret_confirmation`: it is an ops procedure a runbook prints. Bound to the MODEL, so a
-    header captured for pricing gpt-4o-mini cannot be replayed to reprice gpt-5.6-luna.
+    header captured for pricing one model cannot be replayed to reprice another.
     """
     return f"attest_model_price:{model}"
 
@@ -311,6 +311,8 @@ class ModelPriceOut(BaseModel):
     #: dashboard assists once
     #: its key and price are in place (D-786), so for these rows the price form matters.
     off_call_only: bool
+    #: We no longer run this model: the row is a record and takes no new price.
+    removed: bool
     #: The attested figures, USD per million tokens, as strings. `null` until attested.
     input_usd_per_mtok: str | None
     output_usd_per_mtok: str | None
@@ -321,9 +323,8 @@ class ModelPriceOut(BaseModel):
     attested_at: str | None
     attested_by: str | None
     source_note: str | None
-    #: The CATALOGUE's own price, pre-filled into the form GREYED. `reference_verified` is
-    #: True only for the legs D-410 read first-hand (Azure); for OpenAI/Google it is False
-    #: and the label reads "unverified — confirm against your vendor invoice".
+    #: The CATALOGUE's own price, pre-filled into the form GREYED. While `reference_verified`
+    #: is False the label reads "unverified — confirm against your vendor invoice".
     reference_input_usd_per_mtok: str
     reference_output_usd_per_mtok: str
     reference_verified: bool
@@ -431,9 +432,8 @@ class EmbeddingPriceOut(BaseModel):
     attested_by: str | None
     source_note: str | None
     #: The CATALOGUE's own input price, pre-filled into the form GREYED.
-    #: `reference_verified` is False for every encoder today — OpenAI's price page was
-    #: never read from this deployment — so the label reads "unverified — confirm against
-    #: your vendor invoice".
+    #: `reference_verified` is False for every encoder today, so the label reads "unverified —
+    #: confirm against your vendor invoice".
     reference_input_usd_per_mtok: str
     reference_verified: bool
 
@@ -754,6 +754,8 @@ def _withheld_line(offer: ModelOfferability, uses: list[ModelUse]) -> str | None
     """
     if offer.withheld_reason is None:
         return None
+    if offer.removed:
+        return "Removed: we no longer run this model. Its price stays for the months it ran."
     if offer.off_call_only:
         who = "Pip and photo reading" if "photo_reading" in uses else "Pip"
         return f"Not used on calls: this model can go silent mid-call. {who} can use it."
@@ -775,6 +777,7 @@ def _row(
         withheld_reason=_withheld_line(offer, uses),
         used_by=uses,
         off_call_only=offer.off_call_only,
+        removed=offer.removed,
         input_usd_per_mtok=fixed_point(attested.input_usd_per_mtok) if attested else None,
         output_usd_per_mtok=_wire(attested.output_usd_per_mtok if attested else None),
         cached_input_usd_per_mtok=_wire(attested.cached_input_usd_per_mtok if attested else None),

@@ -137,8 +137,8 @@ One call engine (D-1125, D-1408, TRD §5.0): our own loop on a
 Plivo line · two voice rungs, Clear (Sarvam's voice, or Plivo's Koyal once switched on) and Studio
 (Cartesia), both on our keys · Sarvam hears (Plivo's Mayna once switched on) and our Gemini answers · we copy
 each recording to R2 · Sarvam for the first post-call extraction pass, which reads the raw
-transcript · our Gemini first for the dashboard assistant, Azure OpenAI
-in East US 2 only where configured, then the Sarvam standby (D-899) · FastAPI + Next.js/TS · Postgres 16 + RLS + pgvector
+transcript · our Gemini, the one language-model provider, for the dashboard assistant, then the
+Sarvam standby (D-899, D-1411) · FastAPI + Next.js/TS · Postgres 16 + RLS + pgvector
 (`kb_chunks`, D-502 — an extension, not a deployable) · Redis/ARQ · first-party auth in two
 realms (D-165/D-170/D-177) · a Hostinger India VPS (D-25/D-180) · Sentry/OTel
 (LLM tracing is a named gap, D-49) · one pricing model: prepaid credit in packs at one
@@ -150,8 +150,7 @@ than from a summary.
 Two claims this product does NOT make, because the code cannot back them: an India-resident
 data plane (the host is in India, but the R2 buckets are `apac`, the model vendors process
 outside India, and DEPLOYMENT §0 says so; LEGAL-SURFACE F-1), and India residency for
-the language leg (D-449 withdrew it; the Azure region is attested in the portal, OPERATIONS
-§2 gates 20/20c). Sarvam, which reads the raw transcript for the first extraction pass, is
+the language leg (D-449 withdrew it; our provider lets us choose no region). Sarvam, which reads the raw transcript for the first extraction pass, is
 an Indian company whose privacy policy permits processing outside India and whose ToS s.17.5
 permits training on inputs absent a signed order form (VENDOR-PUBLISHED, read by the founder
 27 Aug 2026 and relayed; `/legal/subprocessors` §3.4 discloses it).

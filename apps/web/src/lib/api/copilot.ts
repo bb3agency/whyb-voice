@@ -125,7 +125,6 @@ const INVALIDATES: Record<string, readonly (readonly string[])[]> = {
   leads_export: [],
   calls_export: [],
   // D-938: each the keys its own screen's save refreshes.
-  account_model_tier_set: [["llm-defaults"], ["agents"], ["agent"]],
   account_switch_set: [
     ["kb-staff-curation"],
     ["outbound-consent-policy"],

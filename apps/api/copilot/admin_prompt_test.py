@@ -12,7 +12,7 @@ property below is about the ADMIN prefix, and three of them are about the RELATI
 between the two prefixes, which no single-realm test can see. `prompt_test.py` keeps the
 client half; this keeps the operator half and the seam.
 
-ASSERTED ON THE PROMPT, NOT ON A MODEL'S ANSWER, for `prompt_test.py`'s reason: no Azure
+ASSERTED ON THE PROMPT, NOT ON A MODEL'S ANSWER, for `prompt_test.py`'s reason: no model
 credential exists in this environment and the endpoint is unreachable from it.
 """
 

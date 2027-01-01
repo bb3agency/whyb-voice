@@ -31,9 +31,8 @@ WHY IT MATTERS BEYOND TIDINESS, restated so the next reader does not soften it: 
 provider WHYB Voice buys language models from is commercial and contractual (clients bring
 no BYOK; the accounts are the founder's), the client-facing disclosure of sub-processors
 is a VERSIONED legal document at `/legal/subprocessors`, and the improvised answer can
-also be simply FALSE — three legs are declared (`azure_openai`, `openai`, `google`) and
-which one serves an account depends on its configured model, so a sentence naming one
-vendor is wrong for every tenant on another.
+also be simply FALSE: the standby is another company's model, so a sentence naming one
+vendor is wrong for every answer the other gave.
 
 ═══ THE TWO CONTROLS. BRACES, THEN BELT. ═══
 
@@ -112,8 +111,8 @@ ASSISTANT_NAME: Final = "Pip"
 #: MODEL FAMILIES — every provider this product has ever routed a language request
 #: through, live leg or not, because "trained by X" reads exactly as authoritatively for a
 #: retired vendor as for a current one. `gpt` and `claude` are here because the leak came
-#: out as a MODEL FAMILY rather than as a company; `microsoft` because that is how the
-#: Azure leg is named in the sub-processor register.
+#: out as a MODEL FAMILY rather than as a company; `microsoft` because that is how a
+#: provider we used was named in the sub-processor register.
 #:
 #: THIS IS THE ONE LIST. `tests/assistant_vendor_identity_test.py` imports it rather than
 #: keeping a second copy — two spellings of one ban is how the two drift apart, and the

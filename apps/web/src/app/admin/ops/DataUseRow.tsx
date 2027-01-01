@@ -10,7 +10,7 @@ import { useFormValidation } from "@/components/formValidation";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, Skeleton, formatIST } from "@/components/ui";
 import { Why } from "@/components/why";
-import { providerLabel } from "@/lib/api/llmModels";
+import { providerLabel } from "@/lib/providerLabels";
 import type { AttestDataUseInput, DashboardDataUse } from "@/lib/api/opsDashboardDataUse";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -44,15 +44,18 @@ export function DataUseRow({
   statement,
   useSave,
   access,
+  past = false,
 }: {
   record: DataUseRecord;
-  verdict: { tone: "ok" | "warn"; label: string };
+  verdict: { tone: "ok" | "warn" | "neutral"; label: string };
   /** Why it may not, in one or two sentences. */
   reason: string | null;
   statement: string;
   /** The hook of the record being written; the same one on every render. */
   useSave: () => DataUseSave;
   access: { allowed: boolean; reason: string | null };
+  /** A company we no longer use: its record is read and takes no new answer. */
+  past?: boolean;
 }) {
   const recorded = record.attested_at !== null;
   return (
@@ -60,9 +63,11 @@ export function DataUseRow({
       name={`${providerLabel(record.provider)} data use`}
       recorded={recorded}
       access={access}
-      form={(inline) => (
-        <DataUseForm record={record} statement={statement} useSave={useSave} inline={inline} />
-      )}
+      form={
+        past
+          ? undefined
+          : (inline) => <DataUseForm record={record} statement={statement} useSave={useSave} inline={inline} />
+      }
     >
       <div className="space-y-1.5">
         <p className="text-body font-emphasis text-ink">{providerLabel(record.provider)}</p>

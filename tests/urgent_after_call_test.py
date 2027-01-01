@@ -180,7 +180,7 @@ async def test_a_finished_call_is_read_for_it_only_where_the_agent_connects_them
     asked: list[tuple[str, str, dict[str, Any]]] = []
 
     async def model(request: str, instruction: str, **kw: Any) -> Any:
-        asked.append((request, instruction, kw["azure_format"]))
+        asked.append((request, instruction, kw["json_format"]))
         return SimpleNamespace(value=kw["parse"](_raw()), earlier=(), model=None)
 
     async def nothing(*_a: Any, **_kw: Any) -> None:

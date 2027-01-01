@@ -16,9 +16,7 @@ the split between the selectors is the whole of D-127's G-2/G-7:
   permits it to process personal data outside India (D-476). What keeps this pass on
   Sarvam is D-127 G-7 — it reads the RAW transcript, and G-2 forbids that reaching the
   assist leg — not residency and not price.
-- **`AzureOpenAIExtractor`** — Azure OpenAI in `AZURE_LOCATION` (D-127 G-1's leg, moved
-  to Azure by D-410; the region is `eastus2` since D-449 withdrew the India residency
-  claim, and no comment here should imply otherwise). It serves the USER-TRIGGERED work
+- **`GoogleCompatExtractor`** — our Gemini (D-899, D-1411). It serves the USER-TRIGGERED work
   — re-summarise, reshape, ask-about — over the REDACTED copy of a call, and it is
   reached only through `run_assist()`.
 - **`OfflineExtractor`** — deterministic, no network. Used when no provider key is
@@ -31,11 +29,8 @@ provider swap is a config change (D-04's rationale) and not a code change.
 --------------------------------------------------------------------------------------
 WHY THE ASSIST PROVIDER IS NOT REACHABLE FROM `get_extractor()` (D-127 G-2 + G-7)
 --------------------------------------------------------------------------------------
-It used to be: Sarvam if a Sarvam key was configured, the other provider if only that
-provider's key was. That ladder was written before there was a rule about WHOSE DATA
-each provider sees, and it does not survive the rule. D-410 changed WHICH company holds
-the second key and changed nothing about this argument, because the argument is about
-the existence of a second processor and not about its name.
+A ladder of "Sarvam if its key is configured, else the other provider" does not survive the
+rule about WHOSE DATA each provider sees.
 
 `workers/pipeline.py` computes `redacted = redact(turn.text)` and then appends
 `turn.text` — the RAW turn, one line later, deliberately — to the string it hands
@@ -51,21 +46,9 @@ greppable form of that sentence so `check_docs_drift` §5 can catch the next doc
 that says otherwise. G-7 is not a compromise reached on cost or quality: it is the only
 split under which both halves of D-127 are true at once.
 
-**D-400 MOVED THE IN-CALL LLM LEG AND DID NOT MOVE THIS ONE; D-410 MOVED BOTH OF THOSE
-TO AZURE OPENAI AND STILL DID NOT MOVE THIS ONE**, and the reason is the paragraph above
-rather than an omission. Each founder decision has read as covering every model call this
-product makes — "so LLM thing is solved" — and the same line of `pipeline.py` has
-answered it the same way three times: this pass is the only one in the system that reads
-`turn.text`. Both other surfaces see redacted or tenant-authored text. Moving this one is
-a decision about WHOSE DATA a second processor sees, not about which model is better or
-cheaper, so it stays raised rather than taken. `GEMINI_EXTRACTION_DEFAULT` remains False.
-
-**THE CONSTANT KEEPS ITS NAME THROUGH D-410 ON PURPOSE.** Gemini is gone from this
-product, so the name now reads as a fossil — but `check_docs_drift` §5 machine-checks
-prose against this identifier BY NAME across the doc set, and renaming it would silently
-unbind every one of those sentences in the same commit that changed what they are about.
-The sentence it stands for has never been "no Gemini here"; it is "the first post-call
-extraction does not run on the assist provider, whoever that is".
+This pass is the only one in the system that reads `turn.text`: every other surface sees
+redacted or tenant-authored text. Moving it is a decision about WHOSE DATA a second processor
+sees, not about which model is better or cheaper.
 
 --------------------------------------------------------------------------------------
 AVAILABILITY IS DECIDED ONCE (D-127 G-6, PLAN Part 15)
@@ -112,10 +95,7 @@ from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import words as _words
 from whyb_shared.engine import (
-    AZURE_LOCATION,
-    AZURE_OPENAI_DEFAULT_MODEL,
     SARVAM_DEFAULT_LLM,
-    azure_openai_base_url,
     google_openai_compat_base_url,
     keeps_default_temperature,
 )
@@ -167,7 +147,7 @@ from apps.workers.redaction import redact
 
 if TYPE_CHECKING:
     # TYPE-ONLY, AND THE GUARD IS LOAD-BEARING RATHER THAN STYLISTIC. `agents/llm_models`
-    # imports `azure_credentials` from THIS module at runtime, so a runtime import back
+    # imports `TenantModelLeg` from THIS module at runtime, so a runtime import back
     # would be a cycle. The audience vocabulary is a `Literal` of two strings — it has no
     # runtime behaviour to import — and reusing it is what keeps one audience split in this
     # repository instead of two spelled differently (CLAUDE.md: one way per problem).
@@ -177,16 +157,9 @@ log = get_logger(__name__)
 
 #: The endpoint that receives the RAW, un-redacted transcript.
 #:
-#: `Final` FOR THE REASON `check_model_residency._is_builder_suffix` MAKES `frozen` A
-#: LOAD-BEARING CONDITION OF ITS OWN EXEMPTION: "a rebindable module global is a knob".
-#: The Azure endpoint is defended by a single builder, a single-literal rule and four AST
-#: checks; this one had none of that, and it is the leg with the WORSE blast radius —
-#: `GEMINI_EXTRACTION_DEFAULT is False` means the first post-call pass reads `turn.text`,
-#: so a re-pointed host here exfiltrates caller PII rather than redacted prose.
-#:
-#: `Final` does not stop `module.SARVAM_CHAT_URL = ...` at runtime (nothing in Python
-#: does) — it makes the rebind a mypy error in CI and a thing a reviewer sees. That is
-#: the same strength the Azure suffix has, and this constant had strictly less.
+#: `Final`, so a rebind is a mypy error and a thing a reviewer sees: the first post-call pass
+#: reads `turn.text` (`GEMINI_EXTRACTION_DEFAULT is False`), so a re-pointed host here would
+#: send a stranger callers' own words rather than redacted prose.
 SARVAM_CHAT_URL: Final = "https://api.sarvam.ai/v1/chat/completions"
 
 #: The per-leg provider budget for the POST-CALL pipeline, where nobody is waiting.
@@ -273,7 +246,7 @@ class ExtractionUnusableError(ValueError):
 
 #: The per-leg provider budget for the USER-TRIGGERED assist, where somebody is.
 #:
-#: WHY A SECOND NUMBER AT ALL. `run_assist` runs two legs IN SERIES — Azure, then the
+#: WHY A SECOND NUMBER AT ALL. `run_assist` runs two legs IN SERIES — Gemini, then the
 #: disclosed Sarvam fallback — so its worst case is TWICE the per-leg budget, plus the
 #: route's own work (idempotency claim, quota gate, transcript load, `meter_assist`,
 #: `write_audit`). At 30s a leg that is ~60s of provider wait behind `location /` on the
@@ -288,7 +261,7 @@ class ExtractionUnusableError(ValueError):
 #: connection on the box that also runs Postgres. A client-side budget costs one route.
 #:
 #: WHY PER-LEG AND NOT ONE `asyncio.timeout` AROUND BOTH. A single whole-request deadline
-#: is the tidier shape and is wrong here: firing mid-Azure it would abandon the request
+#: is the tidier shape and is wrong here: firing mid-Gemini it would abandon the request
 #: outright and skip the fallback, handing the user a refusal on the one path that still
 #: had a second model available. Two bounded legs are slower in the worst case and are the
 #: only arrangement under which the fallback can actually answer.
@@ -319,8 +292,8 @@ MIN_REQUEST_S: Final = 1.0
 #: under-reserving is the 504 this whole seam exists to remove.
 ASSIST_ROUTE_RESERVE_S: Final = 10.0
 
-#: Does the FIRST post-call extraction run on the ASSIST provider — Gemini when this was
-#: minted, Azure OpenAI since D-410? No, and D-127 G-7 says never.
+#: Does the FIRST post-call extraction run on the ASSIST provider, Gemini? No, and D-127 G-7
+#: says never.
 #:
 #: A greppable boolean rather than a paragraph, which is this repo's honesty device
 #: (`PROVIDER_CREATES_ORDERS`, `ENGINE_REPORTS_TTS_MODEL`, `PROVISIONING_IMPLEMENTED`).
@@ -427,12 +400,12 @@ SARVAM_EXTRACTION_REASONING_EFFORT: Final[chat.ReasoningEffort] = "low"
 class SarvamExtractor:
     """D-36 default. Sarvam's chat API is OpenAI-compatible.
 
-    It sends the same strict JSON schema as the Azure leg (`build_response_schema`).
+    It sends the same strict JSON schema as the Gemini leg (`build_response_schema`).
     Sarvam documents `response_format: {"type": "json_schema", ...}` on `/v1` for
     `sarvam-105b` and calls it the recommended mode (docs.sarvam.ai/api-reference-docs/
     api-guides-tutorials/chat-completion/overview, read 14 Oct 2026, VERIFIED-VENDOR-DOCS).
     It is not yet observed on our key, so a 400 degrades to `json_object` exactly as on
-    Azure (`_ask_strict_then_plain`), and the log line says so.
+    Gemini (`_ask_strict_then_plain`), and the log line says so.
     """
 
     def __init__(
@@ -472,8 +445,7 @@ class SarvamExtractor:
 
     @property
     def _leg(self) -> chat.ChatLeg:
-        """Sarvam addressed for `workers/chat.py`. `wire_model` IS the model here — the
-        deployment/model split is Azure's, and this leg has none."""
+        """Sarvam addressed for `workers/chat.py`."""
         return chat.ChatLeg(
             url=SARVAM_CHAT_URL,
             api_key=self._api_key,
@@ -600,10 +572,9 @@ class SarvamExtractor:
         return outcome
 
 
-#: How each schema field type is spelled in a JSON Schema Azure's Structured Outputs will
-#: accept. LOWER-CASE, unlike Vertex's OpenAPI dialect, and a SMALLER set than JSON Schema
-#: publishes: strict mode rejects the request outright if the schema uses a keyword it does
-#: not support, which is why nothing here reaches for `format`, `minLength` or `pattern`.
+#: How each schema field type is spelled in a strict-mode JSON Schema. A SMALLER set than
+#: JSON Schema publishes: strict mode rejects the request outright if the schema uses a keyword it
+#: does not support, which is why nothing here reaches for `format`, `minLength` or `pattern`.
 #:
 #: `date` is `string` and not `format: "date"`. A date field resolves a day the caller named
 #: from today only when the prompt carries the call's date, and is null otherwise
@@ -640,7 +611,7 @@ _FIXED_PROPERTIES: Final[dict[str, dict[str, Any]]] = {
     "requested_callback_time": {"type": ["string", "null"]},
 }
 
-#: The label the schema travels under. Azure constrains it to `^[a-zA-Z0-9_-]+$`, so it is
+#: The label the schema travels under. Strict mode constrains it to `^[a-zA-Z0-9_-]+$`, so it is
 #: spelled here rather than derived from a tenant's anything — and it is a LABEL, not an
 #: identity: the schema itself differs per agent, so a name that tried to identify one
 #: would be a second, wronger version of `extraction_schemas.version`.
@@ -662,7 +633,7 @@ def _schema_property(field: ExtractionField) -> dict[str, Any]:
     prop: dict[str, Any] = {"type": [_SCHEMA_TYPES[field.type], "null"]}
     if field.type == "enum" and field.enum_values:
         prop["enum"] = [*field.enum_values, None]
-    # `description` here is Azure's OWN JSON-schema property key (their wire contract); the
+    # `description` here is JSON Schema's own property key; the
     # VALUE is our field's optional `reason`. When there is no reason, the property carries
     # no description and the model works from the key/label alone.
     if field.reason:
@@ -701,22 +672,16 @@ def build_response_schema(
 ) -> dict[str, Any]:
     """The strict JSON Schema that makes valid, schema-shaped JSON a MODEL-SIDE guarantee.
 
-    Both model legs send it: Azure (below) and Sarvam (`SarvamExtractor`). `moments` adds
-    the key-moments list and the `evidence` object (the numbered lines each value rests on,
-    `whyb_shared.extraction.grounded`) for a request that numbers the transcript's
-    lines; `unlisted=False` leaves out the
-    D-889 `unlisted` object, matching `build_extraction_prompt(unlisted=False)`; `in_english`
-    adds the D-1221 object of the text details in English, last, after the values it repeats.
+    Both model legs send it: Gemini (`GoogleCompatExtractor`) and Sarvam (`SarvamExtractor`).
+    `moments` adds the key-moments list and the `evidence` object (the numbered lines each value
+    rests on, `whyb_shared.extraction.grounded`) for a request that numbers the transcript's
+    lines; `unlisted=False` leaves out the D-889 `unlisted` object, matching
+    `build_extraction_prompt(unlisted=False)`; `in_english` adds the D-1221 object of the text
+    details in English, last, after the values it repeats.
 
-    THE GUARANTEE IS BACK, and this function is the whole of it. Azure documents
-    Structured Outputs (`response_format: {"type": "json_schema", "strict": true}`) on
-    `gpt-4o-mini` and later — both models in `AZURE_OPENAI_MODELS` — and states that under
-    it "the model will never return a response that deviates from the provided schema".
-    That is the same class of promise Vertex's `responseSchema` made and it is why
-    `_first_json_object` is a belt beside braces here rather than the only thing holding
-    the output up. (VERIFIED-VENDOR-DOCS, 19 Aug 2026: Microsoft Learn
-    `azure/foundry/openai/how-to/structured-outputs`. NOT verified against OUR deployment —
-    see `AzureOpenAIExtractor.run` for what happens if this resource refuses it.)
+    `_first_json_object` stays a belt beside braces: a leg that refuses the strict form is asked
+    again for plain `json_object` (`_ask_strict_then_plain`), which promises nothing about the
+    shape.
 
     STRICT MODE'S THREE CONSTRAINTS, AND WHY NONE OF THEM COST US ANYTHING:
 
@@ -750,7 +715,7 @@ def build_response_schema(
 
     ⚠ THE SCHEMA IS INPUT. It is serialised into the request and counted against the input
     token budget — a 30-field schema with descriptions is not free, which is why
-    `AzureOpenAIExtractor` reads Azure's own `usage` block back rather than counting the
+    `GoogleCompatExtractor` reads the provider's own `usage` block back rather than counting the
     prompt: `ai_assist_ktok_in` (D-137) has to be what the vendor charged for, and the
     schema is the part of that number nobody would have thought to add up.
     """
@@ -867,200 +832,68 @@ async def _ask_strict_then_plain(
 #: surfaces now read (this one, the script assist, the in-app copilot); a second
 #: definition beside this one would be a second answer to "did the provider tell us what
 #: this cost", on a question hard rule 7 does not allow two answers to. Existing importers
-#: — `crm/assist.py`, `tests/azure_extraction_test.py` — reach them through this module
+#: — `crm/assist.py`, `tests/gemini_extraction_test.py` — reach them through this module
 #: exactly as before.
 
 
-class AzureOpenAIExtractor:
-    """Azure OpenAI in `AZURE_LOCATION` (D-410). The dashboard-AI leg, and only that leg.
+class GoogleCompatExtractor:
+    """The assist extraction on our Gemini, over its OpenAI-compatible endpoint (D-478).
 
-    ⚠ **THIS LEG IS NO LONGER IN INDIA AND THE DISCLOSURE OBLIGATION IS UNCHANGED BY THAT.**
-    D-449 moved the resource to `eastus2`; D-127's G-1..G-7 rules still bind every request
-    below — redaction BEFORE the call, no raw PII on the wire, the fallback disclosed —
-    and they now matter more rather than less, because the redactor is the only thing
-    standing between an Indian SMB's caller data and a US processor.
+    It asks under Structured Outputs with a schema built from the agent's own extraction spec
+    (`build_response_schema`): that schema IS a client's CRM columns. A 400 on the strict form
+    is retried once with plain `json_object` and logged, so a model that refuses it still
+    answers, with the weaker promise said out loud.
 
-    THE ENDPOINT IS STILL THE DECISION, AND IT NO LONGER PROVES ITSELF — read this before
-    trusting the residency guard. D-127 disqualified `generativelanguage.googleapis.com`
-    because a global host names no region, and Vertex answered by putting `asia-south1`
-    in the hostname AND the path, so `scripts/check_model_residency.py` could prove
-    residency straight from this file's AST. Azure's shipped shape cannot:
-    `<resource>.openai.azure.com` hides the region entirely. **Where the request is
-    processed is a property of the Azure RESOURCE, asserted by config and verified once
-    by a human in the portal — this code cannot demonstrate it and does not pretend to.**
-    That is a real weakening against the Vertex design and it is the price of a static
-    key; `AZURE_LOCATION` is the one spelling of the region we ship, and what the guard
-    still proves is that no second spelling and no second URL builder exist.
+    WHAT IT IS ALLOWED TO SEE: redacted call data and tenant-authored config (D-127 G-2), never
+    the post-call pass's raw transcript (G-7). `run_assist()` is the only caller and enforces
+    that; a second check here would be one whose two halves eventually disagree.
 
-    The REGIONAL hostname (`<region>.api.cognitive.microsoft.com`) would restore the
-    AST proof and is rejected FOR NOW rather than forgotten: Azure documents the v1
-    surface only on the custom-subdomain form, so shipping it would trade a
-    confirmed-working endpoint for a stronger guard on an unconfirmed one.
-
-    AUTH IS A STATIC API KEY IN AN `Authorization: Bearer` HEADER, which is the whole
-    reason this class replaced a Vertex one. Azure's v1 surface
-    (`https://<resource>.openai.azure.com/openai/v1/`) is OpenAI-compatible, takes no
-    `api-version`, and accepts a key in that header — so there is no OAuth2 handshake, no
-    12-hour ceiling, no refresh cron and no dead man watching the refresh cron. The
-    classic surface (`/openai/deployments/<id>/chat/completions?api-version=YYYY-MM-DD`
-    with an `api-key:` header) is deliberately NOT used: the dated `api-version` is a
-    second thing to keep current, and `api-key` is not what an OpenAI-compatible client
-    sends.
-
-    THE MODEL AND THE DEPLOYMENT ARE TWO DIFFERENT STRINGS AND ONLY ONE GOES ON THE WIRE.
-    On Azure you deploy a model under a deployment ID of your choosing and address THAT,
-    so `model` in the request body is the DEPLOYMENT. `model_name` — what the eval
-    baseline keys on, what a log line reports and what `LLM_MODELS[model].price`
-    prices — is the underlying model, because a deployment ID is one operator's routing
-    label and says nothing about cost or quality. Reporting the deployment as the model
-    would silently re-baseline the whole regression harness on a console rename.
-
-    THE SCHEMA GUARANTEE SURVIVED THE MIGRATION. This leg sends
-    `response_format: {"type": "json_schema", "strict": true}` with a schema built from
-    the agent's own extraction spec, which Azure documents on `gpt-4o-mini` and later as
-    a promise that "the model will never return a response that deviates from the
-    provided schema" — the same class of promise Vertex's `responseSchema` made, and it
-    matters more than it sounds: this schema IS a client's CRM columns, so best-effort
-    JSON parsing would be a product-visible regression rather than an internal one. See
-    `build_response_schema` for the three constraints strict mode adds and why none
-    of them changes how an extraction schema is expressed.
-
-    AND IT DEGRADES RATHER THAN FAILING, because the paragraph above is documented and
-    UNOBSERVED HERE. Microsoft's docs are about the model and the API; nobody has yet
-    watched OUR resource accept the parameter. A 400 on the first attempt is therefore
-    retried ONCE with plain `json_object` and logged as `azure_json_schema_unsupported`,
-    so a deployment that refuses the strong form still answers its user — with the weaker
-    promise, said out loud in a log line, instead of an outage on a paragraph from a
-    vendor's website. `_first_json_object` is what catches the output in that case, which
-    is why it is belt beside braces here and not dead weight.
-
-    WHAT IT IS ALLOWED TO SEE: redacted call data and tenant-authored config (G-2).
-    `run_assist()` is the only caller and enforces that; this class does not re-check,
-    because a guard in two places is a guard whose two halves eventually disagree about
-    which one is authoritative.
-    """
+    `model` is both the wire model and the ledger name. No temperature is sent on a Gemini 3
+    model (`engine.keeps_default_temperature`, D-786)."""
 
     def __init__(
         self,
-        resource: str,
         api_key: str,
-        deployment: str,
-        model: str = AZURE_OPENAI_DEFAULT_MODEL,
+        model: str,
         *,
         client: httpx.AsyncClient | None = None,
-        timeout_s: float = EXTRACTION_TIMEOUT_S,
+        timeout_s: float = ASSIST_TIMEOUT_S,
     ) -> None:
-        # Built ONCE, here, through the single builder — `azure_openai_base_url` is the
-        # only thing in this repository allowed to spell an Azure endpoint, which is what
-        # `check_model_residency` proves. A second f-string anywhere would be a second
-        # place the host can be got wrong.
-        self._url = f"{azure_openai_base_url(resource)}/chat/completions"
+        # Through the one builder: `check_model_residency` refuses a host spelled anywhere else.
+        self._url = f"{google_openai_compat_base_url()}/chat/completions"
         self._api_key = api_key
-        self._deployment = deployment
         self.model_name = model
-        # Same injection seam, and the same ownership rule, as `GoogleSheetsTransport`: a
-        # caller-supplied client is the caller's to close. It exists so tests drive this
-        # adapter through httpx's real request plumbing (`httpx.MockTransport`) rather
-        # than a hand-written stand-in that cannot get a URL wrong.
+        # A caller-supplied client is the caller's to close and arrives with its own timeout.
+        # It lets a test drive this adapter through httpx's real request plumbing.
         self._client = client
-        # Applies to the client this adapter OWNS. An injected client arrives with its own
-        # timeout already configured and this does not reach in and rewrite it — same
-        # ownership rule as `aclose()` above, and a caller who hands over a client has
-        # already made the decision this argument makes.
         self._timeout_s = timeout_s
-        #: What the LAST `run()` cost, as Azure counted it — never as we counted it.
-        #:
-        #: MUTABLE STATE ON AN ADAPTER, deliberately, and the bound is what makes it
-        #: safe: `run_assist()` constructs one of these per assist and reads this
-        #: attribute in the next statement, so there is never a second `run()` to race
-        #: with. The rejected alternative was widening the `Extractor` Protocol to return
-        #: usage — which would make `OfflineExtractor` and `SarvamExtractor` answer a
-        #: question one of them cannot (no network) and the other need not (D-36 prices
-        #: the Sarvam leg at zero), i.e. two implementations forced to state a number
-        #: nobody meters. `record_ai_assist_usage` (D-137) meters the ASSIST leg, because
-        #: that is the one that costs WHYB Voice rupees.
+        #: What the LAST `run()` cost, as the provider counted it, never as we counted it.
+        #: Mutable state on an adapter is safe here because `run_assist()` builds one per
+        #: assist and reads this in the next statement.
         self.last_usage: TokenUsage | None = None
         #: When the assist this pass serves must be done by (`ladder_deadlines`).
         self.deadline: float | None = None
 
     def _chat_leg(self) -> chat.ChatLeg:
         return chat.ChatLeg(
-            url=self._url,
-            api_key=self._api_key,
-            # THE DEPLOYMENT, not the model — see the class docstring.
-            wire_model=self._deployment,
-            dialect="openai",
+            url=self._url, api_key=self._api_key, wire_model=self.model_name, dialect="google"
         )
 
     def _temperature(self) -> float | None:
-        return 0
+        return None if keeps_default_temperature(self.model_name) else 0
 
     def _log_degraded(self) -> None:
-        log.warning(
-            "azure_json_schema_unsupported",
-            extra={
-                "model": self.model_name,
-                "deployment": self._deployment,
-                "consequence": (
-                    "Structured Outputs was refused by this resource, so the "
-                    "assist ran on json_object: valid JSON, but no model-side "
-                    "guarantee that it matches the agent's extraction schema. "
-                    "Confirm the deployment's model is gpt-4o-mini or later."
-                ),
-            },
-        )
+        log.warning("google_json_schema_unsupported", extra={"model": self.model_name})
 
     def _log_refusal(self, status: int) -> None:
-        """The one place an Azure non-2xx becomes something an operator can act on.
-
-        WHY THIS EXISTS AT ALL. `extract_call`'s ladder records `type(exc).__name__`, so
-        every failure on this path reaches the log as the single word `HTTPStatusError` —
-        401 (the key), 404 (no such deployment on this resource), 429 (quota) and 5xx
-        (Azure) all indistinguishable, on a path where the status is the whole diagnosis.
-
-        THE BODY IS NEVER LOGGED (hard rule 6). Azure's error bodies quote the request,
-        and the request on this path is a call transcript — redacted, but redacted text
-        is still transcript-derived and does not belong in a log line. Neither the key
-        nor the URL is logged either: the resource name is in the URL and the key is in
-        a header, and an operator needs neither to act on any row below.
-        """
-        if status == 404:
-            # THE CONFIGURATION GATE, at the only moment anyone is looking. On this
-            # surface a 404 is not "no such model" — it is "no deployment by that ID on
-            # this resource", which is the one mistake the model/deployment split makes
-            # easy to walk into. Named so an operator greps it, and spelling out the
-            # wrong fix because it is the tempting one.
-            log.error(
-                "azure_deployment_not_found",
-                extra={
-                    "region": AZURE_LOCATION,
-                    "model": self.model_name,
-                    "deployment": self._deployment,
-                    "remedy": (
-                        "AZURE_OPENAI_DEPLOYMENT must be the deployment ID as it appears "
-                        "in the Azure portal, which is NOT the model name. Do not 'fix' "
-                        "this by setting it to AZURE_OPENAI_MODEL, and do not point the "
-                        "resource at another region: check_model_residency refuses a "
-                        "second spelling of the region, and the one spelling is "
-                        "AZURE_LOCATION."
-                    ),
-                },
-            )
-            return
-        log.warning(
-            "azure_request_refused",
-            extra={"status": status, "model": self.model_name, "deployment": self._deployment},
-        )
+        """The status of a refused request, which `extract_call`'s ladder would otherwise
+        reduce to the word `HTTPStatusError`. The body is never logged: it can quote the
+        request, which is call text (hard rule 6)."""
+        log.warning("google_request_refused", extra={"status": status, "model": self.model_name})
 
     async def _ask(self, prompt: str, response_format: Mapping[str, Any]) -> chat.ChatOutcome:
-        """One chat completion through the ONE client. The strict ask and its degraded
-        retry differ only in `response_format`.
-
-        `follow_redirects=False`, the empty-`choices` arm and the `usage` read all live in
-        `workers/chat.py` now: a redirect off the region-pinned host is a residency
-        question and answering it silently by following the hop is the one thing this leg
-        must not do, and that is now true of every leg rather than of this one.
-        """
+        """One chat completion. The strict ask and its degraded retry differ only in
+        `response_format`."""
         return await chat.complete(
             self._chat_leg(),
             [{"role": "user", "content": prompt}],
@@ -1107,40 +940,6 @@ class AzureOpenAIExtractor:
         # is the only thing standing between a fenced answer and an empty extraction. One
         # parse path, correct under both promises.
         return _first_json_object(outcome.content)
-
-
-class GoogleCompatExtractor(AzureOpenAIExtractor):
-    """The assist extraction on the Google dashboard leg (D-478's compat endpoint, our key):
-    the same prompt, the same strict schema with the same degrade, the same truncation rule.
-
-    `model` is both the wire model and the ledger name. No temperature is sent on a Gemini 3
-    model (`engine.keeps_default_temperature`, D-786). Assist only: like the Azure leg it
-    reads redacted text, never the post-call pass's raw transcript (G-7)."""
-
-    def __init__(self, api_key: str, model: str, *, timeout_s: float = ASSIST_TIMEOUT_S) -> None:
-        # Not `super().__init__`: that builds the Azure endpoint from a resource name.
-        self._url = f"{google_openai_compat_base_url()}/chat/completions"
-        self._api_key = api_key
-        self._deployment = model
-        self.model_name = model
-        self._client = None
-        self._timeout_s = timeout_s
-        self.last_usage = None
-        self.deadline = None
-
-    def _chat_leg(self) -> chat.ChatLeg:
-        return chat.ChatLeg(
-            url=self._url, api_key=self._api_key, wire_model=self.model_name, dialect="google"
-        )
-
-    def _temperature(self) -> float | None:
-        return None if keeps_default_temperature(self.model_name) else 0
-
-    def _log_degraded(self) -> None:
-        log.warning("google_json_schema_unsupported", extra={"model": self.model_name})
-
-    def _log_refusal(self, status: int) -> None:
-        log.warning("google_request_refused", extra={"status": status, "model": self.model_name})
 
 
 def google_extractor(
@@ -1620,8 +1419,8 @@ def get_extractor() -> Extractor:
     about; `run_assist()` is where the assist provider serves, over the redacted copy, at
     a user's request.
 
-    THE CONSEQUENCE, STATED RATHER THAN DISCOVERED: a deployment holding only an Azure
-    credential now extracts with `OfflineExtractor`. That is the intended direction — a
+    THE CONSEQUENCE, STATED RATHER THAN DISCOVERED: a deployment holding only a Gemini
+    key extracts with `OfflineExtractor`. That is the intended direction — a
     deterministic reader that files what the transcript literally says is a smaller loss
     than a residency inversion — and it is not a state any environment is in:
     `runtime_config_missing_keys` has required `SARVAM_API_KEY` outside `local` since
@@ -1639,20 +1438,14 @@ def get_extractor() -> Extractor:
 # never a vendor's error string, because these reach an alert, a client's screen and a
 # support conversation.
 
-#: No Azure OpenAI credential on this deployment: no resource, no key, or no deployment
-#: ID. The ordinary state today — no Azure resource exists yet.
+#: Gemini cannot serve on this deployment: no key, no attested price or no data-use record.
 #:
-#: ⚠ **IT MEANS "THIS PLATFORM HAS NO ASSISTANT LEG", NEVER "THIS CLIENT HAS NO AI".** A
-#: client whose agents are running right now on a model they chose reached this code and was
-#: told "no AI provider is configured", which is a PLATFORM fact reported as a fact about
-#: their account, and it was false from where they were sitting.
-#: `TENANT_PROVIDER_UNSUPPORTED_REASON` is the state that used to be misreported as this one.
+#: **IT MEANS "THIS PLATFORM HAS NO ASSISTANT LEG", NEVER "THIS CLIENT HAS NO AI".**
 NO_CREDENTIAL_REASON: Final = "no_credential"
-#: The account HAS a working AI provider — its agents are on the phone with it — but that
-#: provider may not serve the DASHBOARD assist leg, so something else answered (or nothing
-#: could). Supplied BY THE CALLER as part of `TenantModelLeg`, because "may this provider
-#: serve this leg" is a compliance question owned by `agents/llm_models.dashboard_leg_reason`
-#: and this module deliberately holds no provider policy of its own.
+#: The platform's Gemini model may not serve the DASHBOARD assist leg, so the standby answered.
+#: Supplied BY THE CALLER as part of `TenantModelLeg`, because "may this model serve this leg"
+#: is a compliance question owned by `agents/llm_models.client_content_data_use_reason` and this
+#: module deliberately holds no provider policy of its own.
 TENANT_PROVIDER_UNSUPPORTED_REASON: Final = "tenant_provider_unsupported"
 #: The tenant is past its included monthly assist quota and has not accepted the charge
 #: (G-5). Supplied BY THE CALLER — see `assist_capability`.
@@ -1660,24 +1453,8 @@ QUOTA_EXHAUSTED_REASON: Final = "quota_exhausted"
 #: The provider answered badly, or did not answer. Discovered by trying, so also supplied
 #: by the caller after a failed attempt.
 PROVIDER_UNAVAILABLE_REASON: Final = "provider_unavailable"
-#: THERE IS NO `model_not_allowed` REASON, AND THE ABSENCE IS THE DESIGN. D-127 carried
-#: `ai_studio_key_disqualified` in a fourth slot here, for a deployment that was
-#: configured WRONGLY rather than not at all. Its Azure analogue would be "the configured
-#: model is not one we ship" — and it cannot happen: `Settings.azure_openai_model` is
-#: typed `AzureOpenAIModel`, a closed `Literal`, and `platform_config.validate_value`
-#: checks a console write against that field definition before it is ever stored. The
-#: allow-list is enforced at the boundary values enter through, which is strictly earlier
-#: and strictly stronger than a check here, so a second one would be an arm no user can
-#: reach, an authored sentence nobody reads, and a second place the rule is stated.
-
 #: Provider names as they appear in a disclosure and in a log line.
-AZURE_PROVIDER: Final = "azure"
 SARVAM_PROVIDER: Final = "sarvam"
-#: The account's OWN provider when it runs Gemini and that leg serves the dashboard (D-478).
-#: It appears only on rung 1 — the account running its own model — so it never carries a
-#: `fallback_reason` and is never a substitute for anyone: `google` is not in
-#: `_FALLBACK_DISCLOSURE`, and does not need to be. Unlike `AZURE_PROVIDER` ("azure" for the
-#: engine's "azure_openai"), the display name and the engine `LlmProvider` coincide here.
 GOOGLE_PROVIDER: Final = "google"
 
 #: Is a per-tenant assist quota enforced on a path a client can reach? YES, since D-146.
@@ -1705,21 +1482,14 @@ ASSIST_QUOTA_ENFORCED: Final = True
 #: What each substitution means, in the words the client reads — keyed by **(who answered,
 #: why)** rather than by the reason alone.
 #:
-#: **THE KEY GREW A FIRST HALF BECAUSE ONE REASON HAS TWO ANSWERERS.** The standby (the
-#: speech provider's model) and the PLATFORM's assistant model can both stand in for a
-#: client's own provider, and each is a substitution under D-127 G-7; keying on the reason
-#: alone would attribute one's answer to the other.
-#:
-#: Neither is named. D-127 G-6 requires the sentence to say that a DIFFERENT model wrote the
-#: answer, and both sentences still do; which company that model belongs to is D-679's
-#: named list, given on request, and not something a client reads in chat.
-#:
-#: Written once, here, rather than composed at each surface: a disclosure assembled per
-#: screen is one that eventually says something different on two screens about one event.
+#: The company behind the standby is not named: D-127 G-6 requires the sentence to say that a
+#: DIFFERENT model wrote the answer, and which company that is is D-679's named list, given on
+#: request.
 #:
 #: NO SENTENCE NAMES A CREDENTIAL, A SETTING OR A DEPLOYMENT. These reach a client who has
 #: no ops console; the operator's half of the same event goes to the log line in
-#: `assist_unavailable` and to the ops console's own reason string.
+#: `assist_unavailable` and to the ops console's own reason string. None says the client chose
+#: the model either: nobody but us does (D-1411).
 _FALLBACK_DISCLOSURE: Final[dict[tuple[str, str], str]] = {
     (SARVAM_PROVIDER, NO_CREDENTIAL_REASON): (
         "This was written by our standby model, not the assistant model, because the "
@@ -1734,101 +1504,36 @@ _FALLBACK_DISCLOSURE: Final[dict[tuple[str, str], str]] = {
         "assistant model did not answer."
     ),
     (SARVAM_PROVIDER, TENANT_PROVIDER_UNSUPPORTED_REASON): (
-        "This was written by our standby model, not the AI model you chose for your "
-        "account: your chosen model runs your phone agents, but it cannot be used for "
-        "the in-app assistant."
-    ),
-    (AZURE_PROVIDER, TENANT_PROVIDER_UNSUPPORTED_REASON): (
-        "This was written by WHYB Voice's own assistant model, not the AI model you chose "
-        "for your account: your chosen model runs your phone agents, but it cannot be "
-        "used for the in-app assistant."
-    ),
-}
-
-#: The same two events, for an account that HAS CHOSEN NOTHING and is therefore running the
-#: model WHYB Voice picked (`resolve_llm_model`'s `platform` rung).
-#:
-#: ⚠ **"YOU CHOSE" IS FALSE ON THAT RUNG, AND IT IS THE ORDINARY RUNG, NOT A CORNER.** The
-#: platform default is `Settings.platform_llm_model` and an account that has never opened the
-#: models screen runs it; since D-530 that default is `gemini-2.5-flash-lite`, a leg this
-#: dashboard cannot serve, so the substitution sentence above is exactly what such an account
-#: is shown. Telling a client they chose a model we chose for them is the
-#: `NO_CREDENTIAL_REASON` defect class — a PLATFORM fact stated as a fact about their account
-#: — and it invites them to go and change a setting they never touched.
-#:
-#: A SECOND TABLE CONSULTED FIRST, rather than a third element in the key of the one above,
-#: because only these sentences depend on who chose: keying every entry on the rung would
-#: duplicate four sentences that do not vary, and two copies of one sentence is how the two
-#: come to disagree. `_disclosure_for` falls through to `_FALLBACK_DISCLOSURE` for the rest.
-#:
-#: The sentence still says the account's model cannot serve the assistant, because that is
-#: the true and useful half; it just does not attribute the model to the reader.
-_PLATFORM_DEFAULT_DISCLOSURE: Final[dict[tuple[str, str], str]] = {
-    (SARVAM_PROVIDER, TENANT_PROVIDER_UNSUPPORTED_REASON): (
         "This was written by our standby model, not the AI model on your account: that "
         "model runs your phone agents, but it cannot be used for the in-app assistant."
     ),
-    (AZURE_PROVIDER, TENANT_PROVIDER_UNSUPPORTED_REASON): (
-        "This was written by WHYB Voice's own assistant model, not the AI model on your "
-        "account: that model runs your phone agents, but it cannot be used for the in-app "
-        "assistant."
-    ),
 }
-
-
-def _disclosure_for(provider: str, reason: str, *, account_chose_model: bool) -> str | None:
-    """The sentence for (who answered, why), in the words the READER's rung makes true."""
-    if not account_chose_model:
-        chosen_nothing = _PLATFORM_DEFAULT_DISCLOSURE.get((provider, reason))
-        if chosen_nothing is not None:
-            return chosen_nothing
-    return _FALLBACK_DISCLOSURE.get((provider, reason))
 
 
 @dataclass(frozen=True, slots=True)
 class TenantModelLeg:
-    """The model THIS ACCOUNT runs on, and whether the dashboard assist may run on it too.
+    """The Gemini model an assist would run on, and whether the dashboard may run on it.
 
-    **THE ARGUMENT THAT MADE THE SELECTOR TENANT-AWARE WITHOUT MAKING IT DATABASE-AWARE.**
-    `assist_capability` is a pure function of its arguments and one settings read, and that
-    is what lets one test drive every state without a database. So the tenant's half arrives
-    as a VALUE the caller resolved (`agents/assist_leg.tenant_dashboard_leg`), never as a
-    query this module makes.
+    `assist_capability` is a pure function of its arguments and one settings read, which is
+    what lets one test drive every state without a database. So the leg arrives as a VALUE the
+    caller resolved (`agents/assist_leg.google_assist_leg`), never as something this module
+    decides: it does not import `agents/llm_models.client_content_data_use_reason`, both because
+    that would be a cycle and because a selector that decided provider policy would be a second
+    place the policy is stated.
 
-    **`serves_dashboard` IS NOT `selectable`, AND CONFLATING THEM IS THE COMPLIANCE DEFECT
-    THIS TYPE EXISTS TO PREVENT.** A model being permitted for the IN-CALL leg says nothing
-    about the DASHBOARD leg: the two are governed differently, and the ground is owned by
-    `agents/llm_models.dashboard_leg_reason` — which this module deliberately does not
-    import, both because it would be a cycle (`llm_models` imports `azure_credentials` from
-    here) and because a selector that decided provider policy would be a second place the
-    policy is stated.
-
-    `blocked_reason` is the OPERATOR's ground when `serves_dashboard` is False — a missing
-    attestation, an unread vendor position, an unbuilt leg. It reaches a log line and the ops
-    console. It never reaches a client: `assist_unavailable`'s client audience writes its own
-    sentence, because none of those three grounds is a thing a client can act on.
+    `blocked_reason` is the OPERATOR's ground when `serves_dashboard` is False: a missing key,
+    price or attestation. It reaches a log line and the ops console, never a client.
     """
 
-    #: The identifier the account's agents actually run, from `resolve_llm_model`.
+    #: The model the request names and the ledger records.
     model: str
-    #: OUR provider vocabulary for that model's leg (`whyb_shared.engine.LlmProvider`),
-    #: carried as a plain `str` so this module needs no engine import to hold it.
+    #: OUR provider vocabulary for that model's leg (`whyb_shared.engine.LlmProvider`).
     provider: str
-    #: May the DASHBOARD assist run on this provider here — the compliance question AND the
-    #: engineering one, ANDed by `agents/llm_models.dashboard_leg_reason`.
+    #: May the DASHBOARD assist run on this leg here — the compliance question AND the
+    #: engineering one, ANDed by `agents/llm_models.client_content_data_use_reason`.
     serves_dashboard: bool
     #: Why not, for an operator. `None` exactly when `serves_dashboard`.
     blocked_reason: str | None = None
-    #: Did the ACCOUNT choose this model, or did we? `resolve_llm_model`'s `agent` and
-    #: `organization` rungs are the account's own choice; its `platform` rung is WHYB Voice's,
-    #: and an account on it has chosen nothing. Carried because several client-facing
-    #: sentences below say "the model you chose", which is only true on the first two.
-    #:
-    #: **DEFAULT `True` SO EVERY DIRECT CONSTRUCTION KEEPS TODAY'S WORDS.** A caller that
-    #: knows the rung (`agents/assist_leg.account_assist_leg`) passes it; the fixtures and
-    #: eval harnesses that construct a leg to exercise the ladder are describing an account
-    #: with a model, which is the choosing case.
-    account_chose_model: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -1840,19 +1545,9 @@ class AssistCapability:
     preferred model answering". Both facts are one lookup and one object.
 
     `reason` is non-None exactly when `available` is False. `fallback_reason` is non-None
-    exactly when the answer came from something OTHER THAN the model this account would
-    otherwise have run — and when it is set, `disclosure` is the sentence that MUST travel
-    with the answer, in the response and on the screen (G-6). A fallback nobody is told
-    about silently changes output quality, which is the single outcome that decision rules
-    out.
-
-    ⚠ **"THE PREFERRED ONE" IS NOW THE TENANT'S PROVIDER, NOT AZURE.** This docstring used
-    to read "`fallback_reason` is non-None exactly when `provider` is not the preferred one",
-    which was true while the preferred leg was Azure for everybody. Since the ladder became
-    tenant-aware, an AZURE answer can itself be a substitution — for an account whose chosen
-    model runs on a provider that may not serve this leg — so the pair
-    `(provider, fallback_reason)` is what selects the disclosure, and a surface must read
-    `disclosure` rather than infer the sentence from either half alone.
+    exactly when the standby answers, and then `disclosure` is the sentence that MUST travel
+    with the answer, in the response and on the screen (G-6): a fallback nobody is told about
+    silently changes output quality.
     """
 
     available: bool
@@ -1868,96 +1563,14 @@ class AssistCapability:
     #: because nobody learns the assistant is off. `assist_unavailable` logs this (ids and
     #: authored codes only, hard rule 6) and never puts it in a `ProblemError` a client reads.
     operator_detail: str | None = None
-    #: Did the account choose the model it runs, or did the platform? Copied from
-    #: `TenantModelLeg.account_chose_model` by the selector, and read ONLY to pick between
-    #: two wordings of one event — never to decide who answers. `True` when there is no
-    #: tenant leg in hand, which is the value that keeps every existing sentence unchanged.
-    account_chose_model: bool = True
 
     @property
     def disclosure(self) -> str | None:
         """The sentence to show beside a substituted answer, or None when nothing was
-        substituted. Keyed by WHO answered and WHY, and worded by WHOSE CHOICE the model
-        was — see `_FALLBACK_DISCLOSURE` and `_PLATFORM_DEFAULT_DISCLOSURE`."""
+        substituted."""
         if self.fallback_reason is None or self.provider is None:
             return None
-        return _disclosure_for(
-            self.provider,
-            self.fallback_reason,
-            account_chose_model=self.account_chose_model,
-        )
-
-
-def azure_credentials() -> tuple[str, str, str] | None:
-    """Resource, key and deployment for Azure OpenAI, or None if this deployment lacks
-    any of the three.
-
-    THE ONLY read of the three `azure_openai_*` credential fields, so "configured" is
-    decided once rather than by each caller's idea of which fields matter.
-
-    ALL THREE OR NOTHING, because two of them are useless: a resource with no deployment
-    ID cannot address anything, and a key with no resource has nowhere to go. What the
-    ladder below distinguishes is UNSET from HALF-SET — a deployment with none of the
-    three is the ordinary state and says nothing, while a deployment with one or two is
-    an operator midway through a change, and reporting that as "unconfigured" sends them
-    to install what they already installed (D-127 made the same distinction for a
-    service-account key that was present and unparseable).
-
-    THE LOG LINE NAMES FIELDS, NEVER VALUES. One of the three IS the credential.
-    """
-    settings = get_settings()
-    resource = (settings.azure_openai_resource or "").strip()
-    api_key = (settings.azure_openai_api_key or "").strip()
-    deployment = (settings.azure_openai_deployment or "").strip()
-    missing = [
-        name
-        for name, value in (
-            ("azure_openai_resource", resource),
-            ("azure_openai_api_key", api_key),
-            ("azure_openai_deployment", deployment),
-        )
-        if not value
-    ]
-    if len(missing) == 3:
-        return None
-    if missing:
-        log.error("azure_credential_incomplete", extra={"missing": missing})
-        return None
-    return resource, api_key, deployment
-
-
-def azure_extractor(*, timeout_s: float = EXTRACTION_TIMEOUT_S) -> AzureOpenAIExtractor | None:
-    """A ready Azure extractor for this deployment, or None if it holds no credential.
-
-    ONE constructor, so nothing outside this module has to know that "the Azure client"
-    is four configuration values rather than one. `scripts/eval.py`'s provider table
-    wants exactly this: every other provider it scores is built from a single credential
-    string and this one is not. A caller that assembled them itself would be the second
-    place that decides what "configured" means, and the first place is
-    `azure_credentials()`.
-
-    THE MODEL IS READ WITHOUT A CHECK, which is not an omission — see
-    `MODEL_NOT_ALLOWED`'s absence above. `azure_openai_model` is a closed `Literal` with
-    a default, so it is always set and is always one this platform ships; `gpt-4.1-mini`
-    is D-410's live switch and moving it is a console edit, not a deploy.
-
-    `timeout_s` PASSES THROUGH RATHER THAN BEING DECIDED HERE, and defaults to the
-    post-call budget so `scripts/eval.py` and the pipeline are unchanged. It is a keyword
-    on the ONE constructor because the alternative — `run_assist` building the adapter
-    inline to give it a different timeout — is exactly the second assembly of the same
-    four settings this function exists to prevent.
-    """
-    credentials = azure_credentials()
-    if credentials is None:
-        return None
-    resource, api_key, deployment = credentials
-    return AzureOpenAIExtractor(
-        resource,
-        api_key,
-        deployment,
-        get_settings().azure_openai_model,
-        timeout_s=timeout_s,
-    )
+        return _FALLBACK_DISCLOSURE.get((self.provider, self.fallback_reason))
 
 
 def assist_capability(
@@ -1965,64 +1578,32 @@ def assist_capability(
     tenant_leg: TenantModelLeg | None = None,
     quota_exhausted: bool = False,
     provider_unavailable: bool = False,
-    allow_azure: bool = True,
 ) -> AssistCapability:
     """THE selector (D-127 G-6). Every user-triggered AI surface asks this and nothing
     re-reads settings for itself.
 
     THE LADDER, and each rung is a decision rather than a check:
 
-    1. **The account's OWN provider serves it** when the model this account runs
-       (`tenant_leg`) sits on a provider that may serve the dashboard leg AND this
-       deployment can address that provider. Today that is the Azure leg, and it is the
-       rung the founder's instruction names: the assistant uses the same AI the client uses
-       for the rest of the service. Nothing was substituted, so nothing is disclosed.
-    2. **The platform's own assistant model serves it, DISCLOSED**, when the account's
-       provider cannot serve this leg. **This rung is why the tenant argument exists.**
-       Before it, an account on a provider we cannot run the assistant on was told "no AI
-       provider is configured on this deployment" — a PLATFORM fact reported as a fact about
-       the client's account, and false from where they were sitting: their agents were on
-       the phone with that provider at the time. It is a substitution under G-7 and carries
-       `TENANT_PROVIDER_UNSUPPORTED_REASON`, so the client is told whose answer it is.
-    3. **Sarvam serves it, disclosed**, when neither of the above can. A fallback is honest
-       here: both are instruction-following LLMs over the same redacted text, and the
-       difference is quality, not correctness — so the answer stands and the client is told
-       whose it is. `OfflineExtractor` is deliberately NOT in this ladder: it is a
-       deterministic reader of literal transcript text, and offering its output as "your
-       re-summarised call" would be substituting a different KIND of thing while claiming to
-       substitute a model.
-    4. **Refuse**, with the reason that stopped everything, when there is no Sarvam key
-       either. `assist_unavailable()` turns that into a message with a remediation — one for
-       a client, one for an operator, because the two can act on different things. ⚠ On this
-       rung the reason is `no_credential` even for an account whose own provider could not
-       have served the leg: with nothing left to answer, the operative fact is that this
-       platform holds no assistant leg, and blaming the account's model would be a platform
-       fact reported as a fact about their account (see the branch that decides it).
+    1. **Our Gemini serves it** when `tenant_leg` may serve the dashboard (priced, attested)
+       and this deployment holds the key. Nothing was substituted, so nothing is disclosed.
+    2. **Sarvam serves it, disclosed**, when Gemini cannot. A fallback is honest here: both are
+       instruction-following LLMs over the same redacted text, and the difference is quality,
+       not correctness — so the answer stands and the client is told whose it is.
+       `OfflineExtractor` is deliberately NOT in this ladder: it is a deterministic reader of
+       literal transcript text, and offering its output as "your re-summarised call" would be
+       substituting a different KIND of thing while claiming to substitute a model.
+    3. **Refuse**, with the reason that stopped everything, when there is no Sarvam key either.
+       `assist_unavailable()` turns that into a message with a remediation — one for a client,
+       one for an operator, because the two can act on different things.
 
-    `allow_azure=False` removes rungs 1 and 2's Azure arm and nothing else (D-694): the
-    assistant passes its `copilot_azure_fallback` setting, so whether Azure may answer when
-    the assistant's Gemini tier cannot serve at all is an operator switch. It never reaches
-    the re-ask after a failure: `provider_unavailable` skips every paid rung, so a Gemini
-    failure mid-question goes to the Sarvam standby (Pip's only backup, D-819). Every other
-    caller keeps the default and its behaviour.
+    There is no second paid provider and no switch that adds one: the legal pages say so
+    (D-1410, D-1411), and a Gemini failure mid-question goes to the standby (D-819).
 
     `tenant_leg`, `quota_exhausted` and `provider_unavailable` are ARGUMENTS rather than
-    reads, and for one reason: none is knowable from configuration. The first is a row this
-    module has no session to read and a POLICY (`agents/llm_models.dashboard_leg_reason`)
-    this module deliberately does not own; the second is a per-tenant month-to-date sum that
-    `usage_events` owns (`require_ai_assist`, reached through `crm/resummarise.second_reading`);
-    the third is only knowable by having just tried. Passing them in keeps this function a
-    pure function of its inputs, which is what lets one test drive every state without a
-    database.
-
-    **`tenant_leg` IS OPTIONAL, AND THE DEFAULT IS DELIBERATE RATHER THAN LAZY.** `None`
-    means "the caller has no account in hand", which is a real state and not a missing
-    argument: `scripts/eval.py` scores providers with no tenant at all, and the internal
-    re-ask after a provider failure passes the same value it was given. On `None` the ladder
-    behaves exactly as it did before this rung existed — rung 1 collapses into rung 2 with
-    nothing to disclose — so no caller is silently changed by omission. Every CLIENT-facing
-    caller passes it; a required argument would have forced `eval.py` and the conformance
-    fixtures to invent a tenant to satisfy a signature.
+    reads: the first carries a POLICY this module does not own, the second is a per-tenant
+    month-to-date sum that `usage_events` owns (`require_ai_assist`), and the third is only
+    knowable by having just tried. `tenant_leg=None` means the caller names no Gemini model,
+    so only the standby can answer.
     """
     settings = get_settings()
 
@@ -2034,75 +1615,23 @@ def assist_capability(
     elif provider_unavailable:
         blocked = PROVIDER_UNAVAILABLE_REASON
 
-    # Is the answer a SUBSTITUTION for what this account would otherwise have run? Asked
-    # once, here, because rungs 2 and 3 both need it and they need it for different
-    # sentences — the Azure rung to disclose, the Sarvam rung to name the earlier ground.
-    substituted = tenant_leg is not None and not tenant_leg.serves_dashboard
-    detail = tenant_leg.blocked_reason if substituted and tenant_leg is not None else None
-
-    # WHOSE MODEL IT IS decides only the WORDING of a substitution, never who answers — so it
-    # is computed beside `substituted` and carried on every answer rather than branched on.
-    # `None` (no account in hand) keeps the choosing wording, exactly as the leg's own default
-    # does, because no sentence about a tenant's choice is reachable without a tenant.
-    chose = tenant_leg is None or tenant_leg.account_chose_model
+    barred = tenant_leg is not None and not tenant_leg.serves_dashboard
+    detail = tenant_leg.blocked_reason if tenant_leg is not None and barred else None
 
     if blocked is None:
-        # RUNG 1, THE GEMINI ARM (D-478). The account runs its OWN Gemini model, that leg
-        # serves the dashboard (attested AND addressable — `serves_dashboard`), and this
-        # deployment holds the key. Nothing is substituted, so nothing is disclosed. It is
-        # checked BEFORE the Azure return so an account on Gemini gets its own model rather
-        # than being silently moved onto the platform's Azure one. `provider` and the engine
-        # `LlmProvider` coincide for Google, so the comparison reads plainly.
-        #
-        # ⚠ The "attested but no key installed here" case falls through to the Azure return
-        # below WITHOUT a disclosure (`serves_dashboard` is True, so `substituted` is False).
-        # That is an operator half-configuration — an attestation recorded without the key it
-        # attests — and the realistic deployment installs all three keys the founder holds; a
-        # credentialled console check is OPERATIONS §2 gate 41's, not this selector's.
         if (
             tenant_leg is not None
             and tenant_leg.serves_dashboard
             and tenant_leg.provider == GOOGLE_PROVIDER
             and settings.gemini_api_key
         ):
-            return AssistCapability(
-                available=True, provider=GOOGLE_PROVIDER, account_chose_model=chose
-            )
-        if allow_azure and azure_credentials() is not None:
-            # RUNGS 1 AND 2 ARE ONE WIRE AND TWO PROMISES, and that is not a shortcut. The
-            # Azure leg is both the account's own provider (when the account runs Azure) and
-            # the platform's substitute (when the account's provider may not serve this leg),
-            # and the two reach the identical endpoint; what differs is whether the client is
-            # owed a sentence. Collapsing them would be the silent-substitution G-7 rules out.
-            return AssistCapability(
-                available=True,
-                provider=AZURE_PROVIDER,
-                fallback_reason=TENANT_PROVIDER_UNSUPPORTED_REASON if substituted else None,
-                operator_detail=detail,
-                account_chose_model=chose,
-            )
-        # NO AZURE LEG. Which refusal this becomes is the falsehood the reported defect was:
-        # an account with a working provider is NOT an account with no AI configured, and the
-        # two states get different codes and different sentences.
-        #
-        # ⚠ **AND "SUBSTITUTED" IS ONLY SAYABLE WHEN A SUBSTITUTE EXISTS**, which is the
-        # second half of the same rule and was missing. `substituted` says the account's own
-        # provider may not serve this leg; on its own it does NOT say we could have served it
-        # either. With no Azure leg AND no Sarvam key this platform has no assistant at all,
-        # so `tenant_provider_unsupported` would tell a client their model CHOICE is why they
-        # cannot have an assistant — when the truth is that we have configured nothing and a
-        # client on any provider would be refused identically. That is the exact
-        # misreporting `NO_CREDENTIAL_REASON`'s note exists to prevent, pointing the other
-        # way, and it is the state a deployment is in before its keys are installed.
-        #
-        # The Sarvam arm below is unchanged and is where `tenant_provider_unsupported` stays
-        # right: something DID answer, the client is owed the more specific sentence about
-        # whose answer it is, and `_FALLBACK_DISCLOSURE` has it. `operator_detail` carries the
-        # tenant leg's own ground either way, so nothing an operator needs is lost by naming
-        # the platform's gap first.
+            return AssistCapability(available=True, provider=GOOGLE_PROVIDER)
+        # "The model on your account cannot be used here" is only sayable when something else
+        # answers. With no standby either, this platform has no assistant at all, and blaming a
+        # model would report a platform fact as one about the account.
         blocked = (
             TENANT_PROVIDER_UNSUPPORTED_REASON
-            if substituted and settings.sarvam_api_key
+            if barred and settings.sarvam_api_key
             else NO_CREDENTIAL_REASON
         )
 
@@ -2112,11 +1641,8 @@ def assist_capability(
             provider=SARVAM_PROVIDER,
             fallback_reason=blocked,
             operator_detail=detail,
-            account_chose_model=chose,
         )
-    return AssistCapability(
-        available=False, reason=blocked, operator_detail=detail, account_chose_model=chose
-    )
+    return AssistCapability(available=False, reason=blocked, operator_detail=detail)
 
 
 #: The refusal's REMEDIATION, keyed by (audience, reason). The client half and the operator
@@ -2124,7 +1650,7 @@ def assist_capability(
 #:
 #: **THE CLIENT HALF NAMES NO ENVIRONMENT VARIABLE, NO SETTING, NO DOCUMENT AND NO
 #: DEPLOYMENT**, because a client console has none of those and telling somebody to install
-#: `AZURE_OPENAI_RESOURCE` is instructing them to do something they have no power to do. It
+#: `GEMINI_API_KEY` is instructing them to do something they have no power to do. It
 #: says what happened in their terms, keeps the support reference visible, and where the
 #: honest answer is "your WHYB Voice team has to finish this" it says exactly that.
 #:
@@ -2158,46 +1684,20 @@ _ASSIST_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("operator", NO_CREDENTIAL_REASON): (
         "No assist model can serve on this deployment. Gemini is the main one: install "
         "GEMINI_API_KEY, attest its price, and record the Google data-use attestation in "
-        "Admin > Ops > Dashboard data use. Azure OpenAI (AZURE_OPENAI_RESOURCE + "
-        "AZURE_OPENAI_API_KEY + AZURE_OPENAI_DEPLOYMENT) is used only if it is configured; "
-        "a Sarvam API key is the last standby."
+        "Admin > Ops > Dashboard data use. A Sarvam API key is the standby."
     ),
-    ("client", TENANT_PROVIDER_UNSUPPORTED_REASON): (
-        "The AI model you chose for your account runs your phone agents, but it cannot be "
-        "used for the in-app assistant, and no other assistant is set up for your account "
-        "yet. Your agents are not affected. Contact us to switch the assistant on; "
-        "there is nothing to change on your side."
-    ),
-    ("operator", TENANT_PROVIDER_UNSUPPORTED_REASON): (
-        # RUNG-NEUTRAL ON PURPOSE. It said "this account's CHOSEN model", which is false for
-        # an account still on the platform default — the same falsehood the client half
-        # carried. The operator's remedy is identical either way, so one true sentence beats
-        # two, and `operator_detail` still names the provider ground in the log line.
-        "The model this account runs — its own choice, or the platform default when it has "
-        "made none — is on a provider that may not serve the dashboard assist leg "
-        "(agents/llm_models.dashboard_leg_reason says which ground), and this "
-        "deployment has nothing to substitute. Make Gemini serve (GEMINI_API_KEY, its "
-        "attested price and the Google data-use attestation in Admin > Ops > Dashboard "
-        "data use); Azure OpenAI (AZURE_OPENAI_RESOURCE + AZURE_OPENAI_API_KEY + "
-        "AZURE_OPENAI_DEPLOYMENT) is used only if configured, and a Sarvam API key is the "
-        "last standby."
-    ),
-}
-
-#: The refusals whose CLIENT sentence is false for an account that has chosen no model, in
-#: the words that are true for it — `_PLATFORM_DEFAULT_DISCLOSURE`'s argument, one surface
-#: over, and consulted the same way (this table first, the one above for everything else).
-#:
-#: ONLY THE CLIENT HALF IS HERE, and the absence of an operator entry is a decision: an
-#: operator's remedy does not change with whose choice the model was, so the sentence above
-#: was made rung-neutral instead of duplicated. Two copies of one instruction is how the two
-#: come to disagree about which environment variables to install.
-_PLATFORM_DEFAULT_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("client", TENANT_PROVIDER_UNSUPPORTED_REASON): (
         "The AI model on your account runs your phone agents, but it cannot be used for the "
         "in-app assistant, and no other assistant is set up for your account yet. Your "
         "agents are not affected. Contact us to switch the assistant on; there is nothing to "
         "change on your side."
+    ),
+    ("operator", TENANT_PROVIDER_UNSUPPORTED_REASON): (
+        "Our Gemini model may not serve the dashboard assist leg "
+        "(agents/llm_models.client_content_data_use_reason says which ground), and this "
+        "deployment has nothing to substitute. Make Gemini serve (GEMINI_API_KEY, its "
+        "attested price and the Google data-use attestation in Admin > Ops > Dashboard "
+        "data use); a Sarvam API key is the standby."
     ),
 }
 
@@ -2237,11 +1737,6 @@ def assist_unavailable(
     reason = capability.reason or NO_CREDENTIAL_REASON
     operator_remediation = _ASSIST_REMEDIATION[("operator", reason)]
     remediation = _ASSIST_REMEDIATION[(audience, reason)]
-    if not capability.account_chose_model:
-        # An account on the platform default chose nothing, so a sentence about "the model
-        # you chose" is a platform fact told as a fact about their account. Same table shape
-        # as the disclosure's: an override where the words differ, the original everywhere.
-        remediation = _PLATFORM_DEFAULT_REMEDIATION.get((audience, reason), remediation)
     log.warning(
         "assist_unavailable",
         extra={
@@ -2274,7 +1769,7 @@ class PaidTurn:
 
     usage: TokenUsage | None
     capability: AssistCapability
-    model: str | None = None
+    model: str
 
 
 class SpentRefusalError(ProblemError):
@@ -2348,16 +1843,15 @@ class AssistResult:
     """One user-triggered assist: what came back, who wrote it, and what it cost.
 
     `usage` is what the leg that WROTE the answer counted (`None` when it sent no usage
-    block); `model` is that leg's model for the ledger (`None` on Azure, whose model is the
-    live `azure_openai_model` setting). `earlier` is every paid leg that answered in front
-    of it without producing the answer (a truncated reply), metered separately at its own
+    block); `model` is that leg's model for the ledger. `earlier` is every paid leg that answered
+    in front of it without producing the answer (a truncated reply), metered separately at its own
     model.
     """
 
     output: ExtractionOutput
     capability: AssistCapability
+    model: str
     usage: TokenUsage | None = None
-    model: str | None = None
     earlier: tuple[PaidTurn, ...] = ()
 
 
@@ -2379,25 +1873,10 @@ async def run_assist(
     `transcript_turns.text_redacted`, not `text`. This costs one regex sweep per assist
     and removes the whole class.
 
-    THE REFUSAL WAS UNREACHABLE UNTIL D-146, and the paragraph that said so is worth
-    keeping in its corrected form rather than deleting. This guard was written BEFORE any
-    caller existed, for `check_model_residency`'s reason — the mistake it catches is one
-    line of a route handler that nobody would re-read, and the moment to make it
-    impossible is before the handler exists rather than after it ships.
+    IT RUNS ON OUR GEMINI WHERE IT CAN. `tenant_leg` is that model and whether it may serve,
+    resolved by the caller (`agents/assist_leg.google_assist_leg`) and handed in.
 
-    That bet paid immediately. `crm/resummarise.second_reading` is now the caller, and the
-    sabotage that swaps `text_redacted` for `text` in `crm/assist.py`'s one SQL string
-    does not first fail an assertion about bytes — it fails HERE, with
-    `assist_input_not_redacted`, from inside the function the route calls. The guard
-    catches the exact mistake its author predicted, in the exact place predicted.
-
-    IT RUNS ON THE ACCOUNT'S OWN PROVIDER WHERE IT CAN. `tenant_leg` is the model this
-    account's agents actually run, resolved by the caller (`agents/assist_leg
-    .tenant_dashboard_leg`) and handed in — see `assist_capability` for why it is an
-    argument and why it is optional. When that provider may not serve this leg the platform
-    answers instead, and the answer says so.
-
-    THE FALLBACK IS DISCLOSED, NEVER SILENT. Azure failing mid-flight re-asks the ONE
+    THE FALLBACK IS DISCLOSED, NEVER SILENT. Gemini failing mid-flight re-asks the ONE
     selector with `provider_unavailable=True` rather than deciding locally, so a surface
     can never grow its own idea of what a failure means; the answer that comes back
     carries `capability.disclosure`, which the response and the screen must show.
@@ -2408,7 +1887,7 @@ async def run_assist(
     session and a tenant and this module has neither; without the parameter the ceiling
     D-137 built could not reach the one function that runs an assist, which is a gate
     with no door. What it returns is the other half: `AssistResult.usage` is what
-    `record_ai_assist_usage` needs for `tokens_in`/`tokens_out`, in Azure's own count.
+    `record_ai_assist_usage` needs for `tokens_in`/`tokens_out`, in the provider's own count.
     Money stays outside a model adapter; the numbers money is computed from come from it,
     because nowhere else can see them.
     """
@@ -2434,29 +1913,25 @@ async def run_assist(
     # is handed back beside the answer and metered at its own model (`PaidTurn`).
     earlier: list[PaidTurn] = []
     paid_until, standby_until = ladder_deadlines(ASSIST_TIMEOUT_S)
-    if capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
+    if capability.provider == GOOGLE_PROVIDER and tenant_leg is not None:
         # `ASSIST_TIMEOUT_S`, NOT `EXTRACTION_TIMEOUT_S`: a browser is waiting behind the
         # edge deadline, and `ladder_deadlines` keeps the whole ladder inside it.
-        extractor: AzureOpenAIExtractor | None
-        if capability.provider == GOOGLE_PROVIDER and tenant_leg is not None:
-            # The Google rung answers on Google: a standby answer under a Google label
-            # would carry no disclosure (G-6) and could not be priced.
-            extractor = google_extractor(tenant_leg.model, timeout_s=ASSIST_TIMEOUT_S)
-        else:
-            extractor = azure_extractor(timeout_s=ASSIST_TIMEOUT_S)
+        extractor = google_extractor(tenant_leg.model, timeout_s=ASSIST_TIMEOUT_S)
         if extractor is not None:
             extractor.deadline = paid_until
             output = await extract_call(
                 spec, redacted_transcript, extractor=extractor, languages=languages
             )
-            model = extractor.model_name if capability.provider == GOOGLE_PROVIDER else None
             failure = output.errors.get(MODEL_FAILURE)
             if failure is None:
                 # A schema-invalid FIELD is still an answer (`valid=False`, per-field
                 # errors) and belongs to the client to see. Only `_model` — the ladder's
                 # code for "the provider did not give us anything" — is a provider event.
                 return AssistResult(
-                    output=output, capability=capability, usage=extractor.last_usage, model=model
+                    output=output,
+                    capability=capability,
+                    usage=extractor.last_usage,
+                    model=extractor.model_name,
                 )
             # `extract_call` swallows a provider failure into `errors["_model"]` so a
             # post-call pipeline never loses a call over one. Here the user is waiting
@@ -2468,7 +1943,7 @@ async def run_assist(
                 extra={"model": extractor.model_name, "error": failure},
             )
             if extractor.last_usage is not None:
-                earlier.append(PaidTurn(extractor.last_usage, capability, model))
+                earlier.append(PaidTurn(extractor.last_usage, capability, extractor.model_name))
         # `tenant_leg` and `quota_exhausted` are re-stated: a re-ask that silently dropped an
         # input would stop disclosing the substitution the first ask disclosed.
         capability = assist_capability(
@@ -2579,13 +2054,11 @@ def _provider_of(runner: Extractor) -> str | None:
     """Which provider a runner calls, for `provider_health`; None for one that calls none.
 
     The module names are read at call time and may be a stand-in constructor rather than
-    the class (the Azure tests patch `AzureOpenAIExtractor` with a factory), so only a
-    name that is still a class is asked; `isinstance` against a function raises."""
+    the class, so only a name that is still a class is asked; `isinstance` against a function
+    raises."""
     for kind, provider in (
         (SarvamExtractor, SARVAM_PROVIDER),
-        # Before Azure: the Google extractor is its subclass.
         (GoogleCompatExtractor, GOOGLE_PROVIDER),
-        (AzureOpenAIExtractor, AZURE_PROVIDER),
     ):
         if isinstance(kind, type) and isinstance(runner, kind):
             return provider
@@ -2765,7 +2238,7 @@ async def extract_call(
                 both,
             )
         # The provider-health hook sits HERE, around the whole `run`, and not around each
-        # HTTP request: Azure's 400 → `json_object` degrade is two requests and one answer,
+        # HTTP request: a strict-schema 400 → `json_object` degrade is two requests and one answer,
         # and only the answer says whether the leg works.
         async with provider_health.watch("extraction", provider, model=runner.model_name):
             raw = await _run(
@@ -2919,7 +2392,6 @@ async def extract_call(
 __all__ = [
     "ASSIST_LADDER_LEGS",
     "ASSIST_QUOTA_ENFORCED",
-    "AZURE_PROVIDER",
     "GEMINI_EXTRACTION_DEFAULT",
     "GOOGLE_PROVIDER",
     "KEY_REFUSED",
@@ -2934,7 +2406,6 @@ __all__ = [
     "AssistCapability",
     "AssistDeadlineError",
     "AssistResult",
-    "AzureOpenAIExtractor",
     "CallSetting",
     "Extractor",
     "GoogleCompatExtractor",
@@ -2946,8 +2417,6 @@ __all__ = [
     "TokenUsage",
     "assist_capability",
     "assist_unavailable",
-    "azure_credentials",
-    "azure_extractor",
     "build_response_schema",
     "extract_call",
     "get_extractor",

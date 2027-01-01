@@ -6,18 +6,17 @@ and asserts the specific refusal or failure by name, in both directions.
 
 THE TWO CLASSES ARE KEPT APART ON PURPOSE, because conflating them is how a guard learns
 to lie: exit 2 means it could not MEASURE (empty allow-list, table that does not cover
-it, malformed evidence, unreadable attestation) and exit 1 means it measured and the
-answer is bad (a date has passed, nothing survives the lead time, a filed portal reading
-contradicts the posture). A test that only asserted "non-zero" would pass on a guard that
-had collapsed the two, which is the failure CLAUDE.md's coverage-ratchet rule describes.
+it, malformed evidence) and exit 1 means it measured and the
+answer is bad (a date has passed, nothing survives the lead time). A test that only asserted
+"non-zero" would pass on a guard that had collapsed the two, which is the failure CLAUDE.md's
+coverage-ratchet rule describes.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from datetime import date, timedelta
-from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from scripts import check_model_lifecycle as guard
@@ -28,13 +27,11 @@ from whyb_shared.engine import (
     Evidence,
 )
 from whyb_shared.model_lifecycle import (
-    ATTESTATION_PATH,
     MODEL_LIFECYCLE,
     TTS_MODEL_LIFECYCLE,
     WARN_LEAD,
     ModelLifecycle,
     TtsModelLifecycle,
-    load_attestation,
 )
 
 TODAY = date(2026, 8, 22)
@@ -44,7 +41,7 @@ def _entry(name: str, retires_on: date | None, **kwargs: object) -> ModelLifecyc
     evidence = Evidence(source="fixture", read_on=TODAY, verified=True)
     base = {
         "model": name,
-        "provider": "azure_openai",
+        "provider": "google",
         "version": "2024-07-18",
         "retires_on": retires_on,
         # DERIVED FROM THE DATE, so a fixture cannot express the incoherent pair
@@ -55,7 +52,6 @@ def _entry(name: str, retires_on: date | None, **kwargs: object) -> ModelLifecyc
         "retirement_stance": "dated" if retires_on is not None else "none-announced",
         "stage": "GA",
         "replacement": None,
-        "offered_in_region": frozenset({"standard-regional"}),
         "retirement": evidence,
         "availability": evidence,
     }
@@ -81,80 +77,44 @@ def test_empty_allow_list_refuses() -> None:
     """The trap CLAUDE.md names: a guard whose subject vanished must not report OK."""
     problems = guard.refusals(frozenset(), {})
     assert problems
-    assert any("LLM_MODEL_NAMES is empty" in p for p in problems)
+    assert any("GOOGLE_DIRECT_MODELS is empty" in p for p in problems)
 
 
 def test_model_without_a_lifecycle_entry_refuses() -> None:
-    problems = guard.refusals(frozenset({"gpt-4o-mini", "gpt-9-turbo"}), dict(MODEL_LIFECYCLE))
-    assert any("gpt-9-turbo" in p and "no MODEL_LIFECYCLE entry" in p for p in problems)
+    problems = guard.refusals(
+        frozenset({"gemini-3.1-flash-lite", "gemini-9-turbo"}), dict(MODEL_LIFECYCLE)
+    )
+    assert any("gemini-9-turbo" in p and "no MODEL_LIFECYCLE entry" in p for p in problems)
 
 
 def test_entry_for_a_model_nobody_can_select_refuses() -> None:
-    table = dict(MODEL_LIFECYCLE) | {"gpt-gone": _entry("gpt-gone", date(2030, 1, 1))}
-    problems = guard.refusals(frozenset({"gpt-4o-mini", "gpt-4.1-mini"}), table)
-    assert any("gpt-gone" in p and "not in LLM_MODEL_NAMES" in p for p in problems)
+    table = dict(MODEL_LIFECYCLE) | {"gemini-gone": _entry("gemini-gone", date(2030, 1, 1))}
+    problems = guard.refusals(frozenset({"gemini-3.1-flash-lite", "gemini-2.5-flash-lite"}), table)
+    assert any("gemini-gone" in p and "not in GOOGLE_DIRECT_MODELS" in p for p in problems)
 
 
 def test_evidence_read_in_the_future_refuses() -> None:
     doctored = replace(
-        MODEL_LIFECYCLE["gpt-4o-mini"],
+        MODEL_LIFECYCLE["gemini-3.1-flash-lite"],
         retirement=Evidence(
             source="s", read_on=guard.ist_today() + timedelta(days=1), verified=True
         ),
     )
-    problems = guard.refusals(frozenset({"gpt-4o-mini"}), {"gpt-4o-mini": doctored})
+    problems = guard.refusals(
+        frozenset({"gemini-3.1-flash-lite"}), {"gemini-3.1-flash-lite": doctored}
+    )
     assert any("in the future" in p for p in problems)
 
 
 def test_sourceless_evidence_refuses() -> None:
     doctored = replace(
-        MODEL_LIFECYCLE["gpt-4o-mini"],
+        MODEL_LIFECYCLE["gemini-3.1-flash-lite"],
         availability=Evidence(source="", read_on=TODAY, verified=False),
     )
-    problems = guard.refusals(frozenset({"gpt-4o-mini"}), {"gpt-4o-mini": doctored})
-    assert any("no source" in p for p in problems)
-
-
-def test_unreadable_attestation_refuses_not_fails(tmp_path: Path) -> None:
-    """A filed reading that cannot be parsed is NOT an absent one. Treating it as absent
-    would be the quietest possible way to lose somebody's portal reading."""
-    path = tmp_path / ATTESTATION_PATH
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("{not json", encoding="utf-8")
-    assert guard.main([str(tmp_path)]) == 2
-
-
-def test_attestation_missing_a_field_refuses(tmp_path: Path) -> None:
-    path = tmp_path / ATTESTATION_PATH
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"resource_location": "eastus2"}), encoding="utf-8")
-    with pytest.raises(ValueError, match="missing required field"):
-        load_attestation(tmp_path)
-
-
-def test_attestation_with_an_invented_deployment_type_refuses(tmp_path: Path) -> None:
-    path = tmp_path / ATTESTATION_PATH
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(
-            {
-                "resource": "whyb-eastus2",
-                "resource_location": "eastus2",
-                "deployment_model": "gpt-4o-mini",
-                "deployment_type": "Standard-ish",
-                "read_on": "2026-08-22",
-                "read_by": "founder",
-            }
-        ),
-        encoding="utf-8",
+    problems = guard.refusals(
+        frozenset({"gemini-3.1-flash-lite"}), {"gemini-3.1-flash-lite": doctored}
     )
-    with pytest.raises(ValueError, match="deployment_type"):
-        load_attestation(tmp_path)
-
-
-def test_absent_attestation_is_a_warning_not_a_refusal(tmp_path: Path) -> None:
-    assert load_attestation(tmp_path) is None
-    assert guard.main([str(tmp_path)]) == 0
+    assert any("no source" in p for p in problems)
 
 
 # --------------------------------------------------------------------------- failures
@@ -162,25 +122,25 @@ def test_absent_attestation_is_a_warning_not_a_refusal(tmp_path: Path) -> None:
 
 def test_a_date_that_has_passed_is_a_build_failure() -> None:
     table = {
-        "gpt-4o-mini": _entry("gpt-4o-mini", TODAY - timedelta(days=1)),
-        "gpt-4.1-mini": _entry("gpt-4.1-mini", TODAY + timedelta(days=900)),
+        "gemini-3.1-flash-lite": _entry("gemini-3.1-flash-lite", TODAY - timedelta(days=1)),
+        "gemini-2.5-flash-lite": _entry("gemini-2.5-flash-lite", TODAY + timedelta(days=900)),
     }
-    problems = guard.failures(table, TODAY, None, _all_selectable(table))
-    assert any("gpt-4o-mini retired on" in p and "1 days ago" in p for p in problems)
+    problems = guard.failures(table, TODAY, _all_selectable(table))
+    assert any("gemini-3.1-flash-lite retired on" in p and "1 days ago" in p for p in problems)
 
 
 def test_retirement_today_counts_as_passed() -> None:
     """`<= 0`, not `< 0`: a model retires ON its date, and a guard that let the last day
     through would be green on the one day it mattered."""
-    table = {"gpt-4o-mini": _entry("gpt-4o-mini", TODAY)}
-    assert guard.failures(table, TODAY, None, _all_selectable(table))
+    table = {"gemini-3.1-flash-lite": _entry("gemini-3.1-flash-lite", TODAY)}
+    assert guard.failures(table, TODAY, _all_selectable(table))
 
 
 def test_nothing_outlives_the_lead_time_is_a_build_failure() -> None:
     """'Past its date with no replacement configured' — the replacement half."""
     inside = TODAY + timedelta(days=WARN_LEAD.days - 1)
     table = {"a": _entry("a", inside), "b": _entry("b", inside)}
-    problems = guard.failures(table, TODAY, None, _all_selectable(table))
+    problems = guard.failures(table, TODAY, _all_selectable(table))
     assert any("NO REPLACEMENT IS CONFIGURED" in p for p in problems)
 
 
@@ -189,48 +149,7 @@ def test_one_survivor_is_enough() -> None:
         "a": _entry("a", TODAY + timedelta(days=WARN_LEAD.days - 1)),
         "b": _entry("b", TODAY + timedelta(days=WARN_LEAD.days + 1)),
     }
-    assert guard.failures(table, TODAY, None, _all_selectable(table)) == []
-
-
-def test_attested_global_deployment_is_a_build_failure() -> None:
-    attested = guard.Attestation(
-        resource_location="eastus2",
-        deployment_model="gpt-4o-mini",
-        deployment_type="global-standard",
-        read_on=TODAY,
-        read_by="founder",
-        deprecation_date=None,
-    )
-    problems = guard.failures(dict(MODEL_LIFECYCLE), TODAY, attested)
-    assert any("routes worldwide" in p for p in problems)
-
-
-def test_attested_wrong_region_is_a_build_failure() -> None:
-    attested = guard.Attestation(
-        resource_location="Sweden Central",
-        deployment_model="gpt-4o-mini",
-        deployment_type="standard-regional",
-        read_on=TODAY,
-        read_by="founder",
-        deprecation_date=None,
-    )
-    problems = guard.failures(dict(MODEL_LIFECYCLE), TODAY, attested)
-    assert any("residency breach" in p for p in problems)
-
-
-def test_portal_sku_date_disagreeing_with_the_table_is_a_build_failure() -> None:
-    """THE PORTAL WINS. A per-SKU deprecationDate is what a call actually obeys, so a
-    silent disagreement with the doc-derived date must not be averaged away."""
-    attested = guard.Attestation(
-        resource_location="eastus2",
-        deployment_model="gpt-4o-mini",
-        deployment_type="standard-regional",
-        read_on=TODAY,
-        read_by="founder",
-        deprecation_date=date(2026, 10, 1),
-    )
-    problems = guard.failures(dict(MODEL_LIFECYCLE), TODAY, attested)
-    assert any("THE PORTAL WINS" in p for p in problems)
+    assert guard.failures(table, TODAY, _all_selectable(table)) == []
 
 
 # --------------------------------------------------------------------------- warnings
@@ -242,13 +161,15 @@ def test_inside_the_lead_time_warns_without_failing() -> None:
         "b": _entry("b", TODAY + timedelta(days=900)),
     }
     selectable = _all_selectable(table)
-    assert guard.failures(table, TODAY, None, selectable) == []
-    assert any("retires in 30 days" in n for n in guard.warnings(table, TODAY, None, selectable))
+    assert guard.failures(table, TODAY, selectable) == []
+    assert any("retires in 30 days" in n for n in guard.warnings(table, TODAY, selectable))
 
 
 def test_an_unverified_entry_is_visibly_unverified() -> None:
     """'Silently trusted' is the thing the evidence class exists to prevent."""
-    notes = guard.warnings(dict(MODEL_LIFECYCLE), TODAY, None)
+    unchecked = Evidence(source="a tracker", read_on=TODAY, verified=False)
+    table = {"a": _entry("a", TODAY + timedelta(days=900), availability=unchecked)}
+    notes = guard.warnings(table, TODAY)
     assert any("[UNVERIFIED]" in n for n in notes)
 
 
@@ -256,83 +177,30 @@ def test_a_stale_reading_warns() -> None:
     stale = TODAY - timedelta(days=guard.STALE_AFTER_DAYS + 1)
     old = Evidence(source="s", read_on=stale, verified=True)
     table = {"a": _entry("a", TODAY + timedelta(days=900), retirement=old)}
-    assert any("last read" in n for n in guard.warnings(table, TODAY, None))
-
-
-def test_the_default_not_offered_on_the_mandated_type_is_named() -> None:
-    """THE WARNING THAT IS NOW QUIET AGAINST THE SHIPPED TABLE, kept covered by a DOCTORED
-    one (D-449).
-
-    It fired for one release and what it caught was not a doc detail: on Microsoft's own
-    Standard (regional) matrix the shipped default was not offered in `southindia`, so the
-    only permitted region and the only permitted SKU could not run the model this product
-    ships. That was resolved by moving the REGION (`eastus2`), which is why the shipped
-    table no longer trips it.
-
-    THE BRANCH STAYS AND SO DOES THIS TEST, for two reasons. It is the only thing that
-    would notice the same defect arriving from the other direction — a new allow-list
-    member, or another region move, that the mandated SKU does not serve — and that failure
-    is silent until a call 404s mid-conversation. And an uncovered branch is a coverage
-    ratchet failure, so a quiet branch with no test is a branch somebody deletes to make
-    the number go down.
-
-    It is stated against a doctored table rather than the real one BECAUSE the real one is
-    green: a test that could only pass while the tree had the defect would have to be
-    deleted the day the defect was fixed, which is how a guard loses its negative control.
-    """
-    assert not any(
-        "CONTRADICTS THE SHIPPED DEFAULT" in n
-        for n in guard.warnings(dict(MODEL_LIFECYCLE), TODAY, None)
-    ), "the shipped table trips this warning again — the region or the default has moved"
-
-    from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
-
-    doctored = {
-        AZURE_OPENAI_DEFAULT_MODEL: _entry(
-            AZURE_OPENAI_DEFAULT_MODEL,
-            TODAY + timedelta(days=900),
-            offered_in_region=frozenset({"global-standard"}),
-        ),
-        "other-model": _entry("other-model", TODAY + timedelta(days=900)),
-    }
-    notes = guard.warnings(doctored, TODAY, None)
-    named = [n for n in notes if "CONTRADICTS THE SHIPPED DEFAULT" in n]
-    assert len(named) == 1, notes
-    assert "global-standard" in named[0] and "other-model" in named[0], named
-    # And it names the way OUT, which is the half that makes it actionable: either the
-    # default moves to a model the region serves, or the region moves — and the second is
-    # a residency decision with a decision-log entry, the way D-449 was.
-    assert "REGION moves" in named[0], named
+    assert any("last read" in n for n in guard.warnings(table, TODAY))
 
 
 def test_the_shipped_table_covers_the_shipped_catalogue() -> None:
-    """Every model on every declared leg, not only the Azure ones. The widening is the whole
-    of what a second and third leg cost this registry: a withdrawn model is exactly the kind
-    that sits undated for a year, and `gemini-2.5-flash` has 55 days on it."""
-    from whyb_shared.engine import LLM_MODEL_NAMES
+    """Every model in the catalogue, the withdrawn ones too: those are the kind that sit undated
+    for a year."""
+    from whyb_shared.engine import GOOGLE_DIRECT_MODELS
 
-    assert guard.refusals(LLM_MODEL_NAMES, dict(MODEL_LIFECYCLE)) == []
+    assert guard.refusals(GOOGLE_DIRECT_MODELS, dict(MODEL_LIFECYCLE)) == []
 
 
-# --------------------------------------------------- three legs, three evidence classes
+# --------------------------------------------------- a missing date, and what it means
 
 
 def test_an_undated_model_nobody_can_select_is_fine() -> None:
     """`retires_on=None` is a READING, not a blank, and this is the arm that makes it usable.
 
-    Microsoft publishes a dated retirement schedule this repository can read at a named
-    commit. OpenAI publishes deprecations on a page every egress path here refuses. Inventing
-    a far-off date to satisfy a `date` annotation would be the D-31/D-32 error class — a
+    Inventing a far-off date to satisfy a `date` annotation would be a
     guess wearing the shape of a fact — so the registry records the absence and the guard
     tolerates it on a model nobody may run.
     """
-    table = {
-        "gpt-5.9-imaginary": _entry(
-            "gpt-5.9-imaginary", None, provider="openai", offered_in_region=frozenset()
-        )
-    }
+    table = {"gemini-9.9-imaginary": _entry("gemini-9.9-imaginary", None)}
     assert guard.refusals(frozenset(table), table, frozenset(), {}) == []
-    assert guard.failures(table, TODAY, None, frozenset()) == []
+    assert guard.failures(table, TODAY, frozenset()) == []
 
 
 def test_an_unread_model_somebody_can_select_refuses_to_score() -> None:
@@ -344,12 +212,10 @@ def test_an_unread_model_somebody_can_select_refuses_to_score() -> None:
     it anyway".
     """
     table = {
-        "gpt-5.9-imaginary": _entry(
-            "gpt-5.9-imaginary",
+        "gemini-9.9-imaginary": _entry(
+            "gemini-9.9-imaginary",
             None,
-            provider="openai",
             retirement_stance="unread",
-            offered_in_region=frozenset(),
         )
     }
     problems = guard.refusals(frozenset(table), table, frozenset(table), {})
@@ -370,13 +236,11 @@ def test_a_read_page_announcing_nothing_is_selectable_where_an_unread_one_is_not
     FAILS IF: `refusals()` goes back to testing `retires_on is None`, which would make the
     two rows below indistinguishable again.
     """
-    read = _entry("gemini-x-flash", None, provider="google", offered_in_region=frozenset())
+    read = _entry("gemini-x-flash", None)
     unread = _entry(
         "gemini-y-flash",
         None,
-        provider="google",
         retirement_stance="unread",
-        offered_in_region=frozenset(),
     )
     assert read.retirement_stance == "none-announced"
     table = {read.model: read, unread.model: unread}
@@ -397,8 +261,6 @@ def test_a_none_announced_entry_needs_a_page_somebody_actually_read() -> None:
         _entry(
             "gemini-z-flash",
             None,
-            provider="google",
-            offered_in_region=frozenset(),
             retirement=Evidence(source="a tracker", read_on=TODAY, verified=False),
         )
 
@@ -408,51 +270,17 @@ def test_a_stance_that_disagrees_with_its_own_date_is_refused() -> None:
     for stance, retires_on in (("dated", None), ("none-announced", date(2027, 1, 1))):
         with pytest.raises(ValueError, match="retirement_stance"):
             _entry(
-                "gpt-incoherent",
+                "gemini-incoherent",
                 retires_on,
                 retirement_stance=stance,
-                offered_in_region=frozenset(),
-                provider="openai",
             )
 
 
-def test_a_deployment_type_on_a_leg_that_has_none_refuses() -> None:
-    """Regional availability matrices and SKUs are AZURE facts.
-
-    On a leg with no deployments there is no SKU for a model to be offered on, so a non-empty
-    reading is a fact nobody could have read — and it would make the availability warning
-    fire about a matrix that does not exist for that vendor.
-    """
-    table = {
-        "gemini-x": _entry(
-            "gemini-x",
-            TODAY + timedelta(days=900),
-            provider="google",
-            offered_in_region=frozenset({"standard-regional"}),
-        )
-    }
-    problems = guard.refusals(frozenset(table), table, frozenset(), {})
-    assert any("no deployment types at all" in p for p in problems), problems
-
-    # …and empty is correct on that leg rather than merely tolerated.
-    fine = {
-        "gemini-x": _entry(
-            "gemini-x",
-            TODAY + timedelta(days=900),
-            provider="google",
-            offered_in_region=frozenset(),
-        )
-    }
-    assert guard.refusals(frozenset(fine), fine, frozenset(), {}) == []
-
-
 def test_two_registries_disagreeing_about_a_models_leg_refuses() -> None:
-    """Which leg a model runs on decides its endpoint, its credential entry and which human
-    gate is owed. Two registries name it — this one and `LLM_MODELS` — and they are written
-    by hand in different files on purpose, so disagreement means one of them is describing a
-    model that does not exist and every per-leg reading is aimed wrong."""
-    table = {"gpt-4o-mini": _entry("gpt-4o-mini", TODAY + timedelta(days=900), provider="openai")}
-    catalogue = {"gpt-4o-mini": MODEL_LIFECYCLE["gpt-4o-mini"]}  # .provider is azure_openai
+    """Two registries name the provider, written by hand in different files on purpose: a model one
+    of them places elsewhere is one the other is describing wrongly."""
+    table = {"gemini-3.1-flash-lite": _entry("gemini-3.1-flash-lite", TODAY + timedelta(days=900))}
+    catalogue = {"gemini-3.1-flash-lite": SimpleNamespace(provider="somebody-else")}
     problems = guard.refusals(frozenset(table), table, frozenset(), catalogue)
     assert any("two answers is none" in p for p in problems), problems
 
@@ -468,10 +296,10 @@ def test_the_model_our_calls_and_the_assistant_run_on_is_never_scored_as_withdra
         COPILOT_PLANNING_MODEL_DEFAULT,
     ):
         assert model in guard.IN_USE_LLM_MODELS
-    problems = guard.failures(dict(MODEL_LIFECYCLE), retires, None)
+    problems = guard.failures(dict(MODEL_LIFECYCLE), retires)
     assert any(p.startswith(f"{IN_CALL_MODEL_DEFAULT} retired on") for p in problems), problems
     near = retires - timedelta(days=WARN_LEAD.days)
-    notes = guard.warnings(dict(MODEL_LIFECYCLE), near, None)
+    notes = guard.warnings(dict(MODEL_LIFECYCLE), near)
     assert any(
         n.startswith(f"{IN_CALL_MODEL_DEFAULT} (google, IN USE) retires in {WARN_LEAD.days} days")
         for n in notes
@@ -496,41 +324,33 @@ def test_a_retired_model_nobody_can_select_warns_instead_of_failing() -> None:
         "gemini-old": _entry(
             "gemini-old",
             TODAY - timedelta(days=1),
-            provider="google",
-            offered_in_region=frozenset(),
         )
     }
-    assert guard.failures(table, TODAY, None, frozenset()) == []
-    notes = guard.warnings(table, TODAY, None, frozenset())
+    assert guard.failures(table, TODAY, frozenset()) == []
+    notes = guard.warnings(table, TODAY, frozenset())
     assert any("retired 1 days ago" in n and "withdrawn" in n for n in notes), notes
     assert any("dated record of why it is not on offer" in n for n in notes), notes
 
     # …and the same entry, selectable, is a build failure.
-    assert guard.failures(table, TODAY, None, frozenset(table))
+    assert guard.failures(table, TODAY, frozenset(table))
 
 
 def test_both_kinds_of_missing_date_are_reported_on_every_run_and_read_differently() -> None:
-    """The per-leg difference, made visible rather than left in a docstring — in TWO
-    sentences now, because a missing date means two opposite things.
-
-    `none-announced` is a reading and is reported as PERISHABLE: it was true on the day the
-    page was opened, both legs that carry it have egress-blocked deprecation pages, and no
-    run can ever re-check it. `unread` is reported as the block it is. A single sentence
-    covering both is what let the wrong one be believed.
-    """
-    notes = guard.warnings(dict(MODEL_LIFECYCLE), TODAY, None)
+    """`none-announced` is a reading and is reported as PERISHABLE: true on the day the page was
+    opened. `unread` is reported as the block it is. One sentence covering both is what let the
+    wrong one be believed."""
+    table = {
+        "read": _entry("read", None),
+        "unread": _entry("unread", None, retirement_stance="unread"),
+    }
+    notes = guard.warnings(table, TODAY, frozenset({"read"}))
     announced = [n for n in notes if "NO SHUTDOWN IS ANNOUNCED" in n]
     unread = [n for n in notes if "NOBODY HAS READ A RETIREMENT PAGE" in n]
 
-    assert {n.split()[1] for n in announced} == {
-        "(google,",
-        "(openai,",
-    } or announced, announced
-    assert all("Re-read at the next rate-card review" in n for n in announced), announced
-    # Every selectable model with no date is in the read half, and nothing in the unread
-    # half is selectable — which is `refusals()`'s rule, restated where a reader meets it.
-    assert all("SELECTABLE" not in n for n in unread), unread
-    assert unread, notes
+    assert len(announced) == len(unread) == 1, notes
+    assert announced[0].startswith("read (google, SELECTABLE)")
+    assert "Re-read at the next rate-card review" in announced[0]
+    assert unread[0].startswith("unread (google, withdrawn)")
 
 
 def test_the_shipped_gemini_flash_lite_row_carries_no_shutdown_and_is_selectable() -> None:
@@ -549,22 +369,6 @@ def test_the_shipped_gemini_flash_lite_row_carries_no_shutdown_and_is_selectable
     assert entry.retirement.verified and "deprecations" in entry.retirement.source
     assert entry.replacement is None
     assert "gemini-2.5-flash-lite" in SELECTABLE_LLM_MODELS
-
-
-def test_an_attestation_naming_a_model_from_another_leg_is_a_build_failure() -> None:
-    """An Azure attestation describes an Azure deployment. A model from another leg has no
-    deployment to attest, and the thing that is deployed must be something this repository
-    can price and date."""
-    attested = guard.Attestation(
-        resource_location="eastus2",
-        deployment_model="gemini-2.5-flash",
-        deployment_type="standard-regional",
-        read_on=TODAY,
-        read_by="founder",
-        deprecation_date=None,
-    )
-    problems = guard.failures(dict(MODEL_LIFECYCLE), TODAY, attested)
-    assert any("not in AZURE_OPENAI_MODELS" in p for p in problems), problems
 
 
 # ------------------------------------------------------- the VOICE leg (D-547, plan C.6)

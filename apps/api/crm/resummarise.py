@@ -22,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import spell_business_name
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.billing.ai_quota import new_assist_ref, require_ai_assist
 from apps.api.billing.models import ASSIST_FEATURE_CALL_LANGUAGE
 from apps.api.core.errors import ProblemError
@@ -58,7 +58,7 @@ async def second_reading(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
     source = await assist.load_assist_source(session, call_id)
     quota = await require_ai_assist(session, tenant_id=tenant_id)
     ref = new_assist_ref()
-    tenant_leg = await account_assist_leg(session)
+    tenant_leg = google_assist_leg()
     try:
         result = await run_assist(
             source.spec,

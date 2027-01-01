@@ -33,7 +33,7 @@ from whyb_shared.business_outcomes import BusinessOutcome
 from whyb_shared.languages import find_language
 
 from apps.api.agents import agent_pass
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.call_outcomes import outcomes_in_use
 from apps.api.agents.draft_checks import clip_words
 from apps.api.agents.languages import LANGUAGE_LABELS
@@ -256,7 +256,7 @@ async def _run(tenant_id: UUID, campaign_id: UUID) -> str:
         return campaign
     async with tenant_session(tenant_id) as session:
         words = await knowledge_words(session, only=campaign.source_ids or None)
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     business, _vertical = await business_context(tenant_id, include_type=False)
     documents = documents_block(words, budget=KNOWLEDGE_DOCUMENT_CHARS)
@@ -271,7 +271,7 @@ async def _run(tenant_id: UUID, campaign_id: UUID) -> str:
             request,
             ASK.format(language=campaign.language_label, limit=cw.MESSAGE_MAX),
             parse=parse,
-            azure_format=_FORMAT,
+            json_format=_FORMAT,
             tenant_leg=tenant_leg,
             quota_exhausted=quota.at_ceiling or quota.platform_paused,
             max_tokens=MAX_TOKENS,

@@ -760,7 +760,7 @@ async def _meter(admin_id: UUID, paid: Sequence[crm_assist.MeterableAssist]) -> 
                 ref=new_assist_ref(),
                 result=turn,
                 feature=ASSIST_FEATURE_SPOKEN_SUGGEST,
-                model=getattr(turn, "model", None),
+                model=turn.model,
             )
             total += metered.cost_inr
     return total

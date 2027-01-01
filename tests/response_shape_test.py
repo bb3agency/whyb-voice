@@ -37,7 +37,7 @@ from typing import Any
 
 from apps.api.admin.routes import MarginOut, TierSplitOut
 from apps.api.agents import prompts
-from apps.api.agents.llm_tiers import client_model_labels
+from apps.api.agents.model_labels import client_model_labels
 from apps.api.agents.prompt_routes import PromptVersionOut
 from apps.api.analytics.service import today_ist
 from apps.api.billing import service as billing

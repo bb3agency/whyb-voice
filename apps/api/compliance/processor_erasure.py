@@ -308,7 +308,7 @@ async def open_tasks_for_request(
 
     # VALIDATED AS A SET, BEFORE THE LOOP, and that ordering is the whole point. This
     # check used to sit inside the loop, which meant a tuple like ("voice_engine",
-    # "azure") opened the first task and THEN raised — some obligations filed, one lost,
+    # "robocaller") opened the first task and THEN raised — some obligations filed, one lost,
     # and a caller holding an exception that does not say which. The docstring above is
     # right that our own callers run this inside the erasure's transaction, so a rollback
     # would undo the partial write; that is a promise about every caller forever, and it

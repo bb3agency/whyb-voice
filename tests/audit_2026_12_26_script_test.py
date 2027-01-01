@@ -29,10 +29,16 @@ from tests.ai_rails_w3_c1_test import (
     _labels,
 )
 from tests.first_run_test import _client, _owner
+from tests.gemini_serving import record_gemini_prices
 from whyb_shared.call_script import END_OF_CALL, CallScript, stage_steps
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
-#: A model with an attested price, whichever vendor serves it: metering needs no other.
-PRICED = "gpt-4o-mini"
+PRICED = COPILOT_FAST_MODEL_DEFAULT
+
+
+@pytest.fixture(autouse=True)
+def _our_models_are_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_gemini_prices(monkeypatch)
 
 
 def _leg() -> TenantModelLeg:
@@ -41,7 +47,6 @@ def _leg() -> TenantModelLeg:
         provider=GOOGLE_PROVIDER,
         serves_dashboard=True,
         blocked_reason=None,
-        account_chose_model=False,
     )
 
 
@@ -210,10 +215,7 @@ def _paid_leg(monkeypatch: pytest.MonkeyPatch, then: str) -> _Answers:
         lambda **_k: AssistCapability(available=True, provider=GOOGLE_PROVIDER),
     )
 
-    async def account_leg(_s: Any) -> TenantModelLeg:
-        return _leg()
-
-    monkeypatch.setattr("apps.workers.script_context.account_assist_leg", account_leg)
+    monkeypatch.setattr("apps.workers.script_context.google_assist_leg", _leg)
     return leg
 
 

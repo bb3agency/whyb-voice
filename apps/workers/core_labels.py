@@ -26,7 +26,7 @@ from arq import Retry
 from sqlalchemy import text
 from whyb_shared.lead_fields import CORE_LABEL_MAX_CHARS, CORE_LEAD_FIELDS, clean_core_labels
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.billing.models import ASSIST_FEATURE_LEAD_FIELDS
 from apps.api.core.errors import ProblemError
@@ -179,14 +179,14 @@ async def _name(tenant_id: UUID) -> str:
     try:
         description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
-            tenant_leg = await account_assist_leg(session)
+            tenant_leg = google_assist_leg()
             wording = await wording_for(session, tenant_id, vertical, description)
         try:
             answer = await ask_json(
                 description,
                 SYSTEM_PROMPT,
                 parse=lambda raw: labels_from_model(raw, wording),
-                azure_format={
+                json_format={
                     "type": "json_schema",
                     "json_schema": {"name": "core_labels", "strict": True, "schema": _SCHEMA},
                 },

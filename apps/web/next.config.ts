@@ -180,6 +180,8 @@ const MOVED: Record<string, string> = {
   "setup/existing-number": "phone-number/existing-number",
   setup: "settings/business?mode=steps",
   "settings/call-handling": "agents?open=call-handling",
+  // Nobody chooses an AI model (D-1411).
+  "settings/models": "settings",
   "agents/:agentId/script": "agents/:agentId?section=overview",
   "agents/:agentId/test": "agents/:agentId?section=training",
 };

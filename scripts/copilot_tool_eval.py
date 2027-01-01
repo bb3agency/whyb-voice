@@ -2,7 +2,6 @@
 
     make copilot-eval PROVIDER=google MODEL=gemini-2.5-flash-lite
     uv run python -m scripts.copilot_tool_eval --provider=google --model=<id> [--record=out.json]
-    uv run python -m scripts.copilot_tool_eval --provider=azure
     uv run python -m scripts.copilot_tool_eval --replay=out.json     # rescore a recorded run
     uv run python -m scripts.copilot_tool_eval                        # oracle: checks the fixture
 
@@ -79,11 +78,10 @@ from apps.api.copilot import areas, model_tiers, service, write_tools
 from apps.api.copilot.owner_words import machine_words
 from apps.api.copilot.prompt import SET_FIELDS_TOOL_NAME, assert_screen_fits, render_screen
 from apps.api.copilot.schemas import CopilotAskIn, CopilotRealm
-from apps.api.core.settings import get_settings
 from apps.api.ops.pricing_snapshot import install_pricing_readers, refresh_pricing_snapshot
 from apps.workers import chat
 from apps.workers.chat import TokenUsage
-from apps.workers.extraction import AZURE_PROVIDER, GOOGLE_PROVIDER
+from apps.workers.extraction import GOOGLE_PROVIDER
 from apps.workers.redaction import redact
 
 FIXTURE: Final = (
@@ -327,19 +325,15 @@ async def _load_console_settings() -> None:
         await close_redis()
 
 
-def model_turn(provider: str, model: str | None) -> ChooseTurn | None:
-    """One production turn on a named leg, or None when this machine holds no credential."""
-    leg = service.chat_leg(provider, model=model)
+def model_turn(model: str) -> ChooseTurn | None:
+    """One production turn on our Gemini, or None when this machine holds no credential."""
+    leg = service.chat_leg(model=model)
     if leg is None:
         return None
 
     async def one(case: Case, messages: Sequence[chat.ChatMessage]) -> chat.ChatOutcome | None:
         outcome = None
-        thinking = (
-            model_tiers.tier_thinking(model_tiers.route_tier(case.payload.question))
-            if provider == GOOGLE_PROVIDER
-            else None
-        )
+        thinking = model_tiers.tier_thinking(model_tiers.route_tier(case.payload.question))
         async for event in service.streamed_turn(leg, messages, tools_for(case), thinking):
             outcome = event.outcome or outcome
         return outcome
@@ -527,7 +521,6 @@ async def live_answer(case: Case, tenant_id: UUID | None) -> LiveAnswer:
         async for event in service.run_copilot(
             case.payload,
             tenant_leg=model_tiers.tier_leg(model_tiers.route_tier(case.payload.question)),
-            allow_azure=get_settings().copilot_azure_fallback,
             realm=case.realm,
             tool_context=service.ToolContext(
                 tenant_id=tenant_id if case.account_open else None,
@@ -548,8 +541,7 @@ async def live_answer(case: Case, tenant_id: UUID | None) -> LiveAnswer:
                 if cached is None or spent.cached_tokens_in is None
                 else (cached + spent.cached_prompt_tokens)
             )
-            model = event.spend.model or get_settings().azure_openai_model
-            priced = spend_cost(spent, model)
+            priced = spend_cost(spent, event.spend.model)
             cost = None if cost is None or priced is None else cost + priced
     except Exception as failure:  # an operator tool: one failed question must not end the run
         return LiveAnswer(
@@ -616,9 +608,7 @@ def render_compare(before: Mapping[str, Any], after: Mapping[str, Any]) -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score Pip's first-turn tool choice.")
-    parser.add_argument(
-        "--provider", default=ORACLE, choices=(ORACLE, GOOGLE_PROVIDER, AZURE_PROVIDER)
-    )
+    parser.add_argument("--provider", default=ORACLE, choices=(ORACLE, GOOGLE_PROVIDER))
     parser.add_argument("--model", help="the Gemini model id (google provider)")
     parser.add_argument("--replay", type=Path, help="rescore the calls recorded by --record")
     parser.add_argument("--record", type=Path, help="write the run to this file")
@@ -657,15 +647,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.provider == ORACLE:
         choose, label = oracle_turn, "oracle (fixture check, no model)"
     else:
-        if args.provider == GOOGLE_PROVIDER and not args.model:
+        if not args.model:
             print("--provider=google needs --model=<gemini id>")
             return CANNOT_RUN
         asyncio.run(_load_console_settings())
-        live = model_turn(args.provider, args.model)
+        live = model_turn(args.model)
         if live is None:
             print(f"CANNOT RUN: no credential for `{args.provider}` on this machine")
             return CANNOT_RUN
-        choose, label = live, f"{args.provider} {args.model or '(deployment)'}"
+        choose, label = live, f"{args.provider} {args.model}"
 
     scores, usage = asyncio.run(run(cases, choose))
     print(render(scores, usage, label))

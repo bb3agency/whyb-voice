@@ -29,7 +29,7 @@ the most likely way this ends badly.
 
 | | **Core config** | **Secrets** |
 |---|---|---|
-| Examples | engine selection, calling windows, retry ladders, vertical templates, rate limits, the big red switch, **operator-attested model prices** (§5) | Sarvam key, `AZURE_OPENAI_API_KEY` (D-410), Cartesia key (the Studio rung), Google Sheets service account (D-23), Razorpay webhook secret, Meta page access tokens, R2 credentials. **No authentication credential appears here at all** — D-177 removed the vendor whose secret keys this cell used to name, and there is nothing in its place to configure |
+| Examples | engine selection, calling windows, retry ladders, vertical templates, rate limits, the big red switch, **operator-attested model prices** (§5) | Sarvam key, `GEMINI_API_KEY`, Cartesia key (the Studio rung), Google Sheets service account (D-23), Razorpay webhook secret, Meta page access tokens, R2 credentials. **No authentication credential appears here at all** — D-177 removed the vendor whose secret keys this cell used to name, and there is nothing in its place to configure |
 | Storage | plaintext rows | ciphertext + wrapped DEK |
 | Readable back in the UI | **yes** — you must be able to see what the value is | **never** — last-4, who, when |
 | Blast radius if leaked | embarrassing | catastrophic |
@@ -61,8 +61,7 @@ then beat it if you can).
   ⚠ **THE RESIDENCY HALF OF THIS OBJECTION IS SPENT AND THE ROW SAYS SO RATHER THAN
   KEEPING A REASON THAT EVAPORATED.** It read *"D-36 chose an all-India model stack; a
   US-hosted KMS ... is a strange place to give that up"* — true when the language leg was
-  Indian, and false since **D-449** moved it to Azure OpenAI `eastus2` and WITHDREW the
-  India warranty. Speech is still Sarvam — and as of 27 Aug 2026 "still Indian" is a claim
+  Indian, and false since **D-449** moved it out of India and WITHDREW the India warranty. Speech is still Sarvam — and as of 27 Aug 2026 "still Indian" is a claim
   about the COMPANY only: Sarvam's own privacy policy permits it to process personal data
   outside India (US cloud infrastructure, EU model and security vendors), so "we keep
   everything in India anyway" is not an argument this repository may make any more, and it
@@ -530,10 +529,10 @@ live when this call was billed?" answerable a year later.
 **`last_four` is the only plaintext fragment that touches disk**, and it exists so the
 console can show *which* key is installed without being able to show the key.
 
-**`platform_model_prices` is where hard rule 7 meets the two BYOK legs whose prices
-nobody here can read** (D-456's `openai` and `google`). A price is the one vendor claim
+**`platform_model_prices` is where hard rule 7 meets the models whose prices nobody here can
+read.** A price is the one vendor claim
 that reaches `unit_cost_paid`, so `whyb_shared.engine.LlmModelSpec` refuses to make a
-model selectable on an unverified price — and every OpenAI and Google pricing page is
+model selectable on an unverified price — and the vendor's pricing page is
 egress-blocked from this deployment. The founder's own workflow supplies the missing
 evidence: the AUTHORITATIVE billing price is a figure they read off their own vendor
 console or invoice and attest here (first-party evidence, and the only figure true for
@@ -543,10 +542,8 @@ SHARED `whyb_forbid_mutation`/`whyb_forbid_truncate` triggers, `ENABLE ALWAYS`,
 picked up by `check_ledger_immutability`): a correction is a new dated row, so a
 re-rendered invoice resolves the price that was live in the month it is re-rendering
 (`ops.model_pricing.attested_model_prices(session, at=…)`, the same effective-dating
-`billing/plans.py` gives plans). Azure is the exception that needs NO attestation — D-410
-read its price first-hand, so `billing/rates.llm_price_is_billable` treats it as billable
-off the verified catalogue figure — which is why the panel shows Azure offerable with no
-row here. It is NOT tenant-scoped and carries no `tenant_id`, exempted in
+`billing/plans.py` gives plans). Prices recorded for a model we stopped running stay, listed as removed, and
+take no new row (D-1411). It is NOT tenant-scoped and carries no `tenant_id`, exempted in
 `check_rls_coverage` with a written reason like its siblings.
 
 **`platform_engine_minute_prices` holds what one billed minute of a rung costs us** (D-678,
@@ -581,9 +578,8 @@ startup). `ops/pricing_snapshot.py` is the ops side: it keeps an in-process snap
 the attested prices and the installed legs, refreshes it off the request path on a poll,
 and installs both readers — the same durable-truth-in-Postgres / snapshot-in-front shape
 `core/platform_config` uses, and for the same reason (the readers are sync and must not
-open a database on the metering path). With no reader installed the seam defaults to
-Azure-only and the catalogue's verified prices, exactly as the platform billed before the
-seam existed. **The offerability rule the console renders and the seam encodes: a model is
+open a database on the metering path). With no reader installed nothing is
+attested, so no model of ours is billable. **The offerability rule the console renders and the seam encodes: a model is
 offerable only when its provider credential is installed AND its price is billable** (an
 operator attestation, or the catalogue figure being a first-hand vendor reading).
 

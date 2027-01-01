@@ -224,11 +224,11 @@ async def test_a_cap_only_row_is_reported_as_unpriced_rather_than_as_terms() -> 
 # ============================================================================
 
 
-async def test_retainer_terms_are_refused_and_a_model_surcharge_is_recorded() -> None:
+async def test_retainer_terms_and_a_model_surcharge_are_refused_and_a_ceiling_is_recorded() -> None:
     """D-707: every client buys prepaid credits, so no new terms may quote a setup fee, a
     monthly fee, included minutes or an overage rate — each is refused by name and nothing
-    is written. What an operator still agrees here is the ceilings and the model surcharge,
-    and the client's own usage summary prices that surcharge from the moment it lands."""
+    is written. No AI model adds a charge either (D-1411). What an operator still agrees here
+    is the ceilings."""
     tenant_id = await _tenant()
     token = await _make_admin("operator")
 
@@ -248,16 +248,23 @@ async def test_retainer_terms_are_refused_and_a_model_surcharge_is_recorded() ->
         assert field in retainer.text.lower()
     assert await _plan_rows(tenant_id) == [], "a refused write must write nothing"
 
-    response = await _post(
+    surcharged = await _post(
         token, tenant_id, {"llm_model_surcharge_inr": "1.5000", "hard_cap_minutes": 500}
+    )
+    assert surcharged.status_code == 422, surcharged.text
+    assert "no model surcharge" in surcharged.text.lower()
+    assert await _plan_rows(tenant_id) == [], "a refused write must write nothing"
+
+    response = await _post(
+        token, tenant_id, {"llm_model_surcharge_inr": None, "hard_cap_minutes": 500}
     )
     assert response.status_code == 201, response.text
     assert response.json()["changed"] is True
-    assert response.json()["state"] == "set"
+    assert response.json()["state"] == "unpriced", "a ceiling is not a price"
 
     async with tenant_session(tenant_id) as session:
         summary = await billing.usage_summary(session, tenant_id=tenant_id)
-    assert summary["llm_surcharge_rate_inr"] == Decimal("1.5000")
+    assert summary["llm_surcharge_rate_inr"] is None
     assert summary["monthly_fee_inr"] is None, "no retainer is raised after D-707"
 
 
@@ -290,7 +297,7 @@ async def test_a_plan_change_is_a_new_row_and_the_old_month_keeps_its_price() ->
         token,
         tenant_id,
         {
-            "llm_model_surcharge_inr": "2.0000",
+            "hard_cap_minutes": 300,
             "effective_from": _month_start_ist(this_month).isoformat(),
         },
     )
@@ -310,29 +317,44 @@ async def test_a_plan_change_is_a_new_row_and_the_old_month_keeps_its_price() ->
     assert closed["monthly_fee_inr"] == Decimal("1000.00"), "an issued invoice keeps its fee"
     assert closed["llm_surcharge_rate_inr"] == Decimal("1.0000")
     assert current["monthly_fee_inr"] is None
-    assert current["llm_surcharge_rate_inr"] == Decimal("2.0000")
+    assert current["llm_surcharge_rate_inr"] is None
 
 
-async def test_terms_dated_for_next_month_do_not_price_today() -> None:
-    """Preparing a change in advance is what the columns are FOR, and it must not move
-    today's bill the moment the row lands."""
+async def test_a_new_ceiling_keeps_the_price_of_minutes_already_sold_with_a_model_charge() -> None:
+    """This month's minutes that ran on a model the client had chosen were sold at the plan's
+    surcharge. FAILS IF: recording a ceiling reprices them, in either direction."""
+    tenant_id = await _tenant()
+    token = await _make_admin("operator")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO plans (id, tenant_id, llm_model_surcharge, created_at, updated_at) "
+                "VALUES (:i, :t, 1.5000, clock_timestamp(), clock_timestamp())"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id},
+        )
+
+    for minutes, changed in ((400, True), (400, False)):
+        response = await _post(token, tenant_id, {"hard_cap_minutes": minutes})
+        assert response.status_code == 201, response.text
+        assert response.json()["changed"] is changed
+
+    assert [row[1] for row in await _plan_rows(tenant_id)] == [Decimal("1.5000")] * 2
+
+
+async def test_terms_dated_for_next_month_do_not_bind_today() -> None:
+    """Preparing a change in advance is what the columns are FOR, and it must not move today's
+    terms the moment the row lands."""
     tenant_id = await _tenant()
     token = await _make_admin("operator")
     next_start = _month_start_ist(_next_month(billing.current_billing_month()))
 
-    await _post(token, tenant_id, {"llm_model_surcharge_inr": "1.0000"})
-    assert (
-        await _post(
-            token,
-            tenant_id,
-            {"llm_model_surcharge_inr": "3.0000", "effective_from": next_start.isoformat()},
-        )
-    ).status_code == 201
+    await _post(token, tenant_id, {"hard_cap_minutes": 500})
+    later = {"hard_cap_minutes": 100, "effective_from": next_start.isoformat()}
+    assert (await _post(token, tenant_id, later)).status_code == 201
 
-    async with tenant_session(tenant_id) as session:
-        summary = await billing.usage_summary(session, tenant_id=tenant_id)
-
-    assert summary["llm_surcharge_rate_inr"] == Decimal("1.0000"), "this month's, not next's"
+    body = (await _get(token, tenant_id)).json()
+    assert body["in_effect"]["hard_cap_minutes"] == 500, "this month's, not next's"
 
 
 async def test_a_row_dated_into_a_closed_month_is_refused() -> None:
@@ -346,7 +368,7 @@ async def test_a_row_dated_into_a_closed_month_is_refused() -> None:
     response = await _post(
         token,
         tenant_id,
-        {"llm_model_surcharge_inr": "1.0000", "effective_from": last_month_start.isoformat()},
+        {"hard_cap_minutes": 500, "effective_from": last_month_start.isoformat()},
     )
 
     assert response.status_code == 422, response.text
@@ -363,7 +385,7 @@ async def test_a_date_without_a_timezone_is_refused_not_a_500() -> None:
     naive = (datetime.now(UTC) + timedelta(days=40)).replace(tzinfo=None, microsecond=0)
 
     response = await _post(
-        token, tenant_id, {"llm_model_surcharge_inr": "1.0000", "effective_from": naive.isoformat()}
+        token, tenant_id, {"hard_cap_minutes": 500, "effective_from": naive.isoformat()}
     )
 
     assert response.status_code == 422, response.text
@@ -383,7 +405,7 @@ async def test_a_window_that_ends_before_it_starts_is_refused() -> None:
         token,
         tenant_id,
         {
-            "llm_model_surcharge_inr": "1.0000",
+            "hard_cap_minutes": 500,
             "effective_from": start.isoformat(),
             "effective_to": (start - timedelta(days=1)).isoformat(),
         },
@@ -418,7 +440,7 @@ async def test_resubmitting_the_same_terms_writes_neither_a_row_nor_an_audit_ent
     answer, not easier (the convention `approve_kb` established)."""
     tenant_id = await _tenant()
     token = await _make_admin("operator")
-    body = {"llm_model_surcharge_inr": "1.2500", "hard_cap_minutes": 200}
+    body = {"hard_cap_minutes": 200, "concurrency_ceiling": 5}
 
     first = await _post(token, tenant_id, body)
     second = await _post(token, tenant_id, body)
@@ -435,8 +457,8 @@ async def test_a_real_change_is_audited() -> None:
     tenant_id = await _tenant()
     token = await _make_admin("operator")
 
-    await _post(token, tenant_id, {"llm_model_surcharge_inr": "1.0000"})
-    await _post(token, tenant_id, {"llm_model_surcharge_inr": "2.0000"})
+    await _post(token, tenant_id, {"hard_cap_minutes": 500})
+    await _post(token, tenant_id, {"hard_cap_minutes": 400})
 
     assert await _audit_rows(tenant_id, "plan.terms_recorded") == 2
 
@@ -461,12 +483,8 @@ async def test_an_operator_may_set_and_tighten_a_ceiling() -> None:
     tenant_id = await _tenant()
     token = await _make_admin("operator")
 
-    first = await _post(
-        token, tenant_id, {"llm_model_surcharge_inr": "1.0000", "hard_cap_minutes": 500}
-    )
-    tighter = await _post(
-        token, tenant_id, {"llm_model_surcharge_inr": "1.0000", "hard_cap_minutes": 100}
-    )
+    first = await _post(token, tenant_id, {"hard_cap_minutes": 500})
+    tighter = await _post(token, tenant_id, {"hard_cap_minutes": 100})
 
     assert first.status_code == 201, first.text
     assert tighter.status_code == 201, tighter.text
@@ -477,14 +495,12 @@ async def test_an_operator_may_not_raise_a_ceiling() -> None:
     `plans.hard_cap_*` is the ceiling the dispatch gate enforces."""
     tenant_id = await _tenant()
     token = await _make_admin("operator")
-    await _post(
-        token, tenant_id, {"llm_model_surcharge_inr": "1.0000", "hard_cap_spend_inr": "1000.00"}
-    )
+    await _post(token, tenant_id, {"hard_cap_spend_inr": "1000.00"})
 
     raised = await _post(
         token,
         tenant_id,
-        {"llm_model_surcharge_inr": "1.0000", "hard_cap_spend_inr": "9000.00"},
+        {"hard_cap_spend_inr": "9000.00"},
         confirm=_confirmation(tenant_id),
     )
 
@@ -497,11 +513,9 @@ async def test_removing_a_ceiling_counts_as_loosening_it() -> None:
     the same authority as raising the number, not less."""
     tenant_id = await _tenant()
     operator = await _make_admin("operator")
-    await _post(operator, tenant_id, {"llm_model_surcharge_inr": "1.0000", "hard_cap_minutes": 100})
+    await _post(operator, tenant_id, {"hard_cap_minutes": 100})
 
-    removed = await _post(
-        operator, tenant_id, {"llm_model_surcharge_inr": "1.0000"}, confirm=_confirmation(tenant_id)
-    )
+    removed = await _post(operator, tenant_id, {}, confirm=_confirmation(tenant_id))
 
     assert removed.status_code == 403, removed.text
 
@@ -513,8 +527,8 @@ async def test_a_superadmin_raising_a_ceiling_still_needs_the_confirmation() -> 
     tenant_id = await _tenant()
     other_id = await _tenant()
     token = await _make_admin("superadmin")
-    await _post(token, tenant_id, {"llm_model_surcharge_inr": "1.0000", "hard_cap_minutes": 100})
-    raise_body = {"llm_model_surcharge_inr": "1.0000", "hard_cap_minutes": 900}
+    await _post(token, tenant_id, {"hard_cap_minutes": 100})
+    raise_body = {"hard_cap_minutes": 900}
 
     unconfirmed = await _post(token, tenant_id, raise_body)
     wrong_tenant = await _post(token, tenant_id, raise_body, confirm=_confirmation(other_id))
@@ -533,18 +547,18 @@ async def test_a_superadmin_raising_a_ceiling_still_needs_the_confirmation() -> 
 
 async def test_money_crosses_the_wire_as_a_string_and_a_float_is_refused() -> None:
     """`2.5` as a JSON number has already been through a binary float by the time Pydantic
-    sees it. The rate keeps FOUR decimal places on the way out, unrounded, because the
-    invoice's `qty x unit = amount` only holds if it does."""
+    sees it."""
     tenant_id = await _tenant()
     token = await _make_admin("operator")
 
-    floated = await _post(token, tenant_id, {"llm_model_surcharge_inr": 2.5})
-    exact = await _post(token, tenant_id, {"llm_model_surcharge_inr": "7.1250"})
+    floated = await _post(token, tenant_id, {"hard_cap_spend_inr": 2.5})
+    exact = await _post(token, tenant_id, {"hard_cap_spend_inr": "712.50"})
 
     assert floated.status_code == 422, floated.text
     assert exact.status_code == 201, exact.text
     body = (await _get(token, tenant_id)).json()["in_effect"]
-    assert body["llm_model_surcharge_inr"] == "7.1250", "a rate is published unrounded"
+    assert Decimal(body["hard_cap_spend_inr"]) == Decimal("712.50")
+    assert isinstance(body["hard_cap_spend_inr"], str)
 
 
 async def test_the_retired_fields_are_still_accepted_as_null_from_an_older_console() -> None:
@@ -605,7 +619,7 @@ async def test_terms_written_for_one_tenant_are_invisible_to_another() -> None:
     neighbour_id = await _tenant()
     token = await _make_admin("operator")
 
-    await _post(token, tenant_id, {"llm_model_surcharge_inr": "4.2420"})
+    await _post(token, tenant_id, {"hard_cap_minutes": 424})
 
     async with tenant_session(neighbour_id) as session:
         visible = (
@@ -624,7 +638,7 @@ async def test_recording_terms_against_a_tenant_that_does_not_exist_is_a_404() -
     """A mistyped uuid must not reach the FK as a 500 — and must certainly not mint a
     plan row nobody can find."""
     token = await _make_admin("operator")
-    response = await _post(token, uuid.uuid4(), {"llm_model_surcharge_inr": "1.0000"})
+    response = await _post(token, uuid.uuid4(), {"hard_cap_minutes": 100})
     assert response.status_code == 404, response.text
 
 
@@ -654,7 +668,7 @@ async def test_terms_whose_window_has_closed_report_lapsed_not_none() -> None:
         await _post(
             token,
             tenant_id,
-            {"llm_model_surcharge_inr": "1.5000", "hard_cap_minutes": 100},
+            {"hard_cap_minutes": 100},
         )
     ).status_code == 201
     async with tenant_session(tenant_id) as session:

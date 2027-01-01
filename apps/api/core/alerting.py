@@ -230,7 +230,7 @@ def alert(
     is those choices side by side. Unknown codes default to `page`: loud, not closed.
 
     `episode` splits ONE code into independent conditions — `ai_provider_degraded` for
-    copilot/google and for embeddings/azure_openai are two outages with two onsets and two
+    copilot/google and for embeddings/google are two outages with two onsets and two
     clears. It extends the fingerprint (`stage:code:episode`) everywhere the fingerprint is
     the key: suppression, the shared window and the `platform_alerts` episode. It must be a
     value of OURS or a vendor's id for a thing, never a caller's data: it is not redacted.

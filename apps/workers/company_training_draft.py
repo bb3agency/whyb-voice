@@ -55,7 +55,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import company_training
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.draft_checks import clip_words
 from apps.api.agents.live_apply import lock_tenant_target
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
@@ -672,7 +672,7 @@ class _Run:
             # What passes of the answer that came back after the one repair, or of the first
             # one when the repair never did.
             salvage=lambda raw: parse(raw, last=True),
-            azure_format=_WRITE_FORMAT,
+            json_format=_WRITE_FORMAT,
             tenant_leg=self.tenant_leg,
             quota_exhausted=self.quota_exhausted,
             max_tokens=PROPOSAL_MAX_TOKENS,
@@ -696,7 +696,7 @@ class _Run:
             review_request(sources=self.sources, edits=self.edits, training=training),
             REVIEW_INSTRUCTION,
             parse=parse,
-            azure_format=REVIEW_FORMAT,
+            json_format=REVIEW_FORMAT,
             tenant_leg=self.tenant_leg,
             quota_exhausted=self.quota_exhausted,
             max_tokens=REVIEW_MAX_TOKENS,
@@ -925,7 +925,7 @@ async def _inputs(
     async with tenant_session(tenant_id) as session:
         words = await knowledge_words(session, words_each=TRAINING_WORDS_CHARS)
         profile = await load_profile(session, tenant_id=tenant_id)
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     documents = documents_block(words, budget=KNOWLEDGE_DOCUMENT_CHARS)
     # The name and type alone are no material: a training written from them would be a

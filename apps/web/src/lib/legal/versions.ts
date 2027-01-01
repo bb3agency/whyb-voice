@@ -530,8 +530,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:b33550ff80f3ea9f7a6d054a8828e79c3c47a110106d6eb53574a53fe88b2c6c",
       },
+      // D-1410: section 8 says that one provider runs the in-app assistant's model, and no longer
+      // describes a backup voice platform. NOT MATERIAL: fewer companies receive the same data.
+      {
+        revision: "48",
+        material: false,
+        contentHash: "sha256:39d1516601988f02dd68afef1b209eac6ed0611484f7afae74bf965d87c7ecb2",
+      },
     ],
-    effectiveDate: "2026-12-31",
+    effectiveDate: "2027-01-01",
   },
   terms: {
     title: "Terms of Service",
@@ -793,8 +800,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:3d71d2c1431adfa71ea37ab182e94a0aa211dbdec0299f45e35e135d55b54f01",
       },
+      // D-1410: the AI model is ours to choose and is included, and no backup platform is named.
+      // MATERIAL: the clause said that a client could choose a model and what that could cost.
+      {
+        revision: "34",
+        material: true,
+        contentHash: "sha256:e5ee0d2cf1555cd84a32c9d7bf7488891f2788484441242fc45f675ab231834b",
+      },
     ],
-    effectiveDate: "2026-12-31",
+    effectiveDate: "2027-01-01",
   },
   "acceptable-use": {
     title: "Acceptable Use",
@@ -1143,8 +1157,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:1a4c4095dd5a3907dcfb786e718e0f6bca25b2e65108fdc2d493241d5f427ff5",
       },
+      // D-1410: choosing a model is not among the client's instructions, the warranty is about one
+      // provider our code declares, and no backup platform is named. MATERIAL: the warranty is
+      // worded differently.
+      {
+        revision: "31",
+        material: true,
+        contentHash: "sha256:850d2f72c0f9eb1a6b3a5e72b49fb31a7a17d960583cfea1ea118059f0bd03c6",
+      },
     ],
-    effectiveDate: "2026-12-31",
+    effectiveDate: "2027-01-01",
   },
   subprocessors: {
     title: "Sub-processors",
@@ -1525,8 +1547,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:f7e524ca3dd31590f8a972d9a6692eb8e7e6efc816b704360e6d34878891ae40",
       },
+      // D-1410: one language-model provider, one phone carrier, no backup platform; the search on a
+      // client's own calls and leads; two companies for live information on calls, not enabled.
+      // MATERIAL: new companies are named for the first time.
+      {
+        revision: "42",
+        material: true,
+        contentHash: "sha256:6798f557ee5a981bf843396f6fe237d39bfb76abf78cabf8b1aa7d0ecce2c0cc",
+      },
     ],
-    effectiveDate: "2026-12-31",
+    effectiveDate: "2027-01-01",
   },
   refunds: {
     title: "Refunds & Cancellation",

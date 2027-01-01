@@ -12,7 +12,7 @@ from apps.api.agents.service import publish_agent
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from sqlalchemy import text
-from tests.llm_model_selection_test import _tenant
+from tests.live_apply_support import client_with_owner
 from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
@@ -40,7 +40,7 @@ def _script(**more: Any) -> CallScript:
 
 async def _live_on_the_old_wording(monkeypatch: pytest.MonkeyPatch) -> tuple[uuid.UUID, uuid.UUID]:
     """An agent saved and published by the release before this one."""
-    tenant_id, agent_id, _bearer = await _tenant()
+    tenant_id, agent_id, _bearer = await client_with_owner()
 
     def older(script: CallScript, **kwargs: Any) -> str:
         return compile_call_script(script, **kwargs).replace(NEW, OLD)
@@ -122,7 +122,7 @@ async def test_an_edit_the_owner_has_waiting_is_not_touched(
 
 async def test_a_script_still_holding_its_own_facts_keeps_them() -> None:
     """Only a save moves them to the business's facts; a recompile would drop them."""
-    tenant_id, agent_id, _bearer = await _tenant()
+    tenant_id, agent_id, _bearer = await client_with_owner()
     script = _script(faqs=[FaqEntry(question="Open on Sunday?", answer="No.")])
     body = compile_call_script(script).replace(NEW, OLD)
     from apps.api.agents import prompts

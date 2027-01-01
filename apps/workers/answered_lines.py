@@ -89,7 +89,7 @@ async def read_placed(
         "\n".join(f"{n}. {' '.join(line.split())}" for n, line in enumerate(lines, 1)),
         READ_INSTRUCTION,
         parse=lambda raw: parsed_placed(raw, lines),
-        azure_format=_FORMAT,
+        json_format=_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=600,

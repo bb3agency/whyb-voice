@@ -27,15 +27,21 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.audit_2026_12_25_same_rupee_test import _balance, _charged_call, _pay
+from tests.gemini_serving import record_gemini_prices
 from tests.money_walk_test import _tenant
 from tests.spend_attribution_test import _client, _make_admin, _make_member
-from whyb_shared.engine import PlayedCall
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT, PlayedCall
 
 pytestmark = [pytest.mark.rls]
 
 PAID = Decimal("5000.00")
 RENT = Decimal("499.00")
 STEP = Decimal("0.75")
+
+
+@pytest.fixture(autouse=True)
+def _our_models_are_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_gemini_prices(monkeypatch)
 
 
 async def _message_call(tenant_id: UUID, agent_id: UUID, *, heard_s: int) -> None:
@@ -95,7 +101,7 @@ async def _month(tenant_id: UUID, agent_id: UUID) -> None:
             ref=ai_quota.new_assist_ref(),
             tokens_in=9_000_000,
             tokens_out=3_000_000,
-            model="gpt-4o-mini",
+            model=COPILOT_FAST_MODEL_DEFAULT,
             feature="script_draft",
         )
         bought = await ai_quota.purchase_ai_overage(

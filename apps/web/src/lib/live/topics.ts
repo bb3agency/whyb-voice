@@ -383,7 +383,6 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "voice-tuning",
     // What the owner taught an agent about how to sound (`agent_voice_notes`).
     "voice-notes",
-    "llm-defaults",
     "lead-fields",
     "actions",
     "caller-notice",

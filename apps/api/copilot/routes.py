@@ -108,7 +108,6 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta, role_has
-from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, account_code_check
 from apps.api.crm.assist import ASSIST_FEATURE_COPILOT, meter_assist
 from apps.api.db.base import uuid7
@@ -336,7 +335,7 @@ async def ask_copilot(
     this repository is metered per TENANT — `require_ai_assist` takes a `tenant_id`,
     `record_ai_assist_usage` writes `usage_events` (a tenant-scoped RLS table) — so an
     operator with `principal.tenant_id is None` would have meant either spending the
-    founder's Azure credential with no ledger row (hard rule 7 forbids it in as many words)
+    founder's credential with no ledger row (hard rule 7 forbids it in as many words)
     or charging whichever client's page happened to be open for an operator's typing.
 
     **BOTH HALVES WERE ANSWERED, AND THE SECOND ONE WAS ANSWERED THE WAY THIS PARAGRAPH
@@ -422,7 +421,7 @@ async def ask_copilot(
             # of settings; the rule is `model_tiers.route_tier`.
             tenant_leg = model_tiers.tier_leg(model_tiers.route_tier(payload.question))
             # 2b. MEMORY, ON THE GATE'S SESSION AND NOT A FOURTH ONE, for the reason
-            #     `account_assist_leg` is here: it is a single indexed read, it is needed
+            #     the allowance check is here: it is a single indexed read, it is needed
             #     before the first token, and the alternative is opening a connection of
             #     its own. `recall` never raises (see its docstring) — a person whose
             #     memory query failed gets an answer without memory, never an error
@@ -613,15 +612,11 @@ async def ask_copilot(
                         ref=spend_ref,
                         result=spent,
                         feature=ASSIST_FEATURE_COPILOT,
-                        # The model the answer ran on, when the run knows it (D-478: the
-                        # account's own Gemini id). `None` on the Azure leg, where
-                        # `meter_assist` reads the live `azure_openai_model` setting — the model
-                        # behind Azure's deployment is an operator switch, not a per-run fact.
                         model=spent.model,
                         unused=spent.unused,
                     )
                     # TRUE IF ANY LEG WAS METERED. The flag reaches the browser as "this
-                    # question was charged for", and a run whose Azure leg was metered and whose
+                    # question was charged for", and a run whose Gemini leg was metered and whose
                     # Sarvam standby was not (we absorb that leg's cost) WAS charged for.
                     metered = metered or metering.metered
                 last = spends[-1]
@@ -810,7 +805,6 @@ async def ask_copilot(
             # quota verdict to pass. The fair-use gate above refuses rather than answers.
             tenant_leg=tenant_leg,
             quota_exhausted=False,
-            allow_azure=get_settings().copilot_azure_fallback,
             # What the attached files contribute, read above for this one call (D-781).
             attached=attached,
             paid=paid,
@@ -935,7 +929,7 @@ async def ask_copilot(
     except Exception as failure:
         # A PROVIDER THAT DIED MID-ANSWER IS SPEND, AND THIS ARM USED TO THROW IT AWAY.
         # It returned before the metering block, so a run that really had sent tokens to
-        # Azure and then failed was money paid with no `usage_event` behind it — invisible
+        # a provider and then failed was money paid with no `usage_event` behind it — invisible
         # to the account's ceiling and to the platform brake, which is the shape of metering
         # outage `meter_assist` fires an alert for when it can see one. `_record` runs first
         # so the ledger lands before the person is told; the log line stays, because the

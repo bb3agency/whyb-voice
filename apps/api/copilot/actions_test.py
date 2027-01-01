@@ -40,6 +40,7 @@ import httpx
 import pytest
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from tests.gemini_serving import GEMINI_LEG
 
 from apps.api.copilot import areas, service, write_tools
 from apps.api.copilot import prompt as prompt_module
@@ -52,7 +53,7 @@ from apps.api.copilot.write_tools_test import (  # reuse, never re-implement
     _scripted,
     _turn,
     _user_of,
-    azure_only,  # noqa: F401  (a fixture is used by name, not by reference)
+    gemini_only,  # noqa: F401  (a fixture is used by name, not by reference)
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -357,7 +358,7 @@ def _create_args(name: str = "Raghava outbound") -> str:
     "because", [None, "create a new agent"], ids=["no-quote", "not-the-latest-message"]
 )
 async def test_an_action_the_latest_message_did_not_ask_for_does_not_run(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
     because: str | None,
 ) -> None:
@@ -389,7 +390,10 @@ async def test_an_action_the_latest_message_did_not_ask_for_does_not_run(
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="conv-q"
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token)),
+            seed="conv-q",
         )
     ]
 
@@ -419,7 +423,7 @@ def _now(
 
 
 async def test_creating_a_draft_agent_runs_at_once_and_the_agent_meets_the_compliance_floor(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """THE FOUNDER'S OWN REQUEST, end to end through the loop.
@@ -446,7 +450,10 @@ async def test_creating_a_draft_agent_runs_at_once_and_the_agent_meets_the_compl
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="conv-1"
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token)),
+            seed="conv-1",
         )
     ]
 
@@ -474,7 +481,7 @@ async def test_creating_a_draft_agent_runs_at_once_and_the_agent_meets_the_compl
 
 
 async def test_the_loop_keeps_going_after_an_immediate_action_so_the_person_is_told(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A Tier 1 action does NOT end the run, and the model is handed the server's own
@@ -498,7 +505,10 @@ async def test_the_loop_keeps_going_after_an_immediate_action_so_the_person_is_t
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="conv-2"
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token)),
+            seed="conv-2",
         )
     ]
 
@@ -514,7 +524,7 @@ async def test_the_loop_keeps_going_after_an_immediate_action_so_the_person_is_t
 
 
 async def test_a_job_stages_an_immediate_action_and_writes_nothing(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """D-729: in a job nothing runs without a click, whatever its tier.
@@ -563,6 +573,7 @@ async def test_a_job_stages_an_immediate_action_and_writes_nothing(
         event
         async for event in service.run_copilot(
             _ask(),
+            tenant_leg=GEMINI_LEG,
             principal=principal,
             seed="job-1",
             limits=service.job_limits(job.id),
@@ -604,7 +615,7 @@ async def test_a_job_stages_an_immediate_action_and_writes_nothing(
 
 
 async def test_the_same_immediate_action_still_runs_at_once_interactively(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The other half of D-729: the panel, where the person watches, is unchanged."""
@@ -629,7 +640,10 @@ async def test_the_same_immediate_action_still_runs_at_once_interactively(
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="panel-1"
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token)),
+            seed="panel-1",
         )
     ]
 
@@ -641,7 +655,7 @@ async def test_the_same_immediate_action_still_runs_at_once_interactively(
 
 
 async def test_asking_the_same_thing_twice_in_one_conversation_creates_one_agent(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """THE IDEMPOTENCY GUARD, driven the way it actually fires: the same conversation, the
@@ -666,7 +680,9 @@ async def test_asking_the_same_thing_twice_in_one_conversation_creates_one_agent
         )
         events = [
             event
-            async for event in service.run_copilot(_ask(), principal=principal, seed="same-conv")
+            async for event in service.run_copilot(
+                _ask(), tenant_leg=GEMINI_LEG, principal=principal, seed="same-conv"
+            )
         ]
         actions = [event.action for event in events if event.action is not None]
         assert len(actions) == 1
@@ -677,7 +693,7 @@ async def test_asking_the_same_thing_twice_in_one_conversation_creates_one_agent
 
 
 async def test_a_second_agent_of_the_same_name_is_refused_back_to_the_model(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The HUMAN duplicate, which is a different failure from the mechanical one and has a
@@ -698,7 +714,9 @@ async def test_a_second_agent_of_the_same_name_is_refused_back_to_the_model(
             _turn(content="Done."),
         ],
     )
-    async for _event in service.run_copilot(_ask(), principal=principal, seed="first"):
+    async for _event in service.run_copilot(
+        _ask(), tenant_leg=GEMINI_LEG, principal=principal, seed="first"
+    ):
         pass
 
     sent = _scripted(
@@ -709,7 +727,10 @@ async def test_a_second_agent_of_the_same_name_is_refused_back_to_the_model(
         ],
     )
     events = [
-        event async for event in service.run_copilot(_ask(), principal=principal, seed="second")
+        event
+        async for event in service.run_copilot(
+            _ask(), tenant_leg=GEMINI_LEG, principal=principal, seed="second"
+        )
     ]
 
     assert [event.action for event in events if event.action is not None] == []
@@ -781,7 +802,7 @@ async def test_renaming_a_neighbours_agent_is_a_404_and_touches_nothing() -> Non
 
 
 async def test_a_campaign_the_gate_refuses_is_never_offered_and_the_reasons_go_to_the_model(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """HARD RULE 5, on the path the assistant takes.
@@ -816,7 +837,10 @@ async def test_a_campaign_the_gate_refuses_is_never_offered_and_the_reasons_go_t
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="c"
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token)),
+            seed="c",
         )
     ]
 
@@ -831,7 +855,7 @@ async def test_a_campaign_the_gate_refuses_is_never_offered_and_the_reasons_go_t
 
 
 async def test_publishing_an_agent_is_proposed_and_the_card_states_cost_and_reversal(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Tier 2, and the card is the point.
@@ -869,7 +893,10 @@ async def test_publishing_an_agent_is_proposed_and_the_card_states_cost_and_reve
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="p"
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token)),
+            seed="p",
         )
     ]
 
@@ -891,7 +918,7 @@ async def test_publishing_an_agent_is_proposed_and_the_card_states_cost_and_reve
 
 
 async def test_every_tool_call_emits_a_running_frame_and_a_terminal_one_with_its_own_timing(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The step contract: two frames per call, sharing an id, the second carrying
@@ -920,6 +947,7 @@ async def test_every_tool_call_emits_a_running_frame_and_a_terminal_one_with_its
         event
         async for event in service.run_copilot(
             _ask(),
+            tenant_leg=GEMINI_LEG,
             principal=_principal(tenant_id, _user_of(token)),
             tool_context=service.ToolContext(tenant_id=tenant_id, role="owner"),
             seed="s",
@@ -1022,7 +1050,7 @@ def test_the_prompt_separates_filling_this_form_from_doing_something() -> None:
 
 
 async def test_a_model_that_fails_after_a_change_is_not_handed_to_the_standby(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The standby has no tools and no record of the run, so it answered "Nothing was changed"
@@ -1054,7 +1082,10 @@ async def test_a_model_that_fails_after_a_change_is_not_handed_to_the_standby(
     seen: list[service.CopilotEvent] = []
     with pytest.raises(httpx.ReadError) as failure:
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token)), seed="cut-after-change"
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token)),
+            seed="cut-after-change",
         ):
             seen.append(event)
     assert [event.action.tool for event in seen if event.action] == ["lead_set_status"]
@@ -1065,7 +1096,7 @@ async def test_a_model_that_fails_after_a_change_is_not_handed_to_the_standby(
 
 
 async def test_two_changes_asked_for_together_are_one_card_that_names_both(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """FAILS IF: the answer ends at the first card and the person has to confirm it and ask
@@ -1086,7 +1117,10 @@ async def test_two_changes_asked_for_together_are_one_card_that_names_both(
         events = [
             event
             async for event in service.run_copilot(
-                _ask(), principal=_principal(tenant_id, _user_of(token)), seed="p"
+                _ask(),
+                tenant_leg=GEMINI_LEG,
+                principal=_principal(tenant_id, _user_of(token)),
+                seed="p",
             )
         ]
         cards = [e.proposal for e in events if e.proposal is not None]

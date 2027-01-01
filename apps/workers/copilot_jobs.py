@@ -40,7 +40,6 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
-from apps.api.core.settings import get_settings
 from apps.api.crm.assist import ASSIST_FEATURE_COPILOT, meter_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.members import acting_member
@@ -138,7 +137,6 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         async for event in service.run_copilot(
             question,
             tenant_leg=model_tiers.tier_leg(model_tiers.route_tier(job.goal, background=True)),
-            allow_azure=get_settings().copilot_azure_fallback,
             # Unmasked: the gate above refused an account Pip is not on for. No
             # caller address: nobody is connected to a background task.
             tool_context=ToolContext(

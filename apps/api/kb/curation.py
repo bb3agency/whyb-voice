@@ -177,11 +177,10 @@ async def read_switch(session: AsyncSession) -> bool:
 async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
     """Set the account's switch. Answers whether anything actually moved.
 
-    THE ROW IS LOCKED FIRST — the instrument and the argument `llm_routes._write_default`
-    gives: deciding "did this change?" is a read the write depends on, and a read-then-
-    write without a lock is the shape BACKEND-PATTERNS §5 refuses. Two owners toggling at
-    the same instant would otherwise each read the old value and each report a change, and
-    the audit log would carry two `changed: true` rows for one transition.
+    THE ROW IS LOCKED FIRST: deciding "did this change?" is a read the write depends on, and a
+    read-then- write without a lock is the shape BACKEND-PATTERNS §5 refuses. Two owners toggling
+    at the same instant would otherwise each read the old value and each report a change, and the
+    audit log would carry two `changed: true` rows for one transition.
 
     NO ROW TO LOCK IS A 404, not a silent success: under RLS an account that is not this
     session's is indistinguishable from one that does not exist, and answering 200 for a

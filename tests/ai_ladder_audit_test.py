@@ -44,12 +44,10 @@ ANSWER = json.dumps({"summary": "The caller wants a table.", "caller_name": None
 
 @pytest.fixture(autouse=True)
 def _keys(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Gemini and Sarvam keyed, no Azure leg: the production shape of the dashboard ladder."""
+    """Gemini and Sarvam keyed: the production shape of the dashboard ladder."""
     settings = get_settings()
     monkeypatch.setattr(settings, "gemini_api_key", "g-test", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
-    for field in ("azure_openai_resource", "azure_openai_api_key", "azure_openai_deployment"):
-        monkeypatch.setattr(settings, field, None, raising=False)
 
     async def _quiet(*args: Any, **kwargs: Any) -> None:
         return None
@@ -255,7 +253,7 @@ async def test_the_whole_ladder_fits_inside_its_budget_even_when_every_request_r
             "i",
             task="business_copy",
             parse=_strict_parse,
-            azure_format={"type": "json_schema", "json_schema": {"name": "x", "schema": {}}},
+            json_format={"type": "json_schema", "json_schema": {"name": "x", "schema": {}}},
             tenant_leg=GOOGLE_LEG,
         )
     spent = clock.now - start
@@ -302,15 +300,15 @@ async def test_the_teach_sort_answers_on_the_google_rung(monkeypatch: pytest.Mon
         "We open at 9.", capability=capability, tenant_leg=GOOGLE_LEG, quota_exhausted=False
     )
     assert dialects == ["google"]
-    assert result.answered and result.model == GEMINI
+    assert result.paid is not None and result.paid.model == GEMINI
     assert result.items == [{"kind": "fact", "text": "We open at 9."}]
 
 
 async def test_the_lead_field_draft_runs_on_the_accounts_google_leg(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """FAILS IF: the draft has its own Azure-then-standby ladder that never reaches the
-    account's Google leg, so a deployment without Azure drafts on the standby."""
+    """FAILS IF: the draft has its own ladder that never reaches our Gemini leg, so it drafts on the
+    standby."""
     dialects: list[str] = []
     body = {
         "fields": [
@@ -355,7 +353,7 @@ async def test_the_business_type_suggestion_asks_on_the_accounts_leg(
     async def _context(tenant_id: Any, *, include_type: bool = True) -> tuple[str, None]:
         return "Business name: Raghava Farms\nSells or offers: seeds", None
 
-    async def _leg(session: Any) -> TenantModelLeg:
+    def _leg() -> TenantModelLeg:
         return GOOGLE_LEG
 
     async def _ask(*args: Any, **kwargs: Any) -> Any:
@@ -368,7 +366,7 @@ async def test_the_business_type_suggestion_asks_on_the_accounts_leg(
     monkeypatch.setattr(business_type, "tenant_session", _session)
     monkeypatch.setattr(business_type, "_suggestion_state", _state)
     monkeypatch.setattr(business_type, "business_context", _context)
-    monkeypatch.setattr(business_type, "account_assist_leg", _leg)
+    monkeypatch.setattr(business_type, "google_assist_leg", _leg)
     monkeypatch.setattr(business_type, "ask_json", _ask)
     monkeypatch.setattr(business_type.crm_assist, "meter_refusal", _meter)
     import uuid
@@ -397,7 +395,7 @@ async def test_a_2xx_body_that_is_not_json_is_a_provider_failure_not_a_crash() -
         return httpx.Response(200, text="<html>gateway</html>")
 
     leg = chat.ChatLeg(
-        url="https://provider.test/v1", api_key="k", wire_model="m", dialect="openai"
+        url="https://provider.test/v1", api_key="k", wire_model="m", dialect="google"
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as client:
         with pytest.raises(httpx.HTTPError):

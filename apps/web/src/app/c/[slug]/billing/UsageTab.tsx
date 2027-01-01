@@ -227,13 +227,8 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
         {hasNonZeroDigit(data.played_charges_inr) && (
           <Row label={say("Calls that played a message")} value={formatINR(data.played_charges_inr)} />
         )}
-        {/* THE MODEL UPGRADE (D-455), on the screen because it is on the statement.
-            A client whose bill grew because they moved their agents onto a dearer
-            AI model has to be able to see WHICH decision did it — the line names the
-            tier (never the model behind it, D-680), exactly as `build_invoice` does, and multiplies out against the
-            rate beside it. Absent when the plan quotes no surcharge or nothing was
-            upgraded, which is every account today: a ₹0.00 row invites a question
-            about nothing, and is the same rule the overage rows follow. */}
+        {/* What a month's minutes cost extra on an AI model the client had chosen, while they could
+            (D-455, ended by D-1411): the statement carries the same line, tier and all. */}
         {!data.trial.active && hasNonZeroDigit(data.llm_surcharge_inr) && (
           <Row
             label={`AI model upgrade${
@@ -275,12 +270,6 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
           emphasis
         />
       </dl>
-      {/* THE CONTROL THAT CAUSED THE CHARGE, FROM THE CHARGE. An owner reading a
-          line they did not expect needs the setting that produced it, not a support
-          ticket — and the model choice is theirs to change (D-454). Rendered only
-          when the charge exists: a pointer to a setting nobody is being charged for
-          is a suggestion to spend money. */}
-      {hasNonZeroDigit(data.llm_surcharge_inr) && <ModelUpgradeLink slug={slug} />}
       <p className="mt-3 text-meta text-ink-muted">
         {say("Each call shows a few minutes after it ends.")}
       </p>
@@ -318,29 +307,6 @@ export function ByAgentAndCall({
         <SpendPanel session={session} slug={slug} month={month} />
       </div>
     </Disclosure>
-  );
-}
-
-/**
- * The link out to the account-wide model choice.
- *
- * Its own component so the hook that carries a "view as" session across the click is not
- * called from inside a conditional branch of the tab above.
- */
-function ModelUpgradeLink({ slug }: { slug: string }) {
-  const { href } = useClientRealm();
-  return (
-    <div className="mt-3 space-y-2">
-      <p className="text-meta text-ink-muted">{say("Charged for the AI model you chose.")}</p>
-      <Link href={href(`/c/${slug}/settings/models`)} className={SECONDARY_BUTTON_SM}>
-        {say("Change AI model")}
-      </Link>
-      <Why>
-        <p>
-          {say("Charged per minute your agents ran on it. You can also change it per agent, in Agents.")}
-        </p>
-      </Why>
-    </div>
   );
 }
 

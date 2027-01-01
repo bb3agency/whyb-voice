@@ -263,9 +263,8 @@ def _object(properties: dict[str, object]) -> dict[str, object]:
 
 
 #: The quote, then the reason, then the verdict: JSON is generated left to right, so the
-#: grounds are written before the verdict they decide. Null is an answer: Gemini's and
-#: Azure's strict schemas both take a type union with null (cited in the map,
-#: ai-accuracy-2026-11-29).
+#: grounds are written before the verdict they decide. Null is an answer: Gemini's
+#: strict schema takes a type union with null (cited in the map, ai-accuracy-2026-11-29).
 _JUDGEMENT: Final = _object(
     {"evidence": _STR, "reason": _STR, "applies": {"type": ["boolean", "null"]}}
 )
@@ -1202,7 +1201,7 @@ async def _run(tenant_id: UUID, trigger: Trigger, held: Claim) -> str:
             inputs.description,
             instruction_for(inputs),
             parse=_parser(inputs, attempts),
-            azure_format=answer_schema(inputs.starter_counts),
+            json_format=answer_schema(inputs.starter_counts),
             tenant_leg=leg,
             max_tokens=MAX_ANSWER_TOKENS,
             task="business_copy",

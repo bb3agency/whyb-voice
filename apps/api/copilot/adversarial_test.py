@@ -59,6 +59,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from tests.gemini_serving import gemini_serves
 
 from apps.api.agents import lifecycle
 from apps.api.copilot import actions, write_tools
@@ -513,9 +514,7 @@ async def test_an_admin_turn_that_calls_a_tool_shows_the_operator_what_it_ran(
     settings_patched = __import__(
         "apps.api.core.settings", fromlist=["get_settings"]
     ).get_settings()
-    monkeypatch.setattr(settings_patched, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings_patched, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings_patched, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings_patched, "sarvam_api_key", None, raising=False)
 
     turns = [

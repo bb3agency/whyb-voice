@@ -138,9 +138,7 @@ the copilot previously had no ceiling on paid output at all).
 ## 3. Three constraints from THIS codebase
 
 **① Gemini is the main leg, and it streams tool calls (D-694, D-899).** Pip answers on our
-Gemini first (`agents/assist_leg.account_assist_leg`: an account whose own leg cannot serve
-is handed the platform's Gemini leg before Azure), then Azure only where it is configured,
-then the Sarvam standby, which answers in prose with no tools. The Gemini compat endpoint's
+Gemini first (`agents/assist_leg.google_assist_leg`), then the Sarvam standby, which answers in prose with no tools. The Gemini compat endpoint's
 streamed tool-call deltas carry no `index`; `chat.stream` reads an index-less delta on that
 dialect as a whole call, so both tool-capable legs stream (how Gemini shapes a streamed tool
 call is not on Google's page: OPERATIONS §2 gate 61). Not every Pip model has to be priced

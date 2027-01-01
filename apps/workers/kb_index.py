@@ -22,7 +22,6 @@ from apps.api.db.session import untenanted_session
 from apps.api.kb.service import INDEX_KNOWLEDGE_JOB
 from apps.workers import kb_embeddings, kb_gloss
 from apps.workers.background_leg import background_leg
-from apps.workers.extraction import azure_credentials
 from apps.workers.set_aside import set_aside_ids
 
 log = get_logger(__name__)
@@ -66,7 +65,7 @@ async def index_knowledge(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
 
 async def _translate(tenant_id: UUID) -> int:
-    chosen = background_leg(azure_credentials(), call="kb_gloss")
+    chosen = background_leg(call="kb_gloss")
     if chosen is None:
         return 0
     async with untenanted_session() as session:

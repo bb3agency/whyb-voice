@@ -51,8 +51,8 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from apps.api.billing.rates import PRICED_LLM_MODELS
 from scripts import check_docs_drift as guard
-from whyb_shared.engine import SELECTABLE_LLM_MODELS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TRD_TEXT = (REPO_ROOT / "docs" / "TRD.md").read_text(encoding="utf-8")
@@ -198,7 +198,7 @@ def test_a_rate_outside_section_10_1_is_not_read() -> None:
     assert not guard.doc_tts_rates("Sonic 3.5 costs ₹61.75 / 10,000 chars, they say.\n")
 
 
-# --- 4c: the in-call LLM cost curves (D-400, two of them since D-410) ----------
+# --- 4c: the in-call LLM cost curves (D-400) ----------
 #
 # THE SAME CLASS AS EVERYTHING ABOVE, ON A NUMBER NOBODY BILLS AGAINST YET — which is
 # what makes it the one most likely to rot. D-36 priced the in-call LLM leg at ₹0.00
@@ -207,17 +207,13 @@ def test_a_rate_outside_section_10_1_is_not_read() -> None:
 # `billing/rates.py::llm_cost_inr_per_minute` computes — and nothing charges against it,
 # so nothing else would ever notice the two drifting apart.
 #
-# D-410 MADE IT TWO CURVES. `Settings.azure_openai_model` selects `gpt-4o-mini` or
-# `gpt-4.1-mini` live, they are 2.7x apart, so §10.1 carries a row per model and each row
-# is scored against `llm_cost_inr_per_minute(minutes, model=<that row's model>)`. THE ROW
-# MUST NAME THE MODEL VERBATIM — that identifier is how the check knows which price the
-# row's figures are supposed to be — and a model with no row is reported rather than
-# skipped, because the row that goes missing will be the non-default one and that is the
-# expensive half: a margin table quoting only the cheap model is wrong the moment an
-# operator flips a console switch.
+# §10.1 carries one row per model, each scored against `llm_cost_inr_per_minute(minutes,
+# model=<that row's model>)`. THE ROW MUST NAME THE MODEL VERBATIM: that identifier is how the
+# check knows which price the row's figures are supposed to be, and a model with no row is
+# reported rather than skipped.
 
 
-@pytest.mark.parametrize("model", sorted(SELECTABLE_LLM_MODELS))
+@pytest.mark.parametrize("model", sorted(PRICED_LLM_MODELS))
 def test_the_quoted_curve_rises_with_call_length(model: str) -> None:
     """The shape is the finding, not the level: §6.1 resends the whole conversation every
     turn, so input cost is quadratic in duration and per-minute cost RISES. A doc quoting
@@ -231,7 +227,7 @@ def test_a_doc_side_drift_in_the_llm_curve_is_named() -> None:
     table by hand and never touches the function it came out of.
 
     ₹0.16 is `gpt-4o-mini` at five minutes. If this mutation stops matching, the doc's
-    published figure has moved and the two halves of D-410's cost model have to be
+    published figure has moved and the doc and the cost model have to be
     reconciled deliberately — which is the whole point of asserting against the REAL doc
     rather than an invented one."""
     offenders = guard.llm_cost_curve_drift(_mutated("₹0.16 (5 min)", "₹0.29 (5 min)"))
@@ -252,7 +248,7 @@ def test_an_llm_row_disappearing_is_a_failure_and_not_a_pass() -> None:
     offenders = guard.llm_cost_curve_drift(
         f"{guard.TTS_RATE_HEADING}\n\n| leg | rate |\n| --- | --- |\n| TTS | ₹30 |\n"
     )
-    assert len(offenders) == len(SELECTABLE_LLM_MODELS), offenders
+    assert len(offenders) == len(PRICED_LLM_MODELS), offenders
     assert all("carries no" in line for line in offenders), offenders
 
 

@@ -82,7 +82,7 @@ class ChunkOut(Strict):
     #: question (the form Sarvam's Saaras STT returns) can find a Telugu-script chunk at
     #: all (`apps/api/kb/gloss.py` carries the measurement). It is shown at the review
     #: screen so a reviewer can report a bad one, and `gloss_model` is beside it so the
-    #: screen labels it by the model tier that wrote it (a tier word, never a model id —
+    #: screen labels it by the class of model that wrote it (a word of ours, never a model id —
     #: D-680) rather than asserting "machine-generated" as an unenforced convention.
     gloss: str | None = None
     gloss_model: str | None = None
@@ -1017,7 +1017,7 @@ async def reread_upload(
 # --- Who in the account may curate: the OWNER's switch ----------------------------
 #
 # THE SWITCH LIVES BESIDE THE CAPABILITY IT UNLOCKS, deliberately. It could have been an
-# organization-settings route (`/v1/organization/...`, where `default_llm_model` lives),
+# organization-settings route (`/v1/organization/...`),
 # and putting it under `/v1/kb` instead is what makes the grant's narrowness legible from
 # the URL: this is not an account-wide role setting that happens to affect knowledge, it
 # is the Knowledge surface's own answer to "who here may write this". A reader who wants

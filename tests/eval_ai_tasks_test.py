@@ -95,22 +95,6 @@ def test_thinking_is_spelled_the_way_each_vendor_reads_it(
     assert body["reasoning_effort"] == wire
 
 
-def test_azure_is_never_sent_a_thinking_level() -> None:
-    """FAILS IF: a GPT-4-class Azure deployment is sent `reasoning_effort`, a key for
-    reasoning models only."""
-    body = chat._request_body(
-        _leg("openai", "prod-gpt-4o-mini"),
-        [],
-        temperature=0.2,
-        response_format=None,
-        tools=None,
-        tool_choice=None,
-        stream=False,
-        reasoning_effort="low",
-    )
-    assert "reasoning_effort" not in body
-
-
 async def test_a_background_job_on_gemini_3_sends_no_temperature_and_its_thinking(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -134,7 +118,7 @@ async def test_a_background_job_on_gemini_3_sends_no_temperature_and_its_thinkin
     assert sent[0]["max_tokens"] == 50
 
 
-async def test_a_background_job_on_azure_keeps_its_stated_temperature(
+async def test_a_background_job_on_a_model_that_takes_one_keeps_its_stated_temperature(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sent: list[dict[str, Any]] = []
@@ -144,7 +128,9 @@ async def test_a_background_job_on_azure_keeps_its_stated_temperature(
         return chat.ChatOutcome(content="{}", finish_reason="stop")
 
     monkeypatch.setattr(chat, "complete", _complete)
-    leg = background_leg.BackgroundLeg(_leg("openai", "prod-gpt-4o-mini"), "gpt-4o-mini")
+    leg = background_leg.BackgroundLeg(
+        _leg("google", "gemini-2.5-flash-lite"), "gemini-2.5-flash-lite"
+    )
     await leg.complete(
         [{"role": "system", "content": "Sum up."}],
         task="weekly_summary",

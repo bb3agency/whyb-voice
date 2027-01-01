@@ -9,56 +9,9 @@ only) · accounts/keys (none is needed for `ENGINE=fake`, the default): Plivo fo
 own loop (`ENGINE=pipecat`), a Sarvam voice key
 (`sarvam_voice_api_key`: hearing and the Clear voice), Cartesia for the
 Studio rung, Sarvam for the first post-call extraction pass, a Google key for Gemini
-(`GEMINI_API_KEY`: the dashboard assistant's first leg, D-899, and the in-call
-model), and, only if the Azure leg is wanted, an **Azure
-subscription with an Azure OpenAI resource created in East US 2 and a `gpt-4o-mini`
-deployment** (`AZURE_OPENAI_RESOURCE` + `AZURE_OPENAI_API_KEY` + `AZURE_OPENAI_DEPLOYMENT`
-— D-410, region per D-449; the assistant uses Azure only where it is configured), and
+(`GEMINI_API_KEY`: the dashboard assistant and the in-call model, D-1411), and
 Cloudflare R2 (production's store; local dev uses MinIO instead). Authentication is first-party and needs no vendor
 account (D-165/D-170/D-177 — Clerk is deleted).
-
-> ⚠ **READ BEFORE YOU CREATE THE AZURE RESOURCE — TWO DROPDOWNS DECIDE THE RESIDENCY
-> POSTURE AND NEITHER IS VISIBLE AFTERWARDS FROM THE ENDPOINT.**
->
-> **(1) Region.** Create the resource in **East US 2** (D-449 — it was South India until
-> 22 Aug 2026, and creating it there now would silently contradict the declared posture).
-> `AZURE_LOCATION` is `eastus2` and is the only spelling of the region in shipped code, but
-> `https://<resource>.openai.azure.com/openai/v1` — the URL `azure_openai_base_url()`
-> builds — **names no region at all**. Nothing in this repository can prove where your
-> resource lives; `scripts/check_model_residency.py` proves only that the code cannot
-> construct one outside the declared posture. Confirming the resource itself is OPERATIONS
-> §2 gate 20, and it is a human reading the portal.
->
-> **(2) Deployment type.** Choose **Regional Standard**, NOT Global. **Global is the
-> default and it processes requests worldwide.** A Global deployment passes every check in
-> this tree and makes the region named in the client DPA unenforceable. It also costs
-> roughly 5–10% less, which is the wrong reason to pick it — that difference is the price
-> of the residency posture, and since D-449 the pinned region is the ONLY thing that
-> posture still asserts, so "it is in the US anyway" is not a reason to take the default.
-> This is OPERATIONS §2 gate 20c.
->
-> **The deployment NAME is not the model name.** On Azure you deploy a model under an id
-> you choose and call THAT id, so `AZURE_OPENAI_DEPLOYMENT` and `AZURE_OPENAI_MODEL` are
-> separate settings and the deployment id can never be derived. `AZURE_OPENAI_MODEL`
-> defaults to `AZURE_OPENAI_DEFAULT_MODEL` (`gpt-4o-mini`) and accepts only what
-> `AZURE_OPENAI_MODELS` allows; `gpt-4.1-mini` is the switch. **Its Indian availability
-> is no longer the open question — the region moved.** D-449 put the resource in
-> `eastus2`, where Microsoft's Standard (regional) matrix carries BOTH allow-listed
-> models, so what survives of gate 20b is the QUOTA half: availability in a region and
-> quota in your subscription are different facts and only the second makes a call
-> succeed. Check quota before switching, and move `AZURE_OPENAI_DEPLOYMENT` with it.
->
-> **Move the model and the deployment together.** Change `AZURE_OPENAI_MODEL` alone and you
-> have changed what the leg is priced at and nothing else: requests still run the old
-> deployment. Move `AZURE_OPENAI_DEPLOYMENT` with it.
->
-> **The key is static.** No rotation cron, no service account, no org policy: the v1
-> surface takes the key in `Authorization: Bearer`. Put it in the secrets manager, never in
-> a committed file, and never log it.
->
-> Nothing is blocked meanwhile: the dashboard assistant runs on Gemini first, and with no
-> Azure credential the Azure leg is skipped and the disclosed Sarvam standby follows
-> (D-899, OPERATIONS §2).
 
 ## 2. Bootstrap
 

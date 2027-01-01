@@ -2902,16 +2902,16 @@ class CommercialTermsIn(BaseModel):
         ),
         json_schema_extra={"deprecated": True},
     )
-    # WHAT A CLIENT PAYS EXTRA, PER MINUTE, FOR CHOOSING A DEARER LANGUAGE MODEL (D-455).
-    # The other open founder decision on this row, and settable for the same reason
-    # `overage_rate_second_inr` is: `billing/rates.py::llm_cost_inr_per_minute` says what
-    # the dearer model costs US and says in as many words that it is not a client price,
-    # so deriving a retail surcharge from it here would publish our margin as a rate. NULL
-    # is "this plan quotes no model surcharge" and is what every plan holds today — a
-    # model choice then moves the bill by ₹0.00, exactly as it did before the column
-    # existed. FOUR decimal places like the rates beside it, because it is added to one.
+    # No model adds a charge (D-1411). Still ACCEPTED as null for one release, so a console left
+    # open across the release can record ceilings; a figure is refused.
     llm_model_surcharge_inr: Decimal | None = Field(
-        default=None, ge=0, le=MAX_RATE_INR, max_digits=12, decimal_places=4
+        default=None,
+        ge=0,
+        le=MAX_RATE_INR,
+        max_digits=12,
+        decimal_places=4,
+        description="DEPRECATED — no model adds a charge, so a figure here is refused.",
+        json_schema_extra={"deprecated": True},
     )
     hard_cap_minutes: int | None = Field(default=None, ge=0, le=MAX_CLIENT_CAP_MIN)
     hard_cap_spend_inr: Decimal | None = Field(
@@ -2997,6 +2997,15 @@ class CommercialTermsIn(BaseModel):
                 f"No {', '.join(named)}: retainer terms have ended — every client buys "
                 "prepaid credits, and any monthly fee is the platform-wide switch in the "
                 "ops console"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _no_model_surcharge(self) -> CommercialTermsIn:
+        """The Terms say no AI model adds a charge, so no terms may quote one."""
+        if self.llm_model_surcharge_inr is not None:
+            raise ValueError(
+                "No model surcharge: the AI model is included in the price of a minute"
             )
         return self
 
@@ -3092,8 +3101,8 @@ class PlanRowOut(BaseModel):
         ),
         json_schema_extra={"deprecated": True},
     )
-    # Per minute, added to whichever rung above a minute landed on, for the minutes the
-    # client's own model choice upgraded (D-455). Null when this plan quotes none.
+    # What an older row charged a minute for a dearer model its client chose (D-455, ended by
+    # D-1411). Null when it quoted none.
     llm_model_surcharge_inr: str | None
     hard_cap_minutes: int | None
     hard_cap_spend_inr: str | None
@@ -3390,7 +3399,6 @@ async def record_commercial_terms(
         included_min=payload.included_minutes,
         overage_rate=payload.overage_rate_inr,
         overage_rate_second=payload.second_overage_rate_inr,
-        llm_model_surcharge=payload.llm_model_surcharge_inr,
         hard_cap_min=payload.hard_cap_minutes,
         hard_cap_spend=payload.hard_cap_spend_inr,
         concurrency_ceiling=payload.concurrency_ceiling,

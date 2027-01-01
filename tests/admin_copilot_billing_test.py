@@ -58,8 +58,15 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from tests.gemini_serving import record_gemini_prices
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture(autouse=True)
+def _our_models_are_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_gemini_prices(monkeypatch)
 
 
 def _client() -> AsyncClient:
@@ -96,7 +103,7 @@ async def test_an_operators_question_never_touches_a_clients_ledger() -> None:
     """
     admin_id = await _make_admin()
     ref = new_assist_ref()
-    model = "gpt-4o-mini"
+    model = COPILOT_FAST_MODEL_DEFAULT
     async with untenanted_session() as session:
         before = (
             await session.execute(
@@ -167,7 +174,7 @@ async def test_the_ref_shape_is_enforced_by_the_database_and_not_only_by_python(
                 ref="1",
                 tokens_in=1,
                 tokens_out=1,
-                model="gpt-4o-mini",
+                model=COPILOT_FAST_MODEL_DEFAULT,
                 feature=ASSIST_FEATURE_ADMIN_COPILOT,
             )
 
@@ -208,7 +215,7 @@ async def test_the_spend_is_attributed_to_exactly_one_actor_never_both_and_never
                     ref=new_assist_ref(),
                     tokens_in=1,
                     tokens_out=1,
-                    model="gpt-4o-mini",
+                    model=COPILOT_FAST_MODEL_DEFAULT,
                     feature=ASSIST_FEATURE_ADMIN_COPILOT,
                     **actors,  # type: ignore[arg-type]
                 )
@@ -233,7 +240,7 @@ async def test_one_attempt_metered_twice_charges_once() -> None:
             ref=ref,
             tokens_in=1000,
             tokens_out=100,
-            model="gpt-4o-mini",
+            model=COPILOT_FAST_MODEL_DEFAULT,
             feature=ASSIST_FEATURE_ADMIN_COPILOT,
         )
         second = await platform_ai.record_platform_ai_usage(
@@ -243,7 +250,7 @@ async def test_one_attempt_metered_twice_charges_once() -> None:
             ref=ref,
             tokens_in=1000,
             tokens_out=100,
-            model="gpt-4o-mini",
+            model=COPILOT_FAST_MODEL_DEFAULT,
             feature=ASSIST_FEATURE_ADMIN_COPILOT,
         )
         count = (
@@ -278,7 +285,7 @@ async def test_the_platform_ledger_is_append_only_in_the_database() -> None:
             ref=ref,
             tokens_in=10,
             tokens_out=10,
-            model="gpt-4o-mini",
+            model=COPILOT_FAST_MODEL_DEFAULT,
             feature=ASSIST_FEATURE_ADMIN_COPILOT,
         )
     for statement in (
@@ -658,7 +665,7 @@ async def test_a_partial_usage_total_is_metered_flagged_and_alarmed(
             ref=ref,
             tokens_in=1000,
             tokens_out=100,
-            model="gpt-4o-mini",
+            model=COPILOT_FAST_MODEL_DEFAULT,
             feature=ASSIST_FEATURE_ADMIN_COPILOT,
             usage_incomplete=True,
         )
@@ -678,6 +685,6 @@ async def test_a_partial_usage_total_is_metered_flagged_and_alarmed(
     assert {k: v for k, v in fired[0][1].items() if k != "detail"} == {
         "actor": str(admin_id),
         "ref": ref,
-        "model": "gpt-4o-mini",
+        "model": COPILOT_FAST_MODEL_DEFAULT,
         "feature": ASSIST_FEATURE_ADMIN_COPILOT,
     }

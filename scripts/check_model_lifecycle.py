@@ -1,18 +1,15 @@
 """Guardrail: no allow-listed model may outlive its vendor's retirement date unnoticed.
 
 **THE FAILURE THIS EXISTS TO PREVENT** is not a wrong number in a doc. It is a phone
-call, in progress, with a caller on the line, where the in-call LLM leg returns
-`410 Gone` because a vendor turned off a model on a date nobody in this repository had
-written down. There is no retry that helps and nobody is watching. D-410 deleted
-`GEMINI_DEFAULT_LLM_RETIRES` and recorded the absence of a dated constant as a benefit;
-what was actually true is that GEMINI's date left with Gemini, and the CLASS of problem —
-a rented model with a vendor's clock on it — arrived unchanged at Azure.
+call, in progress, with a caller on the line, where the language model answers `410 Gone`
+because a vendor turned it off on a date nobody in this repository had written down.
+There is no retry that helps and nobody is watching.
 
 **THREE OUTCOMES, AND THE MIDDLE ONE IS THE POINT OF THE DESIGN.**
 
     exit 2  REFUSED   It could not measure. The allow-list is empty, or the lifecycle
                       table does not cover exactly the allow-list, or an entry is
-                      malformed, or a filed attestation is unreadable. A guard that
+                      malformed. A guard that
                       cannot see its own subject must REFUSE, never print OK — this is
                       the shape CLAUDE.md's coverage-ratchet rule spells out at length
                       and `check_metadata_columns` already implements.
@@ -21,33 +18,10 @@ a rented model with a vendor's clock on it — arrived unchanged at Azure.
                       lead with nothing to migrate TO.
     exit 0  OK/WARN   Warnings print and do not fail. What warns is stated below.
 
-**WHY A WARN TIER AT ALL, when CLAUDE.md is hostile to findings nobody acts on.** Because
-the two questions have different evidence classes and conflating them would make this
-guard lie in one direction or the other. A retirement DATE is a vendor publication we
-read at a named commit. Regional AVAILABILITY on the mandated SKU, and quota, are
-properties of an Azure SUBSCRIPTION THAT DOES NOT EXIST YET — every gate that would
-answer them is marked *"Blocked outside this repo on: an Azure subscription"*. Failing
-the build over an undeployed deployment would be inventing a fact to make a gate green,
-which is the D-31/D-32 error class pointing the other way. So availability WARNS, loudly,
-by name, on every run, and OPERATIONS §2 gate 20b is what closes it.
-
-**THE WARNING THAT CONTRADICTED THE SHIPPED DEFAULT IS NOW QUIET, AND ITS BRANCH STAYS.**
-It fired for one release: Microsoft's Standard (regional) matrix did not list
-`gpt-4o-mini` in `southindia`, so the shipped default could not be run in the only
-permitted region on the only permitted SKU. D-449 resolved it by moving the REGION to
-`eastus2`, which serves both allow-listed models there. A warning nobody is currently
-seeing is exactly the kind of code a tidy-up deletes, so: it is the only thing in this
-tree that would notice the same defect arriving from the other direction — a model added
-to `AzureOpenAIModel`, or a region moved again, that the mandated SKU does not serve —
-and the failure it catches is silent until a call gets a 404 mid-conversation.
-`tests/model_lifecycle_guard_test.py` keeps it covered with a doctored table rather than
-with the shipped one, which is also what stops the coverage ratchet counting it as an
-uncovered branch.
-
 **THE TTS LEG IS A SECOND TABLE IN THE SAME SCRIPT (D-547, plan §4.C.6).** A voice model
 has the same clock on it as a language model — a caller on the line, a vendor's 410 — and
 the same two ways of going undated. `tts_refusals` holds `TTS_MODEL_LIFECYCLE` to
-`agents/voices.TtsModel` exactly as `refusals` holds `MODEL_LIFECYCLE` to `LLM_MODEL_NAMES`:
+`agents/voices.TtsModel` exactly as `refusals` holds `MODEL_LIFECYCLE` to `GOOGLE_DIRECT_MODELS`:
 every catalogue model dated-or-explicitly-unread, no orphan entry, no `none-announced` on
 unverified evidence, and no `unread` on a model a client can be put on. A second script
 would have been a second place for the doctrine to drift.
@@ -63,38 +37,28 @@ from __future__ import annotations
 
 import sys
 from datetime import date, datetime
-from pathlib import Path
 from typing import get_args
 
 from apps.api.agents.voices import TtsModel, provider_of_tts_model
 from apps.api.billing.plans import IST
 from apps.api.ops.model_pricing import reference_tts_price
 from whyb_shared.engine import (
-    AZURE_LOCATION,
-    AZURE_OPENAI_DEFAULT_MODEL,
-    AZURE_OPENAI_MODELS,
-    LLM_MODEL_NAMES,
+    GOOGLE_DIRECT_MODELS,
     LLM_MODELS,
     OFF_CALL_LLM_MODELS,
     SELECTABLE_LLM_MODELS,
 )
 from whyb_shared.model_lifecycle import (
-    ATTESTATION_PATH,
-    MANDATED_DEPLOYMENT_TYPE,
     MODEL_LIFECYCLE,
     TTS_MODEL_LIFECYCLE,
     WARN_LEAD,
-    Attestation,
     ModelLifecycle,
     TtsModelLifecycle,
-    load_attestation,
 )
 
 #: THE TTS CATALOGUE, derived from the type the catalogue is written in — never retyped
 #: here, for `SPEAKERS`' reason in `agents/voices.py`.
 TTS_MODEL_NAMES: frozenset[str] = frozenset(get_args(TtsModel))
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def ist_today() -> date:
@@ -111,13 +75,11 @@ IN_USE_LLM_MODELS: frozenset[str] = SELECTABLE_LLM_MODELS | OFF_CALL_LLM_MODELS
 
 #: The oldest a reading may be before it stops counting as current: two years.
 #:
-#: A retirement date is not a fact, it is a fact AS OF a date — Microsoft moved
-#: `gpt-4o-mini` eight months in a single unannounced edit (`model_lifecycle.py`). A
-#: `read_on` older than this means nobody has re-read the vendor since, and the entry is
-#: reported as stale rather than trusted. Two years rather than one because these are
-#: 18-month lifecycles: a shorter window would fire on entries nobody could act on and
-#: train the reader to skip the output, which is the failure mode WARN_LEAD is chosen
-#: against too.
+#: A retirement date is not a fact, it is a fact AS OF a date: vendors move them. A `read_on`
+#: older than this means nobody has re-read the vendor since, and the entry is reported as stale
+#: rather than trusted. Two years rather than one because these are 18-month lifecycles: a shorter
+#: window would fire on entries nobody could act on and train the reader to skip the output, which
+#: is the failure mode WARN_LEAD is chosen against too.
 STALE_AFTER_DAYS = 730
 
 
@@ -132,7 +94,7 @@ def refusals(
     `models` IS THE WHOLE CATALOGUE, NOT THE SELECTABLE SET, and the widening is the point.
     A model nobody may choose today is one an operator may make choosable tomorrow, and a
     withdrawn model is exactly the kind that sits undated for a year. So every identifier in
-    `LLM_MODEL_NAMES` must be dated-or-explicitly-unread here, and `selectable` is used only
+    `GOOGLE_DIRECT_MODELS` must be dated-or-explicitly-unread here, and `selectable` is used only
     for the one rule that genuinely depends on it: an UNREAD retirement date may not sit
     under a model somebody can run.
     """
@@ -140,7 +102,7 @@ def refusals(
     choosable = SELECTABLE_LLM_MODELS if selectable is None else selectable
     if not models:
         problems.append(
-            "LLM_MODEL_NAMES is empty. There is no catalogue to score, and an empty "
+            "GOOGLE_DIRECT_MODELS is empty. There is no catalogue to score, and an empty "
             "catalogue is not a product with no risk — it is a check with no subject."
         )
     if not table:
@@ -151,7 +113,7 @@ def refusals(
     missing = sorted(models - table.keys())
     if missing:
         problems.append(
-            f"{missing} are in the catalogue (LLM_MODEL_NAMES) but have no MODEL_LIFECYCLE "
+            f"{missing} are in the catalogue (GOOGLE_DIRECT_MODELS) but have no MODEL_LIFECYCLE "
             "entry. A model can be shipped without a date only by adding one here — "
             "including an UNREAD one, spelled as a real entry with `retires_on=None` and an "
             "Evidence naming the page nobody could open."
@@ -159,7 +121,7 @@ def refusals(
     orphans = sorted(table.keys() - models)
     if orphans:
         problems.append(
-            f"{orphans} have MODEL_LIFECYCLE entries but are not in LLM_MODEL_NAMES. "
+            f"{orphans} have MODEL_LIFECYCLE entries but are not in GOOGLE_DIRECT_MODELS. "
             "Either the catalogue lost a model and the entry should go with it, or the "
             "entry is a typo protecting nothing."
         )
@@ -178,22 +140,10 @@ def refusals(
                     f"{name}: {label} evidence claims to have been read on "
                     f"{evidence.read_on.isoformat()}, which is in the future."
                 )
-        # THE UNREAD-AND-SELECTABLE ARM IS THE WHOLE REASON `retires_on` MAY BE `None` AT
-        # ALL. It refuses rather than warns because the answer is not "act sooner", it is
-        # "you cannot measure this and you are running it anyway".
-        #
-        # ⚠ **IT IS STATED OVER THE STANCE NOW, NOT OVER `retires_on is None`, AND THAT IS
-        # THE DIFFERENCE HARD RULE 11 WAS WRITTEN ABOUT.** A missing date meant two opposite
-        # things and this arm could not tell them apart: "the vendor publishes no shutdown
-        # date for this identifier, and somebody opened the page and saw that" is the
-        # STRONGEST state a model can be in, and "nobody has looked" is the state this guard
-        # exists to end. Collapsing them forced a choice between refusing a durable GA model
-        # and inventing a date for it — and inventing one is exactly what happened: a
-        # REPORTED `2026-10-16` belonging to a preview snapshot sat under two GA Gemini rows,
-        # was restated downstream as fact, and became the premise for withdrawing a whole
-        # leg. `ModelLifecycle.retirement_stance` is the fix, and the record's own
-        # `__post_init__` is what stops the new state being claimed without a reading: a
-        # `none-announced` entry must carry VERIFIED retirement evidence.
+        # Refused rather than warned because the answer is not "act sooner", it is "you cannot
+        # measure this and you are running it anyway". Stated over the STANCE: a page somebody
+        # opened that announces nothing is the strongest state, and nobody having looked is the
+        # state this guard exists to end, and both leave `retires_on` empty.
         if entry.retirement_stance == "unread" and name in choosable:
             problems.append(
                 f"{name} is selectable and NOBODY HAS READ a retirement page for it "
@@ -213,19 +163,8 @@ def refusals(
         if spec is not None and catalogued != entry.provider:
             problems.append(
                 f"{name}: MODEL_LIFECYCLE says it runs on {entry.provider!r} and LLM_MODELS "
-                f"says {catalogued!r}. Which leg a model is on decides its endpoint, its "
-                "credential entry and which human gate is owed — two answers is none."
-            )
-        # DEPLOYMENT TYPES ARE AN AZURE FACT. On a leg with no deployments there is no SKU
-        # for a model to be offered on, so a non-empty reading here is a fact nobody could
-        # have read — and it would make the availability warning below fire about a matrix
-        # that does not exist for this vendor.
-        if not entry.deployment_types_apply and entry.offered_in_region:
-            problems.append(
-                f"{name} runs on the {entry.provider!r} leg, which has no deployment types "
-                f"at all, but its entry lists {sorted(entry.offered_in_region)}. Regional "
-                "availability matrices and SKUs are Azure's; on this leg the only "
-                "availability question is whether the engine accepts the identifier."
+                f"says {catalogued!r}. Which leg a model is on decides its endpoint and "
+                "its credential — two answers is none."
             )
     return problems
 
@@ -241,25 +180,19 @@ def _in_use(selectable: frozenset[str] | None, in_use: frozenset[str] | None) ->
 def failures(
     table: dict[str, ModelLifecycle],
     today: date,
-    attested: Attestation | None,
     selectable: frozenset[str] | None = None,
     in_use: frozenset[str] | None = None,
 ) -> list[str]:
     """Reasons the answer is BAD. Exit 1.
 
-    **STATED OVER THE MODELS IN USE (`IN_USE_LLM_MODELS`), AND THAT SPLIT IS THE ONE THING THIS
-    FUNCTION LEARNED WHEN THE CATALOGUE OPENED.** A retired model something of ours runs on is
-    a 410 Gone on the next call and must turn the build red. A retired model nobody may
-    choose is a dated record of WHY it was withdrawn — `gemini-2.5-flash` is in this table
-    precisely because Google turns it off on 16 Oct 2026 — and failing the build on the day
-    its own refusal comes true would be a countdown to a day nobody can act on, which is the
-    thing D-410 deleted and the thing that teaches readers to ignore a red build. It warns
-    instead, by name, forever.
+    Stated over the MODELS IN USE (`IN_USE_LLM_MODELS`). A retired model something of ours runs
+    on is a 410 Gone on the next call and must turn the build red. A retired model nothing runs
+    on is a dated record of WHY it was withdrawn, so it warns instead, by name.
     """
     problems: list[str] = []
     choosable = SELECTABLE_LLM_MODELS if selectable is None else selectable
     running = _in_use(selectable, in_use)
-    scored = {name: e for name, e in table.items() if name in choosable}
+    scored = {name: e for name, e in table.items() if name in running}
     retired = sorted(
         name
         for name, e in table.items()
@@ -274,8 +207,8 @@ def failures(
             f"({(today - entry.retires_on).days} days ago) and is still "
             f"{'SELECTABLE' if name in choosable else 'IN USE by our own calls and assistant'}. "
             "Vendor "
-            f"replacement: {replacement}. Source: {entry.retirement.source}. An operator or "
-            "a client flipping the picker to it buys a 410 Gone on the next call."
+            f"replacement: {replacement}. Source: {entry.retirement.source}. "
+            "Whatever asks for it gets a 410 Gone."
         )
     # WHAT COUNTS AS A SURVIVOR, and `none-announced` is one — which it could not be while a
     # missing date was ambiguous. A model whose vendor has announced no shutdown at all
@@ -291,62 +224,17 @@ def failures(
     }
     if scored and not survivors:
         problems.append(
-            "NO REPLACEMENT IS CONFIGURED: every SELECTABLE model is retired, retires "
+            "NO REPLACEMENT IS CONFIGURED: every model IN USE is retired, retires "
             f"within {WARN_LEAD.days} days, or has no date anybody has read. The catalogue "
             "must offer a model that outlives the lead time — and adding one is not a "
             "one-line diff, see LLM_MODELS for what an entry costs."
         )
-    if attested is not None:
-        if attested.resource_location.replace(" ", "").lower() != AZURE_LOCATION:
-            problems.append(
-                f"{ATTESTATION_PATH} records resource_location "
-                f"{attested.resource_location!r}; AZURE_LOCATION is {AZURE_LOCATION!r}. "
-                "A resource outside the only permitted region is a residency breach, not "
-                "a config difference (OPERATIONS §2 gate 20)."
-            )
-        if attested.deployment_type != MANDATED_DEPLOYMENT_TYPE:
-            problems.append(
-                f"{ATTESTATION_PATH} records deployment_type "
-                f"{attested.deployment_type!r}; only {MANDATED_DEPLOYMENT_TYPE!r} keeps "
-                "processing in the resource's region. Global routes worldwide and is "
-                "indistinguishable from the endpoint (gate 20c)."
-            )
-        if attested.deployment_model not in AZURE_OPENAI_MODELS:
-            problems.append(
-                f"{ATTESTATION_PATH} records a deployment of "
-                f"{attested.deployment_model!r}, which is not in AZURE_OPENAI_MODELS "
-                f"({sorted(AZURE_OPENAI_MODELS)}). An Azure attestation describes an Azure "
-                "deployment: a model from another leg has no deployment to attest, and the "
-                "thing that is deployed must be something this repository can price and "
-                "date. This is stated over the AZURE set rather than the whole catalogue "
-                "for exactly that reason — the catalogue now spans three legs and only one "
-                "of them has deployments at all."
-            )
-        elif (
-            attested.deprecation_date is not None
-            and attested.deprecation_date != table[attested.deployment_model].retires_on
-        ):
-            # `table[...]` cannot KeyError here: the arm above already refused a
-            # deployment_model outside AZURE_OPENAI_MODELS, and `refusals()` refuses a table
-            # that does not cover the catalogue. The filed date is interpolated rather than
-            # `.isoformat()`d because it may legitimately be None on another leg, and a
-            # conditional expression for a case this branch cannot reach would be an
-            # unreachable arm the ratchet counts and a reader cannot evaluate.
-            problems.append(
-                f"{ATTESTATION_PATH} read a per-SKU deprecationDate of "
-                f"{attested.deprecation_date.isoformat()} for "
-                f"{attested.deployment_model}, but MODEL_LIFECYCLE says "
-                f"{table[attested.deployment_model].retires_on}. THE PORTAL "
-                "WINS — update the entry and its read_on. The subscription's own SKU "
-                "date is the one a call actually obeys."
-            )
     return problems
 
 
 def warnings(
     table: dict[str, ModelLifecycle],
     today: date,
-    attested: Attestation | None,
     selectable: frozenset[str] | None = None,
     in_use: frozenset[str] | None = None,
 ) -> list[str]:
@@ -364,14 +252,9 @@ def warnings(
             # NOT as a defect: it is the strongest state an identifier can be in, and it is
             # here because it is PERISHABLE in a way a date is not. A shutdown date stays
             # true until it arrives; "nothing is announced" is true only as of the day the
-            # page was read, and on both of the legs that carry this stance the page is
-            # egress-blocked from this container and from CI — so no run can ever re-check
-            # it, and the only thing that can is a person at the next rate-card review.
-            #
-            # ⚠ It also carries the caveat that makes the state honest: Google publishes its
-            # shutdown dates as the EARLIEST possible retirement rather than a commitment,
-            # and OpenAI's is a >=6-month notice policy, so "none announced" bounds the
-            # notice period and never the lifetime.
+            # page was read, and it is egress-blocked from this container and from CI.
+            # Google publishes its shutdown dates as the EARLIEST possible retirement, so
+            # "none announced" bounds the notice period and never the lifetime.
             notes.append(
                 f"{name} ({entry.provider}, {standing}): NO SHUTDOWN IS ANNOUNCED, read "
                 f"{entry.retirement.read_on.isoformat()} at {entry.retirement.source}. That "
@@ -380,14 +263,10 @@ def warnings(
                 "it. Re-read at the next rate-card review."
             )
         elif left is None:
-            # THE UNREAD-DATE WARNING, WHICH IS THE PER-LEG DIFFERENCE MADE VISIBLE ON EVERY
-            # RUN. It is not a defect in this file: it is the reading. Azure publishes a
-            # dated schedule and this table consumes it; OpenAI and Google publish
-            # deprecations on pages every egress path here refuses.
             notes.append(
                 f"{name} ({entry.provider}, {standing}): NOBODY HAS READ A RETIREMENT PAGE "
                 f"FOR IT. {entry.retirement.source}. The model cannot be made selectable "
-                "until somebody does — see LLM_MODELS for the other half of the same block."
+                "until somebody does."
             )
         elif left <= 0 and name not in running:
             # RETIRED AND WITHDRAWN: a warning rather than a failure, and the entry STAYS.
@@ -403,8 +282,7 @@ def warnings(
             notes.append(
                 f"{name} ({entry.provider}, {standing}) retires in {left} days "
                 f"({entry.retires_on.isoformat() if entry.retires_on else '?'}); vendor "
-                f"replacement: {entry.replacement or 'none published yet'}. On the Azure leg "
-                "migration is a new deployment plus gates 20b/20c, not a code change."
+                f"replacement: {entry.replacement or 'none published yet'}."
             )
         if entry.access_restriction:
             notes.append(
@@ -416,54 +294,13 @@ def warnings(
         if age > STALE_AFTER_DAYS:
             notes.append(
                 f"{name}: retirement date last read {age} days ago "
-                f"({entry.retirement.read_on.isoformat()}). Vendor dates move — this one "
-                "moved eight months in one edit — so re-read it at "
-                f"{entry.retirement.source}."
+                f"({entry.retirement.read_on.isoformat()}). Vendor dates move, so "
+                f"re-read it at {entry.retirement.source}."
             )
         if not entry.retirement.verified:
             notes.append(f"{name}: retirement date is [UNVERIFIED] — {entry.retirement.note}")
         if not entry.availability.verified:
-            where = AZURE_LOCATION if entry.deployment_types_apply else "engine-side"
-            notes.append(
-                f"{name}: {where} availability is [UNVERIFIED] — {entry.availability.note}"
-            )
-    if attested is None:
-        default = table.get(AZURE_OPENAI_DEFAULT_MODEL)
-        # STATED OVER THE AZURE LEG ALONE. "What could we deploy instead" is a question about
-        # deployments, and only one leg has any — a Gemini identifier in this list would be
-        # an answer nobody could act on to a question about an Azure SKU.
-        offered = sorted(
-            n
-            for n, e in table.items()
-            if e.deployment_types_apply
-            and e.offered_on_mandated_type
-            and (e.days_left(today) or 0) > 0
-        )
-        notes.append(
-            f"NOBODY HAS FILED {ATTESTATION_PATH} — so which models this subscription can "
-            f"actually deploy in {AZURE_LOCATION} as {MANDATED_DEPLOYMENT_TYPE} is "
-            "UNRESOLVED. It is one portal reading away (OPERATIONS §2 gates 20b/20c), "
-            "and the Models API returns a per-SKU deprecationDate that settles the dates "
-            "at the same time."
-        )
-        # QUIET AGAINST THE SHIPPED TABLE SINCE D-449 AND DELIBERATELY KEPT — see this
-        # module's docstring. It fired once, and what it caught was not a doc detail: the
-        # region and the SKU this product had committed to could not, on the vendor's own
-        # tables, run the model it shipped. The two ways it fires again are a new
-        # allow-list member the mandated SKU does not serve in our region, and a region
-        # that moves again; both are silent until a call 404s.
-        if default is not None and not default.offered_on_mandated_type:
-            notes.append(
-                f"AND THE VENDOR'S OWN MATRIX CONTRADICTS THE SHIPPED DEFAULT: "
-                f"{AZURE_OPENAI_DEFAULT_MODEL} is not listed for {AZURE_LOCATION} on "
-                f"{MANDATED_DEPLOYMENT_TYPE} (only {sorted(default.offered_in_region)}), "
-                f"while {offered or 'nothing else in the allow-list'} is. Either the "
-                "default moves to a model this region serves on the mandated SKU, or the "
-                "REGION moves — which is a residency decision and a decision-log entry, "
-                "the way D-449 was. If the portal agrees with the matrix, the answer to "
-                f"'what would we run' is "
-                f"{offered[0] if offered else 'NOTHING WE HAVE ALLOW-LISTED'}."
-            )
+            notes.append(f"{name}: availability is [UNVERIFIED] — {entry.availability.note}")
     return notes
 
 
@@ -597,27 +434,20 @@ def tts_warnings(table: dict[str, TtsModelLifecycle], today: date) -> list[str]:
     return notes
 
 
-def main(argv: list[str] | None = None) -> int:
-    root = Path(argv[0]) if argv else REPO_ROOT
+def main() -> int:
     today = ist_today()
     table = MODEL_LIFECYCLE
-    refused = refusals(LLM_MODEL_NAMES, table) + tts_refusals(TTS_MODEL_NAMES, TTS_MODEL_LIFECYCLE)
-    attested: Attestation | None = None
-    if not refused:
-        try:
-            attested = load_attestation(root)
-        except Exception as exc:  # the message IS the output; a narrower catch would let a
-            # new parse failure escape as a traceback, which reads as a broken guard
-            # rather than as a bad attestation
-            refused.append(f"{ATTESTATION_PATH} exists but could not be read: {exc}")
+    refused = refusals(GOOGLE_DIRECT_MODELS, table) + tts_refusals(
+        TTS_MODEL_NAMES, TTS_MODEL_LIFECYCLE
+    )
     if refused:
         print("MODEL LIFECYCLE: REFUSED TO SCORE")
         for problem in refused:
             print(f"  - {problem}")
         return 2
 
-    bad = failures(table, today, attested) + tts_failures(TTS_MODEL_LIFECYCLE, today)
-    notes = warnings(table, today, attested) + tts_warnings(TTS_MODEL_LIFECYCLE, today)
+    bad = failures(table, today) + tts_failures(TTS_MODEL_LIFECYCLE, today)
+    notes = warnings(table, today) + tts_warnings(TTS_MODEL_LIFECYCLE, today)
     for note in notes:
         print(f"  ! {note}")
     if bad:
@@ -652,4 +482,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

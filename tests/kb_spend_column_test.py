@@ -23,6 +23,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
+import pytest
 from apps.api.billing.ai_quota import (
     AI_QUOTA_INR,
     new_assist_ref,
@@ -46,9 +47,16 @@ from apps.api.retrieval.embedding import (
 )
 from sqlalchemy import text
 from tests.ai_quota_test import _tenant
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+from tests.gemini_serving import record_gemini_prices
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
-MODEL = AZURE_OPENAI_DEFAULT_MODEL
+MODEL = COPILOT_FAST_MODEL_DEFAULT
+
+
+@pytest.fixture(autouse=True)
+def _prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_gemini_prices(monkeypatch)
+
 
 #: Written by the knowledge-pack encoder until D-763 removed it. It stays in the lens so a
 #: month that holds its rows still counts them as knowledge spend.
@@ -234,7 +242,7 @@ def test_an_input_only_attestation_can_price_an_upload() -> None:
                     output_usd_per_mtok=None,
                     read_on=date(2026, 9, 15),
                     attested_by="founder",
-                    source="Azure billing export 2026-09",
+                    source="Google Cloud invoice 2026-09",
                 )
             }
         )

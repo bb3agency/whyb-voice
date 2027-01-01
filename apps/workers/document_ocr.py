@@ -13,8 +13,8 @@ solved. See `ExtractedText.needs_confirmation`.
 ═══ WHICH LEG, AND WHY ═══
 
 **No new vendor** (CLAUDE.md's "Do NOT"), so the question is which of the credentials
-this product already holds can read a document photograph. Three legs are declared —
-`azure_openai`, `openai`, `google` — plus Sarvam on the speech leg.
+this product already holds can read a document photograph: our Gemini, or Sarvam on the
+speech leg.
 
 **CHOSEN: a Gemini model on the existing Google leg** (`engine.DOCUMENT_OCR_MODEL`:
 `gemini-2.5-flash` until D-786 moved it to `gemini-3.5-flash-lite`, which a new Google
@@ -76,11 +76,6 @@ REJECTED, each with its reason:
   and a client's whole price list is a bigger input than a call transcript. If (a) and (c)
   are answered it is the better product for this job and should be revisited — it is a
   decision-log entry away, not a rewrite, because the seam is `ExtractedText`.
-* **Azure OpenAI / OpenAI direct.** Both hold vision-capable models and would work. Neither
-  is chosen because neither is cheaper or better-evidenced for INDIAN SCRIPT than the
-  Google leg, and the Azure leg's deployment is a single deployed model (`AZURE_OPENAI_
-  DEFAULT_MODEL`) that the whole in-call path depends on — putting a bulk image workload
-  through the same deployment's quota is a way to make a phone call slow.
 * **Google Cloud Vision / Document AI.** A genuinely excellent OCR, and it is a NEW VENDOR
   SURFACE despite the shared word "Google": a GCP project, billing account, service-account
   credential and API this tree has never spoken. "No new vendor" is about the credential
@@ -316,10 +311,7 @@ def ocr_leg() -> chat.ChatLeg:
     What travels here is stronger than a screen: a photograph of a printed page a client
     uploaded, which in this market is a clinic's own list and can carry a patient's name.
     So the gate is the same one, asked through the half of it that is about the vendor
-    rather than about a chat surface — `client_content_data_use_reason`, which
-    `dashboard_leg_reason` now also calls. Asking `dashboard_leg_reason` itself would
-    refuse OCR on `NO_DASHBOARD_LEG_REASON`, an engineering fact about a surface this
-    module does not use.
+    rather than about a chat surface — `client_content_data_use_reason`.
 
     It is asked FIRST, for `credit_routes.grant_credits`' reason in a different register:
     when several grounds are true at once, report the one whose remedy is not "install a

@@ -944,7 +944,7 @@ def test_no_read_tool_schema_reaches_outside_the_strict_subset() -> None:
 
 
 def test_the_whole_tool_array_is_byte_identical_across_two_different_requests() -> None:
-    """THE CACHE PREFIX (`prompt.py`, point 1). Azure's prompt caching keys on a leading run
+    """THE CACHE PREFIX (`prompt.py`, point 1). Gemini's implicit caching keys on a leading run
     of byte-identical tokens, so a tool array that varied by screen — or by tenant, or by
     ROLE, which is the tempting one now that tools carry permissions — would give this
     feature a cache hit rate of zero.

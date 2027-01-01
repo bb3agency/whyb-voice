@@ -56,7 +56,7 @@ export type DashboardDataUseWrite = Schemas["DashboardDataUseWriteOut"];
  * `apps/api/ops/dashboard_data_use_routes.py::attest_confirmation` — like every other
  * confirmation in this console, it is a property of the request being sent and a mismatch is
  * refused by the server rather than assumed. Bound to the PROVIDER, so a header captured for
- * Google cannot be replayed against OpenAI.
+ * Google cannot be replayed against another company.
  */
 export function attestConfirmation(provider: string): string {
   return `attest_dashboard_data_use:${provider}`;

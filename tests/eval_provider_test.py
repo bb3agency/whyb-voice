@@ -1,9 +1,8 @@
 """The eval harness's PROVIDER dimension — the half of task #87 that is not blocked.
 
-Scoring Sarvam against Azure OpenAI over the golden transcripts needs a Sarvam key, an
-Azure resource and egress, none of which exists in this repo or this environment. The
-machinery that will do it on the day they arrive does exist, and this file is what stops it
-rotting between now and then: every assertion here runs with no credential of any kind.
+Scoring Sarvam against our Gemini over the golden transcripts needs two keys and egress, none of
+which exists in this environment. This file is what stops the machinery rotting: every assertion
+here runs with no credential of any kind.
 
 Ranked by what each failure costs, worst first:
 
@@ -29,7 +28,7 @@ from typing import Any
 import pytest
 from apps.api.core.settings import get_settings
 from apps.workers import extraction
-from apps.workers.extraction import AZURE_PROVIDER, SARVAM_PROVIDER, OfflineExtractor
+from apps.workers.extraction import GOOGLE_PROVIDER, SARVAM_PROVIDER, OfflineExtractor
 from scripts.eval import (
     CANNOT_RUN,
     FIXTURES,
@@ -49,7 +48,7 @@ from scripts.eval import (
     run_case,
     write_evidence,
 )
-from whyb_shared.engine import AZURE_OPENAI_MODELS
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 from whyb_shared.extraction import ExtractionSchemaSpec
 
 pytestmark = pytest.mark.anyio
@@ -59,17 +58,14 @@ pytestmark = pytest.mark.anyio
 
 
 def test_a_provider_with_no_credential_is_refused_by_name() -> None:
-    scorable, refused = resolve_providers([SARVAM_PROVIDER, AZURE_PROVIDER, "offline"])
+    scorable, refused = resolve_providers([SARVAM_PROVIDER, GOOGLE_PROVIDER, "offline"])
 
     # The one that needs nothing still resolves; the other two are named, not scored.
     assert [name for name, _ in scorable] == ["offline"]
-    assert {miss.provider for miss in refused} == {SARVAM_PROVIDER, AZURE_PROVIDER}
-    # The refusal names the variable to set. "No credential" would send an operator into
-    # Settings to work out which one — and for Azure there are THREE of them, which is the
-    # whole reason `requires` is carried as prose rather than derived from a field name.
+    assert {miss.provider for miss in refused} == {SARVAM_PROVIDER, GOOGLE_PROVIDER}
+    # The refusal names the variable to set.
     assert "SARVAM_API_KEY" in str(refused[0])
-    assert "AZURE_OPENAI_RESOURCE" in str(refused[1])
-    assert "AZURE_OPENAI_DEPLOYMENT" in str(refused[1])
+    assert "GEMINI_API_KEY" in str(refused[1])
     # …and says plainly that nothing was measured, because the sentence a reader will
     # otherwise supply for themselves is "it scored zero".
     assert "nothing was measured" in str(refused[0])
@@ -90,73 +86,13 @@ def _with_settings(monkeypatch: Any, **overrides: Any) -> None:
     )
 
 
-def test_the_wrong_kind_of_key_cannot_produce_an_azure_column(monkeypatch: Any) -> None:
-    """D-127 G-1's rule, restated for the vendor D-410 chose.
-
-    `Settings.gemini_api_key` outlived Gemini deliberately — its whole job is now to tell
-    an operator who installed the WRONG credential apart from one who installed none
-    (`assist_capability`, and see the field's comment in `whyb_shared/config.py`). What
-    it must never do is open a door. A score measured through a credential the residency
-    decision forbids would be evidence gathered by the means the decision forbids, so the
-    `azure` column comes from `azure_extractor()` or from nothing.
-    """
+def test_a_key_that_is_there_scores_as_the_model_it_runs(monkeypatch: Any) -> None:
+    """The other half of the pair: a refusal that fires unconditionally is not a check."""
     _with_settings(monkeypatch, gemini_api_key="k")
-    scorable, refused = resolve_providers([AZURE_PROVIDER])
-    assert scorable == []
-    assert [miss.provider for miss in refused] == [AZURE_PROVIDER]
-
-
-def test_a_half_configured_azure_credential_refuses_rather_than_scoring(
-    monkeypatch: Any,
-) -> None:
-    """D-410's new failure mode, and the one this harness could most easily get wrong.
-
-    Every other provider here is ONE string: it is present or it is not. Azure needs a
-    resource, a key and a deployment id, so there is a state no previous provider had —
-    an operator midway through a change, with two of the three installed. Scoring that
-    would mean building an extractor addressed at nothing and reporting its 4xx as the
-    model's quality.
-
-    `azure_credentials()` is the single place that decides, and it distinguishes UNSET
-    (the ordinary state, says nothing) from HALF-SET (logs `azure_credential_incomplete`
-    naming the FIELDS, never the values — one of the three IS the credential). Both answer
-    `None` here, because a refusal is the only honest column for either.
-    """
-    _with_settings(
-        monkeypatch,
-        azure_openai_resource="whyb-prod",
-        azure_openai_api_key="k",
-        azure_openai_deployment=None,
-    )
-    scorable, refused = resolve_providers([AZURE_PROVIDER])
-    assert scorable == []
-    assert [miss.provider for miss in refused] == [AZURE_PROVIDER]
-
-
-def test_a_fully_configured_azure_credential_scores_as_the_model_it_names(
-    monkeypatch: Any,
-) -> None:
-    """The other half of the pair — a refusal that fires unconditionally is not a check.
-
-    It also pins the trap Azure sets and no other provider does: the API is addressed by
-    the DEPLOYMENT id, while `model_name` — what the scorecard column is headed with and
-    what the cost model reads — is the MODEL the deployment was made from. A column headed
-    with the deployment id would name a string only this operator's subscription
-    understands, in a document whose whole purpose is comparing models across runs.
-    """
-    _with_settings(
-        monkeypatch,
-        azure_openai_resource="whyb-prod",
-        azure_openai_api_key="k",
-        azure_openai_deployment="whyb-4o-mini-eastus2",
-    )
-    scorable, refused = resolve_providers([AZURE_PROVIDER])
+    scorable, refused = resolve_providers([GOOGLE_PROVIDER])
     assert refused == []
-    assert [name for name, _ in scorable] == [AZURE_PROVIDER]
-    assert scorable[0][1].model_name in AZURE_OPENAI_MODELS, (
-        "the column is headed with the DEPLOYMENT id — a string only this operator's "
-        "subscription understands — in a document whose purpose is comparing models"
-    )
+    assert [name for name, _ in scorable] == [GOOGLE_PROVIDER]
+    assert scorable[0][1].model_name == COPILOT_FAST_MODEL_DEFAULT
 
 
 async def test_the_runner_exits_2_and_scores_nothing_when_a_key_is_absent(

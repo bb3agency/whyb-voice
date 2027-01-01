@@ -628,7 +628,7 @@ async def judge_call_steps(
             request_text(script, lines, spec, goal=goal, outcomes=outcomes, urgent=urgent),
             ASK if urgent is None else ASK + URGENT_ASK,
             parse=parse,
-            azure_format=_format(urgent),
+            json_format=_format(urgent),
             tenant_leg=google_assist_leg(),
             max_tokens=MAX_TOKENS,
             task="step_progress",

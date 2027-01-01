@@ -15,7 +15,6 @@ import {
   saveControl,
   savedWords,
   shortReason,
-  useVoiceSurcharge,
   type SaveControl,
 } from "@/components/engineCatalogueList";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
@@ -80,7 +79,6 @@ export function VoiceChoice({
   const language = agent.data?.language_primary ?? null;
   const held = useHeldVoiceRead(session, clientCatalogueAudience(session), agentId, voiceId, catalogue.data);
   const price = useVoiceMinutePrices(session);
-  const surcharge = useVoiceSurcharge(session, agent.data);
 
   const [picked, setPicked] = useState<string | null>(null);
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
@@ -199,7 +197,7 @@ export function VoiceChoice({
           const headingId = `first-voice-${rung.value}`;
           return (
             <div key={rung.value} role="group" aria-labelledby={headingId}>
-              <KindHeading id={headingId} rung={rung} price={price(rung.value)} surcharge={surcharge} />
+              <KindHeading id={headingId} rung={rung} price={price(rung.value)} />
               {closed ? (
                 <p className="mt-2 text-body text-ink-muted">
                   {data.studio_note ?? "Studio voices are not available on this account yet."}
@@ -244,12 +242,10 @@ function KindHeading({
   id,
   rung,
   price,
-  surcharge,
 }: {
   id: string;
   rung: (typeof RUNGS)[number];
   price: VoiceMinutePrice;
-  surcharge: string | null;
 }) {
   const words = priceWords(price);
   return (
@@ -264,9 +260,6 @@ function KindHeading({
         <p>{rung.blurb}</p>
         {price.kind === "card" && price.trial ? <p className="ml-auto shrink-0 text-brand-strong">{FREE_ON_TRIAL}</p> : null}
       </div>
-      {surcharge !== null && price.kind !== "unknown" && words ? (
-        <p className="text-meta text-ink-muted sm:text-right">+ {formatINRExact(surcharge)} a minute for the AI model</p>
-      ) : null}
     </div>
   );
 }

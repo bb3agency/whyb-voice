@@ -132,74 +132,39 @@ Models:
   on Inputs/Outputs/usage data absent a signed order form under s.6.2 — we hold none. VENDOR-PUBLISHED (Sarvam Privacy Policy "Cross-Border Data Transfers"; ToS v2.0 eff. 29 Jul 2026 ss.6.2/17.5 — read by the founder 27 Aug 2026 and relayed; `sarvam.ai` remains egress-blocked from this container). Gate A-2: compare bundled/managed Sarvam tier.
 - LLM: **our Gemini answers every call.** The call loop asks it with the key our API sends with the call
   (`whyb_shared.voice_session`); the model is the agent's own choice, else the console's
-  `in_call_model_default` (`agents/own_model.py`). No call is answered on Azure.
-  `Settings.platform_llm_model` (`gemini-2.5-flash-lite`) is the platform's own default elsewhere.
+  `in_call_model_default` (`agents/own_model.py`).
 
-  **Azure OpenAI in East US 2** — `AZURE_LOCATION` (`eastus2`), default
-  `AZURE_OPENAI_DEFAULT_MODEL` (`gpt-4o-mini`) — is an optional rung of the dashboard AI, and that model
-  is also `billing/rates.BASE_RATE_LLM_MODEL`, the frozen model the plan rate is struck against. It is
-  reached on `azure_openai_base_url(resource)` — `https://{resource}.openai.azure.com/openai/v1` — with
-  **a static API key** in `Authorization: Bearer`: the **v1 surface**, OpenAI-compatible, which needs no
-  `api-version`. **`azure_openai_deployment` is a separate setting from `azure_openai_model`** because on
-  Azure a deployment id is NOT a model name — you deploy a model under an id you choose and call THAT
-  id — so it is config and can never be derived. Move both together: `billing/` prices by the model named,
-  so changing that alone changes a cost and not a single answer.
-
-  **WHY THE REGION IS NOT INDIA [D-449].** Microsoft's Standard (regional) matrix does
-  not offer `gpt-4o-mini` in `southindia` at all, so the residency posture and the shipped default
-  model were in direct conflict (gate 20b). The cost: the client-facing India warranty is WITHDRAWN
-  (SECURITY-COMPLIANCE §4), and nothing about vendor erasure reach improves (gate 36).
+  **It is our one language-model provider, fixed in the source (D-1411).** `LlmProvider` has one
+  member, `google_openai_compat_base_url()` and `google_native_base_url()` are the only endpoint
+  builders, and the declared posture is `one-provider-fixed-in-source`.
+  `scripts/check_model_residency.py` refuses a second provider, an endpoint built by hand, another
+  provider's client library, and a setting whose name or value could hold a provider, an address or
+  a region. It proves nothing about WHERE the model runs: the provider lets us choose no region and
+  we claim none (SECURITY-COMPLIANCE §4). Nobody chooses a model for a client, and no model adds a
+  charge: every call's ledger rows say `llm_model_source = platform`.
 
   - **Dashboard AI** (user-triggered, over the REDACTED copy) — **Gemini is the main
     model** (founder, 27 Oct 2026, D-899): Pip and the dashboard assists run the platform's
     Gemini leg (`copilot_fast_model` / `copilot_planning_model`, and for the rare question
     those cannot finish `copilot_hard_model`, D-1316; `agents/assist_leg.py`) for
-    every account whose own leg cannot serve, behind the Google dashboard data-use
-    attestation; this Azure resource is an optional rung used only when configured and
-    Gemini cannot serve; Sarvam is the disclosed last resort. An unpriced Pip Gemini model is
+    every account, behind the Google dashboard data-use attestation; Sarvam is the
+    disclosed last resort. An unpriced Pip Gemini model is
     never called and the other, priced one answers instead; only when no Pip Gemini model
     can serve is `assistant_gemini_unavailable` raised. Every rule D-127 wrote (G-1..G-7: redaction before the call,
-    no raw PII, the disclosed Sarvam fallback) is unchanged and now binds Azure, except
+    no raw PII, the disclosed Sarvam fallback) is unchanged, except
     for Pip while it is on for the account (D-788, D-1363): its primary model then receives
     what is typed, attached and read by its tools unmasked; the standby stays masked.
   - **First post-call extraction** — **`GEMINI_EXTRACTION_DEFAULT is False` (D-127 G-7):
     Sarvam runs it permanently**, because that pass reads the RAW transcript and G-2
-    forbids raw PII reaching a general-purpose model vendor. D-410 does not move it.
+    forbids raw PII reaching a general-purpose model vendor.
 
-  At $0.15 in / $0.60 out per 1M tokens for `gpt-4o-mini` and $0.40 / $1.60 for
-  `gpt-4.1-mini` (Global Standard list) — cheaper than the outgoing `gemini-2.5-flash`
-  ($0.30 / $2.50) on both legs and **half the input price**, which is where the saving
-  lands because §6.1 resends the whole conversation every turn. `AZURE_LIST_PRICE_USD_PER_MTOK`
-  states those once, in the vendor's unit, and the whole INR chain derives from it (§10.1).
-  **THE RESIDENCY CLAIM IS NARROWER THAN VERTEX'S AND THIS DOCUMENT SAYS SO.** Vertex put
-  `asia-south1` in the hostname AND the `locations/` path, so `scripts/check_model_residency.py`
-  could prove residency from the AST. `<resource>.openai.azure.com` names no region: the
-  region is a property of the RESOURCE. The guard changes job rather than being deleted
-  and still proves four things — `AZURE_LOCATION` is the only spelling of the region in
-  shipped code, no `Settings` field may carry a region, no Azure endpoint is constructible
-  except through `azure_openai_base_url()`, and that builder cannot emit a region other
-  than the declared posture's. The rest is **attested by a human**: that the resource is in
-  East US 2 (OPERATIONS §2 gate 20) and that its deployment is **Regional Standard and NOT
-  Global** (gate 20c). Global is Azure's DEFAULT deployment type and processes worldwide; a
-  Global deployment passes every automated check in this tree and makes the region named in
-  the DPA unenforceable. Regional costs roughly 5–10% more (published examples to +12% and
-  +20%), which is a payable cost of the posture rather than an accident — **since D-449 that
-  premium buys an accurate sub-processor disclosure and the only enforceable property the
-  posture still has, not an India warranty**. All four gates SURVIVE the region move
-  re-aimed; none of them retires, because the posture still pins one region and is still
-  Regional Standard. The REGIONAL hostname form `eastus2.api.cognitive.microsoft.com` would
-  restore the AST proof and is rejected FOR NOW because the v1 surface is documented only on
-  the custom-subdomain form — gate 20d is what reopens it, and it matters more than it did,
-  the pinned region now being the only residency-shaped statement left. **What is NOT claimed**: which model extracts or converses
-  BETTER in Telugu code-mixed function-calling is still unmeasured and still blocked on a
-  Sarvam key and egress (§7's golden-transcript fixtures); D-410 is a residency, delivery
-  and billing decision and does not claim a quality one. **NO VENDOR RETIREMENT DATE IS
-  RUNNING AGAINST THIS PRODUCT** — BRD R-04's 16 Oct 2026 died with the Gemini model, the
-  date-carrying constant and the test that turned CI red thirty days out (D-410). Sarvam's
-  **rate limits (60/200/1,000 rpm by plan) are a concurrency input**, not a price input,
-  and Azure's TPM/RPM quota in `eastus2` is a fourth such input — size both at
-  gates E-10 and 20b. LLM id is a config string on the agent, so changing it is a config
-  edit plus a regression run.
+  **What is NOT claimed**: which model extracts or converses BETTER in Telugu code-mixed
+  function-calling is still unmeasured and blocked on a Sarvam key and egress (§7's
+  golden-transcript fixtures). Every model we run declares its vendor's retirement date, or that
+  none is announced (`whyb_shared/model_lifecycle.py`, `scripts/check_model_lifecycle.py`).
+  Sarvam's **rate limits (60/200/1,000 rpm by plan) are a concurrency input**, not a price input
+  (gate E-10). LLM id is a config string on the agent, so changing it is a config edit plus a
+  regression run.
 - Voices: **Clear** speaks on Sarvam (`own_stack_clear_tts_model`)
   and **Studio** on Cartesia (`own_stack_studio_tts_model`), both on our own keys, with
   Sarvam hearing (or Plivo's Mayna once switched on, D-1173) and our Gemini answering.
@@ -426,7 +391,7 @@ Only H3 touches the retrieval layer. H1 is orchestration, H2 is our existing pip
 |---|---|---|---|---|---|
 | **H1** | In-call working memory — the running dialogue the agent reasons over | the call only; **discarded at hangup** | the ENGINE's orchestrator (the LLM message array) | no line item — LLM input tokens, already inside the ₹0.10–0.24/min LLM leg (§10.1) | 0ms (nothing is retrieved) |
 | **H2** | Call-level durable memory — transcript, AI summary, extraction fields, sentiment, resolved/needs-follow-up | retention policy (90-day recording floor) | OURS — Postgres, written by the post-call pipeline (§8) | ⚠ Sarvam extraction is **NOT ₹0.00/call** — `sarvam-105b` is priced per token (₹29.28/₹10.98/₹73.20 per 1M in/cached-in/out, §10.1's correction note). The pass has never run on a NON-Sarvam vendor (`GEMINI_EXTRACTION_DEFAULT is False`), which is a different statement from free, and it currently meters nothing | n/a (post-call) |
-| **H3** | Caller / tenant long memory — repeat-caller context, semantic search over calls and leads | **NOT forever — 180 days for what an agent remembers about a CALLER (D-507), the tenant's own clock for the rest** | `caller_chunks` + `caller_memories` on pgvector in our own Postgres (D-503; D-502 supersedes D-28) — the DPDP erasure arm is BUILT (`retrieval/caller_erasure.py`, called from both erasure paths and the nightly sweep) because an embedding of a caller's words is a derived copy of those words. ⚠ **The caller-memory scope still has no PRODUCER and no route that switches it on**; the lead and transcript scopes are live. | Azure embedding tokens, metered per usage_event | injected **pre-call** via the context webhook (~5s budget), never mid-call |
+| **H3** | Caller / tenant long memory — repeat-caller context, semantic search over calls and leads | **NOT forever — 180 days for what an agent remembers about a CALLER (D-507), the tenant's own clock for the rest** | `caller_chunks` + `caller_memories` on pgvector in our own Postgres (D-503; D-502 supersedes D-28) — the DPDP erasure arm is BUILT (`retrieval/caller_erasure.py`, called from both erasure paths and the nightly sweep) because an embedding of a caller's words is a derived copy of those words. ⚠ **The caller-memory scope still has no PRODUCER and no route that switches it on**; the lead and transcript scopes are live. | Gemini embedding tokens, metered per usage_event | injected **pre-call** via the context webhook (~5s budget), never mid-call |
 
 H1 is not a component we build, buy, or key: the engine holds the conversation for the
 duration of the call and drops it at hangup. The hand-off from H1 to H2 is the post-call
@@ -438,9 +403,8 @@ call, not memory persisting across calls. Two consequences:
   turn, so input tokens grow through the call: minute 10 costs more than minute 1. The
   per-minute LLM figure in §10.1 is therefore a CURVE and not a rate — `billing/rates.py::llm_cost_inr_per_minute`
   takes a duration for exactly this reason. Provider-side prompt caching would mitigate it
-  and a resent conversation is the ideal shape for it, but **whether Azure OpenAI applies
-  it to our deployment, and on what terms, is NOT verified here and is not folded into any
-  number** — the same discipline retired gate 14c applied to a Vertex surcharge.
+  and a resent conversation is the ideal shape for it, but it is **not folded into any
+  number here**.
 
 ### 6.2 In-call retrieval
 
@@ -565,10 +529,8 @@ harness's baseline stable.
 
 **No general-purpose model vendor is in that ladder, and `GEMINI_EXTRACTION_DEFAULT is False`
 is the greppable form of why** (D-127 G-2/G-7; the constant keeps its name because the rule
-it records is about this PASS, not about a vendor). **D-400 moved the in-call LLM leg off
-Sarvam, D-410 moved it again to Azure OpenAI, and D-449 moved the region to `eastus2` —
-NONE of the three moved THIS one**, and
-that is the distinction both decisions turn on: the in-call leg and the dashboard assist see
+it records is about this PASS, not about a vendor). **The in-call LLM leg left Sarvam (D-400) and this
+one never did**, and that is the distinction: the in-call leg and the dashboard assist see
 the caller through the engine and through `text_redacted` respectively, and this pass is the
 only one in the system that reads `turn.text`. This selector's caller is `workers/pipeline.py`, which hands
 over the RAW transcript — `turn.text`, one line after `redacted.text` is computed, because
@@ -576,7 +538,7 @@ a CRM "callback number" field needs the actual digits. Until D-127 the ladder re
 second-vendor client whenever that vendor's key was configured and a Sarvam key was not, so
 one absent environment variable sent raw caller PII to a second processor. The other vendor
 now serves only the USER-TRIGGERED work, through `workers/extraction.run_assist()`, over the
-redacted copy, on Azure OpenAI in East US 2 — and `run_assist` re-runs `redact()` on its
+redacted copy, on our Gemini — and `run_assist` re-runs `redact()` on its
 input and REFUSES text that still yields a match, so G-2 is structural rather than
 documentary.
 
@@ -602,7 +564,7 @@ The prompt names the AGENT's language (`agents.language_primary`, then `language
 `End of transcript.` and repeats the output rule after it. Both model legs send the same
 strict `json_schema` (`workers/extraction.build_response_schema`, with the key-moments list
 when the request asks for moments) and fall back to `json_object` on a 400, logged as
-`sarvam_json_schema_unsupported` / `azure_json_schema_unsupported`. The Sarvam leg states
+`sarvam_json_schema_unsupported` / `google_json_schema_unsupported`. The Sarvam leg states
 `reasoning_effort` explicitly (`SARVAM_EXTRACTION_REASONING_EFFORT`, `low`, the vendor
 default every pass has run on), so a vendor default change cannot move its cost. Whether
 `off` extracts as well for fewer tokens is UNMEASURED until a credentialed golden run
@@ -756,9 +718,8 @@ verified) · STT 0.50 · **TTS 2.22–3.33 on the Studio voice (Cartesia Sonic 3
 PLAN whose MARGINAL per-character rate past the included allotment is what this band is struck
 at, `billing/rates.py::CARTESIA_MARGINAL_TTS_INR_PER_10K_CHARS`; it is metered apart from the
 attested minute, §10.0)**
-· **LLM 0.10–0.24 (`gpt-4o-mini` on Azure OpenAI East US 2 — the band is the one- to
-ten-minute curve, not a rate; supersedes D-400's 0.23–0.51 Gemini band and D-36's ₹0.00.
-On the `gpt-4.1-mini` switch it is 0.27–0.64 — 2.67x, see §10.1)**
+· **LLM 0.10–0.24 (`gpt-4o-mini`, the reference every plan rate was struck at and no model we
+run since D-1411 — the band is the one- to ten-minute curve, not a rate; see §10.1)**
 · telephony 0.40–0.90 inbound / 0.60–1.80 outbound. **Blended all-in ≈ 3.3–3.8 (launch)
 → 1.9–2.6 (phase 2)** — derived rather than adjusted. Launch is **D-36's ≈₹3.1–3.6 plus the
 LLM leg at the five-minute reference (₹0.16)** = 3.26–3.76. Phase 2 is that minus the ₹1.50
@@ -766,39 +727,20 @@ platform fee plus ₹0.15–0.30 of self-orchestration compute = 1.91–2.56. Th
 estimates of a stack we no longer run.
 
 
-> ⚠ **THE LLM LEG IS NOT FREE AND IS NOT A FLAT PER-MINUTE RATE (D-400, repriced by D-410).**
-> D-36 priced it at ₹0.00 because Sarvam 105B is free per token; it is now `gpt-4o-mini` on
-> a paid Azure OpenAI deployment (South India at D-410, `eastus2` since D-449 — the
-> region moved, the price did not: list price is per token and not per region). The
-> computation is
-> `billing/rates.py::llm_cost_inr_per_minute`, which takes a DURATION, because §6.1 resends
-> the whole conversation to the model on every turn — so input tokens grow through the call
-> and total input cost is quadratic in length. **The SHAPE of the calculation is unchanged
-> by D-410; only the vendor price feeding it moved**, from $0.30/$2.50 per 1M tokens to
-> `AZURE_LIST_PRICE_USD_PER_MTOK`'s **$0.15 in / $0.60 out** for `gpt-4o-mini` (and
-> $0.40 / $1.60 for `gpt-4.1-mini`, the live switch). Cheaper on both legs and half the
-> input price, which is where it lands because voice is input-dominated. On the reference
-> conversation stated at `rates.REFERENCE_CALL`, on the DEFAULT model: **₹0.10/min on a
-> one-minute call, ₹0.16/min at five minutes, ₹0.24/min at ten** — **less than half what
-> the Gemini leg cost at every duration** (₹0.23 / ₹0.35 / ₹0.51). **The switch is not a
-> free upgrade and the figures say so**: `gpt-4.1-mini` is **₹0.27 / ₹0.44 / ₹0.64**, which
-> is **2.67x the default at every duration** (it is exactly 2⅔x on both the input and the
-> output leg, so the ratio cannot vary with call length) and **19% to 27% MORE than the
-> Gemini leg we just left**, widening with duration. `llm_cost_inr_per_minute` takes
-> `model` as a REQUIRED keyword argument for that reason: a caller that priced the default
-> while the deployment ran the other one would record 37 paise for every rupee actually
-> spent, silently, in a ledger that is append-only. **This is still the one
-> leg whose cost a longer call makes worse per minute rather than better**, which is why
-> the figure is a function and not a literal.
+> ⚠ **THE LLM LEG IS NOT FREE AND IS NOT A FLAT PER-MINUTE RATE (D-400).** The computation is
+> `billing/rates.py::llm_cost_inr_per_minute`, which takes a DURATION, because §6.1 resends the
+> whole conversation to the model on every turn: input tokens grow through the call and total input
+> cost is quadratic in length. On the reference conversation stated at `rates.REFERENCE_CALL`, at the
+> plan rate's reference of **$0.15 in / $0.60 out** per 1M tokens: **₹0.10/min on a one-minute call,
+> ₹0.16/min at five minutes, ₹0.24/min at ten**. It takes `model` as a REQUIRED keyword argument: a
+> caller that priced one model while another ran would write the wrong cost to a ledger that is
+> append-only. **This is still the one leg whose cost a longer call makes worse per minute rather
+> than better**, which is why the figure is a function and not a literal.
 >
-> ⚠ It is also **not billed by the engine, and will never be**. A BYOK leg means the ENGINE
-> pays nothing and reports nothing, and the truth arrives on an **Azure invoice, per
-> subscription and not per tenant**. That is a metering gap this rate card models and no
-> vendor field can close. **A Regional-Standard premium of roughly 5–10% over Global
-> Standard is REPORTED (published examples to +12% and +20%) and deliberately not folded
-> in** — it is the price of the residency posture, it is paid on purpose, and it is
-> confirmed against a real invoice at OPERATIONS §2 gate 20c rather than guessed into a
-> constant. This is the same discipline retired gate 14c applied to the Vertex question.
+> **`gpt-4o-mini` is a historical label** (`whyb_shared.past_llm_models.PLAN_RATE_MODEL_REFERENCE`):
+> both cost floors and every plan's rate were struck at it, so it stays frozen when the model in
+> service changes. Our own Google key pays for what runs; its tokens are metered per call at the
+> price an operator attests.
 
 Fixed monthly: **priced against a DigitalOcean stack that is no longer the plan** —
 ~$75–125 (web/api droplet, worker droplet, managed PG, Redis, storage) ≈ ₹7–10k; plus
@@ -960,11 +902,9 @@ un-recordable; the live-rate figure is published beside it as a warning.
 |---|---|---|
 | STT — Saaras (STT+Translate) | ₹30/hr | **₹0.50** |
 | TTS — Cartesia **Sonic 3.5** *(the Studio voice; the vendor's **Pro overage rate**, VENDOR-PUBLISHED — see the card above)* | ₹6.1750 / 1,000 chars | **₹2.22–3.33** |
-| LLM — `gpt-4o-mini` on Azure OpenAI `eastus2` *(D-410's default and still the **base-rate** model `billing/rates.BASE_RATE_LLM_MODEL` freezes the plan rate against — no longer the platform default; region per D-449)* | $0.15/$0.60 per 1M tok | **₹0.10 (1 min) / ₹0.16 (5 min) / ₹0.24 (10 min)** |
-| LLM — `gpt-4.1-mini` on Azure OpenAI `eastus2` *(the live switch, `azure_openai_model`; both allow-listed models are on the Regional-Standard matrix for this region — gate 20b reads the quota)* | $0.40/$1.60 per 1M tok | **₹0.27 (1 min) / ₹0.44 (5 min) / ₹0.64 (10 min)** |
-| LLM — **`gemini-2.5-flash-lite` on Google Gemini Developer API** *(the cheapest leg we offer, and since 4 Sep 2026 the **platform default** — `Settings.platform_llm_model`. Cheaper than the base-rate model, so it carries **no** model surcharge)* | $0.10/$0.40 per 1M tok | **₹0.07 (1 min) / ₹0.11 (5 min) / ₹0.16 (10 min)** |
+| LLM — `gpt-4o-mini` *(the reference every plan rate and both cost floors are struck at, `PLAN_RATE_MODEL_REFERENCE`; no call runs on it, D-1411)* | $0.15/$0.60 per 1M tok | **₹0.10 (1 min) / ₹0.16 (5 min) / ₹0.24 (10 min)** |
+| LLM — **`gemini-2.5-flash-lite` on Google Gemini Developer API** *(the cheapest model in the catalogue; Google limits it to earlier projects, so our calls run `in_call_model_default`)* | $0.10/$0.40 per 1M tok | **₹0.07 (1 min) / ₹0.11 (5 min) / ₹0.16 (10 min)** |
 | LLM — `gemini-2.5-flash` on Google Gemini Developer API *(the vendor's own production recommendation; thinking budget zeroed by the engine)* | $0.30/$2.50 per 1M tok | **₹0.23 (1 min) / ₹0.35 (5 min) / ₹0.51 (10 min)** |
-| LLM — `gpt-5.4-mini` on OpenAI direct `us` *(the engine's own voice recommendation, and the dearest thing we offer)* | $0.75/$4.50 per 1M tok | **₹0.54 (1 min) / ₹0.85 (5 min) / ₹1.23 (10 min)** |
 | LLM — Sarvam 105B *(what D-400 superseded; the disclosed dashboard fallback and the extraction pass — **not an in-call leg**, so no per-minute curve is derived for it)* | ₹29.28/₹10.98/₹73.20 per 1M in/cached-in/out | **not ₹0.00 — see the correction note** |
 
 > ⚠⚠ **CORRECTION (27 Aug 2026): THE SARVAM CHAT LEG IS NOT FREE, AND THIS DOCUMENT
@@ -1001,9 +941,7 @@ un-recordable; the live-rate figure is published beside it as a warning.
 ⚠ **Every LLM rate above is the vendor's published LIST price and none of them is what a
 bill is computed from.** The authoritative billing figure is an **operator attestation** —
 the founder's reading of his own invoice, entered in the ops console — because a list price
-is not what an account pays: Azure's mandated **Regional Standard** deployment is
-vendor-confirmed at **+10%** on the two rows above (`$0.165/$0.66` and `$0.44/$1.76` in East
-US 2, read 23 Aug 2026), Gemini 3.6/3.7 Flash carry a dated 2x step on 1 Jan 2027, and
+is not what an account pays: Gemini 3.6/3.7 Flash carry a dated 2x step on 1 Jan 2027, and
 negotiated rates appear on no page at all. These rows are the **margin model**: they are what
 `scripts/check_docs_drift.py` scores against `llm_cost_inr_per_minute`, which reads the
 catalogue reference deliberately so the figure is identical on a laptop, in CI and on a
@@ -1068,7 +1006,7 @@ to reconcile — do not build on it without direct verification.)*
 | Input | Value | Confidence |
 |---|---|---|
 | STT (Sarvam) | ₹0.50/min | **verified rate** |
-| LLM (Sarvam 105B) | ⚠ **NOT ₹0.00** — ₹29.28/₹10.98/₹73.20 per 1M in/cached-in/out (founder's dashboard reading, 27 Aug 2026; the "free per token" figure this row carried is withdrawn — see §10.1's correction note) | **VENDOR-PUBLISHED** *(theirs; ours moved to a paid leg at D-400, to Azure OpenAI at D-410 and to `eastus2` at D-449, so this row is a statement about a COMPETITOR's inputs and not about ours)* |
+| LLM (Sarvam 105B) | ⚠ **NOT ₹0.00** — ₹29.28/₹10.98/₹73.20 per 1M in/cached-in/out (founder's dashboard reading, 27 Aug 2026; the "free per token" figure this row carried is withdrawn — see §10.1's correction note) | **VENDOR-PUBLISHED** *(theirs; ours moved to a paid leg at D-400, so this row is a statement about a COMPETITOR's inputs and not about ours)* |
 | TTS by tier | Sarvam → Smallest → Cartesia | **verified from their code** |
 | Telephony (India mobile) | ₹0.35–0.50/min | estimate |
 | Orchestration | **unknown** | ⚠ **NOT ESTABLISHED — see below** |

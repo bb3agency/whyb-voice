@@ -1,12 +1,8 @@
 """The configuration screen's option lists, topics and words.
 
-The defect this file exists for: `platform_llm_model` and the three `llm_tier_*_model`
-settings are typed `LlmModelName`, a union of three `Literal`s, and the console offered
-only the first branch's two Azure models. The platform's own default
-(`gemini-2.5-flash-lite`) was not among the options, so it could not be chosen and the
-dialog pre-selected a value that was not the current one. Every test below states a
-property over EVERY managed field, so the next closed type with the same shape is caught
-without anyone remembering to list it.
+A closed setting offers every value its validator accepts, its current one among them. Every test
+below states a property over EVERY managed field, so the next closed type is caught without anyone
+remembering to list it.
 """
 
 from __future__ import annotations
@@ -16,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apps.api.agents.llm_models import unofferable_reason
+from apps.api.agents.llm_models import ASSISTANT_MODEL_SETTINGS, unofferable_reason
 from apps.api.core import platform_config as pc
 from apps.api.core.settings import ENV_ONLY_DISPLAY, get_settings
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES
@@ -26,17 +22,14 @@ from apps.api.ops.client_features import feature_of
 from apps.api.ops.config_routes import _groups, _options, _out
 from pydantic import ValidationError
 from whyb_shared.config import Settings
-from whyb_shared.engine import (
-    AZURE_OPENAI_MODELS,
-    LLM_MODEL_NAMES,
-    PLATFORM_DEFAULT_LLM_MODEL,
-)
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT, GOOGLE_DIRECT_MODELS
 
 MODEL_FIELDS = (
-    "platform_llm_model",
-    "llm_tier_standard_model",
-    "llm_tier_plus_model",
-    "llm_tier_pro_model",
+    "in_call_model_default",
+    "own_loop_second_model",
+    "copilot_fast_model",
+    "copilot_planning_model",
+    "copilot_hard_model",
 )
 
 
@@ -77,14 +70,8 @@ def test_every_setting_on_the_console_is_read_by_something() -> None:
 def test_model_settings_offer_every_model_the_validator_accepts(key: str) -> None:
     field = next(f for f in _fields() if f.key == key)
     assert field.kind == "enum"
-    assert set(field.options) == LLM_MODEL_NAMES
-    assert PLATFORM_DEFAULT_LLM_MODEL in field.options
-    assert any(option.startswith("gemini-") for option in field.options)
-
-
-def test_the_azure_model_setting_offers_exactly_the_azure_models() -> None:
-    field = next(f for f in _fields() if f.key == "azure_openai_model")
-    assert set(field.options) == AZURE_OPENAI_MODELS
+    assert set(field.options) == GOOGLE_DIRECT_MODELS
+    assert COPILOT_FAST_MODEL_DEFAULT in field.options
 
 
 def test_every_option_validates_and_nothing_outside_the_options_does() -> None:
@@ -98,9 +85,10 @@ def test_every_option_validates_and_nothing_outside_the_options_does() -> None:
 
 
 def test_options_are_derived_from_the_annotation_not_a_schema_branch() -> None:
-    """The union of `Literal`s and a plain `Literal` both enumerate in full."""
-    members = pc._literal_members(Settings.model_fields["llm_tier_standard_model"].annotation)
-    assert members is not None and set(members) == LLM_MODEL_NAMES
+    """An optional `Literal` and a plain one both enumerate in full."""
+    for key in ("own_loop_second_model", "copilot_fast_model"):
+        members = pc._literal_members(Settings.model_fields[key].annotation)
+        assert members is not None and set(members) - {None} == GOOGLE_DIRECT_MODELS
     assert pc._literal_members(Settings.model_fields["smtp_host"].annotation) is None
 
 
@@ -130,23 +118,25 @@ def test_a_stored_override_is_still_among_the_options() -> None:
 def test_nullable_is_read_from_the_annotation() -> None:
     by_key = {field.key: field for field in _fields()}
     assert by_key["alerts_email"].nullable is True
-    assert by_key["llm_tier_standard_model"].nullable is False
+    assert by_key["copilot_fast_model"].nullable is False
     assert by_key["engine"].nullable is False
 
 
 # --- model options carry the offer seam's verdict ------------------------------------
 
 
-def test_model_options_carry_the_offer_seams_reason_verbatim() -> None:
-    field = next(f for f in _fields() if f.key == "llm_tier_standard_model")
+@pytest.mark.parametrize("key", MODEL_FIELDS)
+def test_model_options_carry_the_offer_seams_reason_verbatim(key: str) -> None:
+    """Judged by the rule of the work the setting chooses a model for."""
+    field = next(f for f in _fields() if f.key == key)
+    off_call = key in ASSISTANT_MODEL_SETTINGS
     options = _options(field)
     assert [option.value for option in options] == list(field.options)
     for option in options:
-        assert option.provider in {"azure_openai", "openai", "google"}
-        assert option.unavailable_reason == unofferable_reason(option.value)
-    # A model this repository withholds on merit is never reported as offerable.
-    withheld = next(o for o in options if o.value.startswith("gemini-3"))
-    assert withheld.unavailable_reason is not None
+        assert option.provider == "google"
+        assert option.unavailable_reason == unofferable_reason(
+            option.value, off_call=off_call, own_model_call=not off_call
+        )
 
 
 def test_non_model_options_carry_no_offer_state() -> None:
@@ -250,7 +240,7 @@ def test_labels_spell_acronyms_correctly() -> None:
         assert _miscased(meta.label) == [], (key, meta.label)
     for key in ENV_ONLY_DISPLAY:
         assert _miscased(catalog.meta_for(key).label) == [], key
-    assert catalog.humanise("llm_tier_standard_model") == "LLM tier standard model"
+    assert catalog.humanise("llm_something_else") == "LLM something else"
     assert catalog.humanise("platform_kek_retired") == "Platform KEK retired"
 
 

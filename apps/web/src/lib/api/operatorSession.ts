@@ -74,7 +74,6 @@ export const lastNumberConfirmation = (tenantId: string, numberId: string) =>
   `give_up_last_number:${tenantId}:${numberId}`;
 export const undoCopilotConfirmation = (actionId: string) => `undo_copilot_action:${actionId}`;
 export const callLinesConfirmation = (tenantId: string) => `set_call_lines:${tenantId}`;
-export const llmDefaultConfirmation = (tenantId: string) => `set_llm_default:${tenantId}`;
 
 /**
  * A confirmed operator write (D-731): sends `X-Confirm-Action`, and when the API answers

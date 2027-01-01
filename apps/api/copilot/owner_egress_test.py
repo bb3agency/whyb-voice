@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any, Final
 
 import pytest
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 
 from apps.api.copilot import service
 from apps.api.copilot.owner_egress import OwnerEgress, rewrite
@@ -91,13 +92,11 @@ def _ask(realm: CopilotRealm) -> CopilotAskIn:
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 
@@ -122,12 +121,12 @@ def _says(monkeypatch: pytest.MonkeyPatch, fragments: Sequence[str]) -> None:
 
 
 async def _answer(realm: CopilotRealm) -> str:
-    events = service.run_copilot(_ask(realm), realm=realm)
+    events = service.run_copilot(_ask(realm), tenant_leg=GEMINI_LEG, realm=realm)
     return "".join([event.text async for event in events if event.text])
 
 
 async def test_an_owner_never_sees_the_shipped_ids(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _says(monkeypatch, [SHIPPED[i : i + 9] for i in range(0, len(SHIPPED), 9)])
     shown = await _answer("client")
@@ -136,7 +135,7 @@ async def test_an_owner_never_sees_the_shipped_ids(
 
 
 async def test_the_admin_console_keeps_its_ids(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _says(monkeypatch, [SHIPPED])
     assert "[lead_id 01a1a686-e5b9-7b31-a8bd-801bd75548eb]" in await _answer("admin")

@@ -55,19 +55,16 @@ The DERIVED rebuild below (`MAX_REKEY_ROWS_PER_TENANT`) is not in that list and 
 spend control: it buys no model call. It bounds statements, which is a different currency
 with a different right answer.
 
-WHICH LEG, AND WHY NOT SARVAM. `background_leg`: Gemini first, the platform's main model
-(D-899), and Azure only when it is configured, through `workers/chat.py` — the ONE
-OpenAI-compatible client in this tree. Sarvam does translation on the speech leg and was the obvious
-alternative; it is refused on a LICENCE fact rather than on quality. **Sarvam ToS v2.0
-(eff. 29 July 2026) s.17.5** permits Sarvam to use Inputs and Outputs to train its models,
-and **s.6.2** makes a signed order form or enterprise agreement the only instrument that
-displaces it — we have none (CLAUDE.md, evidence class VENDOR-PUBLISHED, read by the
-founder at `www.sarvam.ai` on 27 Aug 2026 and relayed; `sarvam.ai` is egress-blocked from
-this container so it was not re-read here). The input on this leg is a client's own
-business knowledge, in bulk, for every client we have. Gemini is used only once its
-data-use attestation is recorded, and Azure is retained on an enterprise DPA with modified
-abuse monitoring, which is the difference that decides it. This is the leg
-`copilot_memory.py` runs on.
+WHICH LEG, AND WHY NOT SARVAM. `background_leg`: our Gemini (D-899, D-1411), through
+`workers/chat.py` — the ONE OpenAI-compatible client in this tree. Sarvam does translation on the
+speech leg and was the obvious alternative; it is refused on a LICENCE fact rather than on
+quality. **Sarvam ToS v2.0 (eff. 29 July 2026) s.17.5** permits Sarvam to use Inputs and Outputs
+to train its models, and **s.6.2** makes a signed order form or enterprise agreement the only
+instrument that displaces it — we have none (CLAUDE.md, evidence class VENDOR-PUBLISHED, read by
+the founder at `www.sarvam.ai` on 27 Aug 2026 and relayed; `sarvam.ai` is egress-blocked from this
+container so it was not re-read here). The input on this leg is a client's own business knowledge,
+in bulk, for every client we have. Gemini is used only once its data-use attestation is recorded,
+which is the difference that decides it. This is the leg `copilot_memory.py` runs on.
 
 IDEMPOTENCY IS `kb_documents.gloss_state`, AND IT IS WHY THAT COLUMN EXISTS. `gloss IS
 NULL` cannot distinguish "nobody has looked at this" from "looked at, English, owes
@@ -121,7 +118,6 @@ from apps.api.kb.gloss import (
 from apps.api.kb.service import refresh_projection_keys
 from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
-from apps.workers.extraction import azure_credentials
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk
 from apps.workers.redaction import redact
 from apps.workers.set_aside import (
@@ -313,10 +309,6 @@ async def _gloss_one(
             tokens_in=outcome.usage.prompt_tokens,
             tokens_out=outcome.usage.output_tokens,
             cached_tokens_in=outcome.usage.cached_tokens_in,
-            # THE SETTING, NOT `leg.wire_model`. On Azure a model is served under a
-            # DEPLOYMENT id the operator chose (D-410/D-417); `rates.llm_inr_per_ktok`
-            # publishes no price for a deployment name and would raise, on an append-only
-            # ledger row that could never afterwards be corrected.
             model=model,
             feature=ASSIST_FEATURE_KB_GLOSS,
             service_tier=tier,
@@ -516,7 +508,7 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
     DOES reach the retry ladder is a tick-wide failure — the worklist read — because
     retrying that is the only thing that could help.
     """
-    chosen = background_leg(azure_credentials(), call="kb_gloss")
+    chosen = background_leg(call="kb_gloss")
     if chosen is None:
         # Tolerant boot (BACKEND-PATTERNS §2): a deployment with no language credential runs
         # every other queue. Not an alert — it is a configuration state an operator already

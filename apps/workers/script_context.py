@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript, CollectField
 
 from apps.api.agents import script_proposals
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.capability_manifest import lint_context_for
 from apps.api.agents.languages import LANGUAGE_LABELS
 from apps.api.agents.owner_plan import OwnerPlan, opening_folded, owner_plan
@@ -443,7 +443,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
             agent_id=space.agent_id,
             job=Job("campaign", campaign_id),
         )
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "campaign", campaign_id)
         task_changed = await _task_changed(session, "campaign", campaign_id)
@@ -517,7 +517,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         lint = await lint_context_for(
             session, tenant_id=tenant_id, agent_id=line.agent_id, job=Job("line", line_id)
         )
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "line", line_id)
         task_changed = await _task_changed(session, "line", line_id)

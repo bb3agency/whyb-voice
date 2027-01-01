@@ -36,7 +36,6 @@ RequestKind = Literal[
     "not_finance",
     "email_block",
     "connect_service",
-    "model_tier",
     "phone_number",
     "business_details",
     "gst_details",
@@ -81,15 +80,6 @@ async def _service(_s: AsyncSession, _t: UUID, subject: str) -> tuple[str, str]:
     if subject not in _SERVICES:
         raise _refuse_subject()
     return subject, _SERVICES[subject]
-
-
-async def _tier(_s: AsyncSession, _t: UUID, subject: str) -> tuple[str, str]:
-    from apps.api.agents.llm_tiers import LLM_TIER_LABELS
-
-    label = next((name for tier, name in LLM_TIER_LABELS.items() if tier == subject), None)
-    if label is None:
-        raise _refuse_subject()
-    return subject, label
 
 
 def _uuid(subject: str) -> UUID:
@@ -272,15 +262,6 @@ KINDS: Final[dict[RequestKind, Kind]] = {
         "/integrations",
         note="optional",
         subject=_service,
-    ),
-    "model_tier": Kind(
-        "work",
-        "An AI model switched on",
-        "Switch the model on in Platform configuration, then mark this done.",
-        "The AI model you asked for is on.",
-        "We could not switch that model on.",
-        "/settings/models",
-        subject=_tier,
     ),
     "phone_number": Kind(
         "work",

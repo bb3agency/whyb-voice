@@ -39,7 +39,7 @@ from apps.api.agents.hosted_voices import (
 )
 from apps.api.agents.languages import BUILT_LANGUAGES, Language
 from apps.api.agents.llm_models import LlmReasonAudience
-from apps.api.agents.llm_tiers import engine_model_token
+from apps.api.agents.model_labels import engine_model_token
 from apps.api.agents.own_model import (
     offerable_own_models,
     own_model_choice_id,
@@ -131,7 +131,7 @@ class EngineCatalogueVoiceOut(BaseModel):
 class EngineCatalogueModelOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: An OPAQUE id (`llm_tiers.engine_model_token`) in both realms — the one
+    #: An OPAQUE id (`model_labels.engine_model_token`) in both realms — the one
     #: `AgentOut.engine_model_id` carries and `PATCH /v1/agents/{agent_id}` accepts. An
     #: engine's model ids name the companies that make them (D-679).
     model_id: str
@@ -158,8 +158,8 @@ class EngineCatalogueOut(BaseModel):
     #: client, who reads no model names (D-679).
     default_model_label: str | None = None
     voices: list[EngineCatalogueVoiceOut]
-    #: The models an operator may put an agent on. Always empty to a client, who chooses a
-    #: tier instead (`/v1/organization/llm-defaults`).
+    #: The models an operator may put an agent on. Always empty to a client, who chooses
+    #: none.
     models: list[EngineCatalogueModelOut]
 
 

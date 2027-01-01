@@ -195,7 +195,7 @@ async def _draft(tenant_id: UUID, key: str, fingerprint: str) -> str:
             prompt_for(question, sources),
             SYSTEM_PROMPT,
             parse=lambda raw: parse_draft(raw, sources),
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {"name": "teach_question_draft", "strict": True, "schema": _SCHEMA},
             },

@@ -694,7 +694,7 @@ async def write_step(
         step_request(ask),
         STEP_INSTRUCTION,
         parse=parse,
-        azure_format=step_format(ask.languages),
+        json_format=step_format(ask.languages),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=STEP_MAX_TOKENS,
@@ -861,7 +861,7 @@ async def write_frame(
         parse=lambda raw: parsed_frame(
             raw, placed=placed, language=brief.language, allowed=allowed
         ),
-        azure_format=_FRAME_FORMAT,
+        json_format=_FRAME_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=2_000,
@@ -947,7 +947,7 @@ async def write_parts(
         parts_request(lines, language, answered=answered),
         PARTS_INSTRUCTION,
         parse=lambda raw: parsed_parts(raw, paths, language=language, allowed=allowed),
-        azure_format=_PARTS_FORMAT,
+        json_format=_PARTS_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=1_500,

@@ -31,7 +31,6 @@ import {
   BookLock,
   BookOpen,
   Bot,
-  BrainCircuit,
   CalendarCheck,
   CalendarClock,
   CaseSensitive,
@@ -228,9 +227,6 @@ export function clientNavigation(slug: string): NavGroup[] {
         // The AI and recording notices every call opens with, one switch each for the whole
         // account (D-1021).
         { href: `/c/${slug}/settings/call-notices`, label: "Call notices", icon: Speech },
-        // An ACCOUNT-wide default that happens to be about agents; one agent can still be put
-        // on its own model, and that control is on the agent.
-        { href: `/c/${slug}/settings/models`, label: "AI model", icon: BrainCircuit },
         { href: `/c/${slug}/do-not-call`, label: "Do not call", icon: PhoneOff },
         { href: `/c/${slug}/messaging-consent`, label: "Messaging consent", icon: MessageSquare },
         // Until the owner has accepted, `agreements_blocker` refuses every dial and every publish,

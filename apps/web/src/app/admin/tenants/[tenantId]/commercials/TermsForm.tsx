@@ -32,7 +32,6 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 /** The draft, as strings — exactly what crosses the wire (hard rule 7). */
 interface Draft {
-  llm_model_surcharge_inr: string;
   hard_cap_minutes: string;
   hard_cap_spend_inr: string;
   concurrency_ceiling: string;
@@ -41,13 +40,12 @@ interface Draft {
 }
 
 /**
- * What the screen assistant may fill in — the six controls the form renders, keyed by
+ * What the screen assistant may fill in — the five controls the form renders, keyed by
  * the ids they carry. Written out rather than derived from `Draft`'s keys because a key
  * cannot say what a control MEANS: "empty means no ceiling" is the difference between an
  * unlimited account and a free one.
  */
 const COPILOT_FIELDS: readonly FlatFieldSpec<keyof Draft & string>[] = [
-  { id: "terms-llm-surcharge", key: "llm_model_surcharge_inr", label: "AI model surcharge (₹ / minute)", type: "text", help: "Applies only to a model the client picked. Leave EMPTY unless a number has been decided." },
   { id: "terms-concurrency", key: "concurrency_ceiling", label: "Most campaign calls at once", type: "number", help: "Paces campaigns; Calls at once on Numbers caps them. On our own call loop it also limits how many people who ring in are answered at once." },
   { id: "terms-cap-spend", key: "hard_cap_spend_inr", label: "Spending limit (₹ / month)", type: "text", help: "OUR limit. Empty means no limit — their dialling is unlimited." },
   { id: "terms-cap-min", key: "hard_cap_minutes", label: "Minute limit (/ month)", type: "number", help: "OUR limit. Empty means no limit." },
@@ -57,7 +55,6 @@ const COPILOT_FIELDS: readonly FlatFieldSpec<keyof Draft & string>[] = [
 
 function initialDraft(row: PlanRow | null): Draft {
   return {
-    llm_model_surcharge_inr: row?.llm_model_surcharge_inr ?? "",
     hard_cap_minutes: row?.hard_cap_minutes === null || row === null ? "" : String(row.hard_cap_minutes),
     hard_cap_spend_inr: moneyDraft(row?.hard_cap_spend_inr ?? ""),
     concurrency_ceiling: String(row?.concurrency_ceiling ?? 10),
@@ -110,7 +107,6 @@ function count(value: string): number | null {
  */
 function toPayload(draft: Draft): CommercialTermsIn {
   return {
-    llm_model_surcharge_inr: text(draft.llm_model_surcharge_inr),
     hard_cap_minutes: count(draft.hard_cap_minutes),
     hard_cap_spend_inr: text(draft.hard_cap_spend_inr),
     concurrency_ceiling: Number(draft.concurrency_ceiling),
@@ -221,9 +217,6 @@ export function TermsForm({
         }}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="AI model surcharge (₹ / minute)" id="terms-llm-surcharge" hint="Only on a model the client picked. Empty unless agreed.">
-            <RupeeInput commas id="terms-llm-surcharge" value={draft.llm_model_surcharge_inr} disabled={!write.allowed} onChange={(event) => set("llm_model_surcharge_inr", event.target.value)} />
-          </Field>
           <Field label="Most campaign calls at once" id="terms-concurrency" hint="Paces campaigns. On our own call loop, also caps incoming calls answered at once.">
             <input id="terms-concurrency" value={draft.concurrency_ceiling} disabled={!write.allowed} onChange={(event) => set("concurrency_ceiling", event.target.value)} inputMode="numeric" className={FIELD} {...countProps("concurrency_ceiling")} />
             {countMessage("concurrency_ceiling")}

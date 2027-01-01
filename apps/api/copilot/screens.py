@@ -529,13 +529,6 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         aliases=("ai notice", "recording notice", "disclosure", "call recording notice"),
     ),
     Screen(
-        route="/c/{slug}/settings/models",
-        name="AI model",
-        group=SETTINGS,
-        summary="Which AI model the agents think with, and what each costs a minute.",
-        aliases=("model", "ai settings", "brain", "llm"),
-    ),
-    Screen(
         route="/c/{slug}/do-not-call",
         name="Do not call",
         group=SETTINGS,
@@ -646,7 +639,7 @@ AGENT_PAGE_TABS: Final[tuple[AgentTab, ...]] = (
     AgentTab("What it knows", "questions, mistakes, try it, facts, tests"),
     AgentTab("Actions", "what it does on calls"),
     AgentTab("Transfer to a person", "who takes a call, urgent calls"),
-    AgentTab("Settings", "call handling, caller memory, alerts, AI model, name"),
+    AgentTab("Settings", "call handling, caller memory, alerts, name"),
 )
 
 

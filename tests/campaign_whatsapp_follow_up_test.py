@@ -126,7 +126,7 @@ def _stub_model(monkeypatch: pytest.MonkeyPatch, raw: dict[str, Any]) -> None:
                 assist_unavailable(
                     AssistCapability(available=False, reason=PROVIDER_UNAVAILABLE_REASON)
                 ),
-                [PaidTurn(usage=None, capability=AssistCapability(available=True))],
+                [PaidTurn(usage=None, capability=AssistCapability(available=True), model="fake")],
             )
         return SimpleNamespace(value=value, earlier=(), model=None, capability=None)
 
@@ -255,7 +255,7 @@ def test_only_an_answer_that_failed_its_checks_asks_for_more_detail() -> None:
     nobody = assist_unavailable(
         AssistCapability(available=False, reason=PROVIDER_UNAVAILABLE_REASON)
     )
-    paid = [PaidTurn(usage=None, capability=AssistCapability(available=True))]
+    paid = [PaidTurn(usage=None, capability=AssistCapability(available=True), model="fake")]
     used_up = assist_unavailable(AssistCapability(available=False, reason=QUOTA_EXHAUSTED_REASON))
     unusable = ProblemError.business_rule(ANSWER_UNUSABLE_CODE, "Unusable.")
     assert worker.failure_of(nobody) == "unavailable", "no model answered: try again"

@@ -171,13 +171,8 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
     },
     {
       key: "model",
-      name: "The standard AI model is included",
-      words: (
-        <p>
-          Every agent starts on it at no extra cost. If you pick a dearer model, the difference is added to each
-          minute that uses it.
-        </p>
-      ),
+      name: "The AI model is included",
+      words: <p>Every agent runs on it at no extra cost.</p>,
     },
     {
       key: "same-product",

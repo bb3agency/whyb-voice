@@ -370,6 +370,7 @@ function modelPrices(): ModelPrices {
         withheld_reason: null,
         used_by: [],
         off_call_only: false,
+        removed: false,
       },
     ],
     as_of: "2026-08-23T00:00:00Z",
@@ -384,8 +385,8 @@ function dashboardDataUse(): DashboardDataUseList {
       {
         provider: "azure_openai",
         eligible: true,
+        removed: false,
         blocked_reason: null,
-        dashboard_leg_built: true,
         vendor_account_ref: "whyb-eastus2",
         paid_tier_confirmed: true,
         no_training_opt_in_confirmed: true,
@@ -396,9 +397,9 @@ function dashboardDataUse(): DashboardDataUseList {
       {
         provider: "google",
         eligible: false,
+        removed: false,
         blocked_reason:
           "This platform cannot yet build a dashboard chat request for Google.",
-        dashboard_leg_built: false,
         vendor_account_ref: null,
         paid_tier_confirmed: null,
         no_training_opt_in_confirmed: null,
@@ -2620,7 +2621,7 @@ describe("the platform configuration panel", () => {
    * THE SERVER FILES EVERY SETTING; THE SCREEN ARRANGES WHAT IT IS SENT.
    *
    * Sections and subsections used to be guessed from key prefixes here, which is how
-   * `azure_openai_model` and `first_party_auth_enabled` once landed under "Other". The
+   * `first_party_auth_enabled` once landed under "Other". The
    * grouping now arrives with the settings (`ops/config_page.json`), so this pins that a
    * field renders exactly where the server put it, under its served label.
    */
@@ -2629,18 +2630,15 @@ describe("the platform configuration panel", () => {
       [OPS_CONFIG_PATH]: configList({
         fields: [
           configField({
-            key: "azure_openai_model",
-            env_var: "AZURE_OPENAI_MODEL",
-            value: "gpt-4o-mini",
-            default: "gpt-4o-mini",
+            key: "copilot_fast_model",
+            env_var: "COPILOT_FAST_MODEL",
+            value: "gemini-3.1-flash-lite",
+            default: "gemini-3.1-flash-lite",
             kind: "enum",
-            options: [
-              labelled("gpt-4o-mini", "GPT-4o mini", { provider: "azure_openai" }),
-              labelled("gpt-4.1-mini", "GPT-4.1 mini", { provider: "azure_openai" }),
-            ],
+            options: [labelled("gemini-3.1-flash-lite", "Gemini 3.1 Flash Lite", { provider: "google" })],
             control: control("select"),
             heading: "The AI itself",
-            ...placed("azure", "Azure: which AI model it is"),
+            ...placed("ai-models", "Quick answers model"),
           }),
           configField({
             key: "first_party_auth_enabled",
@@ -2655,12 +2653,12 @@ describe("the platform configuration panel", () => {
       }),
     });
 
-    openSection("azure");
+    openSection("ai-models");
     const first = renderConfig(routes);
-    await screen.findByText("azure_openai_model");
-    const azure = within(screen.getByRole("dialog", { name: "Azure, the AI backup" }));
-    expect(azure.getByRole("group", { name: "The AI itself" })).toBeTruthy();
-    expect(azure.getByText("Azure: which AI model it is")).toBeTruthy();
+    await screen.findByText("copilot_fast_model");
+    const topic = within(screen.getByRole("dialog", { name: "AI models" }));
+    expect(topic.getByRole("group", { name: "The AI itself" })).toBeTruthy();
+    expect(topic.getByText("Quick answers model")).toBeTruthy();
     // Nothing fell through, so there is no "Other" card.
     expect(screen.queryByRole("heading", { name: "Other" })).toBeNull();
     first.unmount();
@@ -2689,17 +2687,10 @@ describe("the platform configuration panel", () => {
     expect(screen.getByRole("heading", { name: "Other" })).toBeTruthy();
   });
 
-  /**
-   * THE DEFECT FOUND ON 7 OCT 2026. `llm_tier_standard_model` defaults to
-   * `gemini-2.5-flash-lite`, and the dialog offered only the two Azure models, so the
-   * value in force could not be chosen and the select showed a different one. The options
-   * are now the validator's whole set, served with each model's offer state.
-   */
+  /** The options are the validator's whole set, served with each model's offer state. */
   it("offers every model the server accepts and pre-selects the value in force", async () => {
     const MODEL_LABELS: Record<string, string> = {
-      "gpt-4o-mini": "GPT-4o mini",
-      "gpt-4.1-mini": "GPT-4.1 mini",
-      "gpt-5.4-mini": "GPT-5.4 mini",
+      "gemini-3.1-flash-lite": "Gemini 3.1 Flash Lite",
       "gemini-2.5-flash": "Gemini 2.5 Flash",
       "gemini-2.5-flash-lite": "Gemini 2.5 Flash Lite",
       "gemini-3.8-flash": "Gemini 3.8 Flash",
@@ -2711,29 +2702,27 @@ describe("the platform configuration panel", () => {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             configField({
-              key: "llm_tier_standard_model",
-              env_var: "LLM_TIER_STANDARD_MODEL",
+              key: "copilot_fast_model",
+              env_var: "COPILOT_FAST_MODEL",
               value: "gemini-2.5-flash-lite",
               default: "gemini-2.5-flash-lite",
               kind: "enum",
               options: [
-                option("gpt-4o-mini", "azure_openai"),
-                option("gpt-4.1-mini", "azure_openai"),
-                option("gpt-5.4-mini", "openai", "this platform holds no API key"),
+                option("gemini-3.1-flash-lite", "google"),
                 option("gemini-2.5-flash", "google"),
                 option("gemini-2.5-flash-lite", "google"),
                 option("gemini-3.8-flash", "google", "cannot switch thinking off"),
               ],
               control: control("select"),
-              ...placed("ai-models", "Standard tier model"),
+              ...placed("ai-models", "Quick answers model"),
             }),
           ],
         }),
       }),
     );
 
-    await screen.findByText("Standard tier model");
-    fireEvent.click(screen.getByRole("button", { name: "Change Standard tier model" }));
+    await screen.findByText("Quick answers model");
+    fireEvent.click(screen.getByRole("button", { name: "Change Quick answers model" }));
     const select = (await screen.findByRole("combobox", {
       name: /New value/,
     })) as HTMLSelectElement;
@@ -2743,16 +2732,16 @@ describe("the platform configuration panel", () => {
     // Names, not ids: the operator reads "Gemini 2.5 Flash Lite", with its provider.
     expect(texts).toContain("Gemini 2.5 Flash Lite (default)");
     expect(texts).toContain("Gemini 2.5 Flash");
-    // The chosen model's provider stands under the box, and models no client can have are apart.
+    // The chosen model's provider stands under the box, and models nothing can run yet are apart.
     expect(screen.getByText(/^By Google/)).toBeTruthy();
-    expect(select.querySelector("optgroup")?.label).toBe("Not available to clients yet");
+    expect(select.querySelector("optgroup")?.label).toBe("Not ready to use yet");
     expect(select.querySelector("optgroup")?.textContent).toContain("Gemini 3.8 Flash");
-    expect(screen.queryByText("Clients cannot be given this model yet")).toBeNull();
+    expect(screen.queryByText("This model cannot be used yet")).toBeNull();
 
-    // Choosing an unavailable model is allowed and says what it means for clients.
-    fireEvent.change(select, { target: { value: "gpt-5.4-mini" } });
-    expect(screen.getByText("Clients cannot be given this model yet")).toBeTruthy();
-    expect(screen.getByText("this platform holds no API key")).toBeTruthy();
+    // Choosing an unavailable model is allowed and says what it means.
+    fireEvent.change(select, { target: { value: "gemini-3.8-flash" } });
+    expect(screen.getByText("This model cannot be used yet")).toBeTruthy();
+    expect(screen.getByText("cannot switch thinking off")).toBeTruthy();
   });
 
   const TWO_SERVICES = configList({
@@ -3377,6 +3366,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
           reference_verified: false,
           withheld_reason: WITHHELD,
           off_call_only: false,
+          removed: false,
         },
       ],
     };
@@ -3387,7 +3377,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
     );
     await screen.findByText("gpt-5.6-luna");
     expect(view.container.textContent).not.toContain(
-      "Not offered to clients until you confirm a price",
+      "Not used until you confirm a price",
     );
   });
 
@@ -3424,6 +3414,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
           withheld_reason: OFF_CALLS,
           used_by: ["pip", "photo_reading"],
           off_call_only: true,
+          removed: false,
         },
       ],
     };
@@ -3448,6 +3439,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
       reference_verified: false,
       withheld_reason: OFF_CALLS,
       off_call_only: true,
+      removed: false,
       ...extra,
     });
     const prices: ModelPrices = {
@@ -3487,6 +3479,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
               reference_verified: false,
               withheld_reason: null,
               off_call_only: false,
+              removed: false,
             },
           ],
         },
@@ -3494,7 +3487,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
     );
     await screen.findByText("gpt-5.4-mini");
     expect(view.container.textContent).toContain(
-      "Not offered to clients until you confirm a price",
+      "Not used until you confirm a price",
     );
   });
 });

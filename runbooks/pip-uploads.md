@@ -88,7 +88,7 @@ then `sudo nginx -t && sudo systemctl reload nginx`.
 1. Open Pip, attach a small `.txt` file: it shows "Attached".
 2. Ask a question about it: Pip answers from it.
    Attach a small PDF and ask about it: Pip reads it with Gemini (a PDF turn never uses
-   Azure or Sarvam; if Gemini cannot read it, Pip says it can't take PDFs right now).
+   the standby; if Gemini cannot read it, Pip says it can't take PDFs right now).
 3. Start again: the file is gone (the bucket listing for that account's prefix is empty).
 
 ## Rotating the token

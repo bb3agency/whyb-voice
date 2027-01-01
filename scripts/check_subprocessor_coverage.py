@@ -34,10 +34,10 @@ structural, both chosen because they are what a vendor integration cannot exist 
    `apps/api/retrieval/<vendor>*.py` are the two directories hard rule 2 lets hold vendor
    payload shapes on this side. A module there is a vendor we speak to.
 
-Each signal yields a TOKEN (`cartesia`, `sarvam`, `azure_openai`, …), and `VENDOR_OF`
+Each signal yields a TOKEN (`cartesia`, `sarvam`, `gemini`, …), and `VENDOR_OF`
 maps a token to the identity the register publishes — the two are not the same string and
 must not be conflated: `gemini_api_key` and `google_oauth_client_secret` are both
-**Google**, `azure_openai_api_key` is **Microsoft**. That map is the one hand-maintained
+**Google**. That map is the one hand-maintained
 thing here, and it is small, one-directional and checked from both ends.
 
 **BOTH DIRECTIONS, on `check_erasure_coverage`'s terms.**
@@ -136,10 +136,6 @@ VENDOR_OF: dict[str, str | None] = {
     "kyc_verification": "Cashfree",
     "resend": "Resend",
     "sentry": "Sentry",
-    "openai": "OpenAI",
-    # Azure OpenAI is Microsoft's product; the register's Identity cell is the COMPANY and
-    # the product is in its Role cell, which is why these two tokens do not agree.
-    "azure_openai": "Microsoft",
     # Three Google services, one identity. `gemini_api_key` is the model leg,
     # `google_oauth_client_secret` the Sheets and Calendar legs.
     "gemini": "Google",
@@ -199,16 +195,6 @@ NOT_A_SUBPROCESSOR: dict[str, str] = {
 #: registered. The other direction of the same rule: a vendor that left the code and stayed
 #: on the list is the Clerk/Vertex drift that once kept departed vendors in client copy.
 REGISTER_ONLY: dict[str, str] = {
-    "Cohere": (
-        "A contingency embedding vendor that appears nowhere in the code at all, which is "
-        "what a contingency nobody has selected should look like. Kept as a declared "
-        "alternative under the DPA's change clause."
-    ),
-    "Supermemory": (
-        "A second knowledge store the code no longer reaches (D-1406). The public page still "
-        "describes it, so its row stays until those words change, then the row and this entry "
-        "go together."
-    ),
     "Hostinger": (
         "The application host chosen by D-180 and not yet provisioned. A server is reached "
         "by deploying to it rather than through a credential in Settings, so no code signal "
@@ -224,21 +210,6 @@ REGISTER_ONLY: dict[str, str] = {
         "The voice engine D-1124 retired; no code reaches it. It held the recordings, "
         "transcripts and numbers of the calls it ran, so it stays on the register until its "
         "deletion of them is recorded, then the row and this entry go together."
-    ),
-    "Bolna": (
-        "The backup voice engine D-1408 removed; no code reaches it. The register and the public "
-        "page are legal text, changed only with the founder's words, so the row stays until that "
-        "change is made, then the row and this entry go together."
-    ),
-    "Exotel": (
-        "The second phone carrier, never switched on, which D-1409 removed; no code reaches it. "
-        "The register is legal text, changed only with the founder's words, so the row stays until "
-        "that change is made, then the row and this entry go together."
-    ),
-    "Gnani": (
-        "An extra company for Clear voices, never switched on, which D-1409 removed; no code "
-        "reaches it. The register is legal text, changed only with the founder's words, so the row "
-        "stays until that change is made, then the row and this entry go together."
     ),
     "Interakt": (
         "The alternative Solution Provider beside AiSensy, on the same client-supplied "
@@ -284,7 +255,7 @@ def _engine_vendor(engine: str) -> str | None:
 VENDOR_OF.update({name: _engine_vendor(name) for name in get_args(EngineName)})
 
 SETTINGS_ANCHORS = frozenset({"sarvam", "sentry"})
-REGISTER_ANCHORS = frozenset({"Cartesia", "Microsoft", "Sarvam"})
+REGISTER_ANCHORS = frozenset({"Cartesia", "Plivo", "Sarvam"})
 PUBLIC_ANCHORS = frozenset({"language-models", "post-call-extraction", "telephony"})
 
 _FIELD = re.compile(r"^[a-z][a-z0-9_]*$")

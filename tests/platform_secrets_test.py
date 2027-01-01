@@ -153,7 +153,7 @@ async def _purge(*keys: str) -> None:
 @pytest.fixture(autouse=True)
 async def _clean() -> AsyncIterator[None]:
     yield
-    # Every key any test in this file writes. `azure_openai_api_key` is here because the
+    # Every key any test in this file writes. `cartesia_admin_api_key` is here because the
     # validation pair below writes it and this table is GLOBAL: a row left behind is
     # counted by `rewrap_all` and by `resolve_secrets`, so three unrelated tests start
     # failing with a number one higher than they expect — a shared-state failure that
@@ -162,7 +162,7 @@ async def _clean() -> AsyncIterator[None]:
         KEY,
         SHADOWED_KEY,
         "razorpay_webhook_secret",
-        "azure_openai_api_key",
+        "cartesia_admin_api_key",
         "supermemory_api_key",
     )
     pc.reset_for_test()
@@ -635,7 +635,7 @@ async def test_an_empty_credential_is_refused_rather_than_installed() -> None:
 async def test_a_credential_is_validated_against_its_own_field_not_just_for_emptiness() -> None:
     """A CONSTRAINT A SIBLING WRITE PATH BYPASSES IS WORSE THAN NO CONSTRAINT.
 
-    `azure_openai_api_key` declares `max_length=512`, and this path used to check
+    `cartesia_admin_api_key` declares `max_length=512`, and this path used to check
     emptiness and nothing else — so the console would seal a value the model refuses,
     while `core/settings._current_settings` installs the override layer with
     `model_copy(update=...)` (no re-validation) on the documented ground that everything
@@ -650,7 +650,7 @@ async def test_a_credential_is_validated_against_its_own_field_not_just_for_empt
         with pytest.raises(ProblemError) as raised:
             await set_secret(
                 session,
-                key="azure_openai_api_key",
+                key="cartesia_admin_api_key",
                 value="k" * 513,
                 actor_id=await _admin_id(),
             )
@@ -669,7 +669,7 @@ async def test_a_credential_its_field_accepts_is_still_installed() -> None:
     async with untenanted_session() as session:
         record = await set_secret(
             session,
-            key="azure_openai_api_key",
+            key="cartesia_admin_api_key",
             value="k" * 512,
             actor_id=await _admin_id(),
         )

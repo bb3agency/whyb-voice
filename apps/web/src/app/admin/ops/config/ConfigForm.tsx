@@ -293,9 +293,9 @@ export function ConfigForm({
           </div>
         )}
 
-        {/* Saving is allowed: a tier may be pointed at a model before its key or price lands. */}
+        {/* Saving is allowed: a setting may be pointed at a model before its key or price lands. */}
         {unavailable && (
-          <NoticeBox tone="warn" title="Clients cannot be given this model yet">
+          <NoticeBox tone="warn" title="This model cannot be used yet">
             <p>{unavailable}</p>
           </NoticeBox>
         )}

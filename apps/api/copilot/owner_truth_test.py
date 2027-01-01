@@ -24,6 +24,7 @@ import pytest
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.forwarding_fixtures import give_whyb_number
+from tests.gemini_serving import GEMINI_LEG
 
 from apps.api.campaigns import engine_number_purchase, line_types
 from apps.api.copilot import (
@@ -46,7 +47,7 @@ from apps.api.copilot.write_tools_test import (
     _scripted,
     _turn,
     _user_of,
-    azure_only,  # noqa: F401  (a fixture is used by name, not by reference)
+    gemini_only,  # noqa: F401  (a fixture is used by name, not by reference)
 )
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -105,7 +106,7 @@ def _asked(tool: str, args: dict[str, Any]) -> chat.ToolCall:
     ],
 )
 async def test_a_refused_change_is_logged_in_the_owners_words(
-    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    gemini_only: None,  # noqa: F811  (the imported fixture, requested by name)
     monkeypatch: pytest.MonkeyPatch,
     role: str,
     tool: str,
@@ -115,7 +116,9 @@ async def test_a_refused_change_is_logged_in_the_owners_words(
     tenant_id, _slug, token = await _make_tenant()
     _scripted(monkeypatch, [_turn(calls=(_asked(tool, args),)), _turn(content="I could not.")])
     principal = _principal(tenant_id, _user_of(token), role=role)
-    async for _event in service.run_copilot(_ask(), principal=principal, seed="log"):
+    async for _event in service.run_copilot(
+        _ask(), tenant_leg=GEMINI_LEG, principal=principal, seed="log"
+    ):
         pass
     said = (await _refusals(tenant_id))[tool]
     assert said and "`" not in said, said

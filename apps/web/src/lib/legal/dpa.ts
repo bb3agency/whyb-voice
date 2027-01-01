@@ -125,15 +125,13 @@ export const DPA: LegalDocument = {
         {
           kind: "para",
           text:
-            "We process your callers' personal data only on your documented instructions, " +
-            "and for no other purpose. Your instructions are: these documents, the " +
-            "configuration you set in the product (your agents, their prompts, your " +
-            "extraction schema, your retention periods, your integrations, which " +
-            "of the AI models we run your agents use, and which of your own people you " +
-            "allow to curate the knowledge your agents answer from), the changes one of " +
-            "your people confirms in the product — including a change the in-app " +
-            "assistant proposed and they accepted — and any " +
-            "further written instruction we accept.",
+            "We process your callers' personal data only on your documented instructions, and " +
+            "for no other purpose. Your instructions are: these documents, the configuration " +
+            "you set in the product (your agents, their prompts, your extraction schema, your " +
+            "retention periods, your integrations, and which of your own people you allow to " +
+            "curate the knowledge your agents answer from), the changes one of your people " +
+            "confirms in the product — including a change the in-app assistant proposed and " +
+            "they accepted — and any further written instruction we accept.",
         },
         {
           kind: "list",
@@ -172,14 +170,11 @@ export const DPA: LegalDocument = {
               "with others'. It does not say how long it keeps what it is sent for this, and " +
               "we have not established it. Section 3.4 of the sub-processor page carries the " +
               "rest.",
-            "A backup voice platform runs calls only while we have switched them to it. " +
-              "It publishes no position on training that we have found, and no " +
-              "data-processing agreement with it is in place, so we promise nothing on " +
-              "its behalf. The hosted voice platform we used before told us in writing that " +
-              "recordings and transcripts are never used for " +
-              "training on its two higher paid plans, and on its pay-as-you-go plan may " +
-              "be unless switched off on request; we hold no signed data-processing " +
-              "agreement with it, so that is its statement and not a term we hold.",
+            "The hosted voice platform we used before told us in writing that recordings and " +
+              "transcripts are never used for training on its two higher paid plans, and on its " +
+              "pay-as-you-go plan may be unless switched off on request; we hold no signed " +
+              "data-processing agreement with it, so that is its statement and not a term we " +
+              "hold.",
             "We do not pool it across clients, sell it, or share it for anyone's marketing.",
             "The in-app assistant we provide inside your dashboard reads your account to " +
               "answer your own people's questions about it, and it can propose a small " +
@@ -258,11 +253,10 @@ export const DPA: LegalDocument = {
             "Reading an unredacted transcript, or the exact body delivered to your own " +
               "system, is a higher permission and always writes an audit entry.",
             "Setting your account up and administering it is a different thing from that " +
-              "access, and it does change your configuration: we build your agents with " +
-              "you, and an operator can set your plan, your limits and which of the AI " +
-              "models your agents run. That is done on your instruction or with your " +
-              "agreement, and each of those changes writes an audit entry naming the " +
-              "operator, your account and what changed.",
+            "access, and it does change your configuration: we build your agents with you, " +
+            "and an operator can set your plan and your limits. That is done on your " +
+            "instruction or with your agreement, and each of those changes writes an audit " +
+            "entry naming the operator, your account and what changed.",
           ],
         },
       ],
@@ -328,24 +322,23 @@ export const DPA: LegalDocument = {
           text:
             "Exceptions to the paragraph above, stated rather than left for you to discover. " +
             "No data-processing agreement is in place yet with the phone carrier, which also " +
-            "hears callers and speaks some voices, with the cloud service our call program " +
-            "runs on, or with the backup voice platform, which runs calls only while we " +
-            "have switched them to it; we do not represent to you that one is in place with " +
-            "any of them. The speech company that reads every transcript, speaks most voices " +
-            "of the cheaper quality and hears callers when the carrier cannot acts on its " +
-            "published terms, and no order form with it is signed. The hosted voice platform we " +
-            "used before told us in writing that it would sign a data-processing " +
-            "agreement under Indian data-protection law; until it is signed we do not " +
-            "represent to you that one is in place with it, and what it has told us about " +
-            "training and retention is its statement rather than a term we hold (section 3.7 " +
-            "of the sub-processor page). The last is the dearer voice quality's " +
-            "voice-synthesis vendor, which receives the words of every agent you put on the dearer voice " +
-            "quality. Its data-processing agreement is published, and whether it can be " +
-            "entered on a plan we could actually buy — without an enterprise contract — is a " +
-            "question we have not settled, so we do not represent to you that one is in " +
-            "place. It will not be in place because this clause implies it: it will be in " +
-            "place when somebody has established that it can be and it has been entered. " +
-            "Section 3.6 of the sub-processor page states this gap and the others beside it.",
+            "hears callers and speaks some voices, or with the cloud service our call program " +
+            "runs on; we do not represent to you that one is in place with any of them. The " +
+            "speech company that reads every transcript, speaks most voices of the cheaper " +
+            "quality and hears callers when the carrier cannot acts on its published terms, " +
+            "and no order form with it is signed. The hosted voice platform we used before " +
+            "told us in writing that it would sign a data-processing agreement under Indian " +
+            "data-protection law; until it is signed we do not represent to you that one is " +
+            "in place with it, and what it has told us about training and retention is its " +
+            "statement rather than a term we hold (section 3.7 of the sub-processor page). " +
+            "The last is the dearer voice quality's voice-synthesis vendor, which receives " +
+            "the words of every agent you put on the dearer voice quality. Its " +
+            "data-processing agreement is published, and whether it can be entered on a plan " +
+            "we could actually buy — without an enterprise contract — is a question we have " +
+            "not settled, so we do not represent to you that one is in place. It will not be " +
+            "in place because this clause implies it: it will be in place when somebody has " +
+            "established that it can be and it has been entered. Section 3.6 of the " +
+            "sub-processor page states this gap and the others beside it.",
         },
         {
           kind: "para",
@@ -415,10 +408,8 @@ export const DPA: LegalDocument = {
             "request runs, and the audio is destroyed on that date without a second request. " +
             "A complaint the phone company forwarded that is still being answered keeps the " +
             "person's number until it is closed, and never more than 90 days; a closed one " +
-            "gives it up at once. " +
-            "Copies of the calls held by a voice platform the calls ran on — the backup " +
-            "platform for calls it ran, and the platform we used before — are asked deleted in " +
-            "writing, and the erasure task records a platform's copy as " +
+            "gives it up at once. Copies of the calls held by the voice platform we used " +
+            "before are asked deleted in writing, and the erasure task records its copy as " +
             "deleted only once it confirms the deletion in writing. A person's erasure is not " +
             "passed to the phone carrier, the speech company or the language-model provider " +
             "our own program uses, which keep what they receive on their own terms (section " +
@@ -608,13 +599,12 @@ export const DPA: LegalDocument = {
             "cannot may process outside India, and the provider whose model answers lets us " +
             "choose no region, so the sound and the words of a call should not be assumed to " +
             "stay in India while it lasts, and the recording goes from our program to our own " +
-            "storage; a backup voice platform, while it runs calls, processes them in the " +
-            "United States; the speech company that makes the first pass that reads the " +
-            "transcript after the call is an Indian provider — a statement about the company " +
-            "and not about the country, which this clause used to let you read as the same " +
-            "thing. That provider's published privacy policy permits it to transfer personal " +
-            "data to and process it in countries outside India, including on United States " +
-            "cloud infrastructure and with European Union model and security vendors, under " +
+            "storage; the speech company that makes the first pass that reads the transcript " +
+            "after the call is an Indian provider — a statement about the company and not " +
+            "about the country, which this clause used to let you read as the same thing. " +
+            "That provider's published privacy policy permits it to transfer personal data to " +
+            "and process it in countries outside India, including on United States cloud " +
+            "infrastructure and with European Union model and security vendors, under " +
             "standard contractual clauses, adequacy decisions and data-processing agreements, " +
             "so the transcript may be processed outside India on that leg as well; the " +
             "cheaper voice quality is spoken by that provider or, on some voices, by the " +
@@ -622,98 +612,27 @@ export const DPA: LegalDocument = {
             "the agent's words, and where that company processes is a thing we have not " +
             "established — its published documents as read to us name no region and make no " +
             "residency commitment, and rather than name a plausible country the register's " +
-            "location cell for it says so; it receives the words of agents on the dearer voice " +
-            "quality; the in-app assistant's language model runs " +
-            "on one of several providers, each described on the sub-processor page with where " +
-            "it processes — the one we run by default is a hyperscale provider's service " +
-            "configured for a United States region, which our build constrains but cannot " +
-            "prove — see the paragraphs below, which are part of this clause; for object " +
-            "storage we ask the provider to place the bucket in its Asia-Pacific region, " +
-            "which is a placement preference and not a residency commitment, and that " +
-            "provider offers no India-only jurisdiction, so that data is stored outside " +
-            "India; the application host is at {{PRIMARY_HOSTING_LOCATION}}; and transactional " +
-            "email and error monitoring are operated " +
-            "from outside India. Sign-in is ours and runs on the application host.",
-        },
-        {
-          kind: "para",
-          text:
-            "The model that answers a caller runs on our own account with a provider " +
-            "named by category on the sub-processor page; what follows is about the " +
-            "models a client can choose, which serve the in-app assistant. This clause used to tell you " +
-            "the choice was not a choice of " +
-            "where: while every model ran with one vendor, from one account resource, " +
-            "in the region named above, picking one moved which model answered and " +
-            "nothing about who processed your callers' data or in which country. That " +
-            "is no longer true, and we will not keep the sentence alive with " +
-            "qualifiers. The models we now offer run with more than one provider and in " +
-            "more than one place — each described, with where it processes, on the " +
-            "sub-processor page — so a choice of model is also a choice of which " +
-            "provider handles the language leg and where it runs. The single-vendor, " +
-            "single-region promise this clause used to make about that leg is " +
-            "withdrawn, not narrowed. The first " +
-            "pass that reads your transcript is unaffected by the model choice: it " +
-            "stays with the same Indian provider, whose own locations and terms are set " +
-            "out above and on the sub-processor page — and an Indian provider is not the " +
-            "same as processing in India, which this clause used to let you read as one " +
-            "claim. Voice synthesis is unaffected by the model choice too; it follows " +
-            "the voice quality you set on an agent, and choosing between the two " +
-            "qualities is a choice about which company hears what your agent says. " +
-            "What the figure beside each model is, and whether choosing a " +
-            "model changes what you pay, is set out in clause 6.1 of the Terms of " +
-            "Service.",
+            "location cell for it says so; it receives the words of agents on the dearer " +
+            "voice quality; the language model that answers callers and the in-app assistant " +
+            "runs with one provider, which lets us choose no region; for object storage we " +
+            "ask the provider to place the bucket in its Asia-Pacific region, which is a " +
+            "placement preference and not a residency commitment, and that provider offers no " +
+            "India-only jurisdiction, so that data is stored outside India; the application " +
+            "host is at {{PRIMARY_HOSTING_LOCATION}}; and transactional email and error " +
+            "monitoring are operated from outside India. Sign-in is ours and runs on the " +
+            "application host.",
         },
         {
           kind: "callout",
           tone: "warning",
           title: "What we warrant about the language model, and what we do not",
           text:
-            "Our declared residency posture offers the language " +
-            "leg from more than one provider, in more than one place. We do not promise that the " +
-            "leg runs with one vendor in one region, or that the region is India, and you should " +
-            "read the " +
-            "warranty here as a promise about our code rather than about a country or a " +
-            "single vendor. What we do warrant: our software cannot send a language-model request to a " +
-            "provider or a place our source code does not declare, without a change to " +
-            "our source code that declares a different residency posture in a named " +
-            "constant — a change our build rejects until every other file agrees with " +
-            "that declaration, and which we record in our decision log. Under that " +
-            "posture the set of providers we may reach is fixed in code, written down " +
-            "once, and no configuration setting may carry a region, an endpoint or a " +
-            "posture; that set is not a value any setting, console control or " +
-            "environment variable holds, and only a reviewed commit can change it. " +
-            "What we do not warrant, and this clause used to imply: that those " +
-            "providers are one, that those places are one, or that any of them is " +
-            "India. Which provider handles a given call is your model choice; where " +
-            "each provider processes is on the sub-processor page. The paragraph below " +
-            "is the part this warranty does not reach.",
-        },
-        {
-          kind: "para",
-          text:
-            "We do not " +
-            "warrant any of this as machine-proved at the provider, and we will not let " +
-            "a shorter sentence imply that we do. Take the leg served from the " +
-            "hyperscale provider's United States region: that provider's endpoint " +
-            "address contains no region — the region belongs to the account resource " +
-            "that address points at. Which resource we point at is an operational " +
-            "setting our own operators can change, as is which model deployment inside " +
-            "it answers, so the warranty above is a warranty about our source code and " +
-            "not the whole story: a resource created in another region would move that " +
-            "leg's processing without any of it becoming false. That is why the two " +
-            "facts that leg's region actually depends on are held by a person and not " +
-            "by the build — that the resource we are configured to use is in the United " +
-            "States region stated on the sub-processor page, and that its model " +
-            "deployment is the regional kind rather than the provider's worldwide " +
-            "default. Both are confirmed by a named person against the provider's " +
-            "console, dated and retained as evidence, and available to you under clause " +
-            "10. The other providers you can choose place their processing differently " +
-            "again — one of them names no region we could pin at all — and the " +
-            "sub-processor page states, for each, where it runs and what we can and " +
-            "cannot prove about it. Moving any leg to a resource or a provider in " +
-            "another place is a change of processing location, notified to you under " +
-            "clause 5 before it takes effect; it is not something we treat as a " +
-            "settings adjustment because the setting is where it happens to live.",
+            "Our software cannot send a language-model request to a provider our source code " +
+            "does not declare, without a reviewed change to that code, which we record in our " +
+            "decision log. No setting, console control or environment variable holds that " +
+            "choice. We do not warrant that the model runs in India or in any one country: " +
+            "its provider lets us choose no region. Moving to another provider is a change " +
+            "notified to you under clause 5 before it takes effect.",
         },
         {
           kind: "para",

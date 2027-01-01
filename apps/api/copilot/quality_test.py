@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from tests.admin_security_test import _make_admin
 from tests.api_security_test import _make_tenant
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 from apps.api.copilot import quality
 from apps.api.copilot.schemas import (
@@ -55,6 +56,7 @@ def _spend(provider: str, fallback: str | None = None) -> CopilotEvent:
     return CopilotEvent(
         spend=CopilotSpend(
             usage=None,
+            model=COPILOT_FAST_MODEL_DEFAULT,
             capability=AssistCapability(
                 available=True, provider=provider, fallback_reason=fallback
             ),

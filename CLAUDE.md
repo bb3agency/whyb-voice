@@ -58,10 +58,10 @@ calls them. What only a real account can prove is OPERATIONS §2's E-series.
 
 ### Language models outside the call
 
-1. **Dashboard AI** (user-triggered) runs on **our Gemini first** (D-899, founder 27 Oct
-   2026; `account_assist_leg`, `background_leg`), then **Azure OpenAI in East US 2**
-   (`AZURE_LOCATION`, `eastus2`, deployment from `AZURE_OPENAI_DEFAULT_MODEL`, `gpt-4o-mini`)
-   only where it is configured, then the Sarvam standby. D-127's rules G-1..G-7 (redaction before the call, no raw PII, the
+1. **Dashboard AI** (user-triggered) runs on **our Gemini** (`google_assist_leg`, `background_leg`),
+   then the Sarvam standby. Gemini is the one language-model provider, fixed in the source: no
+   setting, console control or environment variable may hold another (D-1411, and the DPA says so).
+   D-127's rules G-1..G-7 (redaction before the call, no raw PII, the
    disclosed Sarvam fallback) bind it, with ONE exception for Pip (D-788, D-1363): Pip is on
    for a client account from the start, by the instruction in the agreements it accepted (an account
    on older ones once it accepts the new), until its OWNER turns it off in Settings
@@ -69,26 +69,24 @@ calls them. What only a real account can prove is OPERATIONS §2's E-series.
    captured details, raw transcripts, each raw read audited) goes to Pip's primary model
    UNMASKED; the admin console's Pip is never masked. What stays masked even so: the Sarvam standby leg (its terms permit training), Pip memories and routine
    instructions, logs and traces (hard rule 6), and every non-Pip API response (hard rule
-   5). `AZURE_OPENAI_DEFAULT_MODEL` is also
-   `billing/rates.BASE_RATE_LLM_MODEL`, the frozen model the plan rate is struck against.
+   5).
 2. **First post-call extraction** stays on **Sarvam, permanently**, because it reads the RAW
    transcript; `GEMINI_EXTRACTION_DEFAULT is False` in `apps/workers/extraction.py`.
 
-The platform's own default model is `PLATFORM_DEFAULT_LLM_MODEL` (`gemini-2.5-flash-lite`),
-read through the live setting `Settings.platform_llm_model`. **What a client may pick is
-`agents/llm_models.offerable_models()`, never a constant** — selectable AND its provider's
-credential installed AND its price attested. Hard rule 7 is structural here: a catalogue
-price has no path to `unit_cost_paid`; `billing/rates.py::llm_inr_per_ktok` is the one door
+**Nobody chooses a model for a client, and no model adds a charge** (D-1411; the Terms say so).
+What may run is never a constant: a model is permitted for the work, its provider's credential is
+installed AND its price is attested (`agents/llm_models.py`). Hard rule 7 is structural here: a
+catalogue price has no path to `unit_cost_paid`; `billing/rates.py::llm_inr_per_ktok` is the one door
 and it opens only on an operator-attested figure or one read from the vendor, and raises
-otherwise. Every `gemini-3.*` is `selectable=False` (Gemini 3 Flash does not support full
-thinking-off, so a candidate can come back empty), and `ModelLifecycle.retirement_stance`
+otherwise. The models we stopped running keep their names and prices in
+`whyb_shared/past_llm_models.py`, for the months they ran and for the plan rate, which stays frozen
+at the reference it was struck at. `ModelLifecycle.retirement_stance`
 separates "the vendor announced nothing" from "nobody looked".
 
 **There is no India residency claim about any language leg, and you must not write as if
-there is.** `<resource>.openai.azure.com` names no region, so `scripts/check_model_residency.py`
-proves only what the code can (one spelling of the region, no endpoint built outside
-`azure_openai_base_url()`); that the resource is really in East US 2 and is **Regional
-Standard, not Global** is attested by a human in the portal (OPERATIONS §2 gates 20, 20c).
+there is.** Our provider lets us choose no region. `scripts/check_model_residency.py` proves whose
+model it is, not where it runs: one declared provider, no endpoint built outside its builder, and no
+setting that could move either.
 Sarvam is an Indian company, which is not a residency claim: its privacy policy says
 personal data *"may be transferred to and processed in countries outside India"* (US cloud
 and analytics, EU model and security vendors), and its privacy

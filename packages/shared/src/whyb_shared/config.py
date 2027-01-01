@@ -19,27 +19,21 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from pydantic_settings.sources import DotEnvSettingsSource
 
 # The MODEL and ENDPOINT vocabulary lives in the portability contract, not here (D-410).
-# `Settings` imports FROM `engine` and never the other way round: which models exist and
-# what an Azure resource name may look like are facts about the leg an engine runs, and a
-# second spelling of either in this file is the drift that lets the console accept a value
-# the endpoint builder then refuses.
+# `Settings` imports FROM `engine` and never the other way round: which models exist is a fact
+# about the leg an engine runs, and a second spelling of it in this file is the drift that lets
+# the console accept a value the wire then refuses.
 from whyb_shared import commitment_prices as commitment_price_list
 from whyb_shared.calling_window import DEFAULT_PARTS_OF_DAY, DEFAULT_WINDOW, parts_of_day
 from whyb_shared.engine import (
-    AZURE_OPENAI_DEFAULT_MODEL,
-    AZURE_RESOURCE_PATTERN,
     COPILOT_FAST_MODEL_DEFAULT,
     COPILOT_HARD_MODEL_DEFAULT,
     COPILOT_PLANNING_MODEL_DEFAULT,
     IN_CALL_MODEL_DEFAULT,
-    PLATFORM_DEFAULT_LLM_MODEL,
     REPLY_TOKENS_DEFAULT,
     REPLY_TOKENS_MAX,
     REPLY_TOKENS_MIN,
     SARVAM_TRANSLATING_STT,
-    AzureOpenAIModel,
     GoogleDirectModel,
-    LlmModelName,
     ThinkingLevel,
 )
 
@@ -79,6 +73,17 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
     {
         "SCRIPT_EDIT_REPAIR_ROUNDS",
         "SCRIPT_MISTAKE_REPAIR_PASSES",
+        # A second language-model provider, and a client's choice between models (D-1411).
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_OPENAI_DEPLOYMENT",
+        "AZURE_OPENAI_MODEL",
+        "AZURE_OPENAI_RESOURCE",
+        "COPILOT_AZURE_FALLBACK",
+        "LLM_TIER_PLUS_MODEL",
+        "LLM_TIER_PRO_MODEL",
+        "LLM_TIER_STANDARD_MODEL",
+        "OPENAI_API_KEY",
+        "PLATFORM_LLM_MODEL",
         # A monthly price for one more call at once, which nothing ever charged (D-1372).
         "EXTRA_CALL_LINE_INR_PER_MONTH",
         # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
@@ -1390,106 +1395,19 @@ class Settings(BaseSettings):
     # THE TWO BARS THAT STAND:
     # * The DASHBOARD assist leg. D-127 G-2 is a rule about RAW PII, and the unpaid tier's
     #   human-review disclosure is why this key is not an assist rung by default. D-477
-    #   made that a MECHANISM: `agents/llm_models.dashboard_leg_reason` bars the `google`
-    #   leg until an operator attests in the ops console that the Cloud project this key
+    #   made that a MECHANISM: `agents/llm_models.client_content_data_use_reason` bars the leg
+    #   until an operator attests in the ops console that the Cloud project this key
     #   belongs to is on the paid tier AND has not opted its logs back into the unpaid
-    #   terms. Attesting does not by itself switch the assistant onto Google — no dashboard
-    #   chat leg is built for it — and the console says so.
+    #   terms.
     # * The FIRST POST-CALL EXTRACTION, which reads the raw transcript.
     #   `GEMINI_EXTRACTION_DEFAULT is False` (`workers/extraction.py`) is the greppable form
-    #   of that sentence, and D-410 did not move it.
+    #   of that sentence.
     #
     # ⚠ **NOTHING HERE GATES THE IN-CALL LEG.** A client who picks a Gemini agent sends RAW
     # CALLER SPEECH through this credential on every turn — strictly worse exposure than the
     # dashboard leg's redacted screen text. That is the founder's question, not a column's:
     # OPERATIONS §2 gate 41 owns it and names what closes it.
     gemini_api_key: str | None = None
-
-    # OPENAI DIRECT — the `openai` leg's credential (D-456's third declared leg). ONE key,
-    # unlike Azure's four: OpenAI's own API is a single OpenAI-compatible surface. How an
-    # engine is handed it is an ENGINE concern (hard rule 2); this field carries only the
-    # value the platform installs.
-    #
-    # INSTALLED BEFORE ITS LEG IS OFFERABLE, deliberately. A model is offerable only when
-    # `agents/llm_models.offerable_models()` finds it selectable AND its provider's
-    # credential installed AND its price attested, so a selectable `openai`-leg model
-    # (`gpt-5.4-mini`) still reaches no client until this key exists and the founder attests
-    # a price from their own OpenAI invoice (`ops/model_pricing.py`). Installing the
-    # credential first is the ordinary order of those two operator acts.
-    #
-    # SEALED OUT OF THE PLAINTEXT TABLE BY ITS NAME (`api_key` is one of
-    # `platform_config._SECRET_NAME_FRAGMENTS`), so `manageable_secret_keys()` picks it up
-    # with no list to edit and `platform_secrets` holds it encrypted. Injected from the
-    # secrets manager at deploy time, never a committed file, never logged. Bounded like the
-    # Azure key: 512 is far above any real key and far below the megabyte a jsonb-replicated
-    # string could carry.
-    #
-    # `applies: operator_step` (`core/platform_config.FIELD_APPLIES`): the in-call leg
-    # authenticates from the engine's own credential store, so a rotation reaches a live
-    # call only once an operator re-installs the key there.
-    openai_api_key: str | None = Field(default=None, max_length=512)
-
-    # AZURE OPENAI — BOTH LLM SURFACES, ONE RESOURCE (D-410). The in-call leg the engine
-    # calls and the user-triggered dashboard AI read the same four values below.
-    #
-    # WHY FOUR RATHER THAN TWO, and it is Azure's shape rather than ours: the endpoint is
-    # built from a RESOURCE name, the API addresses a DEPLOYMENT, and the deployment is
-    # made FROM a model whose identity only the cost model needs. Three different strings
-    # that every other OpenAI-compatible provider collapses into one, plus the key.
-    #
-    # WHAT IS NOT HERE, AND MUST NEVER BE: the REGION.
-    # `whyb_shared.engine.AZURE_LOCATION` is a `Final` for the reason it says, and
-    # `scripts/check_model_residency.py` fails the build on any `Settings` field whose
-    # name says region, location or residency. Azure hides the region inside the resource
-    # rather than in the URL, which makes `azure_openai_resource` the value that decides
-    # residency in practice — read `AZURE_LOCATION` before changing it, and note that no
-    # code here can check it. Since D-449 that constant reads `eastus2` and the product
-    # makes NO Indian residency claim on either LLM surface; pointing this resource at an
-    # Indian one would not restore the claim, it would just make the tree disagree with
-    # its own declared posture.
-    #
-    # The GOOGLE CREDENTIALS THAT WERE HERE ARE GONE, deleted rather than deprecated:
-    # `gcp_project_id` and `gcp_service_account_json` existed for the Vertex AI legs and
-    # for nothing else, and D-410 removed the last reader of both. Google Sheets writes with
-    # each client's own Google account since D-703, so no platform Google key exists. A
-    # credential an operator can still install and then believe in is the `COHERE_API_KEY`
-    # defect this file already recorded once.
-
-    # The resource name — the `<resource>` in `https://<resource>.openai.azure.com`.
-    #
-    # ORDINARY CONFIG, not a credential: it is in every URL the client builds, and it is
-    # the value an operator will get wrong first, so it belongs on the console screen
-    # where they can see and correct it.
-    #
-    # BOUNDED BY THE HOSTNAME IT BECOMES, from the ONE pattern in the engine contract
-    # rather than a second one typed here: `azure_openai_base_url()` interpolates this at
-    # the FRONT of the authority, so a value carrying a `/` or a `.` addresses a different
-    # host entirely (`whyb_shared.engine._AZURE_RESOURCE_RE` has the attack in full).
-    # Refusing it here means the operator learns at the moment they type it, in a message
-    # naming this field, rather than from a builder raising inside a publish.
-    azure_openai_resource: str | None = Field(
-        default=None, min_length=2, max_length=64, pattern=AZURE_RESOURCE_PATTERN
-    )
-    # The static API key the v1 surface authenticates with, sent as
-    # `Authorization: Bearer <key>` (D-410).
-    #
-    # THIS FIELD IS THE WHOLE REASON THE VERTEX ROTATION MACHINERY IS GONE. A regional
-    # Vertex endpoint took a Google OAuth2 access token and nothing else, so D-404 built a
-    # 4-hourly refresher, a dead man watching it and a runbook for when it stopped. Azure
-    # takes a string that does not expire; the refresher, its cron registration, its alarm,
-    # its runbook and `in_call_llm_heartbeat_url` were deleted in the same change, because
-    # a watchdog over a loop that no longer exists still reports health.
-    #
-    # SEALED OUT OF THE PLAINTEXT TABLE BY ITS NAME: `api_key` is one of
-    # `platform_config._SECRET_NAME_FRAGMENTS`, so `managed_fields()` excludes it and
-    # `platform_secrets` holds it encrypted. Injected from the secrets manager at deploy
-    # time, never a committed file, never logged.
-    #
-    # Bounded generously rather than tightly. An Azure OpenAI key is short (tens of
-    # characters), but a ceiling that tracked today's format would refuse tomorrow's on a
-    # value an operator cannot work around; 512 is far above any key and far below the
-    # megabyte a jsonb-replicated string could otherwise carry.
-    azure_openai_api_key: str | None = Field(default=None, max_length=512)
 
     # --- Google OAuth (Calendar actions) -------------------------------------------
     # The PLATFORM's Google Cloud OAuth client — the founder holds one Google project and
@@ -1559,24 +1477,6 @@ class Settings(BaseSettings):
     #: asked to reconnect, and the operator alarmed (`workers/whatsapp_meta.check_whatsapp_token`).
     whatsapp_reconnect_warning_days: int = Field(default=14, ge=1, le=60)
 
-    # The DEPLOYMENT id — what the API actually addresses, and NOT the model name.
-    #
-    # ITS OWN FIELD BECAUSE AZURE MAKES IT ONE. Elsewhere `model` names a model; on Azure
-    # an operator deploys a model under a name of their choosing and the request carries
-    # THAT name, so it cannot be derived from `azure_openai_model` and must not be guessed
-    # from it. `ModelConfig.llm_model` is where this value lands on the wire.
-    #
-    # NAME THE DEPLOYMENT AFTER THE MODEL IT SERVES (`prod-gpt-5.4-mini`, not
-    # `prod-voice-01`). A caller holding only this name cannot tell a GPT-5 model from a
-    # GPT-4 one, and the two take different parameters (`AzureOpenAIModel`). It costs
-    # nothing today, because that Literal holds two GPT-4-class models, and it is the
-    # instruction OPERATIONS §2's Azure gates carry.
-    #
-    # Bounded to the shape Azure accepts for a deployment id — letters, digits, hyphens
-    # and underscores, up to 64 — so a value with a slash or a space cannot reach a URL.
-    azure_openai_deployment: str | None = Field(
-        default=None, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
-    )
     # WHICH RETRIEVAL STORE ANSWERS A COLD LOOKUP (D-502). `compiled-facts` is T0 alone —
     # what shipped while the D-28 bake-off was open — and `pgvector` adds the T3 hybrid
     # store in the Postgres we already run.
@@ -1593,73 +1493,10 @@ class Settings(BaseSettings):
     # and at boot, not resolved to a silent fallback, and a new store is a decision-log entry
     # rather than a value somebody typed.
     retrieval_provider: Literal["compiled-facts", "pgvector"] = "compiled-facts"
-    # WHICH MODEL THE DEPLOYMENT WAS MADE FROM — read by the cost model, never sent.
-    #
-    # **THIS IS THE `gpt-4.1-mini` SWITCH** and the reason it is config rather than a
-    # constant. Both allow-listed models are documented available in `AZURE_LOCATION` on
-    # the mandated Regional Standard SKU since D-449 moved it to `eastus2`, so what
-    # separates them is price — `gpt-4.1-mini` is 2.7x — and the operator who decides the
-    # quality is worth it flips this and creates a matching deployment, with no deploy of
-    # ours. (It shipped as a switch for a WEAKER reason: under `southindia` the default's
-    # own regional availability was unconfirmed and, on the vendor's matrix, absent. See
-    # `AZURE_OPENAI_DEFAULT_MODEL`.)
-    #
-    # `applies: live`, and the pairing is the part to get right: this and
-    # `azure_openai_deployment` must move TOGETHER. Changing the model here without
-    # pointing the deployment at a matching one prices a model nobody is running — which
-    # is a WRONG INVOICE rather than an outage, and therefore the failure that would go
-    # unnoticed longest.
-    #
-    # BOUNDED BY ITS TYPE rather than by a length: `AzureOpenAIModel` is the closed set in
-    # the engine contract, so pydantic refuses an unknown identifier at the write path,
-    # the boot-time load and the console alike, and a new model is a decision-log entry
-    # rather than a typo.
-    azure_openai_model: AzureOpenAIModel = AZURE_OPENAI_DEFAULT_MODEL
-    # WHAT AN ACCOUNT RUNS WHEN NEITHER IT NOR ITS AGENT CHOSE — the PLATFORM rung, across
-    # all three declared legs.
-    #
-    # **IT IS NOT `azure_openai_model`, AND THE SEPARATION IS THE POINT.** That field is
-    # typed `AzureOpenAIModel` and answers which model the AZURE DEPLOYMENT was made from
-    # (read by the cost model, pushed to the engine's credential store as
-    # `AZURE_OPENAI_MODEL`). This one answers which model everybody runs by default, across
-    # all three declared legs — including the Google one the founder chose
-    # (`PLATFORM_DEFAULT_LLM_MODEL`), which the Azure Literal cannot hold.
-    #
-    # `applies: live` for the same reason the field above is: nothing publishes this value on
-    # its own: `GET /v1/organization/llm-defaults` resolves it per request, so an operator
-    # changing it moves the picker's "the model we run by default" within one config poll.
-    #
-    # ⚠ CHANGING IT DOES NOT CHANGE ANY CLIENT'S BILL. The plan rate is struck against
-    # `billing/rates.BASE_RATE_LLM_MODEL`, deliberately frozen at `AZURE_OPENAI_DEFAULT_MODEL`
-    # so that an operator's flip cannot silently re-classify what an account is charged for
-    # (D-455) — and an account that FOLLOWS the platform default is never surcharged whatever
-    # it resolves to.
-    #
-    # BOUNDED BY ITS TYPE, like the field above: `LlmModelName` is the union of the three leg
-    # Literals, so pydantic refuses an unknown identifier at the console write path, at the
-    # boot-time load and on every snapshot rebuild. It deliberately does NOT refuse a model
-    # this repository currently withholds on merit: `selectable` is a live property that a
-    # release can flip either way, and a stored value that stops validating BRICKS THE BOOT
-    # of a running deployment rather than reporting a problem. An unofferable default is
-    # reported instead, where it can be acted on — the picker marks the row unavailable with
-    # its ground and the ops console shows why.
-    platform_llm_model: LlmModelName = PLATFORM_DEFAULT_LLM_MODEL
-    # WHICH MODEL EACH CLIENT-FACING TIER RESOLVES TO (D-680). A client picks a tier —
-    # Standard, Plus or Pro — and never a model; `apps/api/agents/llm_tiers.py` turns the
-    # tier into one of these at the moment of choosing and STORES THE MODEL, so changing a
-    # value here moves the next choice made and never an account that has already chosen.
-    # Typed like `platform_llm_model` and for its reason: an unknown identifier is refused
-    # at the console write and at boot, and an unofferable one is reported as an
-    # unavailable tier rather than bricking anything. Defaults are the cost ladder of the
-    # offered set (`LLM_MODELS`): the platform default at the bottom, `gpt-5.4-mini` at
-    # the top.
-    llm_tier_standard_model: LlmModelName = PLATFORM_DEFAULT_LLM_MODEL
-    llm_tier_plus_model: LlmModelName = "gpt-4.1-mini"
-    llm_tier_pro_model: LlmModelName = "gpt-5.4-mini"
     # WHICH MODEL THE IN-APP ASSISTANT RUNS, BY TASK (D-694). Typed to the GOOGLE leg only:
     # the founder's "Gemini only at first", made a property of the type so the console
-    # cannot offer anything else. A value is used only while it is in `offerable_models()`
-    # (selectable, credential installed, price attested) and its data-use attestation is
+    # cannot offer anything else. A value is used only while `agents/llm_models` offers it
+    # (permitted, credential installed, price attested) and its data-use attestation is
     # recorded; otherwise the assistant falls back and says so (D-127 G-6). The fast model
     # answers and looks things up; the planning model takes multi-step requests and
     # background jobs (`copilot/model_tiers.route_tier` is the rule).
@@ -1687,12 +1524,6 @@ class Settings(BaseSettings):
     copilot_hard_after_lookups: int = Field(default=3, ge=2, le=20)
     # The most changes Pip puts on one card (`copilot/change_set.py`).
     copilot_changes_per_card: int = Field(default=5, ge=1, le=10)
-    # MAY THE ASSISTANT ANSWER ON AZURE WHEN ITS GEMINI TIER CANNOT SERVE AT ALL (no key, no
-    # attested price or no data-use attestation for that model)? On by default, with the
-    # substitution disclosed. It is decided before the question is sent (`assist_capability`,
-    # `allow_azure`). A Gemini request that FAILS mid-question falls to the disclosed Sarvam
-    # standby whatever this says: Pip's backup is Sarvam only (founder, 18 Oct 2026, D-819).
-    copilot_azure_fallback: bool = True
     # THE FAIR-USE CAP (D-694). The assistant is free; each account may ask this many
     # questions, and spend this many thousand tokens, per IST day before it is told the
     # day's allowance is used. Counted on `usage_events` rows under the `copilot` feature.
@@ -1933,17 +1764,6 @@ class Settings(BaseSettings):
     # that SAYS SO once rather than passing silently — a "configured" heartbeat that
     # reaches nobody is the exact defect this closes.
     backup_heartbeat_url: str | None = None
-
-    # `IN_CALL_LLM_HEARTBEAT_URL` WAS HERE AND IS GONE (D-410), TWO HOURS AFTER IT WAS
-    # BUILT, and it is worth one comment because deleting a watchdog normally is the
-    # wrong move. D-408 added a second dead man because the in-call LLM bearer was
-    # rotated every four hours by a job of ours, and the one failure that job could not
-    # report was itself not running — a stopped worker meant nothing rotated, nothing
-    # paged, and every client's LLM leg went dark within twelve hours. Azure OpenAI takes
-    # a STATIC key, so there is no rotation loop; a dead man watching a loop that does
-    # not exist is strictly worse than none, because silence is what it reports health
-    # with and it would go on being silent forever. The refresher, the cron entry, the
-    # alarm and the runbook went in the same change.
 
     # WhatsApp transport for hot-lead alerts (ROADMAP M2). OFF by default and it must
     # stay off until the human checklist in workers/whatsapp.py is done: WABA + business
