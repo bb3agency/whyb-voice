@@ -1,155 +1,27 @@
-"""WHEN EACH MODEL THIS PRODUCT MAY RUN STOPS ANSWERING, and on which deployment type.
+"""WHEN EACH MODEL THIS PRODUCT MAY RUN STOPS ANSWERING.
 
-**IT COVERS EVERY DECLARED LEG, AND THE LEGS DO NOT ANSWER THE SAME.** Azure publishes a
-dated retirement schedule per model version and per SKU, in a git repository this
-environment can read at a named commit — that is one of the four grounds D-449 retains it
-on, and it is what the whole mechanism below was built around. Google publishes a date this
-environment can only reach through search summaries. OpenAI publishes deprecations on a page
-every egress path here refuses, so its two models carry `retires_on=None`: an UNREAD date,
-recorded as one, never a guess dressed as a fact. Reading the three side by side in one
-table is the point — the difference between the legs IS the finding.
+A rented model has a retirement date whether or not this repository writes one down, and the
+only difference is whether the build finds out or a caller does, mid-call, with a refused
+request and nobody watching. That is why this is a build gate
+(`scripts/check_model_lifecycle.py`) and not a dashboard tile.
 
-**WHY THIS FILE EXISTS AT ALL.** `AzureOpenAIModel` (`engine.py`) is a closed allow-list
-that carried NO lifecycle information: a reader could see which models are selectable and
-what they cost, and nothing about when a vendor turns one off. D-410 deleted
-`GEMINI_DEFAULT_LLM_RETIRES` and recorded, as a benefit, that no dated constant replaced
-it. That was true of Gemini and NOT true of the class of problem: a rented model has a
-retirement date whether or not this repository writes one down, and the only difference
-is whether the build finds out or a caller does, mid-call, as `410 Gone`.
-
-**WHAT A `410 Gone` COSTS HERE, and it is why this is a build gate and not a dashboard
-tile.** The in-call LLM leg runs inside the engine, on a phone call, with a caller on the
-line. There is no retry that helps and no operator watching. The failure is silent until
-it is total.
-
-**THE DATES ARE VENDOR CLAIMS AND THEY MOVE.** Every entry therefore carries its SOURCE
-and the DATE IT WAS READ, and says whether it was read from the vendor's own publication
-or inferred. This is not ceremony: on **2026-07-23**, in commit `138e0f109f` of
-`MicrosoftDocs/azure-ai-docs`, Microsoft moved `gpt-4o-mini` (2024-07-18) from
-**2026-10-01** to **2027-04-14** in one edit — an eight-month extension, published without
-announcement, and their own page says these details are *"subject to change"*. A date
-copied here without its read-date is a fact with no shelf life, and the direction of drift
-is not always favourable.
-
-**WHERE THE AZURE READINGS COME FROM.** `learn.microsoft.com` is egress-blocked here
-(403 on CONNECT), but Microsoft publishes those pages from a PUBLIC GIT REPOSITORY,
-`github.com/MicrosoftDocs/azure-ai-docs`. So the Azure citations are the vendor's own source
-files at a named commit, with the commit's date and the page's own `ms.date`, a stronger class
-than a search summary or a tracker's table. That repository no longer answers (404, 27 Dec
-2026): what is newer than the commits cited here was read through a search of
-learn.microsoft.com and says so.
-
-**IT IS STILL NOT THE PORTAL, AND THE GAP IS THE POINT.** A doc says what the vendor
-publishes about a region; only the subscription says what OUR subscription can deploy, at
-what quota, on which SKU. Azure exposes that machine-readably — the Models API returns
-`lifecycleStatus`, `deprecation` and a **per-SKU `deprecationDate`** for every model
-(`concepts-model-retirements-content.md:126`) — and that is what OPERATIONS §2 gate 20b
-now asks a human to read and file. `ATTESTATION_PATH` is where it lands, and
-`scripts/check_model_lifecycle.py` prefers it over everything written here.
-
-**A REGION/MODEL CONTRADICTION IS ANSWERED BY MOVING THE REGION, NOT THE MODEL.** Under
-`southindia`, Microsoft's Standard (regional) matrix listed `gpt-4.1-mini` and NOT the
-shipped default `gpt-4o-mini`, which appeared for that region only on the GLOBAL Standard
-matrix — the deployment type gate 20c forbids because it processes worldwide. D-449
-resolved it by withdrawing the India residency claim and pinning `AZURE_LOCATION` to
-`eastus2`, where the same matrix marks both allow-listed models available on the mandated
-SKU (`standard-models.md:23`). Which of the two moves matters: "we changed the default
-model" and "we stopped claiming Indian residency" answer the same build warning with
-entirely different consequences for a client's DPA.
-
-⚠ THE STALENESS CAVEAT. That matrix's own `ms.date` is 08/12/2025, so both `availability`
-entries below stay `verified=False` and print `[UNVERIFIED]` on every run. A green region
-is a vendor publication about a region, not a statement about OUR subscription; only
-OPERATIONS §2 gate 20b closes it.
+**THE DATES ARE VENDOR CLAIMS AND THEY MOVE.** Every entry therefore carries its SOURCE and the
+DATE IT WAS READ, and says whether it was read from the vendor's own publication or inferred.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
-from typing import Final, Literal, get_args
+from typing import Final, Literal
 
 from whyb_shared.engine import BOLNA_DOCS_COPY, Evidence, LlmProvider
 
-#: Azure's deployment types, in the vocabulary this repository uses for them.
-#:
-#: SPELLED AS SLUGS rather than as the portal's display strings ("Standard", "Global
-#: Standard"), because the portal's word for the regional one is just *"Standard"* — a
-#: string too easy to read as "the ordinary one" in a file whose entire subject is that
-#: the ordinary one is NOT the default. `standard-regional` cannot be misread.
-DeploymentType = Literal[
-    "standard-regional",
-    "global-standard",
-    "data-zone-standard",
-    "provisioned",
-]
-
-DEPLOYMENT_TYPES: Final[frozenset[str]] = frozenset(get_args(DeploymentType))
-
-#: The ONLY deployment type this product may run on, and the reason is not performance.
-#:
-#: Global Standard is Azure's DEFAULT and routes to capacity anywhere in the world; a
-#: Global deployment inside the resource passes every automated check in this tree —
-#: including `scripts/check_model_residency.py`, which cannot see a SKU — and breaks the
-#: DPA. OPERATIONS §2 gate 20c is the human reading that settles it.
-#:
-#: D-449 DID NOT RELAX THIS: withdrawing the India residency claim does not make
-#: "processes anywhere in the world" acceptable.
-#: What we still owe a client is a NAMED region they were told about, `eastus2`, and Global
-#: is the deployment type that silently makes that untrue.
-MANDATED_DEPLOYMENT_TYPE: Final[DeploymentType] = "standard-regional"
-
 #: How long before a retirement date the build starts warning: **120 days**.
 #:
-#: NOT AN ARBITRARY ROUND NUMBER — it is the first moment the migration is knowable,
-#: taken from the vendor's own published process, and it is deliberately far longer than
-#: the notice the vendor promises:
-#:
-#:   * *"Microsoft selects the official replacement approximately 90-120 days before
-#:     retirement"* (`concepts-model-retirements-content.md:136`; the same window is
-#:     explained in the "Why 90-120 days?" callout at `:98` — the vendor spells both with
-#:     an EN DASH, respelled here with a hyphen because ruff's RUF003 refuses the
-#:     character in a comment). Before that window there
-#:     may be no replacement to move TO, so a warning earlier than 120 days is a warning
-#:     nobody can act on — and a warning nobody can act on is how a build teaches its
-#:     readers to ignore warnings.
-#:
-#:     ⚠ CHECK THE FILENAME WHEN RE-READING THIS. `concepts-model-retirements-content.md`
-#:     and `concepts-model-retirement-schedule-content.md` differ by one word, sit in the
-#:     same directory, and the second one's `:20` is a heading. `WARN_LEAD` is the one
-#:     constant here argued entirely from a vendor sentence, and a citation that lands on
-#:     a heading is indistinguishable — to a reader who does not open it — from one that
-#:     lands on the claim.
-#:   * The vendor's own notice is *"at least 60 days"* for a GA model
-#:     (`concepts-model-retirements-content.md:150`), delivered by email to SUBSCRIPTION
-#:     OWNERS. That is one person's inbox, and it is not this build.
-#:
-#: AND OUR MIGRATION IS NOT A CODE CHANGE, which is what makes 60 days too short for us
-#: specifically: switching model means a new Azure deployment on the mandated SKU, a
-#: quota reading, and a re-attestation filed in `docs/evidence/` — three steps that are
-#: blocked on a human with portal access, i.e. exactly the class CLAUDE.md's tempo rule
-#: says has a real timeline and is nobody's to code around.
+#: Long enough to move: a new model needs an attested price, and the prompts and the calls it
+#: answers need trying before it takes them.
 WARN_LEAD: Final = timedelta(days=120)
-
-#: Where a human files what they read in the Azure portal (OPERATIONS §2 gates 20b/20c).
-#:
-#: JSON, in a tree whose evidence is otherwise prose, and the exception is deliberate: a
-#: guardrail that parsed a paragraph would be a guardrail that fails on a rewording. The
-#: prose account of the reading still belongs in `docs/evidence/`; this file is the part
-#: the build consumes. Absent is a legitimate state and means UNRESOLVED, not OK — the
-#: check says which.
-ATTESTATION_PATH: Final = Path("docs/evidence/azure-deployment-attestation.json")
-
-
-#: `Evidence` NOW LIVES IN THE PORTABILITY CONTRACT (`whyb_shared.engine`) and is
-#: imported rather than redefined. It was born here, and it moved for one reason: a MODEL'S
-#: PRICE needs the same record, the price lives in the contract because hard rule 7 turns it
-#: into money, and a contract that imported this module to get the record would have made
-#: this module unable to name a `LlmProvider` — which it now must. One record, one home, one
-#: direction of dependency.
-
 
 #: The three things a `retires_on` can mean. Closed, so a fourth reading has to be added to
 #: the type before it can be filed — the `EngineName`/`LlmProvider` doctrine (D-103), applied
@@ -176,21 +48,7 @@ TtsProvider = Literal["cartesia"]
 
 @dataclass(frozen=True, slots=True)
 class ModelLifecycle:
-    """One catalogue model's dated vendor facts.
-
-    `offered_in_region` is the set of deployment types the vendor's availability matrix
-    lists this model under in `AZURE_LOCATION` — NOT a claim about our subscription,
-    which only the portal or the Models API can answer (gate 20b). An empty set means
-    "the vendor's matrix does not list it in this region at all", which is a real reading
-    and not a missing one; `availability` carries how that reading was obtained.
-
-    **IT IS PER-LEG NOW, AND TWO FIELDS CHANGED MEANING RATHER THAN GAINING ONE.** Deployment
-    types and regional availability matrices are AZURE facts: no other leg has a deployment,
-    a SKU or a per-region matrix, so `offered_in_region` is required to be EMPTY on any other
-    provider and `provider` is what says which reading applies. An empty set therefore means
-    two different things on two different legs, which is exactly why the leg has to be on the
-    record rather than inferred from the identifier.
-    """
+    """One catalogue model's dated vendor facts."""
 
     model: str
     #: Which leg runs it — the same answer `whyb_shared.engine.LLM_MODELS` gives, held
@@ -201,16 +59,8 @@ class ModelLifecycle:
     version: str
     #: When the vendor turns it off — or `None` when NOBODY HERE HAS READ A DATE.
     #:
-    #: **`None` IS A READING, NOT A BLANK, AND IT IS THE DIFFERENCE BETWEEN THE LEGS.**
-    #: Microsoft publishes a dated retirement schedule per model version and per SKU, which
-    #: is one of the four grounds D-449 retains Azure on and which this whole file exists to
-    #: consume. OpenAI publishes deprecations on a page this environment cannot open
-    #: (`platform.openai.com` → egress-blocked, measured 22 Aug 2026), so the honest state on
-    #: that leg is UNREAD rather than "none exists" — and inventing a far-off date to satisfy
-    #: a `date` annotation would be exactly the D-31/D-32 error class, a guess wearing the
-    #: shape of a fact. An undated model may not be selectable
-    #: (`check_model_lifecycle.refusals`), so the gap cannot reach a call; it warns on every
-    #: run naming the URL that closes it.
+    #: An undated model may not be selectable (`check_model_lifecycle.refusals`) unless somebody
+    #: read that none is announced, so the gap cannot reach a call.
     retires_on: date | None
     #: **WHICH OF THE THREE THINGS A MISSING DATE MEANS.** `retires_on: date | None` cannot
     #: say, and the day it could not say was expensive: hard rule 11 exists because a
@@ -239,7 +89,6 @@ class ModelLifecycle:
     stage: str
     #: What the vendor names as the migration target, or None when there is none published.
     replacement: str | None
-    offered_in_region: frozenset[DeploymentType]
     retirement: Evidence
     availability: Evidence
     #: A vendor limit on WHO may call a model that is not retired, in one sentence with its
@@ -247,15 +96,6 @@ class ModelLifecycle:
     #: 2.5 limit (prior users only, D-786) is neither a shutdown nor its absence: an old
     #: project keeps working and a new one gets 404.
     access_restriction: str | None = None
-
-    @property
-    def deployment_types_apply(self) -> bool:
-        """Does this leg have deployment types at all? Azure alone."""
-        return self.provider == "azure_openai"
-
-    @property
-    def offered_on_mandated_type(self) -> bool:
-        return MANDATED_DEPLOYMENT_TYPE in self.offered_in_region
 
     def __post_init__(self) -> None:
         """The stance and the date have to agree, and neither can be inferred from the other.
@@ -291,24 +131,6 @@ class ModelLifecycle:
         return None if self.retires_on is None else (self.retires_on - today).days
 
 
-_MS_DOCS_COMMIT: Final = "19bbfea4b8cdc87e92f542b9d7c47f3a4c7f6b10"
-
-#: `MicrosoftDocs/azure-ai-docs`, the repository Microsoft publishes learn.microsoft.com
-#: from. Cited as `path:line @ commit` so the next reader can re-open the exact bytes.
-_SCHEDULE: Final = (
-    "MicrosoftDocs/azure-ai-docs@"
-    f"{_MS_DOCS_COMMIT[:10]} "
-    "articles/foundry/openai/includes/concepts-model-retirement-schedule-content.md"
-)
-#: The Standard (REGIONAL) availability matrix, cited at the row for `AZURE_LOCATION`.
-#: `:23` is `eastus2` since D-449; it was `:34` (`southindia`) before. Cited by LINE
-#: because a matrix has one row per region and a citation to the page alone would let a
-#: reader check the wrong one.
-_STANDARD_MATRIX: Final = (
-    "MicrosoftDocs/azure-ai-docs@"
-    f"{_MS_DOCS_COMMIT[:10]} "
-    "articles/foundry/openai/includes/model-matrix/standard-models.md:23"
-)
 _READ_ON: Final = date(2026, 8, 22)
 
 #: When the founder opened the vendor pages this container cannot reach, in a browser, and
@@ -340,205 +162,15 @@ _GOOGLE_25_PRIOR_USERS_ONLY: Final = (
     "project that never called 2.5 gets 404 on it."
 )
 
-#: THE CATALOGUE'S LIFECYCLE, keyed by the same identifiers as `LLM_MODEL_NAMES` — every
-#: model on every declared leg, selectable or not.
+#: THE CATALOGUE'S LIFECYCLE, keyed by the same identifiers as `LLM_MODELS`, selectable or not.
 #:
-#: KEYED BY MODEL AND NOT BY THE `Literal`s, for `LLM_MODELS`' reason: a model identifier
-#: read back off a historical `usage_events` row is not a member of today's allow-list and
-#: never will be again, and asking "when did that retire" about a leg that already ran is a
-#: legitimate question. What that costs is a check the type cannot make — a model added to
-#: one of the three `Literal`s without an entry here — and `scripts/check_model_lifecycle.py`
-#: REFUSES rather than passes when the two disagree, in either direction.
+#: `scripts/check_model_lifecycle.py` REFUSES rather than passes when a model in the `Literal`
+#: has no entry here, in either direction.
 #:
-#: **IT COVERS THE MODELS NOBODY MAY SELECT, AND THAT IS THE POINT RATHER THAN AN
-#: OVERSIGHT.** Four of the six entries are `selectable=False` in `LLM_MODELS`: the two
-#: Gemini models on merit, the two OpenAI models on a price nobody here has read. A dated
-#: entry for a model nobody can choose is what turns a refusal into a CHECKED fact — the
-#: Gemini retirement is 55 days out as this is written, and the day it passes this file is
-#: what says so, in a run, rather than a paragraph somebody has to remember to re-read.
-#: `check_model_lifecycle` FAILS on a retired SELECTABLE model and WARNS on a retired
-#: withdrawn one, which is the only split that keeps both halves honest: a countdown to a
-#: day nobody can act on is what D-410 deleted, and a countdown nobody is running is what
-#: put a dead model in two call sites before that.
+#: **IT COVERS THE MODELS NO CALL MAY RUN TOO**: a dated entry is what turns a refusal into a
+#: CHECKED fact. `check_model_lifecycle` FAILS on a retired model in use and WARNS on a retired
+#: withdrawn one.
 MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
-    "gpt-4o-mini": ModelLifecycle(
-        model="gpt-4o-mini",
-        provider="azure_openai",
-        version="2024-07-18",
-        retires_on=date(2027, 4, 14),
-        retirement_stance="dated",
-        stage="Deprecated",
-        # For a REGIONAL deployment, the only kind allowed here: gpt-5-mini (2025-08-07); for the
-        # Global and Data Zone ones Microsoft names gpt-6-luna (learn.microsoft.com, "Model
-        # retirement schedule", quoted by a search on 26 and 27 Dec 2026).
-        replacement="gpt-5-mini",
-        offered_in_region=frozenset({"standard-regional", "global-standard"}),
-        retirement=Evidence(
-            source=f"{_SCHEDULE}:35 (page ms.date 08/19/2026)",
-            read_on=_READ_ON,
-            verified=True,
-            note=(
-                "Row: `| gpt-4o-mini | 2024-07-18 | Deprecated | 2027-04-14 | — |`. "
-                "WAS 2026-10-01 until commit 138e0f109f (2026-07-23) extended it — the "
-                "2026-10-01 figure circulating in trackers is a real but SUPERSEDED "
-                "vendor date. The reported '2026-03-31 for Standard deployments' is a "
-                "conflation with gpt-4o (2024-05-13) in the AZURE GOVERNMENT doc "
-                "(concepts-model-retirements-content-gov.md:90) — different model, "
-                "different cloud. No deployment-type split exists in the schedule: it "
-                "publishes ONE date per model version."
-            ),
-        ),
-        availability=Evidence(
-            source=_STANDARD_MATRIX,
-            read_on=_READ_ON,
-            verified=False,
-            note=(
-                "Row `| eastus2 | ... |`, column `gpt-4o-mini, 2024-07-18`: available on "
-                "Standard (regional). This entry read `{global-standard}` until D-449, on "
-                "the same matrix's `southindia` row (:34), where this model is marked `-` "
-                "— the contradiction that put the shipped default outside the only "
-                "permitted region on the only permitted SKU. IT WAS RESOLVED BY MOVING THE "
-                "REGION, NOT THE MODEL. Global Standard (standard-global.md:23, ms.date "
-                "07/23/2026) also lists it for eastus2, so a Global deployment here would "
-                "be as easy to create by accident as it was before — gate 20c, unchanged. "
-                "The matrix is the vendor's own, but its `ms.date` is 08/12/2025 and its "
-                "content has not changed in this repository's visible history, so it is "
-                "carried UNVERIFIED as a statement about today. Settled by OPERATIONS §2 "
-                "gate 20b."
-            ),
-        ),
-    ),
-    "gpt-4.1-mini": ModelLifecycle(
-        model="gpt-4.1-mini",
-        provider="azure_openai",
-        version="2025-04-14",
-        retires_on=date(2027, 4, 14),
-        retirement_stance="dated",
-        stage="Legacy",
-        replacement=None,
-        offered_in_region=frozenset({"standard-regional", "global-standard"}),
-        retirement=Evidence(
-            source=f"{_SCHEDULE}:30 (page ms.date 08/19/2026)",
-            read_on=_READ_ON,
-            verified=True,
-            note=(
-                "Row: `| gpt-4.1-mini | 2025-04-14 | Legacy | 2027-04-14 | — |`. Also "
-                "extended by commit 138e0f109f (2026-07-23), from 2026-10-14."
-            ),
-        ),
-        availability=Evidence(
-            source=_STANDARD_MATRIX,
-            read_on=_READ_ON,
-            verified=False,
-            note=(
-                "Row `| eastus2 | ... |`, column `gpt-4.1-mini, 2025-04-14`: available on "
-                "Standard (regional). It was ALSO listed for southindia (:34) — the "
-                "opposite of D-410's assumption that its Indian availability was "
-                "unconfirmed — so this model was never the one the old region could not "
-                "serve, and D-449 does not change its reading. Same staleness caveat as "
-                "gpt-4o-mini's row; same gate settles it (20b)."
-            ),
-        ),
-    ),
-    # --- THE OPENAI-DIRECT LEG: ONE MODEL READ AT THE VENDOR, ONE STILL UNREAD --------
-    #
-    # OpenAI's pages are egress-blocked from this container and from CI, so these readings
-    # are VENDOR-PUBLISHED and founder-relayed: a vendor page with a URL and a date, read by
-    # a human rather than by our toolchain. Stronger than the third-party trackers it
-    # corroborates, weaker than something CI could re-check. Filed `verified=True` on the
-    # RETIREMENT axis because a page was genuinely read; the PRICE axis stays unverified in
-    # `LLM_MODELS` because a price reaches money and is settled by an operator attestation.
-    "gpt-5.4-mini": ModelLifecycle(
-        model="gpt-5.4-mini",
-        provider="openai",
-        version="unread",
-        retires_on=None,
-        # NOT "unread" — SOMEBODY LOOKED, AND THAT IS THE WHOLE DISTINCTION THIS FIELD ADDS.
-        # OpenAI's own model page lists this model as current with no deprecation notice, and
-        # their published policy is >=6 months' notice for a GA model. "No date exists yet"
-        # and "nobody checked" are the same `None` and opposite facts, and only the first one
-        # may sit under a model a client can choose.
-        retirement_stance="none-announced",
-        stage="GA",
-        replacement=None,
-        # EMPTY BECAUSE THE CONCEPT DOES NOT EXIST HERE, not because the matrix omits it.
-        # There are no deployments on this leg, so there is no SKU for a model to be offered
-        # on and no per-region matrix to read — see `ModelLifecycle.deployment_types_apply`.
-        offered_in_region=frozenset(),
-        retirement=Evidence(
-            source="developers.openai.com/api/docs/models/gpt-5.4-mini",
-            read_on=_FOUNDER_READ_ON,
-            verified=True,
-            note=(
-                "VENDOR-PUBLISHED, founder-relayed (2026-08-23): the vendor's own model page "
-                "carries no deprecation notice for this identifier, and OpenAI's published "
-                "policy is at least six months' notice before a GA model is retired. ⚠ THIS "
-                "CONTAINER DID NOT AND CANNOT RE-FETCH IT — openai.com, platform.openai.com "
-                "and developers.openai.com are all refused by this environment's egress proxy "
-                "on two independent paths, so CI can never re-check this line. That is why "
-                "the stance is filed rather than a date: a page saying 'nothing is announced' "
-                "is exactly as perishable as one saying '2027-09-21', and the honest record "
-                "is WHAT WAS READ and WHEN. Re-read at the next rate-card review. "
-                f"{_FOUNDER}."
-            ),
-        ),
-        availability=Evidence(
-            source=f"{BOLNA_DOCS_COPY}/providers/llm-model/openai.md:38-51",
-            read_on=_READ_ON,
-            verified=True,
-            note=(
-                "VERIFIED-VENDOR-DOCS, read in our copy: the engine's own supported-model "
-                "table lists it and marks it 'Recommended: fastest TTFT, lowest cost' (:46). "
-                "⚠ That recommendation has no measured number behind it — the vendor's own "
-                "latency page (concepts/latency.md:64-69) measures no GPT-5 model at all and "
-                "ties gpt-4.1-mini with gemini-2.5-flash at ~150ms. AVAILABILITY here means "
-                "the engine will accept the identifier, which is the only availability "
-                "question a leg with no regions and no deployments has."
-            ),
-        ),
-    ),
-    "gpt-5.6-luna": ModelLifecycle(
-        model="gpt-5.6-luna",
-        provider="openai",
-        version="unread",
-        retires_on=None,
-        # STILL "unread", AND THE CONTRAST WITH THE ROW ABOVE IS THE USEFUL PART. The founder
-        # opened the vendor's page for `gpt-5.4-mini` and not for this one, so the honest
-        # stance here is that nobody has looked — which is what keeps it out of
-        # `SELECTABLE_LLM_MODELS`. Nothing about this leg blocks it; one page-read closes it.
-        retirement_stance="unread",
-        stage="unread",
-        replacement=None,
-        offered_in_region=frozenset(),
-        retirement=Evidence(
-            source="developers.openai.com/api/docs/models/gpt-5.6-luna (NOT READ)",
-            read_on=_FOUNDER_READ_ON,
-            verified=False,
-            note=(
-                "UNKNOWN. Every OpenAI-owned host is egress-blocked here (measured 23 Aug "
-                "2026 on two independent paths), and the founder's browser reading covered "
-                "gpt-5.4-mini and gpt-5.4 but not this identifier. No date and no 'nothing "
-                "announced' is invented for it: `check_model_lifecycle.refusals` keeps an "
-                "unread model out of the selectable set, and `LLM_MODELS` carries the "
-                "matching withdrawn_reason. ⚠ NOTE THE STALE URL THIS ROW USED TO NAME — "
-                "platform.openai.com/docs/deprecations. The pricing and deprecation pages "
-                "moved to developers.openai.com; whoever closes this should be sent there."
-            ),
-        ),
-        availability=Evidence(
-            source=f"{BOLNA_DOCS_COPY}/providers/llm-model/openai.md:38-51",
-            read_on=_READ_ON,
-            verified=True,
-            note=(
-                "VERIFIED-VENDOR-DOCS: listed on the engine's OpenAI page and ABSENT from "
-                "its Azure page (azure-openai.md:38-47). That asymmetry is the vendor's own "
-                "'Azure has a short lag' (:90) as a concrete difference rather than a "
-                "slogan, and it is the reason a second leg buys reach and not only a second "
-                "bill. VERIFIED-OSS, bolna/constants.py:329 @ 0172347b601e: its "
-                "reasoning-effort map includes `none`, so the reasoning budget can be zeroed."
-            ),
-        ),
-    ),
     # --- THE GOOGLE LEG: TWO DURABLE AND SAFE, TWO REFUSED ON A TRAP ------------------
     #
     # ⚠ **NEITHER GA ROW CARRIES 2026-10-16, AND NOTHING MAY PUT IT BACK.** That date is a
@@ -556,7 +188,6 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
         stage="Shut down; requests are answered by gemini-3.5-flash-lite",
         access_restriction=_GOOGLE_25_PRIOR_USERS_ONLY,
         replacement="gemini-3.5-flash-lite",
-        offered_in_region=frozenset(),
         retirement=Evidence(
             source="aistudio.google.com/docs/deprecations (ai.google.dev redirects there)",
             read_on=date(2026, 12, 19),
@@ -595,7 +226,6 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
         stage="GA, restricted to prior users",
         access_restriction=_GOOGLE_25_PRIOR_USERS_ONLY,
         replacement=None,
-        offered_in_region=frozenset(),
         retirement=Evidence(
             source="ai.google.dev/gemini-api/docs/deprecations (page updated 2026-10-12 UTC)",
             read_on=_GOOGLE_READ_ON,
@@ -637,7 +267,6 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
         retirement_stance="dated",
         stage="Stable",
         replacement="gemini-3.5-flash-lite",
-        offered_in_region=frozenset(),
         retirement=Evidence(
             source=_GOOGLE_DEPRECATIONS,
             read_on=_GOOGLE_READ_ON,
@@ -665,7 +294,6 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
         retirement_stance="none-announced",
         stage="Stable",
         replacement=None,
-        offered_in_region=frozenset(),
         retirement=Evidence(
             source=_GOOGLE_DEPRECATIONS,
             read_on=_GOOGLE_READ_ON,
@@ -690,7 +318,6 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
         retirement_stance="none-announced",
         stage="Stable",
         replacement=None,
-        offered_in_region=frozenset(),
         retirement=Evidence(
             source=_GOOGLE_DEPRECATIONS,
             read_on=_GOOGLE_READ_ON,
@@ -712,13 +339,12 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
 
 # --- THE TTS LEG: a second table, the same doctrine ----------------------------------
 #
-# `ModelLifecycle` is LLM-shaped — its `provider` is an `LlmProvider` and half its fields are
-# Azure deployment facts — so the TTS models get their own record rather than a stretched
-# one. What they share is the part hard rule 11 was written about: `retirement_stance`, the
-# same three readings, the same refusal to let "nobody looked" wear the shape of "the vendor
-# announced nothing". `scripts/check_model_lifecycle` checks this table against
-# `apps.api.agents.voices.TtsModel` exactly as it checks `MODEL_LIFECYCLE` against
-# `LLM_MODEL_NAMES` — one script, second table (plan §4.C.6).
+# `ModelLifecycle` is LLM-shaped (its `provider` is an `LlmProvider`), so the TTS models get their
+# own record rather than a stretched one. What they share is the part hard rule 11 was written
+# about: `retirement_stance`, the same three readings, the same refusal to let "nobody looked" wear
+# the shape of "the vendor announced nothing". `scripts/check_model_lifecycle` checks this table
+# against `apps.api.agents.voices.TtsModel` exactly as it checks `MODEL_LIFECYCLE` against
+# `GOOGLE_DIRECT_MODELS` — one script, second table (plan §4.C.6).
 
 
 @dataclass(frozen=True, slots=True)
@@ -806,72 +432,6 @@ TTS_MODEL_LIFECYCLE: Final[dict[str, TtsModelLifecycle]] = {
 }
 
 
-@dataclass(frozen=True, slots=True)
-class Attestation:
-    """What a human read in the Azure portal, parsed from `ATTESTATION_PATH`.
-
-    This OUTRANKS everything above it, and that ordering is the whole design: the vendor
-    publishes what a region offers, our subscription decides what it can deploy, and only
-    the second one lets a call succeed.
-    """
-
-    resource_location: str
-    deployment_model: str
-    deployment_type: str
-    read_on: date
-    read_by: str
-    #: Per-SKU `deprecationDate` from the Models API, when the reader captured it.
-    deprecation_date: date | None
-    #: The Azure resource NAME the human attested — the `<resource>` in
-    #: `https://<resource>.openai.azure.com`, i.e. the value of `Settings.azure_openai_resource`
-    #: they confirmed in the portal. Added so an automated gate can refuse a console write of
-    #: `azure_openai_resource` that this attestation does not name (the residency-relevant
-    #: change `platform_config.py` says "no code here can detect"). Optional with a default so
-    #: existing readings that predate the field still parse; `load_attestation` REQUIRES it in
-    #: the JSON, so a newly filed attestation cannot omit it.
-    resource: str | None = None
-
-
-def load_attestation(root: Path) -> Attestation | None:
-    """Parse `ATTESTATION_PATH` under `root`, or None when nobody has filed one.
-
-    RAISES on a file that exists and is wrong, rather than returning None. An absent
-    attestation is an honest "not yet read"; a malformed one is a reading somebody
-    believes they filed, and treating it as absent would be the quietest possible way to
-    lose it.
-    """
-    path = root / ATTESTATION_PATH
-    if not path.exists():
-        return None
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    required = (
-        "resource",
-        "resource_location",
-        "deployment_model",
-        "deployment_type",
-        "read_on",
-        "read_by",
-    )
-    missing = [key for key in required if not raw.get(key)]
-    if missing:
-        raise ValueError(f"{ATTESTATION_PATH} is missing required field(s): {missing}")
-    if raw["deployment_type"] not in DEPLOYMENT_TYPES:
-        raise ValueError(
-            f"{ATTESTATION_PATH} names deployment_type {raw['deployment_type']!r}; "
-            f"expected one of {sorted(DEPLOYMENT_TYPES)}"
-        )
-    deprecation = raw.get("deprecation_date")
-    return Attestation(
-        resource=str(raw["resource"]),
-        resource_location=str(raw["resource_location"]),
-        deployment_model=str(raw["deployment_model"]),
-        deployment_type=str(raw["deployment_type"]),
-        read_on=date.fromisoformat(str(raw["read_on"])),
-        read_by=str(raw["read_by"]),
-        deprecation_date=date.fromisoformat(str(deprecation)) if deprecation else None,
-    )
-
-
 # `Evidence` IS DELIBERATELY ABSENT FROM `__all__` even though this module names it in every
 # entry below: it is `whyb_shared.engine`'s record now, and re-exporting it here would
 # give one type two import paths — the drift this repository calls a defect even when both
@@ -885,17 +445,11 @@ def is_shut_down(model: str) -> bool:
 
 
 __all__ = [
-    "ATTESTATION_PATH",
-    "DEPLOYMENT_TYPES",
-    "MANDATED_DEPLOYMENT_TYPE",
     "MODEL_LIFECYCLE",
     "TTS_MODEL_LIFECYCLE",
     "WARN_LEAD",
-    "Attestation",
-    "DeploymentType",
     "ModelLifecycle",
     "TtsModelLifecycle",
     "TtsProvider",
     "is_shut_down",
-    "load_attestation",
 ]

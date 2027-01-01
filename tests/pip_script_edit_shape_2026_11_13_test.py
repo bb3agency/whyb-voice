@@ -29,6 +29,7 @@ from apps.workers.script_assist import (
     ScriptBrief,
     ask_json,
 )
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 from whyb_shared.call_script import CallScript, ConversationStage
 
 CURRENT = CallScript(
@@ -104,9 +105,7 @@ class Model:
 @pytest.fixture(autouse=True)
 def model_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 
 
@@ -121,7 +120,12 @@ async def test_a_reading_that_trips_is_sent_back_whole(monkeypatch: pytest.Monke
         return "".join(["said: ", data["line"]])
 
     answer = await ask_json(
-        "Say thanks.", "Answer in JSON.", task="business_copy", parse=parse, trace=AskTrace()
+        "Say thanks.",
+        "Answer in JSON.",
+        task="business_copy",
+        parse=parse,
+        trace=AskTrace(),
+        tenant_leg=GEMINI_LEG,
     )
     assert answer.value == "said: Thank you."
     assert model.sarvam == 0

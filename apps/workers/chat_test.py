@@ -35,7 +35,7 @@ LEG = chat.ChatLeg(
     url="https://example.invalid/openai/v1/chat/completions",
     api_key="k",
     wire_model="dep",
-    dialect="openai",
+    dialect="google",
 )
 
 #: The same request aimed at the other vendor. Every property below that differs between

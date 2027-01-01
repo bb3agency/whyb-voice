@@ -576,7 +576,7 @@ def test_the_judge_averages_both_orders() -> None:
     async def ask(_m: Sequence[ChatMessage], _n: int, _t: Any) -> ChatOutcome:
         return _outcome(next(answers))
 
-    grader = judging.Judge(ask, "m", other_family=True)
+    grader = judging.Judge(ask, "m")
     a = _rec("cooperative", *OPEN)
     votes = asyncio.run(judging.prefer(a, a, grader, Spend()))
     # "1" in both orders means the first-shown call wins each time: position bias, a split.
@@ -588,7 +588,7 @@ def test_a_grade_without_evidence_is_no_score() -> None:
         return _outcome('{"evidence": [], "score": 5}')
 
     grades = asyncio.run(
-        judging.grade(_rec("cooperative", *OPEN), judging.Judge(ask, "m", True), Spend())
+        judging.grade(_rec("cooperative", *OPEN), judging.Judge(ask, "m"), Spend())
     )
     assert grades == {"register": None, "naturalness": None}
 

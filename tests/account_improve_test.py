@@ -26,6 +26,7 @@ from arq import Retry
 from sqlalchemy import text
 from tests.dispatch_budget_test import _tenant
 from tests.forwarding_fixtures import add_line, give_whyb_number, make_client
+from tests.gemini_serving import gemini_serves
 from tests.holder_diagnosis_test import _line, _mistake
 from tests.step_outcomes_test import _campaign
 
@@ -476,6 +477,7 @@ class _Model:
 @pytest.fixture
 def model(monkeypatch: pytest.MonkeyPatch) -> _Model:
     stub = _Model()
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(chat, "complete", stub.complete)
 
     async def pip_on(*_: Any, **__: Any) -> bool:
@@ -500,7 +502,7 @@ async def test_the_weekly_summary_is_written_once_per_week_and_metered(model: _M
     on the ledger, or a call's own words reach the model or the stored figures."""
     tenant_id, agent_id = await _tenant()
     moment = await _last_week_calls(tenant_id, agent_id)
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
 
     assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "written"
@@ -553,7 +555,7 @@ async def test_a_paragraph_with_a_number_not_in_the_figures_gets_one_repair(
     tenant_id, agent_id = await _tenant()
     moment = await _last_week_calls(tenant_id, agent_id)
     model.first = ["Your agents had 10 calls and 60% of them reached the goal."]
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
 
     assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "repaired"
@@ -568,7 +570,7 @@ async def test_a_paragraph_cut_off_before_its_end_is_not_kept(model: _Model) -> 
     tenant_id, agent_id = await _tenant()
     moment = await _last_week_calls(tenant_id, agent_id)
     model.finish = "length"
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
 
     assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "composed"
@@ -584,7 +586,7 @@ async def test_a_paragraph_still_wrong_after_its_repair_is_replaced_by_our_own(
     tenant_id, agent_id = await _tenant()
     moment = await _last_week_calls(tenant_id, agent_id)
     model.content = "Your agents did twelve percent better than last week."
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
 
     assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "composed"
@@ -614,7 +616,7 @@ async def test_a_repair_the_provider_fails_keeps_the_paid_answer_on_the_ledger(
         return await answered(leg, messages, **kwargs)
 
     monkeypatch.setattr(chat, "complete", first_then_timeout)
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
 
     assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "composed"
@@ -626,7 +628,7 @@ async def test_the_model_is_given_display_strings_never_a_raw_rate(model: _Model
     """FAILS IF: the model is handed a fraction to turn into a percentage itself."""
     tenant_id, agent_id = await _tenant()
     moment = await _last_week_calls(tenant_id, agent_id)
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
     await worker.summarise_tenant(tenant_id, leg=leg, moment=moment)
     sent = json.loads(model.prompts[0].rsplit("\n", 1)[-1])
@@ -637,7 +639,7 @@ async def test_the_model_is_given_display_strings_never_a_raw_rate(model: _Model
 
 async def test_a_quiet_week_gets_no_summary_and_costs_nothing(model: _Model) -> None:
     tenant_id, _ = await _tenant()
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
     moment = datetime.now(UTC)
     assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "quiet"
@@ -653,7 +655,7 @@ async def test_the_summary_waits_for_pip_to_be_turned_on(
     monkeypatch.setattr(worker, "account_content_may_reach_models", pip_off)
     tenant_id, agent_id = await _tenant()
     moment = await _last_week_calls(tenant_id, agent_id)
-    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     assert leg is not None
     assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "pip_off"
     assert model.prompts == []

@@ -30,10 +30,12 @@ from apps.workers import call_language, chat, document_ocr, script_assist
 from apps.workers.extraction import AssistCapability, PaidTurn, TenantModelLeg
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from tests.gemini_serving import record_gemini_prices
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 GEMINI = "gemini-3.1-flash-lite"
 GOOGLE_LEG = TenantModelLeg(model=GEMINI, provider="google", serves_dashboard=True)
-AZURE = AssistCapability(available=True, provider="azure")
+GEMINI = AssistCapability(available=True, provider="google")
 
 
 def _usage(tokens: int) -> chat.TokenUsage:
@@ -169,15 +171,18 @@ async def _metas(tenant_id: UUID) -> list[dict[str, Any]]:
 
 
 @pytest.mark.rls
-async def test_an_unused_paid_turn_is_our_cost_and_not_the_clients_allowance() -> None:
+async def test_an_unused_paid_turn_is_our_cost_and_not_the_clients_allowance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """FAILS IF: a paid turn whose answer the client never got is recorded under the
     surface's own feature, where the monthly allowance counts it."""
+    record_gemini_prices(monkeypatch)
     tenant_id = await _tenant()
     async with tenant_session(tenant_id) as session:
         charged = await assist.meter_earlier(
             session,
             tenant_id=tenant_id,
-            earlier=[PaidTurn(_usage(2000), AZURE, None)],
+            earlier=[PaidTurn(_usage(2000), GEMINI, COPILOT_FAST_MODEL_DEFAULT)],
             feature=assist.ASSIST_FEATURE_SCRIPT_DRAFT,
         )
     assert charged is False
@@ -200,6 +205,7 @@ async def test_an_incomplete_total_is_recorded_flagged_and_alarmed(
     """FAILS IF: a partial total reaches the ledger with nothing saying it is partial."""
     fired: list[tuple[str, dict[str, str]]] = []
     monkeypatch.setattr(ai_quota, "alert", lambda stage, code, **kw: fired.append((code, kw)))
+    record_gemini_prices(monkeypatch)
     tenant_id = await _tenant()
     partial = chat.sum_usage([_usage(1000), None])
     assert partial is not None
@@ -208,7 +214,8 @@ async def test_an_incomplete_total_is_recorded_flagged_and_alarmed(
             session,
             tenant_id=tenant_id,
             ref=new_assist_ref(),
-            result=PaidTurn(partial, AZURE, None),
+            result=PaidTurn(partial, GEMINI, COPILOT_FAST_MODEL_DEFAULT),
+            model=COPILOT_FAST_MODEL_DEFAULT,
             feature=assist.ASSIST_FEATURE_RESUMMARISE,
         )
     metas = await _metas(tenant_id)

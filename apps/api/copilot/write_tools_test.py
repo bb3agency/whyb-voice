@@ -35,6 +35,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 
 from apps.api.billing import ai_quota
 from apps.api.compliance import dnc_recall
@@ -306,7 +307,6 @@ def test_the_tool_schemas_are_the_same_bytes_for_every_caller() -> None:
         "calls_export",
         "campaign_consent_set",
         # D-938 APPENDS.
-        "account_model_tier_set",
         "agent_team_alert_set",
         "team_alert_contact",
         "knowledge_refresh",
@@ -1057,18 +1057,16 @@ def _ask() -> CopilotAskIn:
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deployment holding an Azure credential and no Sarvam key — `loop_test.py`'s
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our Gemini serves and there is no Sarvam key — `loop_test.py`'s
     fixture, so the tool-capable leg is the one that answers."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 
 async def test_a_write_tool_call_becomes_a_proposal_event_and_ends_the_turn(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The seam, end to end through the loop: the tool schemas are offered, the call is
     routed to `plan_write`, and what comes back is a `proposal` event — with the world
@@ -1095,7 +1093,7 @@ async def test_a_write_tool_call_becomes_a_proposal_event_and_ends_the_turn(
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token))
+            _ask(), tenant_leg=GEMINI_LEG, principal=_principal(tenant_id, _user_of(token))
         )
     ]
 
@@ -1109,7 +1107,7 @@ async def test_a_write_tool_call_becomes_a_proposal_event_and_ends_the_turn(
 
 
 async def test_a_refused_write_goes_back_to_the_model_and_not_to_the_person(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The turn cap is FOR this: a model that names a campaign this person may not pause is
     told so as a tool result and answers in words, rather than the person seeing a dead
@@ -1135,7 +1133,9 @@ async def test_a_refused_write_goes_back_to_the_model_and_not_to_the_person(
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token), role="staff")
+            _ask(),
+            tenant_leg=GEMINI_LEG,
+            principal=_principal(tenant_id, _user_of(token), role="staff"),
         )
     ]
 
@@ -1146,7 +1146,7 @@ async def test_a_refused_write_goes_back_to_the_model_and_not_to_the_person(
 
 
 async def test_a_turn_that_fills_and_proposes_at_once_is_refused_back_to_the_model(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One act per turn. Honouring half of a mixed turn would either lose the person's fill
     or leave a model that said it was suggesting something having suggested nothing; both
@@ -1177,7 +1177,7 @@ async def test_a_turn_that_fills_and_proposes_at_once_is_refused_back_to_the_mod
     events = [
         event
         async for event in service.run_copilot(
-            _ask(), principal=_principal(tenant_id, _user_of(token))
+            _ask(), tenant_leg=GEMINI_LEG, principal=_principal(tenant_id, _user_of(token))
         )
     ]
 
@@ -1188,7 +1188,7 @@ async def test_a_turn_that_fills_and_proposes_at_once_is_refused_back_to_the_mod
 
 
 async def test_the_proposal_reaches_the_browser_as_its_own_sse_event(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Read off the WIRE, because the event NAME and the frame encoding are half the
     contract the browser is built against."""

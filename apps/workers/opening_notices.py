@@ -23,7 +23,7 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.agents import caller_help, script_builder, script_proposals
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.opening_notices import (
     HOLDER_LOCK_SQL,
     WEAVE_JOB,
@@ -119,7 +119,7 @@ async def weave_opening_notices(ctx: dict[str, Any], payload: dict[str, Any]) ->
         if not state.todo:
             return "already_said"
         brief = await script_proposals.brief_for(session, tenant_id, agent_id)
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     names = (brief.business_name, brief.agent_name)
     spends: list[JsonAnswer[WrittenOpening] | ProblemError] = []
@@ -249,7 +249,7 @@ async def weave_holder_opening_notices(ctx: dict[str, Any], payload: dict[str, A
             brief = replace(brief.on_calls(placed=False), placed_calls=None)
         else:
             placed_brief = brief
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     names = (brief.business_name, brief.agent_name)
     spends: list[JsonAnswer[WrittenOpening] | ProblemError] = []

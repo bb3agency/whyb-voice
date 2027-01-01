@@ -16,9 +16,8 @@ PROPOSAL_REQUEST_TIMEOUT_S: Final = 50.0
 
 #: One answer's token ceiling in these jobs. A ceiling, not a target: billing follows the
 #: tokens used. Gemini counts thinking tokens inside it; gemini-3.1-flash-lite's output limit
-#: is 65,536 (aistudio.google.com/docs/models/gemini-3.1-flash-lite, May 2026), Azure's
-#: gpt-4o-mini 16,384, so this is the most both paid legs take. The Sarvam standby keeps its
-#: own 4,096.
+#: is 65,536 (aistudio.google.com/docs/models/gemini-3.1-flash-lite, May 2026). The Sarvam standby
+#: keeps its own 4,096.
 PROPOSAL_MAX_TOKENS: Final = 16_384
 
 

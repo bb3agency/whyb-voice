@@ -6,7 +6,7 @@ Ranked by what each failure costs, worst first:
    be edited, "what did this model cost in the month we billed it" would be rewritable,
    which is the property the whole ledger family exists for.
 2. **The billing seam reads what the operator attested.** The catalogue lane's rate card
-   bills an OpenAI/Google leg only off an attested price (hard rule 7 has no REPORTED
+   bills a Gemini model only off an attested price (hard rule 7 has no REPORTED
    tier); if the installed reader did not surface an attestation, that leg could never be
    billed and never be offered.
 3. **Effective dating resolves the price live at an instant**, so a re-rendered invoice is
@@ -14,10 +14,8 @@ Ranked by what each failure costs, worst first:
 4. **The write is stepped-up, audited, and refuses what it cannot store** — an unknown
    model, a non-positive price, a duplicate instant.
 
-`platform_model_prices` is a SHARED, GLOBAL, append-only table. Every test uses catalogue
-models that are NOT selectable (`gpt-5.6-luna`, `gemini-2.5-flash-lite`) so it never
-collides with Azure billing, and the `_clean` fixture removes its rows as the table owner —
-the only role that can, because the table is append-only ON PURPOSE.
+`platform_model_prices` is a SHARED, GLOBAL, append-only table, so the `_clean` fixture removes
+this suite's rows as the table owner, the only role that can.
 """
 
 from __future__ import annotations
@@ -41,7 +39,6 @@ from apps.api.ops.model_pricing import (
     attested_model_prices,
     installed_llm_legs,
     model_offerability,
-    offerable_models,
 )
 from apps.api.ops.pricing_snapshot import (
     install_pricing_readers,
@@ -55,13 +52,14 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from whyb_shared.config import Settings
 from whyb_shared.engine import LLM_MODELS, LlmProvider
 
-# Catalogue models that are NOT selectable, so attesting them touches no live billing.
 GOOGLE_MODEL = "gemini-2.5-flash-lite"
-OPENAI_MODEL = "gpt-5.6-luna"
+OTHER_MODEL = "gemini-3.8-flash"
+#: One we stopped running (D-1411); its recorded prices stay.
+PAST_MODEL = "gpt-5.6-luna"
 # Every model any test here writes a row for; removed as owner in `_clean`.
-_WRITTEN_MODELS = (GOOGLE_MODEL, OPENAI_MODEL)
+_WRITTEN_MODELS = (GOOGLE_MODEL, OTHER_MODEL, PAST_MODEL)
 # Every credential any test installs; removed in `_clean` for the same shared-table reason.
-_WRITTEN_SECRETS = ("gemini_api_key", "openai_api_key")
+_WRITTEN_SECRETS = ("gemini_api_key",)
 
 
 def _client() -> AsyncClient:
@@ -152,7 +150,7 @@ async def test_a_price_row_cannot_be_edited_or_deleted() -> None:
     async with untenanted_session() as session:
         await attest_price(
             session,
-            model=OPENAI_MODEL,
+            model=OTHER_MODEL,
             input_usd_per_mtok=Decimal("0.20"),
             output_usd_per_mtok=Decimal("1.20"),
             effective_from=datetime.now(UTC),
@@ -166,7 +164,7 @@ async def test_a_price_row_cannot_be_edited_or_deleted() -> None:
     ):
         with pytest.raises(Exception) as raised:
             async with untenanted_session() as session:
-                await session.execute(text(statement), {"m": OPENAI_MODEL})
+                await session.execute(text(statement), {"m": OTHER_MODEL})
         assert "append-only" in str(raised.value), statement
 
 
@@ -178,7 +176,7 @@ async def test_effective_dating_resolves_the_price_live_at_the_instant() -> None
     async with untenanted_session() as session:
         await attest_price(
             session,
-            model=OPENAI_MODEL,
+            model=OTHER_MODEL,
             input_usd_per_mtok=Decimal("0.20"),
             output_usd_per_mtok=Decimal("1.20"),
             effective_from=old,
@@ -187,7 +185,7 @@ async def test_effective_dating_resolves_the_price_live_at_the_instant() -> None
         )
         await attest_price(
             session,
-            model=OPENAI_MODEL,
+            model=OTHER_MODEL,
             input_usd_per_mtok=Decimal("0.50"),
             output_usd_per_mtok=Decimal("3.00"),
             effective_from=new,
@@ -198,9 +196,9 @@ async def test_effective_dating_resolves_the_price_live_at_the_instant() -> None
         before = await attested_model_prices(session, at=old - timedelta(days=1))
         between = await attested_model_prices(session, at=datetime(2026, 3, 1, tzinfo=UTC))
         after = await attested_model_prices(session, at=new + timedelta(days=1))
-    assert OPENAI_MODEL not in before  # nothing attested yet at that instant
-    assert between[OPENAI_MODEL].input_usd_per_mtok == Decimal("0.20")
-    assert after[OPENAI_MODEL].input_usd_per_mtok == Decimal("0.50")
+    assert OTHER_MODEL not in before  # nothing attested yet at that instant
+    assert between[OTHER_MODEL].input_usd_per_mtok == Decimal("0.20")
+    assert after[OTHER_MODEL].input_usd_per_mtok == Decimal("0.50")
 
 
 async def test_attest_refuses_unknown_model_nonpositive_and_duplicate_instant() -> None:
@@ -223,7 +221,7 @@ async def test_attest_refuses_unknown_model_nonpositive_and_duplicate_instant() 
         async with untenanted_session() as session:
             await attest_price(
                 session,
-                model=OPENAI_MODEL,
+                model=OTHER_MODEL,
                 input_usd_per_mtok=Decimal("0"),
                 output_usd_per_mtok=Decimal("1"),
                 effective_from=now,
@@ -235,7 +233,7 @@ async def test_attest_refuses_unknown_model_nonpositive_and_duplicate_instant() 
     async with untenanted_session() as session:
         await attest_price(
             session,
-            model=OPENAI_MODEL,
+            model=OTHER_MODEL,
             input_usd_per_mtok=Decimal("0.20"),
             output_usd_per_mtok=Decimal("1.20"),
             effective_from=now,
@@ -246,7 +244,7 @@ async def test_attest_refuses_unknown_model_nonpositive_and_duplicate_instant() 
         async with untenanted_session() as session:
             await attest_price(
                 session,
-                model=OPENAI_MODEL,
+                model=OTHER_MODEL,
                 input_usd_per_mtok=Decimal("0.30"),
                 output_usd_per_mtok=Decimal("1.30"),
                 effective_from=now,
@@ -265,8 +263,7 @@ async def test_a_model_is_offerable_only_with_both_a_credential_and_a_price() ->
     # The invariant, over every model: offerable iff credential installed AND the price is
     # BILLABLE, where billable means an operator attested it OR the catalogue figure is a
     # first-hand vendor reading (`reference_verified`). This is the catalogue lane's own
-    # `llm_price_is_billable` rule — it is why Azure is offerable with no attestation and the
-    # OpenAI/Google legs are not.
+    # `llm_price_is_billable` rule.
     async with untenanted_session() as session:
         offers = await model_offerability(session, at=now)
     for offer in offers.values():
@@ -296,38 +293,36 @@ async def test_a_model_is_offerable_only_with_both_a_credential_and_a_price() ->
     async with untenanted_session() as session:
         assert "google" in await installed_llm_legs(session)
         offers = await model_offerability(session, at=now)
-        offerable = await offerable_models(session, at=now)
     assert offers[GOOGLE_MODEL].credential_installed
     assert offers[GOOGLE_MODEL].price_attested
     assert offers[GOOGLE_MODEL].offerable
-    assert GOOGLE_MODEL in offerable
 
 
 # --- the billing seam: the installed reader surfaces the attestation ------------
 
 
 async def test_the_billing_seam_reads_an_attested_price_after_a_refresh() -> None:
-    """With the ops readers installed, an attested OpenAI-leg price makes that model
+    """With the ops readers installed, an attested price makes that model
     billable — the whole point of the seam (hard rule 7 has no REPORTED tier)."""
     _, admin = await _make_admin()
-    # Default: nothing installed → the unpriced OpenAI-leg model is not billable.
+    # Default: nothing installed → the unpriced model is not billable.
     uninstall_pricing_readers()
-    assert not llm_price_is_billable(OPENAI_MODEL)
+    assert not llm_price_is_billable(OTHER_MODEL)
 
     async with untenanted_session() as session:
         await attest_price(
             session,
-            model=OPENAI_MODEL,
+            model=OTHER_MODEL,
             input_usd_per_mtok=Decimal("0.20"),
             output_usd_per_mtok=Decimal("1.20"),
             effective_from=datetime.now(UTC),
-            source_note="openai invoice",
+            source_note="google cloud invoice",
             actor_id=admin,
         )
     install_pricing_readers()
     await refresh_pricing_snapshot()
-    assert OPENAI_MODEL in attested_llm_prices()
-    assert llm_price_is_billable(OPENAI_MODEL)
+    assert OTHER_MODEL in attested_llm_prices()
+    assert llm_price_is_billable(OTHER_MODEL)
 
 
 # --- the surface: step-up, audit, refusals, money as strings --------------------
@@ -342,11 +337,42 @@ async def test_get_lists_every_catalogue_model_with_reference_and_offerability()
     rows = {r["model"]: r for r in body["prices"]}
     assert set(rows) == set(LLM_MODELS)
     # Money is a STRING end to end (hard rule 7).
-    azure = rows["gpt-4o-mini"]
-    assert isinstance(azure["reference_input_usd_per_mtok"], str)
-    assert azure["reference_verified"] is True  # D-410 read Azure first-hand
-    assert rows[OPENAI_MODEL]["reference_verified"] is False  # REPORTED
-    assert azure["input_usd_per_mtok"] is None  # nothing attested
+    row = rows[OTHER_MODEL]
+    assert isinstance(row["reference_input_usd_per_mtok"], str)
+    assert row["reference_verified"] is False  # REPORTED
+    assert row["input_usd_per_mtok"] is None  # nothing attested
+    assert not any(listed["removed"] for listed in rows.values())
+
+
+async def test_an_old_models_recorded_price_is_still_read_and_takes_no_new_one() -> None:
+    """The months it ran in were metered at it. FAILS IF: the row disappears with the model, can be
+    offered again, or can be written over."""
+    token, admin = await _make_admin()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO platform_model_prices (model, input_usd_per_mtok, "
+                "output_usd_per_mtok, effective_from, source_note, attested_by) "
+                "VALUES (:m, 0.20, 1.20, now() - interval '1 day', 'an old invoice', :by)"
+            ),
+            {"m": PAST_MODEL, "by": admin},
+        )
+    async with _client() as http:
+        listed = await http.get("/v1/ops/model-prices", headers=_auth(token))
+        refused = await http.post(
+            f"/v1/ops/model-prices/{PAST_MODEL}",
+            headers=_auth(token, attest_confirmation(PAST_MODEL)),
+            json={
+                "input_usd_per_mtok": "1",
+                "output_usd_per_mtok": "1",
+                "source_note": "vendor page",
+            },
+        )
+    row = next(r for r in listed.json()["prices"] if r["model"] == PAST_MODEL)
+    assert row["removed"] is True and row["offerable"] is False
+    assert row["provider"] == "openai"
+    assert Decimal(row["input_usd_per_mtok"]) == Decimal("0.20")
+    assert refused.status_code == 404
 
 
 async def test_a_normal_admin_cannot_reach_the_panel() -> None:
@@ -373,14 +399,14 @@ async def _audit_count(model: str) -> int:
 
 async def test_attest_via_the_route_needs_step_up_and_lands_an_audit_row() -> None:
     token, _ = await _make_admin()
-    path = f"/v1/ops/model-prices/{OPENAI_MODEL}"
+    path = f"/v1/ops/model-prices/{OTHER_MODEL}"
     payload = {
         "input_usd_per_mtok": "0.20",
         "output_usd_per_mtok": "1.20",
-        "source_note": "openai.com/api/pricing 23 Aug 2026",
+        "source_note": "ai.google.dev/pricing 23 Aug 2026",
     }
     # audit_log is global and append-only (never purged), so assert the DELTA, not a total.
-    before = await _audit_count(OPENAI_MODEL)
+    before = await _audit_count(OTHER_MODEL)
     async with _client() as http:
         # No step-up header → refused.
         no_confirm = await http.post(path, headers=_auth(token), json=payload)
@@ -388,20 +414,20 @@ async def test_attest_via_the_route_needs_step_up_and_lands_an_audit_row() -> No
 
         ok = await http.post(
             path,
-            headers=_auth(token, attest_confirmation(OPENAI_MODEL)),
+            headers=_auth(token, attest_confirmation(OTHER_MODEL)),
             json=payload,
         )
     assert ok.status_code == 200, ok.text
     price = ok.json()["price"]
     # In this process already, not at its next poll: the engine set-up page reads it at once.
-    assert OPENAI_MODEL in pricing_snapshot._read_attestations()
+    assert OTHER_MODEL in pricing_snapshot._read_attestations()
     # A STRING on the wire (hard rule 7), and exact — the NUMERIC(12,6) round-trip pads it
     # to "0.200000", which is the same number. Compared as Decimal, never as a float.
     assert isinstance(price["input_usd_per_mtok"], str)
     assert Decimal(price["input_usd_per_mtok"]) == Decimal("0.20")
     assert price["price_attested"] is True
 
-    assert await _audit_count(OPENAI_MODEL) == before + 1
+    assert await _audit_count(OTHER_MODEL) == before + 1
 
 
 async def test_the_route_refuses_a_nonpositive_and_an_unknown_model() -> None:
@@ -410,8 +436,8 @@ async def test_the_route_refuses_a_nonpositive_and_an_unknown_model() -> None:
     # money check — the boundary refusal this test is actually about.
     async with _client() as http:
         zero = await http.post(
-            f"/v1/ops/model-prices/{OPENAI_MODEL}",
-            headers=_auth(token, attest_confirmation(OPENAI_MODEL)),
+            f"/v1/ops/model-prices/{OTHER_MODEL}",
+            headers=_auth(token, attest_confirmation(OTHER_MODEL)),
             json={
                 "input_usd_per_mtok": "0",
                 "output_usd_per_mtok": "1",

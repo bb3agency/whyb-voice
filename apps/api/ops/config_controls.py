@@ -23,7 +23,7 @@ from decimal import Decimal
 from typing import Any, Final
 
 from whyb_shared.config import Settings
-from whyb_shared.engine import LLM_MODEL_NAMES
+from whyb_shared.engine import GOOGLE_DIRECT_MODELS
 from whyb_shared.languages import staged_language_tags
 
 from apps.api.agents.languages import (
@@ -84,8 +84,6 @@ FREE_TEXT: Final[dict[str, str]] = {
     "healer_shadow_playbooks": "playbook keys from the healer's own list, checked by its pattern",
     "copilot_upload_bucket": "the name of Pip's uploads bucket, chosen when it was created",
     "copilot_upload_access_key_id": "an access key id issued with the uploads bucket's R2 token",
-    "azure_openai_resource": "the resource name chosen in the Azure portal",
-    "azure_openai_deployment": "a deployment id chosen in the Azure portal",
     "razorpay_key_id": "a key id issued in the Razorpay dashboard",
     "gst_supplier_legal_name": "our legal name, printed verbatim",
     "gst_supplier_address": "our registered address, printed verbatim",
@@ -250,10 +248,7 @@ def control_for(field: ConfigField) -> Control:
 
 
 def model_label(model: str) -> str:
-    """`gpt-4.1-mini` → "GPT-4.1 mini", `gemini-2.5-flash-lite` → "Gemini 2.5 Flash Lite"."""
-    if model.startswith("gpt-"):
-        head, *rest = model.removeprefix("gpt-").split("-")
-        return " ".join([f"GPT-{head}", *rest])
+    """`gemini-2.5-flash-lite` → "Gemini 2.5 Flash Lite"."""
     if model.startswith("gemini-"):
         words = model.removeprefix("gemini-").split("-")
         return " ".join(["Gemini", *(w if w[:1].isdigit() else w.capitalize() for w in words)])
@@ -261,7 +256,7 @@ def model_label(model: str) -> str:
 
 
 def _value_label(value: str) -> str:
-    if value in LLM_MODEL_NAMES:
+    if value in GOOGLE_DIRECT_MODELS:
         return model_label(value)
     words = [word for word in re.split(r"[-_:]", value) if word]
     if not words:

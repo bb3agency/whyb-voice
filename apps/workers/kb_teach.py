@@ -5,10 +5,10 @@
    `heard`: the words go back into the teach box for the owner to check. Photos and files
    are read by Pip since D-821 and are never uploaded here.
 2. SORT words Pip was asked to teach into facts with the dashboard-assist ladder
-   (`script_assist.ask_json`: the account's Gemini leg or Azure, then the disclosed
-   standby), metered against the client's AI allowance as `kb_teach`. When the allowance
-   is used up or no model answers, the words come back unsorted, one line each,
-   with a sentence saying so: teaching never stops for lack of AI.
+   (`script_assist.ask_json`: our Gemini, then the disclosed standby), metered against the
+   client's AI allowance as `kb_teach`. When the allowance is used up or no model answers, the
+   words come back unsorted, one line each, with a sentence saying so: teaching never stops for
+   lack of AI.
 
 WHAT THE MODEL SEES. The owner's own words about their business (the tenant-authored class
 `workers/script_assist` serves), never a caller's. Not redacted, because a fact such as the
@@ -27,7 +27,7 @@ import httpx
 from sqlalchemy import text
 from whyb_shared.business_frame import BUSINESS_FRAME
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -38,7 +38,6 @@ from apps.api.kb.figures import figures, missing_figures
 from apps.api.retrieval.query_terms import words as query_words
 from apps.api.teach.models import MAX_FACT_CHARS, MAX_TEACH_WORDS
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH, TEACH_JOB, drop_voice_note
-from apps.workers.chat import TokenUsage
 from apps.workers.extraction import (
     QUOTA_EXHAUSTED_REASON,
     AssistCapability,
@@ -104,16 +103,14 @@ QUOTA_NOTE: Final = (
 @dataclass(frozen=True, slots=True)
 class Sorted:
     items: list[dict[str, str]]
-    #: For `crm.assist.meter_assist`: who answered and what that answer cost.
+    #: Who answered, or would have.
     capability: AssistCapability
-    usage: TokenUsage | None
     note: str | None
-    #: The answering model, for the meter (`JsonAnswer.model`).
-    model: str | None = None
+    #: What the model that wrote `items` cost (`crm/assist.meter_assist`); None for the unsorted
+    #: fallback, which no model wrote.
+    paid: PaidTurn | None = None
     #: Paid legs that answered unusably first (`crm/assist.meter_earlier`).
     earlier: tuple[PaidTurn, ...] = ()
-    #: Did a model write `items`? False for the unsorted fallback.
-    answered: bool = False
 
 
 def items_from_model(raw: dict[str, Any], *, words: str) -> list[dict[str, str]]:
@@ -197,17 +194,17 @@ async def sort_words(
     words: str, *, capability: AssistCapability, tenant_leg: Any, quota_exhausted: bool
 ) -> Sorted:
     """Facts from the owner's words, on the dashboard AI ladder every assist uses
-    (`script_assist.ask_json`): the account's Gemini leg or Azure, then the disclosed standby.
+    (`script_assist.ask_json`): our Gemini, then the disclosed standby.
     Nothing answering leaves the words unsorted, one fact per line, with a note saying so."""
     if not capability.available:
         note = QUOTA_NOTE if capability.reason == QUOTA_EXHAUSTED_REASON else UNSORTED_NOTE
-        return Sorted(unsorted_items(words), capability, None, note)
+        return Sorted(unsorted_items(words), capability, note)
     try:
         answer = await ask_json(
             words,
             SYSTEM_PROMPT,
             parse=lambda raw: _sorted_items(raw, words),
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {"name": "teach_sort", "strict": True, "schema": _SCHEMA},
             },
@@ -220,15 +217,13 @@ async def sort_words(
     except ProblemError as refused:
         log.info("kb_teach_unsorted", extra={"reason": refused.code})
         earlier = refused.earlier if isinstance(refused, SpentRefusalError) else ()
-        return Sorted(unsorted_items(words), capability, None, UNSORTED_NOTE, earlier=earlier)
+        return Sorted(unsorted_items(words), capability, UNSORTED_NOTE, earlier=earlier)
     return Sorted(
         answer.value,
         answer.capability,
-        answer.usage,
         answer.capability.disclosure,
-        model=answer.model,
+        paid=PaidTurn(answer.usage, answer.capability, answer.model),
         earlier=answer.earlier,
-        answered=True,
     )
 
 
@@ -340,7 +335,7 @@ async def run_kb_teaching(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             return "heard"
 
         async with tenant_session(tenant_id) as session:
-            tenant_leg = await account_assist_leg(session)
+            tenant_leg = google_assist_leg()
             quota = await read_ai_quota(session, tenant_id=tenant_id)
         exhausted = quota.at_ceiling or quota.platform_paused
         capability = assist_capability(tenant_leg=tenant_leg, quota_exhausted=exhausted)
@@ -354,14 +349,14 @@ async def run_kb_teaching(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 earlier=result.earlier,
                 feature=ASSIST_FEATURE_KB_TEACH,
             )
-            if result.answered:
+            if result.paid is not None:
                 await crm_assist.meter_assist(
                     session,
                     tenant_id=tenant_id,
                     ref=new_assist_ref(),
-                    result=result,
+                    result=result.paid,
                     feature=ASSIST_FEATURE_KB_TEACH,
-                    model=result.model,
+                    model=result.paid.model,
                 )
             await session.execute(
                 text(

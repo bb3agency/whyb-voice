@@ -102,7 +102,7 @@ export function TermsRow({ tenantId, clientName, prepaid }: { tenantId: string; 
             </button>
           ) : undefined
         }
-        hint="Limits and model surcharge. Each change is a new dated agreement."
+        hint="Limits. Each change is a new dated agreement."
       >
         <RowParts>
           {terms.error && (
@@ -186,10 +186,9 @@ function TermsFacts({ inEffect }: { inEffect: PlanRow | null }) {
         value:
           inEffect === null
             ? "none recorded"
-            : `AI model surcharge ${rate(inEffect.llm_model_surcharge_inr) ?? "none"}/min, ` +
-              (inEffect.hard_cap_minutes === null
-                ? "no minute limit"
-                : `minute limit ${inEffect.hard_cap_minutes}`),
+            : inEffect.hard_cap_minutes === null
+              ? "no minute limit"
+              : `minute limit ${inEffect.hard_cap_minutes}`,
       },
     ],
     apply: noFill,
@@ -219,8 +218,6 @@ function InEffect({ row, state, prepaid }: { row: PlanRow | null; state: string;
     // "independent of the single voice quality" (`billing/service.py::OverageRung`).
     { label: "Base overage rate / min", value: rate(row.overage_rate_inr) },
     { label: "Second overage rate / min", value: rate(secondOverageRate(row)) },
-    // D-455: added for the minutes this client's OWN model choice upgraded.
-    { label: "AI model surcharge / min", value: rate(row.llm_model_surcharge_inr) },
     { label: "Spending limit (ours)", value: money(row.hard_cap_spend_inr) },
     { label: "Minute limit (ours)", value: row.hard_cap_minutes === null ? null : formatCount(row.hard_cap_minutes) },
     { label: "Client's own spending limit", value: money(row.client_cap_spend_inr) },
@@ -230,6 +227,8 @@ function InEffect({ row, state, prepaid }: { row: PlanRow | null; state: string;
     // Retainer terms ended with D-707; a row written before then still shows them, last.
     { label: "Setup fee (retired)", value: money(row.setup_fee_inr) },
     { label: "Monthly retainer (retired)", value: money(row.monthly_fee_inr) },
+    // On minutes that ran on a model the client chose, while they could (D-1411).
+    { label: "AI model surcharge / min (retired)", value: rate(row.llm_model_surcharge_inr) },
   ].filter((entry) => entry.value !== null);
 
   return (

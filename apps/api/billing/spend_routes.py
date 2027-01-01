@@ -334,7 +334,7 @@ class AbsorbedAiSpendOut(Strict):
 
     #: OUR absorbed cost, exact paise. `AiUsage.used_inr` summed from `usage_events`
     #: at the price each assist actually ran at (`record_ai_assist_usage`), so a month during
-    #: which `azure_openai_model` was flipped holds both models' rows at their own prices.
+    #: which the model setting moved holds both models' rows at their own prices.
     used_inr: str
     #: Distinct AI-assist actions this month — `COUNT(DISTINCT ref)`, one per user action
     #: across every assist surface (copilot, re-summarise, script draft), never per model

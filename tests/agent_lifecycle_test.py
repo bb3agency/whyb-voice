@@ -1591,11 +1591,11 @@ def test_the_archive_is_the_only_state_a_campaign_may_not_name() -> None:
     assert frozenset({"draft", "live", "paused"}) == lifecycle.ASSIGNABLE_STATUSES
 
 
-async def test_a_model_tier_change_waits_for_a_knowledge_publish_before_locking_the_agent() -> None:
+async def test_an_edit_waits_for_a_knowledge_publish_before_locking_the_agent() -> None:
     """A knowledge publish holds the tenant's knowledge lock and then writes every agent row.
-    A tier change that locked its agent row first (to read the tier it is on) and then waited
+    An edit that locked its agent row first (to read what it changes) and then waited
     for the knowledge lock (`update_agent`) closed that cycle into a 40P01. While a publish
-    holds the knowledge lock, the tier change must not be holding the agent row."""
+    holds the knowledge lock, the edit must not be holding the agent row."""
     from apps.api.kb.service import lock_tenant_knowledge
     from sqlalchemy.exc import DBAPIError
 
@@ -1610,20 +1610,20 @@ async def test_a_model_tier_change_waits_for_a_knowledge_publish_before_locking_
             held.set()
             await release.wait()
 
-    async def tier_change() -> int:
+    async def edit() -> int:
         await held.wait()
         async with _client(_app()) as http:
             response = await http.patch(
                 f"/v1/agents/{agent_id}",
-                json={"llm_tier": None},
+                json={"name": "Front desk"},
                 headers={"Authorization": f"Bearer {token}"},
             )
         return response.status_code
 
     publisher = asyncio.create_task(knowledge_publish())
-    changer = asyncio.create_task(tier_change())
+    changer = asyncio.create_task(edit())
     await held.wait()
-    # Long enough for the tier change to reach the knowledge lock and wait there.
+    # Long enough for the edit to reach the knowledge lock and wait there.
     await asyncio.sleep(0.5)
     row_free = True
     try:

@@ -20,7 +20,7 @@ import {
   formatPhone,
 } from "@/components/ui";
 import { useTenantNames, useTenants } from "@/lib/api/admin";
-import { providerLabel } from "@/lib/api/llmModels";
+import { providerLabel } from "@/lib/providerLabels";
 import type { ConfigField } from "@/lib/api/opsConfig";
 import { useTrialNumber } from "@/lib/api/opsTrialNumber";
 import { DefaultVoicePicker } from "./DefaultVoicePicker";
@@ -247,7 +247,7 @@ function ChoiceInput({
           </option>
         ))}
         {withheld.length > 0 && (
-          <optgroup label="Not available to clients yet">
+          <optgroup label="Not ready to use yet">
             {withheld.map((option) => (
               <option key={option.value} value={option.value}>
                 {optionText(field, option)}

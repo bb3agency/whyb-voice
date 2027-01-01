@@ -48,23 +48,14 @@ whether a client's call may go live. A gate present there and absent here is sti
 
 ### A2. The model accounts
 
-Our Gemini key answers every call and is
-the dashboard assistant's first leg (D-899, 27 Oct 2026); Azure OpenAI in East US 2 is used
-only where it is configured, then the Sarvam standby. Nothing here runs against a vendor
+Our Gemini key answers every call and the dashboard assistant (D-1411), with Sarvam the
+assistant's standby. Nothing here runs against a vendor
 deadline: `ModelLifecycle.retirement_stance` and `scripts/check_model_lifecycle.py` hold any
 announced retirement (BRD R-04). What is open:
 
 | Item | Status | Detail |
 |---|---|---|
 | Gemini paid tier (OPERATIONS §2 gate 41) | **BLOCKED** on the founder | Decides the Google data-use terms the in-call model and the assistant rest on; raw caller speech reaches our Google key on every turn of every call. |
-| Gate 20 — is the Azure resource actually in East US 2 (D-449) | **BLOCKED** on an Azure subscription | `<resource>.openai.azure.com` names no region; the resource's region is read once from the portal by a human and filed in `docs/evidence/`. Only matters once Azure is configured. |
-| Gate 20c — is the deployment **Regional Standard, not Global** | **BLOCKED**, same subscription | **Global is Azure's DEFAULT deployment type and processes worldwide**, and passes every automated check in this repository. |
-| Gate 20b — `gpt-4o-mini` quota in East US 2 on this subscription | **BLOCKED**, same subscription | Availability in a region and quota in a subscription are different facts. |
-
-**Wrong answers** for Azure, if it is configured: a Global deployment, a resource in any
-other region (D-449 is the one region), and an OpenAI platform key in place of Azure — Azure
-is what the enterprise DPA, the modified abuse monitoring and `check_model_lifecycle.py`'s
-deployment-level retirement control are attached to.
 
 ### A3. Compliance and commercial registrations
 

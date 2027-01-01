@@ -1787,7 +1787,6 @@ describe("a dashboard data-use attestation", () => {
               provider: "google",
               eligible: false,
               blocked_reason: "Not attested yet.",
-              dashboard_leg_built: true,
               vendor_account_ref: null,
               paid_tier_confirmed: null,
               no_training_opt_in_confirmed: null,

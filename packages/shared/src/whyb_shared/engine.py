@@ -66,6 +66,7 @@ from whyb_shared.events import (
 from whyb_shared.invisible_text import plain_joins
 from whyb_shared.languages import find_language
 from whyb_shared.opening_notices import NONE_SAID, SaidNotices, says_ai
+from whyb_shared.past_llm_models import PAST_LLM_MODELS
 from whyb_shared.speech_stops import SpeechStop
 from whyb_shared.spoken_guard import (
     WRITTEN_FORM_RULE,
@@ -564,143 +565,20 @@ SARVAM_DEFAULT_STT: Final = "saaras:v3"
 SARVAM_KEYTERMS_STT: Final = "saaras:v4"
 
 
-#: THE Azure region this platform's Azure OpenAI resource lives in. **East US 2 (D-449).**
-#:
-#: ⚠ **THERE IS NO INDIAN MODEL-RESIDENCY CLAIM ON THIS LEG.** D-410's posture was that a
-#: caller's words reached a language model inside India; D-449 withdrew it. The deployment
-#: type did not change — still Regional Standard, never Global (gate 20c) — so what is left
-#: is a region pinned honestly to a place that is not India. Any client-facing document
-#: still promising Indian model residency is WRONG, not merely imprecise:
-#: `apps/web/src/lib/legal/dpa.ts` and the sub-processor list say it inside an executed
-#: agreement, and moving this constant does not move them.
-#:
-#: **THE GROUND: THE ONLY PERMITTED DEPLOYMENT TYPE DOES NOT SERVE THE SHIPPED DEFAULT
-#: THERE.** Microsoft's Standard (regional) availability matrix, read from the vendor's own
-#: docs repository at a named commit
-#: (`MicrosoftDocs/azure-ai-docs@19bbfea4b8 articles/foundry/openai/includes/model-matrix/
-#: standard-models.md`), lists `gpt-4o-mini` (2024-07-18) with a `-` for `southindia`
-#: (`:34`) and a `✅` for `eastus2` (`:23`). `gpt-4o-mini` in `southindia` appears only on
-#: the GLOBAL Standard matrix, and Global is the deployment type gate 20c exists to forbid
-#: because it processes worldwide. So under the old posture the mandated SKU and the
-#: shipped default had no documented intersection: the region could not serve the model.
-#: `eastus2` serves both allow-listed models on the mandated SKU (`:23`, first nine
-#: columns all `✅`), which is why this is where the resource goes.
-#: ⚠ That matrix's own `ms.date` is 08/12/2025, so it is carried as a dated vendor claim
-#: rather than as today's fact — `scripts/check_model_lifecycle.py` says so on every run,
-#: and OPERATIONS §2 gate 20b is the portal reading that settles it.
-#:
-#: WHY IT IS A `Final` HERE AND NOT A `Settings` FIELD, which is the half a reviewer would
-#: wave through. `platform_config.managed_fields()` derives the ops console's editable set
-#: from `Settings.model_fields` minus the bootstrap keys minus credential-shaped names, so
-#: a field called `azure_location` would be editable from a web form the day it was
-#: declared — and a residency posture invertible by a click at 3am is not a posture. Same
-#: doctrine `check_bootstrap_keys` applies to `APP_ENV` (D-95 §4), and the same
-#: single-constant discipline `VERTEX_LOCATION` carried until D-410 replaced it.
-#:
-#: ⚠ **THIS CONSTANT IS AN ASSERTION, NOT A PROOF.** Vertex put `asia-south1` in the host
-#: AND in the `locations/` path segment, so `scripts/check_model_residency.py` could prove
-#: the region from the AST. `<resource>.openai.azure.com` names no region — the region is a
-#: property of the RESOURCE, fixed by whoever created it in the portal. The chain is three
-#: links and only two are code: this constant says which region the resource must be in,
-#: `Settings.azure_openai_resource` points at a resource an operator asserts is there, and a
-#: HUMAN confirms it once in the portal (OPERATIONS §2, the Azure residency gate). Nothing
-#: in this file can close the last link.
-#:
-#: WHAT THE GUARD STILL PROVES, so it is clear what was kept: `AZURE_LOCATION` is the only
-#: spelling of the region in shipped code, no `Settings` field may carry a region at all,
-#: no Azure endpoint is constructible except through `azure_openai_base_url()` below, and
-#: that builder takes no region argument — so there is no code path by which a deployment
-#: aims model traffic at a different region without editing this line.
-#:
-#: THE REJECTED ALTERNATIVE THAT WOULD RESTORE THE AST PROOF: Azure also serves a REGIONAL
-#: hostname, `<region>.api.cognitive.microsoft.com`, which the vendor documents as
-#: interchangeable with the custom subdomain — spelling that would put the region back in
-#: the URL where a static check can see it. Rejected FOR NOW on one ground: the v1 surface
-#: is documented only on the custom-subdomain form, and custom subdomains are what Entra ID
-#: requires, so shipping the regional hostname would trade a confirmed-working endpoint for
-#: a stronger guard on an unconfirmed one. Revisit if the portal gate confirms v1 answers
-#: there — the change is this constant, the builder, and nothing else.
-#:
-#: WHY THERE IS EXACTLY ONE OF THESE, stated here because D-432 made it checkable in BOTH
-#: directions rather than one. `DECLARED_POSTURE_NAME` below declares which residency
-#: posture is in force; `scripts/check_model_residency.POSTURES` says, independently, what
-#: each posture obliges. Under the declared `us-azure-openai` that obligation is "exactly
-#: one frozen constant spells the region, it is this one, here, and its VALUE is `eastus2`".
-#: Under a posture pinning NO region the obligation INVERTS to "no shipped constant spells
-#: one at all". D-449 added the third case and it is the one that bites: this line still
-#: holding `southindia` under the US declaration is refused BY VALUE, so a posture move that
-#: edited the declaration and forgot the constant cannot reach a green build.
-#:
-#: **NO OTHER LEG CARRIES AN INDIA CLAIM EITHER (D-476).** Sarvam being an Indian COMPANY
-#: is not a residency claim: its privacy policy permits transfer to and processing in
-#: countries outside India — US cloud infrastructure (AWS/GCP/Azure) and EU model and
-#: security vendors, under SCCs and adequacy decisions — with the India-storage carve-out
-#: scoped to voice biometric data (Content Studio) and payment data, not Saaras API
-#: traffic. So the AUDIO may leave on the SPEECH leg, before any language model sees a word.
-#: VENDOR-PUBLISHED: `www.sarvam.ai/privacy-policy`, read 27 Aug 2026 (founder-relayed;
-#: `sarvam.ai` is egress-blocked here). The speech claim was WITHDRAWN, not narrowed —
-#: `apps/web/src/lib/legal/subprocessors.ts` §3.4 — because `check_model_residency` can
-#: prove a property of a value we control and can prove nothing about where a third party
-#: runs.
-AZURE_LOCATION: Final = "eastus2"
-
-#: OPENAI DIRECT's DATA-RESIDENCY REGION, and the one place this product spells it.
-#:
-#: **THIS IS THE ONE REGION IN THIS FILE A BUILD CAN PROVE, AND IT IS WHY THE LEG EXISTS.**
-#: `AZURE_LOCATION` above is an ASSERTION checked by a human in a portal, because
-#: `<resource>.openai.azure.com` names no region. OpenAI's regional endpoints put the region
-#: back where a static check can read it: VERIFIED-VENDOR-DOCS, `openai/openai-python` @
-#: `e43b422412a9`, `src/openai/_data_residency.py` (header: *"File generated from our
-#: OpenAPI spec"*), which is a closed `Literal["global", "us", "eu", "ae"]` mapped to
-#: `https://api.openai.com/v1`, `https://us.api.openai.com/v1`, `https://eu…`, `https://ae…`.
-#: So `openai_base_url()` below interpolates THIS constant into the authority, and
-#: `scripts/check_model_residency.py` check 4 reads the label back off the builder's own
-#: return template — no gate 20, no gate 20c, no standing human attestation for this leg.
-#:
-#: `us` RATHER THAN `global`, and the difference is the whole point: `global` is the vendor
-#: routing wherever it likes, which is not a residency claim at all. `eu`/`ae` exist and are
-#: not chosen — the same source says a non-US region additionally requires approval for
-#: abuse-monitoring controls and a Modified Retention amendment, which is a commercial term
-#: nobody has signed.
-#:
-#: ⚠ THE URL IS OURS TO PROVE; THE ENTITLEMENT IS NOT. Regional endpoints answer only for a
-#: project approved for advanced data controls (REPORTED —
-#: `docs/evidence/llm-provider-postures.md` §6.2, every OpenAI host is egress-blocked here).
-#: That failure is LOUD: an unapproved project gets an error from the regional host rather
-#: than a silent fall back to `global`, which is why this leg carries no `delegated_gate`
-#: while the Azure leg carries two. A silent downgrade would have needed one.
-#:
-#: THE VALUE IS TWO CHARACTERS, AND THAT COSTS SOMETHING.
-#: `check_model_residency.loose_region_literals` refuses a bare `"us"` anywhere in `apps/`,
-#: `packages/` or `scripts/` that is not a `Final`'s value, exactly as it refuses a bare
-#: `"eastus2"` — so a future locale, country column or dict key spelled `"us"` turns the
-#: build red naming this constant. The trade is deliberate: the alternative is a region this
-#: leg pins that no check can see, which is the property the leg was adopted FOR.
-OPENAI_DATA_RESIDENCY: Final = "us"
-
 #: WHOSE MODEL RUNS, in OUR vocabulary — never the engine's (hard rule 2).
 #:
-#: THREE MEMBERS SINCE THE LEG SET OPENED (D-449 spent the argument that kept it at one).
-#: `azure_openai` is D-410's leg: an OpenAI model served by Azure OpenAI through the v1
-#: surface at `azure_openai_base_url()`, on a resource in `AZURE_LOCATION`. `openai` is
-#: OpenAI's own API at `openai_base_url()`, pinned to `OPENAI_DATA_RESIDENCY`. `google` is
-#: the Gemini Developer API, which takes NO base URL from us at all — see
-#: `GOOGLE_DIRECT_LEG` for why that is a stronger obligation rather than a missing one.
+#: ONE MEMBER: our language models run on Google's Gemini Developer API and nowhere else
+#: (D-1411). The legal pages say that provider is fixed in the source and that no setting,
+#: console control or environment variable can change it, so adding a member is a release, a
+#: decision-log entry, a leg in `scripts/check_model_residency.py` and new legal words. The
+#: providers old rows name are `past_llm_models.PAST_LLM_PROVIDERS`.
 #:
-#: OURS STAYS A SEPARATE VOCABULARY FROM THE ENGINE'S, and the coincidence that two of the
-#: three spellings nearly match is exactly why it is worth saying. The engine's wire values
-#: are `"azure-openai"`, `"openai"` and `"google"` — VERIFIED twice each, to the vendor's own
-#: `LLMProvider` enum AND to a copy-pasteable body in their docs
-#: (`docs/evidence/llm-provider-postures.md` §1) — and mapping ours onto theirs was that
-#: engine's adapter's job (deleted by D-639). D-417 is the row about what happens when a
-#: wire value is read off a human-readable label instead: the shipped string was `"azure"`
-#: and would have reached a different client class.
-#:
-#: CLOSED WHERE THE ENGINE'S IS OPEN, deliberately, and now for a second reason. Bolna's
-#: `provider` field carries no `enum` in their own OpenAPI (`create.md:795-798`), so a wrong
-#: provider string is SCHEMA-VALID and fails somewhere later — never at agent creation. A
-#: closed `Literal` here is the only thing that turns that into a type error.
-LlmProvider = Literal["azure_openai", "openai", "google"]
+#: **NO LANGUAGE LEG CARRIES A REGION CLAIM.** Google's Developer API takes no region at all
+#: (`googleapis/python-genai@66807187f212`, `google/genai/_api_client.py:681-682`, raises
+#: "Gemini API does not support project/location."), and Sarvam being an Indian COMPANY is not
+#: a residency claim: its privacy policy permits processing outside India
+#: (`www.sarvam.ai/privacy-policy`, read 27 Aug 2026, founder-relayed).
+LlmProvider = Literal["google"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -732,8 +610,6 @@ class Evidence:
 #: The traps this repository knows about, as a closed set — a free-form string here would
 #: let a typo become a trap nothing matches.
 LlmModelTrapName = Literal[
-    "temperature-must-be-one",
-    "max-tokens-becomes-max-completion-tokens",
     "thinking-tokens-share-the-reply-budget",
     "temperature-keep-default",
 ]
@@ -761,34 +637,6 @@ class LlmModelTrap:
 
 #: Our copy of Bolna's docs, as the last commit that holds it has it.
 BOLNA_DOCS_COPY: Final = "bolna-findings/mirror/pages (at commit 904a6d7c1)"
-_TRAP_READ_ON: Final = date(2026, 8, 22)
-
-#: GPT-5-SERIES MODELS ACCEPT EXACTLY ONE TEMPERATURE.
-#:
-#: The rented engine's schema documented the refusal verbatim: *"GPT-5-series models require
-#: exactly `1` — any other value is rejected with `400 For GPT-5 models, temperature must be
-#: 1`"*. The evidence below is the rented engine's, and
-#: OpenAI's own model page for `gpt-5.4-mini` does not state the constraint.
-TEMPERATURE_MUST_BE_ONE: Final = LlmModelTrap(
-    name="temperature-must-be-one",
-    what_breaks=(
-        "this model rejects any temperature but 1, so a request that sets one fails before "
-        "the model says a word"
-    ),
-    evidence=Evidence(
-        source=(
-            f"{BOLNA_DOCS_COPY}/api-reference/agent/v2/create.md:826-835, restated at "
-            f"{BOLNA_DOCS_COPY}/providers/llm-model/openai.md:29 and .../azure-openai.md:29"
-        ),
-        read_on=_TRAP_READ_ON,
-        verified=True,
-        note=(
-            "VERIFIED-VENDOR-DOCS, hash-checked mirror. Corroborated VERIFIED-OSS at "
-            "bolna/llms/openai_llm.py:171 @ 0172347b601e, which puts temperature into "
-            "model_args unconditionally whatever the model."
-        ),
-    ),
-)
 
 #: Gemini 3 accepts a temperature but Google warns against lowering it, so a caller of ours
 #: OMITS the field on these models and the default (1.0) applies (D-786).
@@ -812,7 +660,7 @@ TEMPERATURE_KEEP_DEFAULT: Final = LlmModelTrap(
 
 def keeps_default_temperature(model: str) -> bool:
     """Must a request on `model` leave `temperature` out? False for an id the catalogue
-    does not know (an Azure deployment id, a Sarvam model)."""
+    does not know (a Sarvam model)."""
     spec = LLM_MODELS.get(model)
     return spec is not None and TEMPERATURE_KEEP_DEFAULT in spec.traps
 
@@ -829,31 +677,6 @@ def call_temperature(cfg: AgentConfig) -> float:
     """
     return cfg.temperature
 
-
-#: ON A GPT-5 MODEL THE TOKEN CAP CHANGES ITS NAME AND ITS MEANING.
-#:
-#: `max_tokens` is sent as `max_completion_tokens`, and reasoning tokens are drawn from the
-#: SAME budget. The engine defaults `reasoning_effort` to the lowest the model accepts, which
-#: is `none` for the voice-class models — so the reply is TRUNCATED rather than absent, which
-#: is the whole difference between this trap and the Gemini one below.
-MAX_TOKENS_BECOMES_MAX_COMPLETION_TOKENS: Final = LlmModelTrap(
-    name="max-tokens-becomes-max-completion-tokens",
-    what_breaks=(
-        "reasoning tokens are drawn from the same cap as the reply, so a budget sized for a "
-        "spoken turn truncates the turn instead"
-    ),
-    evidence=Evidence(
-        source=f"{BOLNA_DOCS_COPY}/api-reference/agent/v2/create.md:817-825",
-        read_on=_TRAP_READ_ON,
-        verified=True,
-        note=(
-            "VERIFIED-VENDOR-DOCS. The key name literally swaps in the engine's own source "
-            "(bolna/llms/openai_llm.py:165-171 @ 0172347b601e), which also sets "
-            "reasoning_effort from MODEL_REASONING_EFFORT_MAP; the voice-class models list "
-            "`none`, so at the default there is no reasoning to eat the budget."
-        ),
-    ),
-)
 
 #: THE GEMINI TRAP, AND ON A PHONE CALL IT IS SILENCE RATHER THAN A CLIPPED SENTENCE.
 #:
@@ -915,67 +738,6 @@ THINKING_TOKENS_SHARE_THE_REPLY_BUDGET: Final = LlmModelTrap(
     ),
 )
 
-
-#: THE MODELS this platform may configure into an **Azure OpenAI** leg, as a CLOSED set
-#: (D-410). Both LLM surfaces — the in-call leg and the dashboard AI — draw from it.
-#:
-#: A `Literal` WITH `get_args` BESIDE IT, not a bare frozenset, for `EngineName` /
-#: `SELECTABLE_ENGINES`' reason (D-103): the Literal is what `Settings.azure_openai_model`
-#: is annotated with, so pydantic refuses an unknown identifier at the CONFIG boundary and
-#: mypy checks every comparison against it — while the frozenset below is the same set as a
-#: VALUE, derived rather than retyped, for callers that need membership rather than an
-#: annotation.
-#:
-#: **IT KEEPS ITS AZURE-ONLY NAME ON PURPOSE, NOW THAT THERE ARE THREE LEGS.** It annotates
-#: `Settings.azure_openai_model`, which means *the model the Azure deployment was made
-#: from* — the thing `AZURE_OPENAI_DEPLOYMENT` was created against and the thing the cost
-#: model prices. A Google identifier in that setting would be meaningless, not merely
-#: misplaced, so widening this Literal to the whole catalogue would delete the one type that
-#: says so. `LLM_MODEL_NAMES` below is the catalogue-wide set.
-#:
-#: **WHAT A NEW MEMBER COSTS.** An `LlmModelSpec` in `LLM_MODELS` (or nothing prices it), a
-#: `MODEL_LIFECYCLE` entry (or `check_model_lifecycle` refuses to score), and a deployment
-#: on the Azure resource (or nothing can address it). On a **GPT-5-class** model add both traps
-#: above and one more that only Azure can produce: the request carries a DEPLOYMENT NAME
-#: chosen freely, so whoever picks GPT-5 handling from it gets it wrong for a deployment not
-#: named after its model.
-AzureOpenAIModel = Literal["gpt-4o-mini", "gpt-4.1-mini"]
-
-#: THE MODELS this platform may configure into an **OpenAI direct** leg.
-#:
-#: **NEITHER IDENTIFIER OVERLAPS `AzureOpenAIModel`, AND THAT IS AN INVARIANT RATHER THAN A
-#: COINCIDENCE.** `gpt-4o-mini` is a real model on OpenAI direct at the same list price, and
-#: it is deliberately NOT offered here: `LLM_MODELS` is keyed by the bare identifier because
-#: that is all a historical `usage_events` row carries (D-455 stamps `meta.llm_model`), so
-#: one identifier must resolve to one provider, one price and one endpoint forever. Offering
-#: the same string on two legs would make the ledger unable to say which leg a minute ran on.
-#: `tests/residency_posture_test.py` fails if the three Literals ever intersect.
-#:
-#: WHY THESE TWO AND NOTHING ABOVE THEM. `gpt-5.4-mini` is the engine's own voice
-#: recommendation on both provider pages (`openai.md:46`) and the OpenAPI's default `model`
-#: (`create.md:803-806`). `gpt-5.6-luna` is newer, roughly a quarter of its input price,
-#: accepts `reasoning_effort: none` (`bolna/constants.py:329`, VERIFIED-OSS) and is ABSENT
-#: from the Azure model page — the concrete form of the vendor's own *"Azure has a short
-#: lag"* (`:90`), and the reason a second leg buys reach rather than only a second bill.
-#:
-#: **THE FLAGSHIPS ARE DELIBERATELY ABSENT AND THE GROUND IS ARITHMETIC, NOT TASTE.** The
-#: engine also documents `gpt-5.6-sol` ($5/$30), `gpt-5.6-terra` ($2/$12), `gpt-5.5` ($5/$30),
-#: `gpt-5.5-pro` (no 2026 price any lane could reach) and `gpt-5.4` ($2.50/$15). At
-#: `REFERENCE_CALL`'s shape a five-minute call resends the whole conversation on every turn
-#: (TRD §6.1), so ~90% of the bill is INPUT and a 10-30x input price is a 10-30x leg. A
-#: flagship is not a premium tier on a per-minute product; it is a different product. This is
-#: the same rule `GoogleDirectModel` states for the Gemini Pros, written once per Literal
-#: because the Literal is where somebody is tempted to add one.
-#:
-#: ⚠ BOTH ARE GPT-5-CLASS, so both carry `TEMPERATURE_MUST_BE_ONE` and
-#: `MAX_TOKENS_BECOMES_MAX_COMPLETION_TOKENS` — and both were MITIGATED AT THE WIRE rather
-#: than used as a reason to withhold them: the rented engine's adapter (deleted by D-639)
-#: read `LlmModelSpec.traps` and sent `temperature: 1` and an explicit
-#: `reasoning_effort: "none"` (which both models accept — `openai.md:87`,
-#: `constants.py:323,329`) on exactly the models that carry them. `reasoning_effort: "none"` is what
-#: `gpt-5.4-mini` lists as its default among "none (default), low, medium, high and xhigh"
-#: (developers.openai.com/api/docs/models/gpt-5.4-mini, read 27 Sep 2026).
-OpenAIDirectModel = Literal["gpt-5.4-mini", "gpt-5.6-luna"]
 
 #: THE MODELS this platform may configure into a **Google (Gemini) direct** leg — the
 #: engine-documented **budget tier** across both live generations, two of them OFFERED and
@@ -1049,78 +811,13 @@ GoogleDirectModel = Literal[
     "gemini-3.8-flash",
 ]
 
-#: The three Literals as one set of VALUES — derived with `get_args`, never a fourth list
-#: typed beside them. This is what "is this string a model this repository knows" means.
-LLM_MODEL_NAMES: Final[frozenset[str]] = frozenset(
-    (
-        *get_args(AzureOpenAIModel),
-        *get_args(OpenAIDirectModel),
-        *get_args(GoogleDirectModel),
-    )
-)
-
-#: Per-leg sets, same derivation. `AZURE_OPENAI_MODELS` keeps its name and its meaning: the
-#: models an Azure deployment may be made from, which is what `Settings.azure_openai_model`,
-#: the two column CHECK constraints and the client picker are all stated over.
-AZURE_OPENAI_MODELS: Final[frozenset[str]] = frozenset(get_args(AzureOpenAIModel))
-OPENAI_DIRECT_MODELS: Final[frozenset[str]] = frozenset(get_args(OpenAIDirectModel))
+#: The models we run, as a set of VALUES derived from the Literal, never a second list.
 GOOGLE_DIRECT_MODELS: Final[frozenset[str]] = frozenset(get_args(GoogleDirectModel))
 
-#: What a deployment runs if nobody chooses: `gpt-4o-mini` (D-410).
-#:
-#: **4o-mini RATHER THAN 4.1-mini, AND THE GROUND IS COST, NOT AVAILABILITY.** Microsoft's
-#: Standard (regional) matrix marks BOTH allow-listed models `✅` at `eastus2` on the
-#: mandated Regional Standard SKU (`standard-models.md:23` @ `19bbfea4b8`), so there is
-#: nothing to choose on availability and the choice falls to price, where `LLM_MODELS`
-#: makes it one-sided —
-#: `gpt-4.1-mini` is 2.67x `gpt-4o-mini` on both input and output. Keeping 4o-mini as the
-#: default therefore costs nothing in reach and means TRD §10's per-minute figures need no
-#: repricing. The better model stays a LIVE CONFIG SWITCH (`Settings.azure_openai_model`)
-#: for an operator who decides the quality is worth 2.67x — and, since D-454, a per-tenant
-#: and per-agent choice a client can make for themselves.
-AZURE_OPENAI_DEFAULT_MODEL: Final = "gpt-4o-mini"
-
-#: EVERY MODEL IDENTIFIER THIS REPOSITORY KNOWS, AS A TYPE — the union of the three leg
-#: Literals rather than a fourth list typed beside them (D-104). `LLM_MODEL_NAMES` is the
-#: same thing as a set of values; this is what a `Settings` field can be annotated with, so
-#: pydantic refuses an unknown identifier at the console write path and at boot.
-LlmModelName = AzureOpenAIModel | OpenAIDirectModel | GoogleDirectModel
-
-#: WHAT AN ACCOUNT RUNS WHEN NEITHER IT NOR ITS AGENT CHOSE — the PLATFORM rung of
-#: `agents/llm_models.resolve_llm_model`, and the default of `Settings.platform_llm_model`.
-#:
-#: ⚠ **THIS IS NOT `AZURE_OPENAI_DEFAULT_MODEL`.** That constant answers "which model was
-#: the Azure DEPLOYMENT made from" — it is the default of `Settings.azure_openai_model`, it
-#: is pushed to the engine's own credential store as `AZURE_OPENAI_MODEL`, and it is what
-#: `billing/rates.BASE_RATE_LLM_MODEL` freezes the plan rate against. The platform's own
-#: default is a different fact with a different owner (the founder, on the ops console), and
-#: it is typed `LlmModelName` rather than `AzureOpenAIModel` because it may name a model on
-#: any declared leg.
-#:
-#: **`gemini-2.5-flash-lite` (founder's decision, 4 Sep 2026).** It is the cheapest model
-#: on offer — $0.10/$0.40 against $0.15/$0.60 (`LLM_MODELS`) — so it lowers the platform's own
-#: cost per minute and, because `is_surchargeable_llm_model` compares against
-#: `BASE_RATE_LLM_MODEL` and not against this, it changes no client's bill and re-classifies
-#: no account's charge. Its trap (`THINKING_TOKENS_SHARE_THE_REPLY_BUDGET`) is the one the
-#: rented engine eliminated on exactly the 2.5 flash pair by sending `thinking_budget=0`
-#: itself — so on that engine this default sent nothing the vendor could refuse and could not
-#: produce the dead-air failure that keeps every `gemini-3.*` unselectable. This
-#: model does not think by default in any case.
-#:
-#: ⚠ **A DEPLOYMENT MUST HOLD A GOOGLE KEY AND AN ATTESTED PRICE BEFORE ANY CLIENT CAN BE
-#: PUT ON IT.** Offerability is a live property of a deployment, never of a constant
-#: (`agents/llm_models.offerable_models`), and this leg's catalogue price is
-#: `verified=False` — VENDOR-PUBLISHED and founder-relayed, not a page any process here can
-#: fetch — so hard rule 7 keeps it out of `unit_cost_paid` until an operator attests what the
-#: invoice says. Until then an account that has chosen nothing is served by the next leg
-#: that is offerable.
-PLATFORM_DEFAULT_LLM_MODEL: Final[LlmModelName] = "gemini-2.5-flash-lite"
-
-#: THE WORDS A CLIENT CHOOSES A LANGUAGE MODEL IN (D-680). A client never reads a model id or
-#: the company behind it (D-679); they pick one of these, and `apps/api/agents/llm_tiers.py`
-#: maps it to a model from the live settings `Settings.llm_tier_*_model`. Shared because the
-#: engine catalogue (`apps/api/engine/catalogue.CatalogueModel.tier`) speaks it too.
-LlmTier = Literal["standard", "plus", "pro"]
+#: EVERY MODEL NAME A STORED ROW MAY HOLD: what we run now and what we ran before. The CHECK
+#: constraints on `agents.llm_model` and `organizations.default_llm_model` are stated over it,
+#: so they keep admitting a name written before D-1411. Nothing writes either column now.
+LLM_MODEL_NAMES: Final[frozenset[str]] = GOOGLE_DIRECT_MODELS | frozenset(PAST_LLM_MODELS)
 
 #: The model that READS PHOTOGRAPHS for the knowledge-base upload path (`apps/workers/
 #: document_ocr.py`).
@@ -1145,7 +842,7 @@ LlmTier = Literal["standard", "plus", "pro"]
 #: and one more thing that could differ between two installations debugging the same
 #: complaint. It is offerability-gated instead (`document_ocr.ocr_leg`), which is the live
 #: half — and the same Google key and attested price the default above waits on.
-DOCUMENT_OCR_MODEL: Final[LlmModelName] = "gemini-3.5-flash-lite"
+DOCUMENT_OCR_MODEL: Final[GoogleDirectModel] = "gemini-3.5-flash-lite"
 
 #: The in-app assistant's default models by task (D-694): the fast one answers and looks
 #: things up, the planning one takes multi-step requests. Live settings default to these.
@@ -1224,12 +921,11 @@ class LlmPrice:
     refuses a model nobody has attested.
 
     **WHY THE ATTESTATION IS THE STRONGER EVIDENCE, not a fallback for a page we could not
-    fetch.** A list price is not what this account pays. Regional premiums (Azure's Regional
-    Standard is reported 5-10% over Global and the note below refuses to fold it in),
-    negotiated rates, promotional tiers with published end dates (Gemini 3.6/3.7 Flash step
-    2x on 1 Jan 2027) and long-context cliffs all move it, and none of them is visible on a
-    pricing page. The invoice is first-party evidence about THIS subscription; the page is
-    third-party evidence about a list. Hard rule 7 is satisfied by the first, not the second.
+    fetch.** A list price is not what this account pays. Negotiated rates, promotional tiers
+    with published end dates (Gemini 3.6/3.7 Flash step 2x on 1 Jan 2027) and long-context cliffs
+    all move it, and none of them is visible on a pricing page. The invoice is first-party
+    evidence about THIS subscription; the page is third-party evidence about a list. Hard rule 7
+    is satisfied by the first, not the second.
 
     **AND THAT IS WHAT MAKES HARD RULE 7 A PROPERTY OF THE ARCHITECTURE RATHER THAN OF A
     FLAG.** This class used to enforce the rule by refusing to let a model be `selectable` on
@@ -1267,16 +963,8 @@ class LlmPrice:
 class LlmModelSpec:
     """Everything this repository knows about ONE model identifier.
 
-    ONE RECORD RATHER THAN FIVE PARALLEL TABLES, which is what this replaced. The price used
-    to be `AZURE_LIST_PRICE_USD_PER_MTOK`, the allow-list a `Literal`, the retirement a
-    second registry, and the traps a paragraph in three docstrings — so adding a model meant
-    finding four places, and the one everybody found was the `Literal`. A model is now one
-    entry, and the guards refuse the tree when any of the derived sets disagree.
-
-    **`selectable` MEANS "THIS REPOSITORY PERMITS IT ON MERIT", AND THAT IS NARROWER THAN
-    "ANYBODY CAN CHOOSE IT TODAY".** The distinction arrived with the multi-provider offering
-    and it is the whole reason to read this docstring rather than the field name. A model is
-    OFFERABLE at runtime only when three separate things hold, and only one of them is here:
+    **`selectable` MEANS "THIS REPOSITORY PERMITS IT ON A CALL ON MERIT".** A model may run
+    only when three separate things hold, and only one of them is here:
 
     1. `selectable` — a judgement this tree can make from source: the engine supports the
        identifier, its traps are ones we can mitigate at the wire, and it sits in the
@@ -1284,10 +972,9 @@ class LlmModelSpec:
     2. Its provider's credential is installed — an operator's act, invisible from source.
     3. Its price is ATTESTED by an operator — a first-party reading of a real invoice.
 
-    `apps/api/agents/llm_models.py::offerable_models()` is the one predicate that ANDs the
-    three, and every surface reads THAT: the picker, `validate_llm_model`, the publish path
-    and the rate card. Nothing branches on `selectable` alone except the guards, which are
-    judging the catalogue rather than serving a request.
+    `apps/api/agents/llm_models.py::unofferable_reason()` is the one predicate that ANDs the
+    three. Nothing branches on `selectable` alone except the guards, which are judging the
+    catalogue rather than serving a request.
 
     **WHY THE MERIT JUDGEMENT STAYS IN SOURCE while the other two do not.** Whether a trap
     can be mitigated is a property of code somebody has to write; whether a model is
@@ -1305,10 +992,9 @@ class LlmModelSpec:
     provider: LlmProvider
     price: LlmPrice
     #: Request-field behaviours that break this model where they break no other. Empty is a
-    #: real reading and means "none known", not "none looked for" — the two legs whose
-    #: models carry traps carry them from the engine's own schema and source.
+    #: real reading and means "none known", not "none looked for".
     traps: tuple[LlmModelTrap, ...]
-    #: May a client, an operator or a publish path choose this model?
+    #: May a call that our code runs use this model?
     selectable: bool
     #: Why not — REQUIRED when `selectable` is False, refused when it is True.
     withdrawn_reason: str | None
@@ -1361,73 +1047,16 @@ class LlmModelSpec:
             )
 
 
-_AZURE_PRICE_EVIDENCE: Final = Evidence(
-    source="D-410 decision record, Azure OpenAI Global Standard list prices",
-    read_on=date(2026, 8, 19),
-    verified=True,
-    note=(
-        "This environment's egress proxy refuses Microsoft's pricing pages, so these are "
-        "the decision's own reading rather than a page fetched here — and under hard rule 11 "
-        "that makes them a repo-internal CLAIM being carried forward, not evidence of "
-        "themselves. They are kept because TRD §10 is deliberately UNREPRICED (CLAUDE.md) "
-        "and because they can no longer reach a bill (see LlmPrice).\n"
-        "⚠ WE DO NOT BUY GLOBAL STANDARD, and the premium is no longer a rumour. A REGIONAL "
-        "Standard deployment is what pins inference to AZURE_LOCATION, and the founder read "
-        "azure.microsoft.com's own East US 2 card on 23 Aug 2026: gpt-4o-mini $0.165/$0.66 "
-        "and gpt-4.1-mini $0.44/$1.76 — exactly +10% on both figures below, both models "
-        "available. It is STILL deliberately not folded in here: repricing the reference card "
-        "would move every §10 figure and every doc-drift assertion for a number that belongs "
-        "on an invoice, and the attested price is where the real invoiced figure lands. So "
-        "the 10% is the known, named gap between this reference and what an attestation will "
-        "say — which is the healthy direction for a reference figure to be wrong in."
-    ),
-)
-
 _CATALOGUE_READ_ON: Final = date(2026, 8, 23)
 
-#: HOW A CATALOGUE PRICE GETS ITS CLASS, and why two OpenAI models do not share one.
+#: HOW A CATALOGUE PRICE GETS ITS CLASS. `verified` is about the SOURCE CLASS, never about
+#: confidence. These figures were read on the vendor's own page by the person who holds the
+#: account, and are filed `verified=False` because that page is refused by the egress proxy
+#: here AND in CI, so nothing in our toolchain can ever re-check the line.
 #:
-#: `verified` is about the SOURCE CLASS, never about confidence, and this file now holds
-#: three distinct classes on one axis. VENDOR-PUBLISHED-founder-relayed is the vendor's own
-#: page, opened in a browser by the person who holds the account, with a URL and a page date;
-#: REPORTED is a search summary of third-party trackers. Neither is filed `verified=True`,
-#: and the reason is a property of THIS environment rather than of the evidence: every one of
-#: these hosts is refused by the egress proxy here AND in CI, so nothing in our toolchain can
-#: ever re-check the line. A `verified=True` that no run can falsify is a claim, not a check.
-#:
-#: **AND NONE OF IT REACHES A BILL EITHER WAY** — see `LlmPrice`. These figures pre-fill the
+#: **NONE OF IT REACHES A BILL EITHER WAY** — see `LlmPrice`. These figures pre-fill the
 #: operator console, drive TRD §10's margin model and bound a sanity check on what an
 #: operator types. `unit_cost_paid` is fed only by an attestation.
-
-_OPENAI_VENDOR_PAGE_PRICE: Final = Evidence(
-    source="developers.openai.com/api/docs/models/gpt-5.4-mini (accessed 2026-08-23)",
-    read_on=_CATALOGUE_READ_ON,
-    verified=False,
-    note=(
-        "VENDOR-PUBLISHED, founder-relayed: OpenAI's own model page, read in a browser on 23 "
-        "Aug 2026 and matching the third-party trackers to the cent. NOT `verified=True` "
-        "because no tool in this repository can re-fetch it — openai.com, platform.openai.com "
-        "and developers.openai.com are all refused by this environment's egress proxy on two "
-        "independent paths, here and in CI. ⚠ NOTE THE HOST: the pricing and deprecation "
-        "pages MOVED to developers.openai.com, and this constant used to send a reader to "
-        "openai.com/api/pricing/, which is stale. "
-        "docs/evidence/llm-multi-provider-2026-08.md ADDENDUM."
-    ),
-)
-
-_OPENAI_TRACKER_PRICE: Final = Evidence(
-    source="docs/evidence/llm-multi-provider-2026-08.md §D.3 (third-party trackers)",
-    read_on=_CATALOGUE_READ_ON,
-    verified=False,
-    note=(
-        "REPORTED — the weakest class in this file, and kept separate from the row above "
-        "precisely so the difference is visible at the call site. No vendor page was opened "
-        "for this identifier by anybody. ⚠ AND IT IS THE FIGURE MOST LIKELY TO BE WRONG: "
-        "gpt-5.6-luna's price is reported as an 80% cut made on 30 Jul 2026, so the number is "
-        "six weeks old and moved 5x within the quarter. A model this volatile is exactly the "
-        "one an attested invoice figure exists for."
-    ),
-)
 
 _GOOGLE_PRICE_EVIDENCE: Final = Evidence(
     source="ai.google.dev/gemini-api/docs/pricing (page dated 2026-08-17)",
@@ -1464,13 +1093,9 @@ _GOOGLE_PRICE_EVIDENCE_2026_10: Final = Evidence(
 #: THE CATALOGUE. Every model identifier this repository knows, with its leg, its price, its
 #: traps and whether anybody may choose it.
 #:
-#: **KEYED BY `str`, NOT BY THE `Literal`s, AND THAT IS LOAD-BEARING.** A model identifier
-#: read back off a historical `usage_events` row is not a member of today's allow-list and
-#: never will be again, and "what did that minute cost" is a question a re-rendered invoice
-#: has to answer years later. So the key type admits a string the Literals no longer carry.
-#: What it costs is a check the type cannot make — a model in a `Literal` with no entry here
-#: — and `check_model_lifecycle` REFUSES to score rather than passing when the two disagree,
-#: in either direction.
+#: **KEYED BY `str`, NOT BY THE `Literal`.** A model read back off an old row is looked up here
+#: first and may be absent; what it listed at is then `past_llm_models.PAST_LLM_MODELS`.
+#: `check_model_lifecycle` refuses to score when this dict and the `Literal` disagree.
 #:
 #: **WHAT DECIDES MEMBERSHIP IS COST PER MINUTE, NOT CAPABILITY**, and it is written here as
 #: well as at each `Literal` because this dict is where a price is visible beside a name.
@@ -1478,76 +1103,9 @@ _GOOGLE_PRICE_EVIDENCE_2026_10: Final = Evidence(
 #: six turns a minute, 60 tokens a turn — and TRD §6.1 resends the WHOLE conversation on
 #: every turn, so input tokens grow quadratically with call length and **~90% of the in-call
 #: LLM bill is INPUT**. A model priced 10x on input is a 10x leg whatever it is worth on a
-#: benchmark. So this catalogue carries the mini/flash/lite tier and refuses the flagships by
-#: name: `gpt-5.6-sol`, `gpt-5.5`, `gpt-5.5-pro`, `gemini-2.5-pro` and `gemini-3.1-pro` are
-#: all supported by the engine and all deliberately absent from the three `Literal`s.
-#:
-#: **THE THREE LEGS ARE NOT THREE POSTURES.** Which leg a model runs on is a property of the
-#: MODEL, resolved here once; which endpoint that leg builds, which region it can prove and
-#: which human gate owes the rest is a property of `DECLARED_LEGS` below. Keeping them apart
-#: is what lets a client choose a model without touching residency (D-454's whole argument),
-#: and what stops a per-tenant row reaching a base URL.
+#: benchmark. So this catalogue carries the flash/lite tier and refuses the flagships by
+#: name: `gemini-2.5-pro` and `gemini-3.1-pro` are deliberately absent from the `Literal`.
 LLM_MODELS: Final[dict[str, LlmModelSpec]] = {
-    "gpt-4o-mini": LlmModelSpec(
-        model="gpt-4o-mini",
-        provider="azure_openai",
-        price=LlmPrice(
-            input_usd_per_mtok=Decimal("0.15"),
-            output_usd_per_mtok=Decimal("0.60"),
-            evidence=_AZURE_PRICE_EVIDENCE,
-        ),
-        traps=(),
-        selectable=True,
-        withdrawn_reason=None,
-    ),
-    "gpt-4.1-mini": LlmModelSpec(
-        model="gpt-4.1-mini",
-        provider="azure_openai",
-        price=LlmPrice(
-            input_usd_per_mtok=Decimal("0.40"),
-            output_usd_per_mtok=Decimal("1.60"),
-            evidence=_AZURE_PRICE_EVIDENCE,
-        ),
-        traps=(),
-        selectable=True,
-        withdrawn_reason=None,
-    ),
-    "gpt-5.4-mini": LlmModelSpec(
-        model="gpt-5.4-mini",
-        provider="openai",
-        price=LlmPrice(
-            input_usd_per_mtok=Decimal("0.75"),
-            output_usd_per_mtok=Decimal("4.50"),
-            evidence=_OPENAI_VENDOR_PAGE_PRICE,
-        ),
-        traps=(TEMPERATURE_MUST_BE_ONE, MAX_TOKENS_BECOMES_MAX_COMPLETION_TOKENS),
-        selectable=True,
-        withdrawn_reason=None,
-    ),
-    "gpt-5.6-luna": LlmModelSpec(
-        model="gpt-5.6-luna",
-        provider="openai",
-        price=LlmPrice(
-            input_usd_per_mtok=Decimal("0.20"),
-            output_usd_per_mtok=Decimal("1.20"),
-            evidence=_OPENAI_TRACKER_PRICE,
-        ),
-        traps=(TEMPERATURE_MUST_BE_ONE, MAX_TOKENS_BECOMES_MAX_COMPLETION_TOKENS),
-        selectable=False,
-        withdrawn_reason=(
-            "NOBODY HAS OPENED A VENDOR PAGE FOR THIS IDENTIFIER, and that is the whole of "
-            "it — nothing about the model or the leg is against it. The founder's browser "
-            "reading on 23 Aug 2026 covered gpt-5.4-mini and gpt-5.4; this one was not on "
-            "it, so its retirement stance is `unread` in MODEL_LIFECYCLE and "
-            "check_model_lifecycle.refusals() keeps an unread model out of the selectable "
-            "set — correctly, because 'no date exists' and 'nobody checked' are the same "
-            "None and opposite facts. Its price is likewise only a tracker figure, and a "
-            "loud one: reported as an 80% cut on 30 Jul 2026, i.e. it moved 5x in a quarter. "
-            "It is the strongest unexplored candidate on this leg — roughly a quarter of "
-            "gpt-5.4-mini's input price with reasoning_effort 'none' available — and ONE "
-            "page-read at developers.openai.com/api/docs/models/gpt-5.6-luna closes it."
-        ),
-    ),
     "gemini-2.5-flash": LlmModelSpec(
         model="gemini-2.5-flash",
         provider="google",
@@ -1662,21 +1220,11 @@ LLM_MODELS: Final[dict[str, LlmModelSpec]] = {
     ),
 }
 
-#: WHAT ANYBODY MAY ACTUALLY CHOOSE. Derived, so a model withdrawn in `LLM_MODELS` cannot
-#: stay on a picker because a second list forgot it — which is the `AZURE_OPENAI_MODELS`
-#: failure class one level up.
+#: What may run on a call on merit alone. Derived, so a model withdrawn in `LLM_MODELS` cannot
+#: stay in use because a second list forgot it.
 #:
-#: **IT DOES NOT EQUAL `AZURE_OPENAI_MODELS`** — an equality several older assertions and
-#: docs carry. It held only while four of six models were withheld, which was a fact about
-#: the evidence rather than a design: a catalogue price can no longer reach `unit_cost_paid`
-#: at all (see `LlmPrice`), so an unread LIST price stopped being a reason to delete a model,
-#: the GPT-5 traps are mitigated at the wire, and the Gemini trap is eliminated at the wire
-#: (`reasoning_effort: "none"`) on exactly the two 2.5 models.
-#:
-#: ⚠ **THIS IS STILL NOT "WHAT A CLIENT MAY PICK TODAY".** It is condition (1) of three; the
-#: other two are a credential and an attested price, and `apps/api/agents/llm_models.py::
-#: offerable_models()` is the predicate every surface actually reads. A set stated over this
-#: constant alone would offer a model with no key behind it.
+#: The merit condition only: the key and the attested price are
+#: `apps/api/agents/llm_models.unofferable_reason`'s.
 SELECTABLE_LLM_MODELS: Final[frozenset[str]] = frozenset(
     name for name, spec in LLM_MODELS.items() if spec.selectable
 )
@@ -1708,10 +1256,6 @@ OWN_MODEL_CALL_LLM_MODELS: Final[frozenset[str]] = frozenset(
 #: at $0.15/$0.60. That last one is the member that matters: it is the entry a well-meaning
 #: copy-paste from the vendor's own "Supported models" table would produce.
 #:
-#: THE SCAN IS NOT THE ONLY DEFENCE, and cannot be for names inside `GOOGLE_DIRECT_MODELS`.
-#: `offerable_models()` is what every picker, column CHECK and publish path is stated over,
-#: so an unoffered identifier is refused by `validate_llm_model` and by the two CHECK
-#: constraints. This scan catches a name arriving from a document rather than from a decision.
 GEMINI_RETIRED_LLMS: Final = frozenset(
     {
         "gemini-1.5-flash",
@@ -1837,166 +1381,23 @@ EMBEDDING_MODELS: Final[dict[str, EmbeddingModelSpec]] = {
 }
 
 
-#: WHAT MAY STAND WHERE `<resource>` DOES in an Azure OpenAI hostname: ONE DNS LABEL.
-#:
-#: A PATTERN RATHER THAN AN f-STRING'S GOOD FAITH, and this is the one place in this module
-#: where interpolation is a security question and not a style one. Azure's custom subdomain
-#: puts the caller's value at the very front of the authority: `f"https://{resource}.openai
-#: .azure.com/…"` with `resource = "evil.example/x"` is a URL whose HOST is `evil.example`
-#: and whose tail merely reads like Azure. That value is handed to a third party as the
-#: place to send a client's caller's words, so it is validated — here, once, and read by
-#: both the builder and `ModelConfig`'s validator so the two cannot disagree about what is
-#: legal. It is also why the Azure leg is the only one whose builder takes an argument at
-#: all: the other two build a fixed vendor endpoint and have no hostile label to refuse.
-#:
-#: 2-64 characters, letters, digits and interior hyphens: it becomes a DNS label, and the
-#: bound is derived from the hostname it has to be legal in rather than read out of Azure's
-#: naming rules (their docs are refused by this environment's egress proxy). It errs
-#: PERMISSIVE on case, because DNS is case-insensitive and refusing a resource name that
-#: would have worked is a self-inflicted outage; it errs STRICT on everything that could
-#: change which host is addressed, because that is the failure this exists for.
-#:
-#: PUBLIC AS A PATTERN STRING, COMPILED PRIVATELY. `Settings.azure_openai_resource`
-#: carries the same constraint so an operator learns at the moment they type it, and a
-#: pydantic `Field(pattern=…)` wants the source rather than a compiled object.
-AZURE_RESOURCE_PATTERN: Final = r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}[A-Za-z0-9]$"
-
-_AZURE_RESOURCE_RE: Final = re.compile(AZURE_RESOURCE_PATTERN)
-
-#: Everything after the resource label. ONE spelling, two readers — `azure_openai_base_url`
-#: writes it and `_azure_resource_of` reads it back off — because a second spelling of
-#: `/openai/v1` is a validator that accepts an endpoint no builder here emits.
-_AZURE_ENDPOINT_SUFFIX: Final = ".openai.azure.com/openai/v1"
-
-#: The same thing for the OpenAI-direct leg: everything after the residency label.
-#:
-#: IT CARRIES THE LEADING DOT ON PURPOSE. `openai_base_url()` assembles
-#: `https://` + `OPENAI_DATA_RESIDENCY` + this, so the dot belongs to the JOIN rather than
-#: to either half — and a suffix that started at `api` would let a builder emit
-#: `https://usapi.openai.com/v1`, which is somebody else's domain. `check_model_residency`
-#: check 4 reads the label immediately before `api.openai.com` out of this builder's return
-#: template and requires it to be a `Final` holding `OPENAI_DATA_RESIDENCY`'s value; the dot
-#: is what makes that label a label.
-_OPENAI_ENDPOINT_SUFFIX: Final = ".api.openai.com/v1"
-
-#: The Google leg's DASHBOARD endpoint suffix — host and path together, with NO region
-#: label because the Gemini Developer API has no region to prefix (see
-#: `google_openai_compat_base_url`). It is the whole host, not a `.`-led join like the two
-#: above, because nothing goes in front of it: `google_openai_compat_base_url()` assembles
-#: `https://` + this and that is the whole authority-plus-path. It is the ONE literal in this
-#: tree permitted to name `generativelanguage.googleapis.com` (D-478); every other mention of
-#: that host is a `check_model_residency` failure, exactly as the Azure and OpenAI suffixes are
-#: the sole permitted spellings of their hosts.
+#: The one literal naming the Gemini Developer API host and its OpenAI-compatible surface. It is
+#: the whole host, because nothing goes in front of it: `google_openai_compat_base_url()`
+#: assembles `https://` + this. A second literal naming that host is a
+#: `check_model_residency` failure.
 _GOOGLE_OPENAI_COMPAT_SUFFIX: Final = "generativelanguage.googleapis.com/v1beta/openai"
-
-
-def azure_openai_base_url(resource: str) -> str:
-    """Azure OpenAI's **v1** base URL for one resource — THE only way to build one (D-410).
-
-    THE v1 SURFACE, NOT THE CLASSIC ONE, and the rejected alternative is the whole reason
-    this leg is simpler than the Vertex leg it replaced. Classic is
-    `…/openai/deployments/{deployment}/chat/completions?api-version=YYYY-MM-DD` with an
-    `api-key:` header: a DATED query parameter somebody has to keep current forever, and an
-    authentication header no OpenAI-compatible client sends. The v1 surface needs no
-    `api-version` at all and accepts `Authorization: Bearer <key>` — which is exactly what
-    an OpenAI-shaped client emits, and is what makes a STATIC key work here where a
-    regional Vertex endpoint could take nothing but a 12-hour OAuth2 bearer on a rotation
-    schedule of ours (D-404, deleted by D-410 along with its cron, its dead man and its
-    runbook).
-
-    WHY IT LIVES IN THE PORTABILITY CONTRACT rather than in an adapter. It is not a vendor
-    payload shape (hard rule 2) — it is OUR endpoint, the one we would hand to any engine
-    that takes a base URL, and `ModelConfig.llm_base_url` is where it lands. An adapter that
-    built it would be an adapter deciding where our models run.
-
-    ⚠ **THE REGION IS NOT IN THIS URL** and no amount of reading it will find one. See
-    `AZURE_LOCATION` for what that costs, what still holds, and the human gates that own the
-    gap — and see `openai_base_url()` for the leg where the same sentence is not true.
-
-    ⚠ **WHAT THE ENGINE SENDS AS `model` IS THE DEPLOYMENT ID, NOT THE MODEL NAME.** On
-    Azure a model is deployed under a name of the operator's choosing and the API addresses
-    THAT (`Settings.azure_openai_deployment`); `Settings.azure_openai_model` records which
-    model the deployment was made from, which is what the cost model needs and what the API
-    never sees. Conflating the two is the mistake this endpoint shape invites, because on
-    every other OpenAI-compatible provider the two strings are the same string — including
-    on the two legs beside this one, which is why `PostureLeg.addresses_a_deployment` is a
-    property of the LEG rather than a hard-wired fact about this product.
-
-    RAISES on a resource that is not one DNS label, rather than interpolating it. A builder
-    that quietly emitted `https://evil.example/x.openai.azure.com/openai/v1` would be
-    handing a third party an attacker's host wearing our suffix — see `_AZURE_RESOURCE_RE`.
-
-    EVIDENCE STANDING for the path shape: verified 19 Aug 2026 for D-410 against Microsoft
-    Learn (`foundry/openai/api-version-lifecycle`,
-    `azure/developer/ai/how-to/switching-endpoints`), which give
-    `https://<resource>.openai.azure.com/openai/v1/` as the OpenAI-compatible base URL with
-    no `api-version` and with key-in-authorization-header supported. A wrong path fails
-    LOUD — a 404 from a host that does serve our resource — which is the safe direction.
-    """
-    if not _AZURE_RESOURCE_RE.fullmatch(resource):
-        raise ValueError(
-            f"{resource!r} is not a valid Azure OpenAI resource name: it becomes the "
-            "first label of the endpoint's hostname, so it must be 2-64 letters, digits "
-            "and interior hyphens and nothing else"
-        )
-    return f"https://{resource}{_AZURE_ENDPOINT_SUFFIX}"
-
-
-def openai_base_url() -> str:
-    """OpenAI direct's **regional** base URL — THE only way to build one, and the one
-    endpoint in this tree whose region a build can prove.
-
-    NO ARGUMENT, AND THAT IS THE DESIGN RATHER THAN AN OMISSION. There is exactly one
-    OpenAI-direct endpoint this product may address, it is fixed by
-    `OPENAI_DATA_RESIDENCY`, and a parameter would be a caller's opportunity to vary the one
-    thing the leg was adopted for. `azure_openai_base_url` takes a resource because Azure's
-    endpoint IS per-resource; this one is not, so it takes nothing and there is no hostile
-    label to refuse.
-
-    ⚠ **THE GLOBAL ENDPOINT IS NOT THE SAME PRODUCT.** `https://api.openai.com/v1` is the
-    vendor's `global` residency, i.e. inference wherever they have capacity — no regional
-    claim at all. This builder can never emit it, because the residency constant is
-    interpolated at the front of the authority and `check_model_residency` reads that label
-    back off this function's own return template. That is the property `<resource>.openai
-    .azure.com` cannot have (`AZURE_LOCATION`), and it is why this leg needs no portal
-    attestation, no gate 20 and no gate 20c.
-
-    ⚠ **WHAT IT COSTS, because it is invisible from the docs.** On a `provider: "openai"`
-    leg with NO `base_url`, the engine opens a persistent WebSocket to a hardcoded
-    `api.openai.com` for Responses-API models; sending any `base_url` silently disables that
-    and falls back to HTTP (`bolna/llms/openai_llm.py:39,206-210` @ `0172347b601e`,
-    VERIFIED-OSS). Pinning the region therefore costs the persistent-connection latency win.
-    That is a real trade and it is made deliberately: an unmeasured connection-setup saving
-    does not outweigh the only residency property this tree can prove from its own AST.
-
-    EVIDENCE STANDING: VERIFIED-VENDOR-DOCS, `openai/openai-python` @ `e43b422412a9`,
-    `src/openai/_data_residency.py`, generated from their OpenAPI spec — the machine-readable
-    value rather than a rendered label, which is the distinction D-417 was written about. The
-    ENTITLEMENT behind it (a project approved for advanced data controls) is REPORTED and is
-    not this function's to prove; an unapproved project fails loud at the host.
-    """
-    return f"https://{OPENAI_DATA_RESIDENCY}{_OPENAI_ENDPOINT_SUFFIX}"
 
 
 def google_openai_compat_base_url() -> str:
     """Google Gemini's **OpenAI-compatibility** base URL — THE only way this tree builds one.
 
-    ONE CALLER: the dashboard copilot (D-478). `ModelConfig` refuses an in-call
-    `llm_base_url` on the Google leg (`PostureLeg.in_call_endpoint_is_ours` is False for
-    `google`).
-
-    NO ARGUMENT, for `openai_base_url()`'s reason: there is exactly one endpoint this product
-    may address for the Gemini dashboard leg, it is fixed, and a parameter would be a caller's
-    chance to vary the one thing the leg is permitted for. There is no region label to
-    interpolate either — the Gemini Developer API has NO region (`GOOGLE_DIRECT_LEG`;
-    `googleapis/python-genai` raises `ValueError("Gemini API does not support
-    project/location.")` before a packet leaves the machine), so unlike `openai_base_url()`
-    there is nothing in front of the host and this leg proves no region at all.
+    NO ARGUMENT: there is exactly one endpoint this product may address for its language models,
+    and a parameter would be a caller's chance to vary it. It proves no region, because the
+    Gemini Developer API has none to ask for (`LlmProvider`).
 
     ⚠ **THIS IS THE OPENAI-COMPAT SURFACE, NOT THE NATIVE `:generateContent` API.** Both are
-    surfaces on the same vendor: this one takes the OpenAI-shaped `/chat/completions` body,
-    the same wire `workers/chat.py` speaks to Azure and OpenAI, and it is the only Gemini
-    endpoint anything in this tree may assemble.
+    surfaces on the same vendor: this one takes the OpenAI-shaped `/chat/completions` body that
+    `workers/chat.py` speaks. `google_native_base_url` derives the other from it.
 
     EVIDENCE STANDING: VERIFIED-LIVE (generativelanguage.googleapis.com probed 27 Aug 2026,
     and the streaming/tools body shape re-probed 13 Sep 2026 — both pass Google's parser and
@@ -2004,15 +1405,9 @@ def google_openai_compat_base_url() -> str:
     https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` with an OpenAI
     chat body returned `400 {"error":{"message":"Missing or invalid Authorization header."}}`
     — proving the endpoint exists, accepts the OpenAI `messages` body, and authenticates via
-    the `Authorization` header (`Authorization: Bearer <API_KEY>`, the `openai` dialect). The
-    native `:generateContent` path 404'd, so it is deliberately not used. `tools`/`tool_choice`
-    are supported (SECONDARY: Google's OpenAI-compat docs via web search; `ai.google.dev` is
-    egress-blocked here so this is not a first-party read). Streaming is NOT used on this leg —
-    see `workers/chat.py`'s `google` dialect for the `None`-index tool-call bug (#2806) that
-    forces it non-streamed.
+    the `Authorization` header (`Authorization: Bearer <API_KEY>`).
 
-    THE `/chat/completions` SUFFIX IS APPENDED BY THE CALLER, exactly as the Azure and OpenAI
-    legs already do (`copilot/service._google_leg`, `workers/extraction.AzureOpenAIExtractor`).
+    THE `/chat/completions` SUFFIX IS APPENDED BY THE CALLER.
     """
     return f"https://{_GOOGLE_OPENAI_COMPAT_SUFFIX}"
 
@@ -2029,404 +1424,45 @@ def google_native_base_url() -> str:
     return google_openai_compat_base_url().removesuffix("/openai")
 
 
-def _azure_resource_of(base_url: str) -> str | None:
-    """The `<resource>` in an endpoint `azure_openai_base_url` could have produced, or
-    `None` if this URL is not one of ours.
-
-    THE INVERSE OF THE BUILDER, written as an inverse on purpose: "does this URL come from
-    our builder" is answerable by taking it apart with the same two pieces the builder put
-    it together from, and any other spelling of the check is a second opinion waiting to
-    disagree. Returning the resource rather than a bool costs nothing and gives the caller
-    something to put in an error message.
-    """
-    prefix = "https://"
-    if not (base_url.startswith(prefix) and base_url.endswith(_AZURE_ENDPOINT_SUFFIX)):
-        return None
-    resource = base_url[len(prefix) : -len(_AZURE_ENDPOINT_SUFFIX)]
-    return resource if _AZURE_RESOURCE_RE.fullmatch(resource) else None
-
-
-# --- THE DECLARED RESIDENCY POSTURE AND ITS LEGS (D-432, opened to a set of legs) ---
-
-
 @dataclass(frozen=True)
 class PostureLeg:
     """ONE way this product's language traffic may leave the building, as one record.
 
-    **WHY THE POSTURE STOPPED BEING ONE VENDOR.** D-432 made the residency posture a
-    DECLARED name and D-449 moved it; both were written while exactly one leg existed, so
-    "the posture's provider", "the posture's region" and "the posture's builder" could each
-    be one value on the posture itself. A client choosing their own provider (D-454's
-    argument, one level up from choosing a model) makes every one of those a per-LEG fact.
-    A posture is now a NAME plus a closed, ordered SET of these.
-
-    **IT DID NOT BECOME A KNOB.** The set is a module `Final` in this file, the name is a
-    bare `Final` string literal, and `scripts/check_model_residency.py` holds — independently,
-    never imported from here — the spec each name obliges the tree to satisfy, leg by leg.
-    Adding a leg is a reviewed commit with a decision-log entry, exactly as adding a posture
-    was: `check_model_residency` fails a declared leg the spec does not know, AND fails a
-    leg the spec knows that the tree does not use (see `DECLARED_LEGS`).
-
-    **EVERY FIELD IS AN OBLIGATION SOMEBODY HAS TO MEET, not a description.** `region` is
-    checked against exactly one frozen constant; `permitted_host` is the only model host any
-    literal on this leg may name; `builder` is the only function that may produce its
-    endpoint and `builder_arity` is how much a caller may vary it; `delegated_gate` names the
-    human who owns what no static check can prove, and `None` there is a CLAIM that nothing
-    is owed rather than an omission.
+    Every field is an OBLIGATION `scripts/check_model_residency.py` holds the tree to, against
+    a table of its own that it never imports from here: `builder` is the only function that may
+    produce the leg's endpoint, `builder_suffix` the only literal that may name its host, and
+    `permitted_host` the only model host any code may name at all.
     """
 
-    #: Our vocabulary's member for this leg, never the engine's wire value.
     provider: LlmProvider
-    #: The region this leg PINS, or `None` for a leg that makes no regional claim. Two of
-    #: the three pin one and they pin it in different WAYS — see `region_in_host`.
-    region: str | None
-    #: The name of the single frozen constant permitted to spell that region. `None` when
-    #: the leg pins none, and the guard then requires that no constant spells one for it.
-    #: The NAME rather than the value because the guard reads the declaration from the AST:
-    #: `region=AZURE_LOCATION` arrives as the source text, and comparing it to this string
-    #: is what proves the leg's region came from the constant and not from a literal beside
-    #: it.
-    region_constant: str | None
-    #: Is that region IN the endpoint's authority, where a static check can read it? This is
-    #: the single most consequential field in the record and the reason the OpenAI leg is
-    #: worth having at all: `True` means a build can prove the region and no human gate is
-    #: owed; `False` means the region is a property of an account somebody has to read in a
-    #: console (`AZURE_LOCATION`, gates 20/20c).
-    region_in_host: bool
-    #: Does this leg's API address a DEPLOYMENT id the operator chose rather than the model's
-    #: own published name? True on Azure and nowhere else — see `ModelBinding`.
-    addresses_a_deployment: bool
-    #: The ONE function permitted to build this leg's endpoint, by name, and how many
-    #: arguments it may take. `None`/`None` for a leg that takes no base URL from us AT ALL,
-    #: which is a stronger obligation than one builder — see `GOOGLE_DIRECT_LEG`.
-    builder: str | None
-    builder_arity: int | None
-    #: The one literal in this file permitted to name this leg's host. `None` alongside a
-    #: `None` builder: with no endpoint to assemble there is no suffix to assemble it from,
-    #: and the guard then permits ZERO literals naming `permitted_host` anywhere.
-    builder_suffix: str | None
-    #: The model host this leg may name at all. Every other watched host is refused on it.
+    builder: str
+    builder_suffix: str
     permitted_host: str
-    #: `(constant, word)` that must share a line in `docs/OPERATIONS.md`, naming the human
-    #: gate that owns what no check here can prove. `None` is a claim, not an omission.
-    delegated_gate: tuple[str, str] | None
-
-    @property
-    def in_call_endpoint_is_ours(self) -> bool:
-        """Does the IN-CALL engine dial an endpoint WE build and hand it for this leg?
-
-        True on `azure_openai` (our Azure resource) and `openai` (our region-pinned host);
-        FALSE on `google`. **NOT `builder is not None`, and D-478 is why the distinction had
-        to be drawn.** Until then the google leg had no builder, so "has a builder" and "the
-        in-call engine takes our base URL" were the same set of legs and either test worked.
-        D-478 gave the google leg a builder for the DASHBOARD copilot's OpenAI-compat surface
-        (`google_openai_compat_base_url`, `copilot/service.py`), which does NOT make its
-        IN-CALL endpoint ours: the rented engine had a first-class `google` provider and
-        dialled Google itself (the leg's only agent-object identifier was the model name), so
-        a base URL on the in-call google leg is a value nothing sends. This property
-        is that fact stated once, read by `ModelConfig._llm_endpoint_is_coherent`.
-        """
-        return self.addresses_a_deployment or self.region_in_host
 
 
-#: THE INCUMBENT LEG (D-410, region moved by D-449). Azure OpenAI's v1 surface on our own
-#: resource, with a static key in `Authorization: Bearer`.
+#: Google's Gemini, for calls and for everything off them. Our text jobs dial the builder's
+#: endpoint; on a call the loop's Google client dials Google itself from our API key, so no
+#: endpoint of ours reaches it.
 #:
-#: IT IS THE ONLY LEG THAT OWES A HUMAN ANYTHING, and that is the honest reading of its two
-#: gates rather than a knock on it. `<resource>.openai.azure.com` names no region, so gate 20
-#: (is the resource in East US 2) and gate 20c (is the deployment REGIONAL Standard rather
-#: than Global) are what stand between this record and a client's DPA. Global is Azure's
-#: DEFAULT deployment type and processes worldwide; it passes every automated check in this
-#: tree.
-#:
-#: WHAT IT BUYS IN RETURN, and D-449 retains it on exactly this: an enterprise DPA, modified
-#: abuse monitoring, and deployment-level control of which model version runs and when it
-#: retires — which `scripts/check_model_lifecycle.py` consumes as a build gate and which
-#: NEITHER other leg offers. `MODEL_LIFECYCLE`'s `retires_on is None` on the OpenAI models is
-#: that difference, written down.
-AZURE_OPENAI_LEG: Final = PostureLeg(
-    provider="azure_openai",
-    region=AZURE_LOCATION,
-    region_constant="AZURE_LOCATION",
-    region_in_host=False,
-    addresses_a_deployment=True,
-    builder="azure_openai_base_url",
-    builder_arity=1,
-    builder_suffix=_AZURE_ENDPOINT_SUFFIX,
-    permitted_host=".openai.azure.com",
-    delegated_gate=("AZURE_LOCATION", "portal"),
-)
-
-#: THE LEG WHOSE REGION A BUILD CAN PROVE. OpenAI's own API on the `us` residency endpoint.
-#:
-#: **NO GATE 20 AND NO GATE 20c, AND THAT IS THE PRIZE.** `us.api.openai.com` carries the
-#: region in the hostname (VERIFIED-VENDOR-DOCS, `openai/openai-python@e43b422412a9`,
-#: `src/openai/_data_residency.py`), so `check_model_residency` check 4 reads it off
-#: `openai_base_url()`'s own return template and there is nothing left for a person to
-#: attest. That is the property D-449 records Azure as having lost, and getting it back on
-#: one leg is one of the two things this whole change buys.
-#:
-#: IT ALSO DELETES A MARKED ASSUMPTION RATHER THAN ANSWERING ONE: `AZURE_OPENAI_API_VERSION`
-#: — where two of the vendor's own pages disagree and OPERATIONS §2 gate 16f delegates the
-#: value to a human — has no analogue here, because the credential store takes ONE entry for
-#: this provider (`OPENAI`) and no api-version at all.
-#:
-#: Which of its models may be chosen, and why one may not, is `LLM_MODELS`' to say.
-OPENAI_DIRECT_LEG: Final = PostureLeg(
-    provider="openai",
-    region=OPENAI_DATA_RESIDENCY,
-    region_constant="OPENAI_DATA_RESIDENCY",
-    region_in_host=True,
-    addresses_a_deployment=False,
-    builder="openai_base_url",
-    builder_arity=0,
-    builder_suffix=_OPENAI_ENDPOINT_SUFFIX,
-    permitted_host="api.openai.com",
-    # NOTHING IS DELEGATED, AND IT IS A CLAIM. The one fact a check here cannot see is the
-    # project entitlement behind the regional host — and that fails LOUD at the vendor
-    # rather than silently falling back to `global`, so sending a person to a console to
-    # confirm it would be asking them to re-observe an error the first call would raise.
-    delegated_gate=None,
-)
-
-#: THE GOOGLE LEG. Google's Gemini, on TWO surfaces at once — and the second is why this
-#: leg now carries a builder where it once carried none (D-478).
-#:
-#: **ITS RULE IS NOW "EXACTLY ONE LITERAL", NOT "ZERO".** Until D-478 the engine's IN-CALL
-#: Google leg constructed its client from a single API key and read no base URL of ours
-#: (`bolna/llms/gemini_llm.py:48-49` @ `0172347b601e`, VERIFIED-OSS; the credential is one
-#: entry named `GOOGLE`, `providers.md:105-109`), so no literal in this tree named the host
-#: and `check_model_residency` refused `generativelanguage.googleapis.com` everywhere. D-478
-#: adds the DASHBOARD leg — the in-app copilot calling Google's OpenAI-COMPAT
-#: `/chat/completions` surface directly (`google_openai_compat_base_url`,
-#: `copilot/service._google_leg`) — which is the first place this product assembles a Gemini
-#: URL. So the leg's obligation is now the ordinary one every leg with a builder carries:
-#: exactly ONE literal may name its host, the frozen suffix `_GOOGLE_OPENAI_COMPAT_SUFFIX` in
-#: this file, and the guard still refuses that host ANYWHERE ELSE — a handler, a constant, a
-#: second builder, a fixture.
-#:
-#: **THE IN-CALL AND DASHBOARD SURFACES ARE DIFFERENT WIRES ON ONE VENDOR.** The engine's own
-#: client speaks the NATIVE protocol at `…/` with `api_version = "v1beta"`; the dashboard leg
-#: speaks the OpenAI-compat `/v1beta/openai` surface. Only the second is ours to build, so the
-#: builder names that path and there is no ambiguity about which surface the declaration
-#: adopts: `builder=None` used to retire that question by refusing to answer it, and now the
-#: builder answers it — the OpenAI-compat surface, the one the copilot actually calls.
-#:
-#: `region=None` IS UNLIKE `openai-direct`'s OLD `None`, AND THE DIFFERENCE IS WORTH THE
-#: SENTENCE. OpenAI HAS regions and we pin one. Google's Developer API has none AT ALL — the
-#: region is not unset, it is UNEXPRESSIBLE: `googleapis/python-genai@66807187f212`,
-#: `google/genai/_api_client.py:681-682` raises `ValueError("Gemini API does not support
-#: project/location.")` before a packet leaves the machine. A builder that names the host
-#: therefore proves NO region (unlike `openai_base_url`), which is exactly why D-478 is a
-#: posture change and needs the D-477 data-use attestation and D-127 G-2 redaction in front
-#: of it rather than an AST proof: see `docs/ROADMAP.md` D-478.
+#: Google's free tier lets it learn from what is sent and its paid tier does not: that is the
+#: operator's attestation (`agents/llm_models.client_content_data_use_reason`), not something
+#: this record can hold.
 GOOGLE_DIRECT_LEG: Final = PostureLeg(
     provider="google",
-    region=None,
-    region_constant=None,
-    region_in_host=False,
-    addresses_a_deployment=False,
     builder="google_openai_compat_base_url",
-    builder_arity=0,
     builder_suffix=_GOOGLE_OPENAI_COMPAT_SUFFIX,
     permitted_host="generativelanguage.googleapis.com",
-    # NOTHING IS DELEGATED because there is no regional claim to confirm; sending a person to
-    # a console to attest a region that cannot be requested would be worse than sending them
-    # nowhere. ⚠ WHAT THE LEG'S DASHBOARD USE OWES IS COMMERCIAL rather than residency-shaped
-    # and is NOT a residency gate here: Google's free tier states it uses submitted prompts and
-    # responses to improve its products with human reviewers able to read them, and only the
-    # PAID tier does not. That is the D-477 data-use attestation gate
-    # (`agents/llm_models.dashboard_leg_reason`), not a `delegated_gate` on this record — this
-    # field owns only what a residency check cannot prove, and residency is not what the Gemini
-    # tier question is about.
-    delegated_gate=None,
 )
 
-#: THE CLOSED, ORDERED SET OF LEGS THE DECLARED POSTURE CONTAINS.
-#:
-#: **ORDERED, AND THE ORDER IS THE INCUMBENT FIRST.** Nothing dispatches on position; the
-#: order is what a reader meets and what the guard's failure messages preserve, so the leg
-#: this product actually runs on is the one named first in every one of them.
-#:
-#: **A LEG IN HERE THAT NOTHING USES IS A BUILD FAILURE**, which is the second thing this
-#: change buys and has no analogue in the mechanism it replaces. `check_model_residency`
-#: check 7 fails a declared leg that no model in `LLM_MODELS` names, and a declared leg whose
-#: `builder` nothing in the tree ever calls. Without it the permitted set rots into a wish
-#: list: a spec nobody exercises reads exactly like a spec that is enforced, and every check
-#: stated over it prints OK on an empty set — which is the same defect D-453 found when a
-#: posture's `permitted_host` was absent from a hand-written watched-host tuple.
-DECLARED_LEGS: Final = (AZURE_OPENAI_LEG, OPENAI_DIRECT_LEG, GOOGLE_DIRECT_LEG)
+#: THE CLOSED SET OF LEGS. A second one fails `check_model_residency` until its own table says
+#: so too, and the legal pages would then be untrue (`LlmProvider`).
+DECLARED_LEGS: Final = (GOOGLE_DIRECT_LEG,)
 
-
-@dataclass(frozen=True)
-class ResidencyPosture:
-    """WHERE this product's language-model traffic is declared to run, as one record.
-
-    WHAT THIS IS FOR, because "make residency configurable" is the opposite of it. Before
-    D-432 the India posture was not declared anywhere: it was IMPLIED by thirty-odd files
-    agreeing with each other — a `Final` region here, a provider Literal there, a builder,
-    four settings, two price tables, a console panel and two guards. Nothing named the
-    decision, so nothing could check that the pieces still agreed, and changing it was a
-    refactor nobody would attempt. A decision that expensive to revisit is not a decision
-    that has been made; it is one that has been frozen by accident, and the freezing gets
-    mistaken for rigour.
-
-    So the posture is a NAME in source (`DECLARED_POSTURE_NAME`), and
-    `scripts/check_model_residency.py` holds — independently, never imported from here — the
-    SPEC each name obliges the tree to satisfy. The guard proves the tree matches the
-    declaration and FAILS BOTH WAYS: code that drifts from the declaration, and a declaration
-    edited to describe a tree that has not moved.
-
-    **WHAT CHANGED WHEN THE LEG SET OPENED.** This record used to carry `llm_provider`,
-    `region` and `addresses_a_deployment` directly, because there was one leg and those were
-    its properties. They are now properties of each `PostureLeg`, and this record carries the
-    NAME and the SET. Nothing was made softer: the guard checks every one of those fields on
-    every leg, and additionally checks that the set of legs is the set it expects, in order.
-
-    ⚠ **IT IS SOURCE, AND IT MUST STAY SOURCE.** This is a frozen dataclass built from module
-    `Final`s. It is NOT a `Settings` field, NOT an environment variable and NOT a
-    `platform_config` row — `check_model_residency.console_config_failures` refuses any
-    settings name carrying `posture`/`residency`/`region`, and `declaration_failures` refuses
-    a declaration that is not a `Final` string literal in this module. D-95 §4's doctrine is
-    unchanged: a residency posture invertible from a web form at 3am is not a posture.
-    """
-
-    #: The declared name. The guard's `POSTURES` table is keyed on it, so a name that table
-    #: does not know is a hard failure rather than an unchecked tree.
-    name: str
-    #: The legs, closed and ordered. See `DECLARED_LEGS`.
-    legs: tuple[PostureLeg, ...]
-
-    def leg(self, provider: LlmProvider) -> PostureLeg:
-        """The declared leg for `provider`, or a `ValueError` naming what is declared.
-
-        A METHOD RATHER THAN A DICT COMPREHENSION AT EACH CALLER, for
-        `EngineCapabilities.speech_control`'s reason: the lookup is spelled in the publish
-        path, in the adapter, in the model binder and in two guards' fixtures, and a fifth
-        caller that reached for `legs[0]` would be correct today and wrong the day the order
-        changes.
-        """
-        for leg in self.legs:
-            if leg.provider == provider:
-                return leg
-        raise ValueError(
-            f"posture {self.name!r} declares no {provider!r} leg (declared: "
-            f"{[one.provider for one in self.legs]}). A provider the posture does not "
-            "contain has no endpoint, no credential and no residency story — adding one is "
-            "a PostureLeg here, a PostureSpec in scripts/check_model_residency.py and a "
-            "decision-log entry, together."
-        )
-
-
-#: THE DECLARATION. One `Final` string literal, in the portability contract, and the only
-#: place this product says where its language models run.
-#:
-#: SPELLED AS A BARE LITERAL ON PURPOSE. The guard reads it from the AST rather than by
-#: importing this module (`check_bootstrap_keys.BOOTSTRAP_KEYS`' doctrine: a guardrail that
-#: imported the value it checks would be asking the code whether it agrees with itself), so
-#: it has to be a `Constant` a parser can see — not an f-string, not a computed value, not
-#: `os.environ.get(...)` with a default that reads like one.
-#:
-#: **THE NAME LOST ITS REGION WORD, AND THAT IS THE HONEST MOVE RATHER THAN A TIDY-UP.** It
-#: was `india-azure-openai`, then `us-azure-openai` (D-449). Both halves of that shape are
-#: now false: the posture is not one vendor, and it cannot promise ONE region, because the
-#: Google leg's vendor raises `ValueError` when a region is requested at all. A posture
-#: called `us-…` would be this product making, in the one line where it declares residency,
-#: a claim one of its own declared legs cannot keep — which is the class of over-claim
-#: D-449 withdrew a whole client warranty over. The region survives where it can be kept: on
-#: each leg, checked, with `region_in_host` saying which of the two kinds of proof it has.
-DECLARED_POSTURE_NAME: Final = "multi-provider-byok"
-
-#: The declared posture itself. Every runtime decision that depends on WHERE the models run
-#: reads this record rather than re-deciding: `bind_model` takes the deployment-versus-model
-#: question from the leg the model's own provider names.
-DECLARED_POSTURE: Final = ResidencyPosture(name=DECLARED_POSTURE_NAME, legs=DECLARED_LEGS)
-
-
-@dataclass(frozen=True)
-class ModelBinding:
-    """The two model strings that are ONE string everywhere except Azure.
-
-    **THE QUESTION THIS SETTLES:** is `Settings.azure_openai_deployment` genuinely distinct
-    from `Settings.azure_openai_model`, or is the distinction only an artefact of Azure?
-    **It is an artefact of Azure, and it is a real one.** On Azure you deploy a model under
-    an id you choose and the API addresses THAT id, so the addressed string cannot be
-    derived from the model name; on a provider that takes the model's own name, the two are
-    the same string and a second setting for it would be a second way to say one thing —
-    the defect class hard rule "one way per problem" exists for.
-
-    So the distinction is not hard-wired and it is not wished away: it is a PROPERTY OF THE
-    LEG (`PostureLeg.addresses_a_deployment`), and this record makes the type system carry
-    it. It stopped being hypothetical the moment a second leg was declared — the OpenAI and
-    Google legs address the model by its own published name, so both arms of `bind_model`
-    are now reachable from shipped configuration rather than only from a test fixture.
-
-    * `addressed` — what goes on the wire (`ModelConfig.llm_model`, and what the engine
-      sends as `model`). Never priced.
-    * `priced` — which model the deployment was made from (`LLM_MODELS`' key). Never sent.
-    """
-
-    addressed: str
-    priced: str
-
-
-def leg_for_model(model: str) -> PostureLeg:
-    """The declared leg that runs `model`.
-
-    ONE RESOLUTION, DERIVED FROM THE CATALOGUE. "Which leg is this model on" used to be a
-    question with no answer because there was one leg; it is now the question that decides
-    the endpoint, the credential entry, whether a deployment id is required and which human
-    gate is owed. Reading it from `LLM_MODELS[model].provider` means the answer moves with
-    the catalogue entry rather than with whichever caller asked.
-
-    RAISES on an identifier the catalogue does not know, rather than guessing the incumbent
-    leg. A model nobody priced, dated or assigned a provider has no business on a wire, and
-    defaulting it to Azure is how a Gemini identifier would end up in an Azure deployment
-    field as a 404 mid-call.
-    """
-    spec = LLM_MODELS.get(model)
-    if spec is None:
-        raise ValueError(
-            f"{model!r} is not a model this repository knows (known: "
-            f"{sorted(LLM_MODEL_NAMES)}). Every identifier that reaches a vendor has an "
-            "LlmModelSpec carrying its leg, its price and its traps — a string with none of "
-            "those is unpriced spend on an endpoint nobody chose."
-        )
-    return DECLARED_POSTURE.leg(spec.provider)
-
-
-def bind_model(*, deployment: str | None, model: str) -> ModelBinding:
-    """Bind the wire identifier and the priced identifier on `model`'s own declared leg.
-
-    ONE function, so the deployment-versus-model rule is applied in one place and follows the
-    declaration instead of being re-decided per call site. On a leg that addresses a
-    deployment, a deployment is REQUIRED and the two strings differ; on one that does not, a
-    deployment is a configuration error rather than an ignored value — silently dropping it
-    is how an operator ends up believing a field they filled in is doing something.
-
-    THE LEG COMES FROM THE MODEL, not from an argument, and that is what stops the two
-    getting out of step: a caller holding a Gemini identifier and an Azure deployment id
-    cannot express the pair at all, because the identifier itself names the leg that has no
-    deployments.
-
-    Raises `ValueError` rather than returning `None`: every arm is a configuration mistake a
-    caller cannot recover from,.
-    """
-    leg = leg_for_model(model)
-    if leg.addresses_a_deployment:
-        if not deployment:
-            raise ValueError(
-                f"the {leg.provider!r} leg addresses a deployment id, so a deployment name "
-                f"is required for {model!r} — the model name cannot stand in for it"
-            )
-        return ModelBinding(addressed=deployment, priced=model)
-    if deployment:
-        raise ValueError(
-            f"the {leg.provider!r} leg addresses the model by its own name, so a separate "
-            f"deployment id has nowhere to go for {model!r} — remove it rather than leaving "
-            "a configured value that nothing sends"
-        )
-    return ModelBinding(addressed=model, priced=model)
+#: THE DECLARATION: one bare `Final` string, the only place this product says where its
+#: language models run. Source and never a `Settings` field, an environment variable or a
+#: console row: the legal pages say nothing but a release can change it. The guard reads it
+#: from the AST, so it has to be a literal a parser can see.
+DECLARED_POSTURE_NAME: Final = "one-provider-fixed-in-source"
 
 
 #: THE ONE SENTENCE A SCRIPT MAY NOT CONTRADICT, and the string every read-back is
@@ -4211,20 +3247,15 @@ class ModelConfig(BaseModel):
     """BYOK model selection — plain config strings (D-04/D-20/D-36), so changing a
     model is a config edit + regression run, never a code change.
 
-    THE LLM LEG CARRIES THREE FIELDS WHERE IT CARRIED ONE (D-400, re-aimed by D-410), and
-    the two extra ones are not symmetry with the speech legs. `stt_provider` and
-    `tts_provider` are vendor NAMES an engine looks up in its own table; `llm_provider` is
-    OUR closed vocabulary (`LlmProvider`) and `llm_base_url` is an ENDPOINT — the place a
-    third party will send a client's caller's words. Naming the second thing is what makes
-    "the LLM leg runs where we say it runs" a checkable property of a VALUE instead of a
-    claim about a vendor, which is the whole of D-127's argument and applies to the in-call
-    leg too.
+    `stt_provider` and `tts_provider` are vendor NAMES an engine looks up in its own table;
+    `llm_provider` is OUR closed vocabulary (`LlmProvider`).
 
-    WHAT D-410 CHANGED AND WHAT IT DID NOT. The shape is unchanged; the vocabulary moved
-    from Vertex to Azure OpenAI, and so did what the validator below can prove — see
-    `AZURE_LOCATION`. What did NOT move is `llm_model`'s meaning on this leg, and it is the
-    trap Azure sets: see that field.
+    `extra="forbid"` because there is deliberately no field for a language-model ENDPOINT: a
+    URL travelling from configuration into a call is the one thing
+    `scripts/check_model_residency.py` cannot see in the source.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     stt_provider: str | None = None
     stt_model: str | None = None
@@ -4265,44 +3296,11 @@ class ModelConfig(BaseModel):
     #: Telugu call before it is called settled.
     stt_autodetect: bool = False
     #: The model identifier sent on the wire.
-    #:
-    #: ⚠ ON AN `azure_openai` LEG THIS IS THE DEPLOYMENT ID, NOT A MODEL NAME. Azure serves
-    #: a model under a deployment the operator named, and the API addresses the deployment;
-    #: `Settings.azure_openai_deployment` is what belongs here, while
-    #: `Settings.azure_openai_model` records which model that deployment was made from and
-    #: is read by the cost model, never by the wire. On every other OpenAI-compatible
-    #: provider the two strings are the same string, which is exactly why this needs saying
-    #: once, here, rather than being rediscovered from a 404.
     llm_model: str | None = None
     #: WHERE the LLM leg runs. `None` means "the engine's own default", which is what
     #: every config in this repository meant before D-400 and is still what the fake
     #: engine and the conformance suite exercise.
     llm_provider: LlmProvider | None = None
-    #: The OpenAI-compatible endpoint for whichever leg `llm_provider` names — always the
-    #: output of that leg's own builder, never typed by hand and never a tenant's to choose.
-    #: `None` on the `google` leg, whose IN-CALL endpoint is the engine's own (its D-478
-    #: builder serves the dashboard copilot, a different surface — see
-    #: `PostureLeg.in_call_endpoint_is_ours`).
-    llm_base_url: str | None = None
-    #: **THE REQUEST-FIELD BEHAVIOURS THIS MODEL BREAKS ON, IN OUR VOCABULARY** — the seam
-    #: that carries `LlmModelSpec.traps` from the catalogue to whichever adapter builds the
-    #: body (`LlmModelTrapName`, closed).
-    #:
-    #: **WHY THE CONTRACT CARRIES THEM AT ALL, WHICH IS THE HARD-RULE-2 QUESTION.** A trap is
-    #: a fact about a MODEL, not a payload shape: "this model rejects any temperature but 1"
-    #: is true of it on our own loop, on a direct client and on any other engine, and it is exactly
-    #: the class of normalized fact this contract exists to carry. WHICH JSON KEY expresses
-    #: the mitigation is the adapter's business and stays inside `apps/api/engine/`.
-    #:
-    #: **AND IT CANNOT BE DERIVED AT THE OTHER END, WHICH IS WHY IT IS A FIELD.** An adapter
-    #: holds `llm_model`, and on the Azure leg that is a DEPLOYMENT ID an operator chose —
-    #: `LLM_MODELS` has no such key and never will. So a trap tuple looked up from the wire
-    #: value would be empty on the one leg where a GPT-5 deployment could exist. It is
-    #: resolved once, where the model is known.
-    #:
-    #: Empty is a real reading and is what every Azure config in this repository carries
-    #: today: neither allow-listed Azure model is GPT-5-class.
-    llm_traps: tuple[LlmModelTrapName, ...] = ()
     tts_provider: str | None = None
     #: WHICH TTS MODEL, e.g. `sonic-3.5` — a sibling of `stt_model`. A vendor reads the
     #: model and the SPEAKER from separate fields, so one string cannot carry both.
@@ -4333,81 +3331,6 @@ class ModelConfig(BaseModel):
     #: catalogue does not recognise. The adapter sends the id in the name's place there,
     #: because it is the only non-invented string available.
     tts_voice_label: str | None = None
-
-    @model_validator(mode="after")
-    def _llm_endpoint_is_coherent(self) -> ModelConfig:
-        """The endpoint is one THIS leg's own builder could have emitted, and a leg with no
-        builder carries none at all.
-
-        WHY A VALIDATOR AND NOT A REVIEW. `scripts/check_model_residency.py` proves things
-        about the model URLs *written in this tree*; it says so itself under "what this
-        check cannot see" — a URL assembled at runtime or read from a store is invisible to
-        it. This object is exactly that blind spot's shape: a URL travelling from our
-        configuration into a third party's agent object. So the static check covers the
-        literal and this covers the value, and between them there is no path by which an
-        engine is handed a hand-typed model endpoint.
-
-        **IT IS STATED PER LEG NOW, AND THAT IS WHERE THE ASYMMETRY BECOMES VISIBLE.** On
-        `azure_openai` it can prove the endpoint is the v1 surface on ONE Azure resource and
-        that the resource is a single DNS label — but NOT that the resource is in
-        `AZURE_LOCATION`, because the hostname names no region and only a human in the portal
-        can confirm it (gates 20/20c). On `openai` it can prove the WHOLE claim: the region
-        is the first label of the authority, so an endpoint that is not
-        `openai_base_url()`'s output is not in `OPENAI_DATA_RESIDENCY`, and there is nothing
-        left for a person to attest. On `google` there is no endpoint to judge, so what is
-        enforced is its ABSENCE — a base URL on that leg addresses nothing, because the
-        engine's Google provider builds its own client from an API key and never reads one.
-
-        REFUSING A BASE URL WITHOUT A PROVIDER is the half worth stating: it is the shape a
-        future caller reaches for when it wants "just point the LLM somewhere", and it
-        would route to the engine's default client against our endpoint — a mismatch that
-        fails as a confusing 4xx from a vendor rather than as a sentence about what is
-        wrong.
-
-        THE COMPARISON IS AGAINST THE BUILDER'S OWN OUTPUT rather than against a second regex
-        of the endpoint's shape, for `_azure_resource_of`'s reason one level up: the only
-        honest answer to "could our builder have produced this" is to ask the builder. Azure
-        keeps its inverse because its endpoint is per-RESOURCE and there is nothing to
-        compare against without knowing which resource was meant.
-        """
-        if self.llm_provider is None:
-            if self.llm_base_url:
-                raise ValueError(
-                    "llm_base_url is only meaningful with an llm_provider — with none, the "
-                    "engine uses its own default client and our endpoint addresses nothing"
-                )
-            return self
-        leg = DECLARED_POSTURE.leg(self.llm_provider)
-        if not leg.in_call_endpoint_is_ours:
-            # A leg the IN-CALL engine dials itself — `google` (first-class engine provider),
-            # or any leg with no builder. Its `builder`, when it has one, serves a DIFFERENT
-            # surface (the dashboard copilot), so a base URL here is a value nothing sends.
-            # This was `leg.builder is None` until D-478 gave the google leg a dashboard
-            # builder; see `PostureLeg.in_call_endpoint_is_ours` for why that stopped working.
-            if self.llm_base_url:
-                raise ValueError(
-                    f"the {leg.provider!r} leg takes no in-call base URL: the engine builds "
-                    "its own client from a single API key and never reads one, so a "
-                    "configured endpoint here is a value nothing sends"
-                )
-            return self
-        if not self.llm_base_url:
-            raise ValueError(f"llm_provider {leg.provider!r} requires llm_base_url")
-        if leg.provider == "azure_openai":
-            if _azure_resource_of(self.llm_base_url) is None:
-                raise ValueError(
-                    "llm_base_url must be an Azure OpenAI v1 endpoint from "
-                    f"azure_openai_base_url() — https://<resource>{_AZURE_ENDPOINT_SUFFIX} "
-                    f"on a resource in {AZURE_LOCATION} (D-410)"
-                )
-        elif self.llm_base_url != openai_base_url():
-            raise ValueError(
-                f"llm_base_url must be {openai_base_url()!r} — the output of "
-                f"{leg.builder}(), which pins the {leg.region!r} data-residency region in "
-                "the hostname. OpenAI's global endpoint is a different product and makes no "
-                "regional claim at all"
-            )
-        return self
 
 
 #: The JSON-schema scalar types a tool parameter may declare.
@@ -7048,14 +5971,11 @@ __all__ = [
     "HandoffSpec",
     "HeldVoice",
     "ListingIncompleteReason",
-    "LlmModelName",
     "LlmModelSpec",
     "LlmModelTrap",
     "LlmModelTrapName",
     "LlmPrice",
     "LlmProvider",
-    "LlmTier",
-    "ModelBinding",
     "ModelConfig",
     "NumberApplication",
     "NumberSearch",
@@ -7065,7 +5985,6 @@ __all__ = [
     "PromptLayer",
     "ProvisionedNumber",
     "RecallOutcome",
-    "ResidencyPosture",
     "ScreenVerb",
     "SpeechControl",
     "SpeechLeg",

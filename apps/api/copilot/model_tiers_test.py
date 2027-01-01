@@ -65,7 +65,6 @@ def test_the_settings_are_typed_to_the_google_leg() -> None:
     for name in ("copilot_fast_model", "copilot_planning_model", "copilot_hard_model"):
         assert get_args(fields[name].annotation) == get_args(GoogleDirectModel)
     assert get_settings().copilot_fast_model in get_args(GoogleDirectModel)
-    assert get_settings().copilot_azure_fallback is True
 
 
 def test_an_unofferable_tier_model_is_a_leg_that_does_not_serve(
@@ -78,7 +77,6 @@ def test_an_unofferable_tier_model_is_a_leg_that_does_not_serve(
     leg = model_tiers.tier_leg("fast")
     assert leg.serves_dashboard is False
     assert leg.provider == "google"
-    assert leg.account_chose_model is False
     assert leg.blocked_reason
 
 

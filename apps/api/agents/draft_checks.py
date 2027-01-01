@@ -5,9 +5,7 @@ answers to the questions a business is asked.
 Schema-constrained output only fixes the SHAPE. Google's structured-output page says to
 "always validate values in your application" and to handle "schema-compliant but
 semantically incorrect outputs" (aistudio.google.com/docs/structured-output, read 29 Nov
-2026), and Azure's strict mode ignores `maxItems`, `maxLength` and `pattern` outright
-(learn.microsoft.com/azure/foundry/openai/how-to/structured-outputs, ms.date 24 Aug 2026),
-so counts, lengths, repeats and personal data are held here rather than in the schemas the
+2026), so counts, lengths, repeats and personal data are held here rather than in the schemas the
 model legs are sent. A check is deterministic so that the offline golden set
 (`tests/draft_suggestions_golden_test.py`) measures exactly what production enforces, and
 none of them asks a model to judge another model's output.

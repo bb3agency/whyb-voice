@@ -17,10 +17,8 @@ import {
  * No page the server can reach answers that, so an operator reads it in the provider's console
  * and puts their name to it, with the account it is about, so it can be checked again.
  *
- * A record alone does not switch a provider on: this platform must also be able to build a
- * dashboard request for it (`dashboard_leg_built`). `blocked_reason` is the server's own word on
- * what is still missing, printed as sent, also after a good record: somebody who recorded the
- * answer and saw nothing change would think the save was lost.
+ * `blocked_reason` is the server's own word on what is still missing, printed as sent, also after a
+ * good record: somebody who recorded the answer and saw nothing change would think the save was lost.
  *
  * What callers say on calls has its own record (`InCallDataUsePanel`, D-839).
  */
@@ -48,8 +46,7 @@ export function DashboardDataUsePanel({
       info={
         <p>
           Gemini is the main model for Pip and every dashboard assist (reading photos,
-          summaries, suggestions, drafts); Azure is used only if it is configured, and the
-          standby answers last. Until Google is recorded here as not training on our data,
+          summaries, suggestions, drafts), and the standby answers last. Until Google is recorded here as not training on our data,
           all of those answer on a backup or stop. Whether a company may is a question about
           its terms for our account, so you read it in its own console and record it here.
           What callers say on calls that answer on our own model has its own record, What AI
@@ -75,14 +72,17 @@ export function DashboardDataUsePanel({
                 <DataUseRow
                   record={row}
                   verdict={
-                    row.eligible
-                      ? { tone: "ok", label: "Pip may run here" }
-                      : { tone: "warn", label: "Pip cannot run here" }
+                    row.removed
+                      ? { tone: "neutral", label: "No longer used" }
+                      : row.eligible
+                        ? { tone: "ok", label: "Pip may run here" }
+                        : { tone: "warn", label: "Pip cannot run here" }
                   }
                   reason={whyNot(row)}
                   statement={query.data.statement}
                   useSave={useAttestDashboardDataUse}
                   access={access}
+                  past={row.removed}
                 />
               </li>
             ))}
@@ -95,6 +95,7 @@ export function DashboardDataUsePanel({
 
 function whyNot(row: DashboardDataUse): string | null {
   if (row.eligible) return null;
+  if (row.removed) return "Nothing is sent to it. What was recorded stays here.";
   if (row.attested_at !== null) {
     return `Recorded, but it still cannot run here. ${row.blocked_reason ?? ""}`.trim();
   }

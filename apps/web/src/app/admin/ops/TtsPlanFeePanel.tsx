@@ -24,7 +24,7 @@ import {
   formatINRExact,
   formatIST,
 } from "@/components/ui";
-import { providerLabel } from "@/lib/api/llmModels";
+import { providerLabel } from "@/lib/providerLabels";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FormFoot } from "./FormFoot";

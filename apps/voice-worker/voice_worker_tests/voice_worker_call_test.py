@@ -49,8 +49,8 @@ async def test_a_call_from_hello_to_its_report(stand: Stand, voice: str) -> None
     asked = call.asked[0]
     assert asked["systemInstruction"]["parts"][0]["text"] == PROMPT
     assert was_sent(asked) == [("model", OPENING), ("user", "when are you open")]
-    # Google reads either spelling of a field.
-    assert set(asked["generationConfig"]["thinkingConfig"].values()) == {0}
+    # The least thinking the model our calls run on can do. Google reads either spelling of a field.
+    assert set(asked["generationConfig"]["thinkingConfig"].values()) == {"MINIMAL"}
 
     timing = report["timings"][0]
     assert 0 < timing["first_token_ms"] <= timing["first_audio_ms"] < 1500

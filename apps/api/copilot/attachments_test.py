@@ -22,6 +22,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 
 from apps.api.billing import ai_quota
 from apps.api.copilot import attachments, service, session_run
@@ -192,7 +193,7 @@ async def test_the_text_only_standby_refuses_files_rather_than_reading_them(
 
     monkeypatch.setattr(service, "_answer_via_sarvam", no_sarvam)
     with pytest.raises(ProblemError) as refused:
-        async for _ in service.run_copilot(_payload(), attached=ATTACHED):
+        async for _ in service.run_copilot(_payload(), tenant_leg=GEMINI_LEG, attached=ATTACHED):
             pass
     assert refused.value.code == "copilot_attachments_unavailable"
     assert reached == []
@@ -675,19 +676,14 @@ async def test_the_sweep_deletes_unfinished_uploads_and_files_of_signed_out_peop
 
 
 @pytest.fixture
-def azure(monkeypatch: pytest.MonkeyPatch) -> list[list[Any]]:
-    """Azure as the answering leg, with every message list it was sent recorded."""
+def answering(monkeypatch: pytest.MonkeyPatch) -> list[list[Any]]:
+    """Our Gemini as the answering leg, with every message list it was sent recorded."""
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
-    from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
-    monkeypatch.setattr(settings, "platform_llm_model", AZURE_OPENAI_DEFAULT_MODEL, raising=False)
-    monkeypatch.setattr(settings, "copilot_azure_fallback", True, raising=False)
     sent: list[list[Any]] = []
 
     def stream(leg: chat.ChatLeg, messages: Any, **kwargs: Any) -> AsyncIterator[chat.StreamEvent]:
@@ -730,7 +726,7 @@ async def _ask(http: AsyncClient, token: str, slug: str, ids: list[str]) -> list
 
 
 async def test_the_model_reads_the_files_and_the_transcript_keeps_only_a_count(
-    store: FakeStore, azure: list[list[Any]], caplog: pytest.LogCaptureFixture
+    store: FakeStore, answering: list[list[Any]], caplog: pytest.LogCaptureFixture
 ) -> None:
     tenant_id, slug, token = await _make_tenant()
     async with _client() as http:
@@ -748,7 +744,7 @@ async def test_the_model_reads_the_files_and_the_transcript_keeps_only_a_count(
         ).json()
         events = await _ask(http, token, slug, [doc["id"], pic["id"]])
     assert [name for name, _ in events][-1] == "done"
-    last = azure[0][-1]["content"]
+    last = answering[0][-1]["content"]
     assert [part["type"] for part in last] == ["text", "image_url"]
     assert '<attachment name="Ramesh menu.txt">' in last[0]["text"]
     assert "Tea 20" in last[0]["text"]
@@ -778,7 +774,7 @@ async def test_the_model_reads_the_files_and_the_transcript_keeps_only_a_count(
 
 
 async def test_someone_elses_file_is_refused_before_the_provider(
-    store: FakeStore, azure: list[list[Any]]
+    store: FakeStore, answering: list[list[Any]]
 ) -> None:
     _, slug, token = await _make_tenant()
     _, other_slug, other_token = await _make_tenant()
@@ -793,7 +789,7 @@ async def test_someone_elses_file_is_refused_before_the_provider(
         events = await _ask(http, token, slug, [theirs["id"]])
     assert events[0][0] == "error"
     assert events[0][1]["type"].endswith("not_found")
-    assert azure == []
+    assert answering == []
 
 
 # --- the admin realm ------------------------------------------------------------------------

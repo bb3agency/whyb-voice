@@ -12,16 +12,17 @@ import pytest
 from sqlalchemy import text
 from tests.conftest import business_contact
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from tests.gemini_serving import GEMINI_LEG
 
 from apps.api.copilot import actions as actions_module
 from apps.api.copilot import change_set, service, write_tools
 from apps.api.copilot.agent_setup_actions_test import _agent
-from apps.api.copilot.loop_test import (  # noqa: F401  (`azure_only` is a fixture)
+from apps.api.copilot.loop_test import (  # noqa: F401  (`gemini_only` is a fixture)
     _card,
     _scripted,
     _tool_turn,
     _turn,
-    azure_only,
+    gemini_only,
 )
 from apps.api.copilot.schemas import MAX_CHANGES_PER_SET, CopilotProposalEvent
 from apps.api.copilot.write_tools_test import (
@@ -301,7 +302,12 @@ def _planned(monkeypatch: pytest.MonkeyPatch, cards: dict[str, CopilotProposalEv
 async def _ran() -> tuple[list[CopilotProposalEvent], str]:
     from apps.api.copilot.loop_test import PAYLOAD, TOOL_CONTEXT
 
-    events = [e async for e in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT)]
+    events = [
+        e
+        async for e in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+        )
+    ]
     assert events[-1].spend is not None
     return (
         [e.proposal for e in events if e.proposal is not None],
@@ -318,7 +324,7 @@ def _calls(*names: str) -> Sequence[Any]:
 
 
 async def test_all_the_changes_of_a_turn_are_on_one_card(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _planned(
@@ -339,7 +345,7 @@ async def test_all_the_changes_of_a_turn_are_on_one_card(
 
 
 async def test_one_with_a_cost_is_left_off_and_named(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _planned(
@@ -356,7 +362,7 @@ async def test_one_with_a_cost_is_left_off_and_named(
 
 
 async def test_a_refused_one_goes_back_and_the_others_are_kept(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """FAILS IF: one refusal loses the changes that were fine, or the answer says nothing was
@@ -380,7 +386,7 @@ async def test_a_refused_one_goes_back_and_the_others_are_kept(
 
 
 async def test_a_change_mended_on_the_next_turn_joins_the_card_once(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     cards: dict[str, CopilotProposalEvent | str] = {
@@ -398,7 +404,9 @@ async def test_a_change_mended_on_the_next_turn_joins_the_card_once(
     from apps.api.copilot.loop_test import PAYLOAD, TOOL_CONTEXT
 
     shown: list[CopilotProposalEvent] = []
-    async for event in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT):
+    async for event in service.run_copilot(
+        PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+    ):
         if len(sent) == 2:
             cards["campaign_pause"] = _card("Pause Diwali", object_id="o2")
         if event.proposal is not None:
@@ -407,7 +415,7 @@ async def test_a_change_mended_on_the_next_turn_joins_the_card_once(
 
 
 async def test_a_card_holds_only_as_many_as_the_console_allows(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(get_settings(), "copilot_changes_per_card", 2)

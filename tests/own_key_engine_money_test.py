@@ -13,7 +13,6 @@ from uuid import UUID
 import pytest
 from apps.api.agents.engine_limits import refuse_unpriced_engine
 from apps.api.agents.own_model import own_model_on
-from apps.api.agents.roster import AGENT_ROSTER_SQL, agent_out
 from apps.api.billing import own_stack_costs, rates
 from apps.api.billing.cost_attestations import SARVAM_VOICE_SUBJECT, AttestedCost, attest_cost
 from apps.api.billing.credit_packs import card_margins
@@ -690,9 +689,7 @@ async def test_a_model_tier_chosen_before_is_not_charged_where_the_model_is_in_t
     month = await _summary(tenant_id)
     assert (month["llm_surcharge_minutes"], month["llm_surcharge_inr"]) == (Decimal(0), Decimal(0))
     async with tenant_session(tenant_id) as session:
-        row = (await session.execute(text(f"{AGENT_ROSTER_SQL} LIMIT 1"))).one()
         billed = await session.scalar(text("SELECT billed_inr FROM spend_state"))
-    assert agent_out(row).llm_surcharged is False
     # 65 seconds are three 30-second steps at the plan's rate, and nothing else.
     assert Decimal(str(billed)) == Decimal("1.5") * OVERAGE_RATE
 

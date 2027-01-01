@@ -164,7 +164,7 @@ class ExtractionField(BaseModel):
     enum_values: list[str] | None = None
     # WHY THIS VARIABLE IS NEEDED — optional free-text the operator/client writes to help
     # the model extract it better. This text IS an instruction the model gets (folded into
-    # the prompt and the Azure JSON-schema property below), so it is product copy, not a
+    # the prompt and the JSON-schema property below), so it is product copy, not a
     # comment. OPTIONAL BY DESIGN: when empty, the field's key/label alone is used — the
     # founder's rule ("if no reason is given, the name of the variable alone is used").
     # Renamed from `description` when the field list became client-editable: a client

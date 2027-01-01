@@ -19,11 +19,9 @@ import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
 import type { Agent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { agentLlmView } from "@/lib/api/llmModels";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
 import { AgentIdentity } from "../../AgentIdentity";
-import { AgentModel } from "../../AgentModel";
 import { CALLING_HOURS_ANCHOR } from "../../../lead-sources/callingHours";
 import { CallerScreen } from "../../panels/callerScreen";
 import { CallerContinuity } from "../../panels/callerContinuity";
@@ -62,7 +60,6 @@ export function SettingsTab({
       <OneEditorOpen>
         <SentenceCard id={WHAT_IT_IS_ANCHOR} title="What it is">
           <AgentIdentity agent={agent} />
-          <Thinks agent={agent} slug={slug} />
         </SentenceCard>
       </OneEditorOpen>
       <SentenceCard title="What it does for callers and your team">
@@ -80,21 +77,5 @@ export function SettingsTab({
         {canDelete ? "Delete this agent" : "Switch off to delete this agent"}
       </button>
     </RowCards>
-  );
-}
-
-/** How well it thinks: the level it is on, which opens the levels to choose from. */
-function Thinks({ agent, slug }: { agent: Agent; slug: string }) {
-  const [open, setOpen, row] = useOpenRow("how-it-thinks");
-  return (
-    <SentenceRow ref={row} id="how-it-thinks" icon={Brain} place="evening">
-      Thinks at{" "}
-      <ValueChip name="How well it thinks" open={open} onPress={() => setOpen(!open)}>
-        {agentLlmView(agent).label}
-      </ValueChip>
-      <OpenUnder open={open} drawn>
-        <AgentModel agent={agent} slug={slug} />
-      </OpenUnder>
-    </SentenceRow>
   );
 }

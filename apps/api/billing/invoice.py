@@ -31,7 +31,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.llm_tiers import client_model_labels
+from apps.api.agents.model_labels import client_model_labels
 from apps.api.compliance.kyc import read_kyc
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings

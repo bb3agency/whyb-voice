@@ -23,6 +23,7 @@ from apps.workers import company_training_draft, kb_embeddings, kb_gloss, kb_ind
 from apps.workers.company_training_draft import draft_company_training
 from sqlalchemy import text
 from tests.conftest import _owner_of, accept_agreements, turn_pip_on_for_tests
+from tests.gemini_serving import gemini_serves
 from tests.kb_gloss_test import TELUGU_BODY, _RecordingProvider
 from tests.lead_columns_test import _tenant
 from whyb_shared.call_script import CallScript
@@ -77,7 +78,7 @@ async def test_a_publish_has_its_passages_translated_without_waiting_for_the_swe
     assert await _queued(t.tenant_id, kb_service.INDEX_KNOWLEDGE_JOB) >= 1
 
     monkeypatch.setattr(kb_gloss.chat, "complete", _RecordingProvider())
-    monkeypatch.setattr(kb_index, "azure_credentials", lambda: ("res", "key", "deployment-abc"))
+    gemini_serves(monkeypatch)
     asked: list[UUID] = []
 
     async def embed(tenant_id: UUID, **_: Any) -> int:
@@ -145,7 +146,8 @@ async def test_each_translation_is_committed_before_the_next_is_asked_for(
         return await reply(*args, **kwargs)
 
     monkeypatch.setattr(kb_gloss.chat, "complete", asked)
-    chosen = kb_gloss.background_leg(("res", "key", "deployment-abc"), call="kb_gloss")
+    gemini_serves(monkeypatch)
+    chosen = kb_gloss.background_leg(call="kb_gloss")
     assert chosen is not None
     done = await kb_gloss.gloss_tenant(t.tenant_id, chosen=chosen, limit=5, set_aside_chunks=())
     assert done.translated == 2 and settled == [0, 1]

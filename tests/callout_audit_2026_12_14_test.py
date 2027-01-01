@@ -103,9 +103,7 @@ async def test_a_dial_refused_for_our_account_after_it_was_taken_spends_nobodys_
     )
     tenant_id, call_id = records.parse_call_ref(handle)
     row = await records.read_call(handle)
-    event = read_event(
-        "plivo", {"CallUUID": row.carrier_call_id, "CallStatus": "completed", **fields}
-    )
+    event = read_event({"CallUUID": row.carrier_call_id, "CallStatus": "completed", **fields})
     assert event is not None and refused_for_our_account("plivo", event.cause) is ours
     with alert_scope() as raised:
         await apply_event(tenant_id, call_id, event)

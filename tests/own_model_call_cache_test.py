@@ -135,10 +135,6 @@ def test_the_own_model_leg_runs_31_and_refuses_the_25_models_google_limits(
                 == llm_models.ACCESS_RESTRICTED_REASON
             )
     assert own_model.offerable_own_models() == tuple(sorted(offered))
-    # Every other path is as it was: 3.1 is not offered where a client's model is chosen,
-    # and the 2.5 models still are.
-    assert FLASH_LITE_3 not in llm_models.offerable_models()
-    assert FLASH_LITE_25 in llm_models.offerable_models()
 
 
 def test_the_own_model_leg_still_needs_the_key_and_the_price() -> None:

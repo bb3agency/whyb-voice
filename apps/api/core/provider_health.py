@@ -7,7 +7,7 @@ chunks `pending` — which is exactly why an outage on one of them is silent. Th
 decision (10 Oct 2026): when a main leg is failing, the admin is mailed, reminded hourly
 until it works, and told once when it does.
 
-THE CONDITION is per `(leg, provider)` — `copilot/google` and `embeddings/azure` are two
+THE CONDITION is per `(leg, provider)` — `copilot/google` and `embeddings/google` are two
 outages — and it opens when EITHER
 
 * `FAILURE_THRESHOLD` failures land inside `FAILURE_WINDOW_S` (a fixed window that starts
@@ -129,7 +129,6 @@ def _key_marker(provider: str) -> str:
 KEY_OF_PROVIDER: Final[dict[str, str]] = {
     "sarvam": "sarvam_api_key",
     "google": "gemini_api_key",
-    "azure": "azure_openai_api_key",
 }
 
 

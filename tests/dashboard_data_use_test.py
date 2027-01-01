@@ -10,9 +10,7 @@ Ranked by what each failure costs, worst first:
    whose word, and when, at the time a client's content reached this vendor" is the audit
    question, and a mutable row answers it with today's belief. The project id is what makes
    the claim re-checkable later rather than only re-makeable.
-3. **Attesting clears the compliance ground and does NOT invent a leg.** Both halves are
-   asserted, because reporting only one of them is a defect in each direction — see
-   `agents/llm_models.dashboard_leg_reason`.
+3. **Attesting clears the last ground**, so the form is a job that can finish.
 4. **The write is stepped-up, audited, and refuses what it cannot store.**
 
 ⚠ **NOTHING HERE ASSERTS WHAT GOOGLE'S TERMS SAY.** Every Google-owned host is
@@ -35,7 +33,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from apps.api.agents.llm_models import (
     NO_DATA_USE_ATTESTATION_REASON,
-    dashboard_leg_reason,
+    client_content_data_use_reason,
 )
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import untenanted_session
@@ -44,7 +42,7 @@ from apps.api.ops.dashboard_data_use_routes import ATTESTATION_STATEMENT, attest
 from apps.api.ops.model_pricing import (
     attest_data_use,
     dashboard_data_use_attestations,
-    dashboard_permitted_providers,
+    permitted_providers,
 )
 from apps.api.ops.pricing_snapshot import (
     install_pricing_readers,
@@ -57,11 +55,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from tests.model_pricing_test import _purge_table
 from whyb_shared.config import Settings
 
-#: The only leg this suite writes rows for. `google` because it is the one the mechanism was
-#: built for and the one a live tenant is on. Since D-478 the dashboard leg for it IS built
-#: (`DASHBOARD_ADDRESSABLE_PROVIDERS`), so attesting it here is the LAST ground and makes it
-#: eligible — the mechanism's payoff, and what these tests now assert.
 PROVIDER = "google"
+#: One we stopped using (D-1411); what was recorded about it stays.
+PAST_PROVIDER = "azure_openai"
 
 
 def _client() -> AsyncClient:
@@ -96,7 +92,9 @@ async def _clean() -> AsyncIterator[None]:
     engine = create_async_engine(owner_url)
     try:
         async with engine.begin() as conn:
-            await _purge_table(conn, "platform_dashboard_data_use", "provider", [PROVIDER])
+            await _purge_table(
+                conn, "platform_dashboard_data_use", "provider", [PROVIDER, PAST_PROVIDER]
+            )
     finally:
         await engine.dispose()
     # The seam is process-wide state; a test that installed a reader must not leak it.
@@ -126,7 +124,7 @@ async def test_with_nothing_attested_nothing_is_permitted() -> None:
     """A gate that defaults to permitted is not a gate. Asserted over the STORE rather than
     over the installed reader, so an empty database and an empty snapshot both say no."""
     async with untenanted_session() as session:
-        assert await dashboard_permitted_providers(session) == frozenset()
+        assert permitted_providers(await dashboard_data_use_attestations(session)) == frozenset()
 
 
 async def test_a_recorded_no_is_stored_and_is_not_the_same_state_as_silence() -> None:
@@ -140,7 +138,7 @@ async def test_a_recorded_no_is_stored_and_is_not_the_same_state_as_silence() ->
         stored = await dashboard_data_use_attestations(session)
         assert stored[PROVIDER].paid_tier_confirmed is False
         assert stored[PROVIDER].permits is False
-        assert await dashboard_permitted_providers(session) == frozenset()
+        assert permitted_providers(await dashboard_data_use_attestations(session)) == frozenset()
 
 
 async def test_billing_on_with_a_training_opt_in_is_still_not_permitted() -> None:
@@ -150,7 +148,7 @@ async def test_billing_on_with_a_training_opt_in_is_still_not_permitted() -> Non
     await _attest(paid_tier_confirmed=True, no_training_opt_in_confirmed=False)
 
     async with untenanted_session() as session:
-        assert await dashboard_permitted_providers(session) == frozenset()
+        assert permitted_providers(await dashboard_data_use_attestations(session)) == frozenset()
 
 
 # --- 2. append-only, latest-row-wins, and the account it is about ---------------
@@ -186,7 +184,7 @@ async def test_the_latest_row_wins_and_a_correction_is_a_new_instant() -> None:
     async with untenanted_session() as session:
         stored = await dashboard_data_use_attestations(session)
         assert stored[PROVIDER].paid_tier_confirmed is False
-        assert await dashboard_permitted_providers(session) == frozenset()
+        assert permitted_providers(await dashboard_data_use_attestations(session)) == frozenset()
 
 
 async def test_a_re_attestation_at_the_same_instant_is_refused_by_name() -> None:
@@ -221,19 +219,17 @@ async def test_an_undeclared_provider_is_refused() -> None:
 async def test_the_gate_reads_the_attestation_through_the_installed_reader() -> None:
     """END TO END, and BOTH halves of the answer.
 
-    Before attesting, the reported ground is "nobody has attested" — which is what makes this
-    a field something READS rather than a column nothing consults. Since D-478 the Gemini
-    dashboard leg IS built, so the attestation clears the LAST ground and the leg becomes
-    eligible; before D-478 it would have moved to "we have not built the leg" instead.
+    Before attesting, the reported ground is "nobody has attested", which is what makes this a
+    field something READS; after it, nothing stands in the way.
     """
     install_pricing_readers()
     await refresh_pricing_snapshot()
-    assert dashboard_leg_reason(PROVIDER) == NO_DATA_USE_ATTESTATION_REASON
+    assert client_content_data_use_reason(PROVIDER) == NO_DATA_USE_ATTESTATION_REASON
 
     await _attest()
     await refresh_pricing_snapshot()
 
-    assert dashboard_leg_reason(PROVIDER) is None
+    assert client_content_data_use_reason(PROVIDER) is None
 
 
 # --- 4. the surface -------------------------------------------------------------
@@ -259,16 +255,43 @@ async def test_get_lists_every_declared_leg_with_its_ground_and_the_statement() 
     assert response.status_code == 200, response.text
     body = response.json()
     rows = {row["provider"]: row for row in body["providers"]}
-    assert set(rows) == {"azure_openai", "openai", "google"}
-    # Since D-478 the Gemini leg IS built, so `dashboard_leg_built` is True — but it is still
-    # NOT eligible here, because this suite has attested nothing. The two facts are reported
-    # separately so the panel can say plainly that attesting WILL now switch it on.
-    assert rows["google"]["dashboard_leg_built"] is True
+    assert set(rows) == {"google"}
+    assert rows["google"]["removed"] is False
     assert rows["google"]["eligible"] is False
     assert rows["google"]["attested_at"] is None
-    assert rows["azure_openai"]["eligible"] is True
     # The form renders the server's sentence rather than keeping its own copy that drifts.
     assert body["statement"] == ATTESTATION_STATEMENT
+
+
+async def test_an_old_providers_record_is_still_read_and_permits_nothing() -> None:
+    token, admin = await _make_admin()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO platform_dashboard_data_use (provider, attested_at, attested_by, "
+                "vendor_account_ref, paid_tier_confirmed, no_training_opt_in_confirmed, "
+                "source_note) VALUES (:p, now(), :by, 'an-old-account', true, true, 'the portal')"
+            ),
+            {"p": PAST_PROVIDER, "by": admin},
+        )
+        stored = await dashboard_data_use_attestations(session)
+        assert permitted_providers(stored) == frozenset()
+    async with _client() as http:
+        listed = await http.get("/v1/ops/dashboard-data-use", headers=_auth(token))
+        refused = await http.post(
+            f"/v1/ops/dashboard-data-use/{PAST_PROVIDER}",
+            headers=_auth(token, attest_confirmation(PAST_PROVIDER)),
+            json={
+                "vendor_account_ref": "acct-1",
+                "paid_tier_confirmed": True,
+                "no_training_opt_in_confirmed": True,
+                "source_note": "vendor console",
+            },
+        )
+    row = next(r for r in listed.json()["providers"] if r["provider"] == PAST_PROVIDER)
+    assert row["removed"] is True and row["eligible"] is False and row["blocked_reason"]
+    assert row["vendor_account_ref"] == "an-old-account"
+    assert refused.status_code == 404
 
 
 async def test_a_normal_admin_cannot_reach_the_panel() -> None:
@@ -300,9 +323,7 @@ async def test_attest_via_the_route_needs_step_up_and_lands_an_audit_row() -> No
     row = ok.json()["provider"]
     assert row["vendor_account_ref"] == "whyb-prod-000"
     assert row["paid_tier_confirmed"] is True
-    # NOW ELIGIBLE (D-478): the Gemini dashboard leg is built, so this attestation clears the
-    # last ground and the response says the assistant will run on it — rather than leaving an
-    # operator to find out by watching it not move.
+    # This attestation clears the last ground, and the response says so.
     assert row["eligible"] is True
     assert row["blocked_reason"] is None
 

@@ -155,9 +155,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             {
               term: "Engine",
               detail:
-                "The program that runs the live call: our own call program, or, while we " +
-                "have switched calls to it, a hosted voice platform kept as a backup. The " +
-                "companies each uses are listed on the sub-processor list.",
+                "The program that runs the live call: our own call program. The companies " +
+                "it uses are listed on the sub-processor list.",
             },
           ],
         },
@@ -442,28 +441,10 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             {
               kind: "callout",
               tone: "note",
-              title: "Choosing an AI model changes what you pay only if your plan says so",
+              title: "The AI model is included",
               text:
-                "You can choose which of our AI models your agents use. Your plan may " +
-                "quote a per-minute surcharge for models above the standard one, and if " +
-                "it does, that figure is on your order form and nowhere else — it is a " +
-                "commercial term agreed with you under the paragraph above, and no model " +
-                "list, setting or screen can introduce or raise it on its own. **If your " +
-                "plan quotes no surcharge, switching models changes nothing you are " +
-                "charged**: not your monthly fee, not your per-minute rate, not the rates " +
-                "your credit balance is drawn down at. Those rates are per voice and per " +
-                "purchase, as this clause says above, and a model is not a voice: " +
-                "changing which model an agent uses moves neither of them. Where a " +
-                "surcharge does apply it applies to every metered minute an agent runs " +
-                "on that model, it is shown against the model before you choose it, it " +
-                "appears as its own " +
-                "line on your invoice so you can see what caused a larger number, and it " +
-                "is calculated from the model each call actually ran — so changing model " +
-                "mid-month re-prices nothing already spoken. A model we choose for you " +
-                "is never surcharged; only a model you or your staff selected is. " +
-                "Separately, the product may show what a model costs US to run, marked " +
-                "as such — that is published so a choice about quality is not made blind " +
-                "to cost, and it is not a figure you are charged.",
+                "Your agents and the in-app assistant run on models we choose. They are " +
+                "included in your per-minute price, and no model adds a charge.",
             },
           ],
         },

@@ -423,19 +423,9 @@ class Agent(PKMixin, TimestampMixin, Base):
             name="ck_agents_archived_at_matches_status",
         ),
         CheckConstraint(f"engine IN {ENGINES!r}", name="engine_enum"),
-        # THIS AGENT'S OWN language-model choice — the top rung of
-        # `agent -> organization -> platform` (`agents/llm_models.py`, migrations
-        # b7d2f10c93ae then d3a7c81f45be). DERIVED from `LLM_MODEL_NAMES`, never retyped
-        # (D-104), and sorted so the rendered SQL is byte-stable.
-        #
-        # **THE WHOLE CATALOGUE, NOT THE SELECTABLE SET**, and d3a7c81f45be's docstring
-        # argues it in full: a CHECK is a FLOOR against values no writer should ever produce
-        # — a restore that lands without constraints, a hand-run UPDATE during an incident —
-        # and it is not the product's policy surface. Which models may actually be CHOSEN
-        # depends on a live credential and a live price attestation, facts a CHECK cannot
-        # see; `agents/llm_models.offerable_models()` is where that is decided, and
-        # `validate_llm_model` refuses again. NULL is admitted explicitly: it is the
-        # "inherit the account default" sentinel.
+        # Every model we ever ran (`LLM_MODEL_NAMES`): a floor against a value no writer should
+        # produce, sorted so the rendered SQL is byte-stable. Migrations b7d2f10c93ae then
+        # d3a7c81f45be.
         CheckConstraint(
             f"llm_model IS NULL OR llm_model IN {tuple(sorted(LLM_MODEL_NAMES))!r}",
             name="llm_model_allowed",
@@ -567,10 +557,8 @@ class Agent(PKMixin, TimestampMixin, Base):
     stt_model: Mapped[str | None] = mapped_column(Text)
     tts_provider: Mapped[str | None] = mapped_column(Text)
     tts_voice: Mapped[str | None] = mapped_column(Text)
-    # THIS AGENT'S language-model choice, or NULL to inherit
-    # `organizations.default_llm_model` and then the platform's
-    # (`agents/llm_models.resolve_llm_model`). Bounded by
-    # `ck_agents_llm_model_allowed` above.
+    # This agent's old choice of language model (D-454). NOTHING WRITES IT OR READS IT TO PICK A
+    # MODEL since D-1411; an operator's choice for the call loop is `engine_model_id` below.
     llm_model: Mapped[str | None] = mapped_column(Text)
     # A voice from the hosted catalogue (`agents/hosted_voices`) and our model choice
     # (`byok:<model>`, `agents/own_model`) on an engine that hosts its voices (D-678, D-764);

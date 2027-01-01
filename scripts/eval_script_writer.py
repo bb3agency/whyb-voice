@@ -1806,7 +1806,7 @@ async def first_run_live(case: FirstRunCase, spend: Spend) -> FirstRunRecorded:
         fr.questions_instruction([case.job]),
         parse=raw_questions,
         tenant_leg=leg,
-        azure_format=fr.QUESTIONS_FORMAT,
+        json_format=fr.QUESTIONS_FORMAT,
         max_tokens=1_800,
         task="first_run_questions",
         gemini_only=True,

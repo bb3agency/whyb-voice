@@ -18,7 +18,7 @@ from serve import Board, DrainingServer, build_app
 from voice_worker.providers import _gemini
 from voice_worker.settings import WorkerSettings
 from voice_worker.warm_up import warm_up
-from whyb_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
+from whyb_shared.engine import IN_CALL_MODEL_DEFAULT
 
 from voice_worker_tests.doubles import CallWorld, Reply, World, build
 from voice_worker_tests.fake_carrier import FakePhone
@@ -87,7 +87,7 @@ def session_for(key: str, doubles: str, **over: Any) -> dict[str, Any]:
             "keyterms": ["Varsha"],
             "silence_ms": 250,
         },
-        "thinking": {"model": PLATFORM_DEFAULT_LLM_MODEL, "temperature": 0.3, "max_tokens": 300},
+        "thinking": {"model": IN_CALL_MODEL_DEFAULT, "temperature": 0.3, "max_tokens": 300},
         "speaking": {
             "provider": speaking_on,
             "model": _VOICES[speaking_on][0],

@@ -24,7 +24,7 @@ import {
   istDateToInstant,
 } from "@/components/ui";
 import { Why } from "@/components/why";
-import { providerLabel } from "@/lib/api/llmModels";
+import { providerLabel } from "@/lib/providerLabels";
 import {
   useAttestEmbeddingPrice,
   useAttestInrLlmPrice,
@@ -340,9 +340,10 @@ function dollarLine(price: ModelPrice): string {
   return `${usd(input)} in and ${usd(output)} out for a million tokens`;
 }
 
-/** Whether customers can use a model, and what is missing when they cannot. */
+/** Whether a model can be used here, and what is missing when it cannot. */
 function verdict(price: ModelPrice): Verdict {
-  if (price.offerable) return { label: "Available to clients", tone: "ok" };
+  if (price.removed) return { label: "No longer used", tone: "neutral" };
+  if (price.offerable) return { label: "Ready for use", tone: "ok" };
   // Refused on calls; Pip, photo reading and the dashboard assists use it once it has a key
   // and a price (D-786).
   if (price.off_call_only) {
@@ -363,15 +364,15 @@ function verdict(price: ModelPrice): Verdict {
   return { label: `Needs ${missing.join(" and ")}`, tone: "warn" };
 }
 
-/** Why a model is not sold, or what confirming its price would do. */
+/** Why a model is not used, or what confirming its price would do. */
 function modelNote(price: ModelPrice): string | null {
   // The API's own plain line (`ops/model_price_routes._withheld_line`).
   if (price.withheld_reason != null)
-    return price.withheld_reason + (price.off_call_only ? "" : " A price will not change that.");
+    return price.withheld_reason + (price.off_call_only || price.removed ? "" : " A price will not change that.");
   if (price.price_attested) return null;
   return price.reference_verified
     ? "The price is the company's own published one. Confirming it is optional."
-    : "Not offered to clients until you confirm a price. Check your invoice first.";
+    : "Not used until you confirm a price. Check your invoice first.";
 }
 
 function modelDetails(price: ModelPrice): readonly (readonly [string, ReactNode])[] {
@@ -400,7 +401,7 @@ function ModelPriceRow({ price, access }: { price: ModelPrice; access: Access })
       name={`${name} price`}
       recorded={price.price_attested}
       access={access}
-      form={(inline) => <ModelPriceForm price={price} inline={inline} />}
+      form={price.removed ? undefined : (inline) => <ModelPriceForm price={price} inline={inline} />}
     >
       <PriceFacts
         name={name}

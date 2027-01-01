@@ -41,7 +41,7 @@ from typing import Any
 import pytest
 import scripts.eval as ev
 import scripts.qa_report as qa
-from apps.api.agents.llm_tiers import client_model_label
+from apps.api.agents.model_labels import client_model_label
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.api.quality.service import list_reports, store_report

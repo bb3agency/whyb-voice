@@ -85,15 +85,15 @@ the above.
 ## Phase D — Sub-processor paperwork (parallel with A–C; the one whole-product data-protection gap)
 
 No sub-processor DPA has been signed (gates **DP-11 downward / F-10 / S-5 protection leg**).
-Every caller's raw speech reaches **Microsoft Azure OpenAI in East US 2 on every turn** —
-so this is not optional hygiene, it is the transfer basis for the product's core data flow.
+Every caller's speech reaches **Sarvam**, and the words of it **Google (Gemini)**, on every turn;
+**Cartesia** speaks Studio's replies and **Plivo** carries the call. So this is not optional hygiene,
+it is the transfer basis for the product's core data flow.
 
 | # | Action | Priority | Note |
 |---|---|---|---|
-| D1 | Sign **Microsoft** Azure OpenAI DPA | **highest** | Receives raw caller speech in real time |
-| D2 | Sign Google, Resend, Sentry, Cloudflare (R2), hosting DPAs | high | Click-through where offered |
-| D3 | Record **Bolna**'s residency term in the contract **before** `ENGINE=bolna` | high | The pilot scorecard is an empty template; BYOK forecloses Bolna India routing (F-12), so this is a commercial decision, not a config toggle |
-| D4 | Keep the **sub-processor register truthful** — US LLM says US | ongoing | Single source is `apps/web/src/lib/legal/subprocessors.ts`; never claim "data stays in India" |
+| D1 | Sign the **Sarvam** and **Google** (Gemini API) DPAs | **highest** | They receive what callers say in real time |
+| D2 | Sign Cartesia, Plivo, Resend, Sentry, Cloudflare (R2), hosting DPAs | high | Click-through where offered |
+| D3 | Keep the **sub-processor register truthful** as vendors come and go | ongoing | Single source is `apps/web/src/lib/legal/subprocessors.ts`; never claim "data stays in India" |
 
 ---
 

@@ -7,7 +7,7 @@ makes the same one and `ops/secret_probes.py` makes its own).
 CLAUDE.md says model providers are called from workers or the engine, never a request
 handler. This calls one. The rule's purpose is to keep vendor latency off the
 latency-critical path and off a blocking worker: the voice path is `apps/voice-runtime`
-and is not this, and every hop here is `await`ed on an asyncio loop, so a slow Azure
+and is not this, and every hop here is `await`ed on an asyncio loop, so a slow provider
 occupies no thread. What `crm/assist.py` additionally pays — one pooled Postgres
 connection held for the length of the round trip, because `Depends(db)`'s transaction is
 open across it — THIS ROUTE DOES NOT PAY: it takes no `Depends(db)` at all. The gate, and
@@ -40,7 +40,6 @@ import httpx
 from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
     ThinkingLevel,
-    azure_openai_base_url,
     google_native_base_url,
     google_openai_compat_base_url,
     keeps_default_temperature,
@@ -124,7 +123,6 @@ from apps.api.db.session import tenant_session
 from apps.workers import chat, gemini_native
 from apps.workers.chat import TokenUsage
 from apps.workers.extraction import (
-    AZURE_PROVIDER,
     GOOGLE_PROVIDER,
     NO_CREDENTIAL_REASON,
     QUOTA_EXHAUSTED_REASON,
@@ -134,7 +132,6 @@ from apps.workers.extraction import (
     TenantModelLeg,
     assist_capability,
     assist_unavailable,
-    azure_credentials,
 )
 from apps.workers.generation import THINKING_ROOM_TOKENS
 from apps.workers.redaction import redact
@@ -217,12 +214,7 @@ THINKING_IDLE_S: Final = 30.0
 #: ANSWER and is many times the prompt's "a couple of sentences", and the state is not silent
 #: if it ever happens anyway: the loop already answers an empty candidate with
 #: `NO_ANSWER_MESSAGE` and logs the vendor's `finish_reason`, which is the discrimination an
-#: operator needs. The other two traps this repository knows (`temperature-must-be-one`,
-#: `max-tokens-becomes-max-completion-tokens`) belong to GPT-5-class models, which
-#: `Settings.azure_openai_model` is typed `AzureOpenAIModel` — `gpt-4o-mini` |
-#: `gpt-4.1-mini` — precisely so it cannot hold; a trap reader on this surface would be
-#: mitigating a state the type forbids, and the change that widens that Literal is where it
-#: belongs.
+#: operator needs.
 #: Thinking draws on the same ceiling ("including thought tokens",
 #: aistudio.google.com/docs/thinking, read 28 Dec 2026), so a turn that thinks gets
 #: `generation.THINKING_ROOM_TOKENS` on top (`answer_ceiling`), and the words keep all of this.
@@ -425,7 +417,7 @@ def silent_answer_line(*, fields: Sequence[str], actions: Sequence[str]) -> str:
 #: `thinkingBudget: 0` disables thinking on 2.5 flash/flash-lite but that Gemini 3 Flash
 #: models "do not support full thinking-off" — a candidate can come back with no content at
 #: all (CLAUDE.md, the multi-provider paragraph; every `gemini-3.*` is `selectable=False` on
-#: that ground). Azure's content filter is likewise an ORDINARY response carrying
+#: that ground). A content filter is likewise an ORDINARY response carrying
 #: `finish_reason: "content_filter"` and a null `content`, not an exception
 #: (`workers/chat.py::_message_of`, from openai/openai-openapi @ master).
 #: What the model is told after it wrote a tool call that could not be parsed. Gemini reports
@@ -491,7 +483,7 @@ TRUNCATED_MESSAGE: Final = (
 
 #: Finish reasons that mean A FILTER STOPPED IT rather than the model finishing.
 #:
-#: `content_filter` is the value OpenAI's own schema documents and the one Azure returns
+#: `content_filter` is the value OpenAI's own schema documents
 #: (`workers/chat.py::_message_of`, openai/openai-openapi @ master, read 27 Aug 2026).
 #: The rest are Gemini's own candidate finish reasons, lowercased, and how — or whether —
 #: Google's OpenAI-compat surface spells them here is **UNVERIFIED**: `ai.google.dev` is
@@ -855,20 +847,16 @@ class CopilotSpend:
 
     `usage is None` means WE DO NOT KNOW WHAT THIS COST, never that it was free, and
     `meter_assist` already handles the two causes differently (a free Sarvam leg is logged;
-    an uncounted Azure answer fires `ai_assist_unmeterable`). See `_sum_usage` for the
+    an uncounted Gemini answer fires `ai_assist_unmeterable`). See `_sum_usage` for the
     multi-turn rule, which is where this could most easily have become a lie.
 
     `model` IS THE MODEL THE LEDGER MUST NAME, and it is carried rather than re-derived
-    because the answering leg is the only place it is known (D-478). On Azure it is `None` —
-    `meter_assist` reads the live `azure_openai_model` setting, because Azure answers under a
-    deployment id and the model behind it is an operator switch. On the Gemini leg it is the
-    account's own model id, which `rates.llm_inr_per_ktok` prices directly; handing `None`
-    there would meter a Gemini answer at the Azure model's price on an append-only ledger.
+    because the answering leg is the only place it is known.
     """
 
     usage: TokenUsage | None
     capability: AssistCapability
-    model: str | None = None
+    model: str
     #: The turns of a leg that died before its answer finished: paid, but the answer the
     #: person got (or the refusal) came from elsewhere. Our cost, never their fair-use count
     #: (`crm/assist.meter_assist(unused=)`).
@@ -891,7 +879,7 @@ class PaidTurns:
 
     turns: list[chat.ChatOutcome] | None = None
     capability: AssistCapability | None = None
-    model: str | None = None
+    model: str = ""
 
     def outstanding(self) -> CopilotSpend | None:
         """What the completed turns cost, once, or None when there is nothing unmetered."""
@@ -1223,48 +1211,21 @@ def validate_fill(
 # --- the provider legs ---------------------------------------------------------------
 
 
-def chat_leg(provider: str, *, model: str | None) -> chat.ChatLeg | None:
-    """The ONE map from the ANSWERING provider to an addressed `chat.ChatLeg`, or None if
-    this deployment holds no credential for it.
+def chat_leg(*, model: str) -> chat.ChatLeg | None:
+    """Our Gemini on `model` as an addressed `chat.ChatLeg`, or None without the key.
 
-    Keyed on `capability.provider` — the provider the selector decided answers — NOT on the
-    tenant's own provider, because a substituted account (its own provider cannot serve this
-    leg) is answered by Azure while its `tenant_leg.provider` is something else. One function
-    rather than a `_azure_leg`/`_google_leg` pair, so the provider→(dialect, base URL,
-    credential) triple is stated in exactly one place (the "one resolver" D-478 asks for):
-
-    * **`azure`** — `azure_credentials()` is THE reader of the three Azure settings, and the
-      wire model is the DEPLOYMENT id (D-410/D-417), not the model name. `model` is unused
-      here: Azure answers under the operator's deployment regardless of which account it is
-      standing in for.
-    * **`google`** — Gemini over its OpenAI-compat surface (D-478). The base URL is
-      `google_openai_compat_base_url()`, the one verified emitter of the Developer API host
-      (`scripts/check_model_residency.py` grants it the tree's single host literal); the wire
-      model is the account's own Gemini id (`model`); the key is `gemini_api_key`. Bearer
-      auth, STREAMED since D-694 (`chat.stream` carries the tool-call evidence).
-    """
-    settings = get_settings()
-    if provider == AZURE_PROVIDER:
-        credentials = azure_credentials()
-        if credentials is None:
-            return None
-        resource, api_key, deployment = credentials
-        return chat.ChatLeg(
-            url=f"{azure_openai_base_url(resource)}/chat/completions",
-            api_key=api_key,
-            wire_model=deployment,
-            dialect="openai",
-        )
-    if provider == GOOGLE_PROVIDER:
-        if not settings.gemini_api_key or model is None:
-            return None
-        return chat.ChatLeg(
-            url=f"{google_openai_compat_base_url()}/chat/completions",
-            api_key=settings.gemini_api_key,
-            wire_model=model,
-            dialect="google",
-        )
-    return None
+    The base URL is `google_openai_compat_base_url()`, the one builder
+    `scripts/check_model_residency.py` permits. Streamed since D-694 (`chat.stream` carries the
+    tool-call evidence)."""
+    api_key = get_settings().gemini_api_key
+    if not api_key:
+        return None
+    return chat.ChatLeg(
+        url=f"{google_openai_compat_base_url()}/chat/completions",
+        api_key=api_key,
+        wire_model=model,
+        dialect="google",
+    )
 
 
 def _sum_usage(
@@ -1358,7 +1319,7 @@ async def _answer_via_sarvam(
             ],
             timeout_s=timeout_s,
             temperature=0.2,
-            # The same safety valve as the Azure turn. `max_tokens` is on Sarvam's own
+            # The same safety valve as the Gemini turn. `max_tokens` is on Sarvam's own
             # client's fourteen-key request body (VERIFIED-VENDOR-SDK, `workers/chat.py::
             # _request_body`), so unlike `tools` it is safe to send here — and this leg is
             # PRICED (`billing/rates.SARVAM_LLM_INR_PER_MTOK`, ₹73.20/Mtok out), so a runaway
@@ -1906,9 +1867,9 @@ class ActiveLeg:
     leg: chat.ChatLeg
     turn: _TurnRunner
     capability: AssistCapability
-    model: str | None = None
+    model: str
     thinking: ThinkingLevel | None = None
-    #: Another Gemini model on this leg's own surface, or None where there is none (Azure).
+    #: Another Gemini model on this leg's own surface, or None where there is none.
     address: Callable[[str], chat.ChatLeg | None] | None = None
     paid: PaidTurns | None = None
     #: When the question's own wall clock ends (`asyncio` loop time).
@@ -1956,7 +1917,7 @@ async def _stronger_leg(
 ) -> tuple[chat.ChatLeg, str, ThinkingLevel] | None:
     """The stronger model on the leg answering now, or None: no such model here, its price not
     attested (hard rule 7), too little time left, or today's share used."""
-    if active.address is None or active.model is None:
+    if active.address is None:
         return None
     now = asyncio.get_running_loop().time()
     if active.deadline is not None and now + brain.MIN_SECONDS_LEFT > active.deadline:
@@ -2437,8 +2398,8 @@ async def _run_tool_loop(
     every `ChatOutcome` this leg completed and emits the spend for them before falling back
     (hard rule 7).
 
-    ONE LOOP FOR EVERY LEG (D-478). `active` is the only thing that differs (Azure's streamed
-    turn, Gemini's, Gemini's native one for a PDF), so the tool-calling, re-validation,
+    ONE LOOP FOR EVERY LEG (D-478). `active` is the only thing that differs (Gemini's
+    streamed turn, its native one for a PDF), so the tool-calling, re-validation,
     refusal-feedback and metering are the same on each. It may change model ONCE, to the
     stronger one, when the question has shown it needs it (`brain.py`, D-1316): the turns so
     far are settled as our cost and everything looked up goes along.
@@ -2622,7 +2583,7 @@ async def _run_tool_loop(
         if why is not None and turn_index and not handover_settled:
             handover_settled = True
             stronger = await _stronger_leg(active, run_tenant if realm == "client" else None)
-            if stronger is not None and active.model is not None:
+            if stronger is not None:
                 log.info("copilot_handed_up", extra={"turn": turn_index, "reason": why})
                 usual = (active.leg, active.model, active.thinking)
                 yield active.spend(unused=True, handed_up=True)
@@ -2859,7 +2820,7 @@ async def _run_tool_loop(
             if missing and not handover_settled:
                 handover_settled = True
                 stronger = await _stronger_leg(active, run_tenant if realm == "client" else None)
-                if stronger is not None and active.model is not None:
+                if stronger is not None:
                     log.info("copilot_handed_up", extra={"turn": turn_index, "reason": "numbers"})
                     usual = (active.leg, active.model, active.thinking)
                     yield active.spend(unused=True, handed_up=True)
@@ -3612,7 +3573,7 @@ async def _run_tool_loop(
 
 def compat_google_leg(model: str) -> chat.ChatLeg | None:
     """Another Gemini model on the OpenAI-compatible surface (`ActiveLeg.address`)."""
-    return chat_leg(GOOGLE_PROVIDER, model=model)
+    return chat_leg(model=model)
 
 
 def _asked_thinking(payload: CopilotAskIn, limits: RunLimits) -> ThinkingLevel:
@@ -3680,7 +3641,7 @@ async def _answer_pdf_turn(
        charts and scanned pages may not have been read.
     3. If that fails too, or the PDF had no text (a scanned PDF), `pdf_unavailable`.
 
-    NEVER AZURE, NEVER SARVAM. A PDF turn whose selected leg is not Google is refused at
+    NEVER SARVAM. A PDF turn whose selected leg is not Google is refused at
     once; the generic fallback ladder in `_answer_stream` is not entered.
     """
     loop = asyncio.get_running_loop()
@@ -3688,7 +3649,7 @@ async def _answer_pdf_turn(
     if capability.provider != GOOGLE_PROVIDER or model is None:
         raise attachments.pdf_unavailable()
     native = native_google_leg(model)
-    usual = chat_leg(GOOGLE_PROVIDER, model=model)
+    usual = chat_leg(model=model)
     if native is None or usual is None:
         raise attachments.pdf_unavailable()
 
@@ -3800,7 +3761,6 @@ async def _answer_stream(
     seed: str = "",
     ip: str | None = None,
     limits: RunLimits = INTERACTIVE_LIMITS,
-    allow_azure: bool = True,
     attached: attachments.Attached = attachments.NOTHING_ATTACHED,
     paid: PaidTurns | None = None,
 ) -> AsyncIterator[CopilotEvent]:
@@ -3812,7 +3772,7 @@ async def _answer_stream(
     surface that grew its own idea of that is how two screens come to disagree about the
     same event.
 
-    **A MID-STREAM AZURE FAILURE DOES NOT FALL BACK, AND THAT IS THE ONE PLACE THIS
+    **A MID-STREAM FAILURE DOES NOT FALL BACK, AND THAT IS THE ONE PLACE THIS
     DEPARTS FROM `run_assist`.** `run_assist` can retry on the second leg because its
     answer is one object returned at the end; ours has already been partly rendered into
     somebody's screen. Restarting on Sarvam would print a second, different answer under
@@ -3874,9 +3834,7 @@ async def _answer_stream(
             mode="interactive",
         )
     deadline = loop.time() + limits.total_budget_s
-    capability = assist_capability(
-        tenant_leg=tenant_leg, quota_exhausted=quota_exhausted, allow_azure=allow_azure
-    )
+    capability = assist_capability(tenant_leg=tenant_leg, quota_exhausted=quota_exhausted)
     if not capability.available:
         raise assist_unavailable(capability)
     if capability.provider == SARVAM_PROVIDER:
@@ -3888,7 +3846,6 @@ async def _answer_stream(
                 "realm": realm,
                 "reason": capability.fallback_reason,
                 "detail": capability.operator_detail,
-                "allow_azure": allow_azure,
             },
         )
 
@@ -3912,18 +3869,12 @@ async def _answer_stream(
             yield event
         return
 
-    # THE TWO TOOL-CAPABLE LEGS run the same bounded loop and fall back the same way. Azure is
-    # the platform's own model (rung 1 or 2); Google (D-478) is the account's own Gemini model
-    # (rung 1). The metered model differs — `None` lets `meter_assist` read the live Azure
-    # setting, the Gemini id is named explicitly — and the turn differs (streamed vs not), but
-    # the fallback rule is identical: a failure BEFORE the first fragment can retry on Sarvam,
-    # one AFTER it cannot, because part of the answer is already on the screen.
-    if capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
-        # `tenant_leg` is not None on Google: that leg only reaches rung 1, which requires one,
-        # the tier's since D-694. Its model is the wire model AND the ledger name.
-        on_google = capability.provider == GOOGLE_PROVIDER
-        model = tenant_leg.model if on_google and tenant_leg is not None else None
-        leg = chat_leg(str(capability.provider), model=model)
+    # A failure BEFORE the first fragment can retry on Sarvam, one AFTER it cannot, because
+    # part of the answer is already on the screen.
+    if capability.provider == GOOGLE_PROVIDER and tenant_leg is not None:
+        # The wire model AND the ledger name.
+        model = tenant_leg.model
+        leg = chat_leg(model=model)
         if leg is None:  # pragma: no cover - unreachable via the selector
             raise assist_unavailable(capability)
         streamed_anything = False
@@ -3932,8 +3883,8 @@ async def _answer_stream(
             turn=streamed_turn,
             capability=capability,
             model=model,
-            thinking=_asked_thinking(payload, limits) if on_google else None,
-            address=compat_google_leg if on_google else None,
+            thinking=_asked_thinking(payload, limits),
+            address=compat_google_leg,
             paid=paid,
             deadline=deadline,
         )
@@ -3961,7 +3912,7 @@ async def _answer_stream(
                 extra={
                     **provider_health.failure_fields(failure),
                     "provider": capability.provider,
-                    "model": active.model or active.leg.wire_model,
+                    "model": active.model,
                     "streamed": streamed_anything,
                 },
             )
@@ -3969,7 +3920,7 @@ async def _answer_stream(
                 "copilot",
                 str(capability.provider),
                 failure,
-                model=active.model or active.leg.wire_model,
+                model=active.model,
             )
             # WHAT THE DEAD LEG ALREADY COST (hard rule 7). Emitted only when a turn
             # COMPLETED: `_sum_usage` of an empty list is `None`, which reaches
@@ -4002,7 +3953,6 @@ async def _answer_stream(
             tenant_leg=tenant_leg,
             quota_exhausted=quota_exhausted,
             provider_unavailable=True,
-            allow_azure=allow_azure,
         )
         if not capability.available:
             raise assist_unavailable(capability)
@@ -4068,7 +4018,6 @@ async def run_copilot(
     seed: str = "",
     ip: str | None = None,
     limits: RunLimits = INTERACTIVE_LIMITS,
-    allow_azure: bool = True,
     attached: attachments.Attached = attachments.NOTHING_ATTACHED,
     paid: PaidTurns | None = None,
 ) -> AsyncIterator[CopilotEvent]:
@@ -4093,7 +4042,6 @@ async def run_copilot(
             seed=seed,
             ip=ip,
             limits=limits,
-            allow_azure=allow_azure,
             attached=attached,
             paid=paid,
         ):
@@ -4163,7 +4111,6 @@ async def _run_guarded(
     seed: str = "",
     ip: str | None = None,
     limits: RunLimits = INTERACTIVE_LIMITS,
-    allow_azure: bool = True,
     attached: attachments.Attached = attachments.NOTHING_ATTACHED,
     paid: PaidTurns | None = None,
 ) -> AsyncIterator[CopilotEvent]:
@@ -4173,8 +4120,8 @@ async def _run_guarded(
 
     THIS IS THE ONE CHOKEPOINT AND THAT IS WHY IT IS HERE rather than in either route.
     Both realms' routes consume this generator and neither composes an answer of its own,
-    so a control at this seam covers the client dashboard, the admin console, all three
-    provider legs and the Sarvam fallback — and a fourth leg added tomorrow inherits it
+    so a control at this seam covers the client dashboard, the admin console, the
+    Gemini leg and the Sarvam standby — and a leg added tomorrow inherits it
     without anybody remembering to. Wrapping in a route would have been two copies of one
     rule, which is the arrangement they drift apart from.
 
@@ -4213,7 +4160,6 @@ async def _run_guarded(
         seed=seed,
         ip=ip,
         limits=limits,
-        allow_azure=allow_azure,
         attached=attached,
         paid=paid,
     )
@@ -4286,13 +4232,9 @@ def disclosure_for(capability: AssistCapability) -> str | None:
     costs on THIS surface.
 
     ⚠ **THE NO-TOOLS NOTE IS APPENDED ONLY ON THE SARVAM LEG, AND IT USED TO BE APPENDED TO
-    EVERY DISCLOSURE.** That was safe while every substitution landed on Sarvam. Since the
-    selector became tenant-aware an AZURE answer can itself be a substitution — for an
-    account whose chosen provider may not serve this leg — and that answer runs the full
-    tool-calling loop. The Gemini leg (D-478) runs the loop WITH tools too. Appending the note
-    on either would tell somebody their fields could not be filled while the model was filling
-    them, which is the one failure mode worse than saying no. So the note is for the only leg
-    that genuinely has no tools: Sarvam."""
+    EVERY DISCLOSURE.** The Gemini leg runs the tool loop, so the note there would tell
+    somebody their fields could not be filled while the model was filling them. The note is for
+    the only leg that genuinely has no tools: Sarvam."""
     if capability.disclosure is None:
         return None
     # The selector's own sentence is written for every assist surface and is long; the
@@ -4301,7 +4243,7 @@ def disclosure_for(capability: AssistCapability) -> str | None:
     # (that model runs the phone agents and was never asked): what happened is that the
     # assistant's usual model was unavailable and a backup answered.
     disclosure = _BACKUP_BY_REASON.get(capability.fallback_reason or "", BACKUP_MODEL_DISCLOSURE)
-    if capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
+    if capability.provider == GOOGLE_PROVIDER:
         return disclosure
     return disclosure + FALLBACK_NO_TOOLS_NOTE
 

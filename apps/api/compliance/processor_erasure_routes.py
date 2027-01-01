@@ -94,7 +94,7 @@ _ASKS: Final[dict[str, _Ask]] = {
         everything=_ALL,
     ),
     "llm": _Ask(
-        holder="The language model providers (Google, Azure OpenAI)",
+        holder="The language model provider (Google)",
         one_person=_ALL,
         everything=_ALL,
     ),

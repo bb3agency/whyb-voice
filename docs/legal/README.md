@@ -18,7 +18,7 @@ change how the code should behave):
 - **Inbound reception can go live without DLT TM.** **Any outbound** (callback or campaign)
   is off until the TM-ID exists *and* that client's PE–TM chain is Active, on the right
   number series (140 for promotional; never 160-for-promo; never a raw mobile for a blast).
-- Data protection stays on even India-only: transcripts still reach **US Azure OpenAI** on
+- Data protection stays on even India-only: transcripts still reach **Google (Gemini)** on
   every turn, so never claim "data stays in India"; treat voice as sensitive/biometric until
   an advocate says otherwise; keep the CERT-In breach runbook.
 

@@ -2,7 +2,7 @@
 
 `apps/api/copilot/routes.py` refused the admin realm with one line and named this module
 as the fix in the same docstring: *"an admin-realm copilot would either spend the founder's
-Azure credential with no ledger row — which hard rule 7 forbids in as many words — or
+AI credential with no ledger row — which hard rule 7 forbids in as many words — or
 charge whichever client's page happened to be open for an operator's typing … what closes
 it is a platform-payer AI ledger in `billing/`."* This is it.
 

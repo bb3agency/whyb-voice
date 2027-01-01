@@ -69,7 +69,7 @@ TOKEN_PARAM = "token"
 #: the generated client and in review, and is open to every tenant owner on the platform.
 #:
 #: Asserted one-directionally: an admin-realm route may live outside these prefixes
-#: (`/v1/organizations/{org_id}/llm-defaults`, the billing and compliance admin routers),
+#: (the billing and compliance admin routers),
 #: and this says nothing about those. What it forbids is the reverse — a route sitting
 #: under the console's own paths that any signed-in client could call.
 ADMIN_REALM_PREFIXES: tuple[str, ...] = ("/v1/admin/", "/v1/ops/")

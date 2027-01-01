@@ -557,8 +557,6 @@ async def update_agent(
     direction: AgentDirection | None = None,
     language_primary: str | None = None,
     languages_extra: Sequence[str] | None = None,
-    llm_model: str | None = None,
-    set_llm_model: bool = False,
     engine_voice_id: str | None = None,
     set_engine_voice_id: bool = False,
     engine_model_id: str | None = None,
@@ -590,12 +588,8 @@ async def update_agent(
     inputs sends whichever one moved, and a PATCH that could only send all three would make
     renaming an agent a read-modify-write race against a direction change.
 
-    ⚠ **`llm_model` BREAKS THAT RULE AND NEEDS TWO ARGUMENTS FOR IT** (D-454). Its column
-    is nullable and its NULL is a meaning — "inherit the account default" — so `None`
-    cannot also stand for "leave it alone" without making the two requests
-    indistinguishable. `set_llm_model` is what separates them, and it is a separate
-    parameter rather than a sentinel value because a sentinel would have to travel through
-    `AgentUpdateIn` and into the OpenAPI document as a type no generated client can spell.
+    `engine_voice_id` and `engine_model_id` need two arguments for that: their NULL is a meaning,
+    "the platform's default", so `None` cannot also stand for "leave it alone".
 
     `purpose` is the one field the voice platform never sees: it is read after the call
     (`workers/pipeline.after_call_status`) and by the screens' wording, so changing only it
@@ -616,12 +610,8 @@ async def update_agent(
         )
         if value is not None
     ]
-    if set_llm_model:
-        # Named here rather than by the comprehension above, because "the caller asked for
-        # NULL" is a supplied field and `value is not None` cannot see it.
-        supplied.append("llm_model")
-    # The engine-catalogue choices carry `llm_model`'s tri-state for its reason: NULL is
-    # "the engine's default", a value of its own.
+    # Named here rather than by the comprehension above, because "the caller asked for NULL" is
+    # a supplied field and `value is not None` cannot see it.
     if set_engine_voice_id:
         supplied.append("engine_voice_id")
     if set_engine_model_id:
@@ -693,14 +683,7 @@ async def update_agent(
             "languages_extra = CASE WHEN :set_languages_extra "
             "THEN CAST(:languages_extra AS text[]) "
             "ELSE array_remove(languages_extra, CAST(:language_primary AS text)) END, "
-            # NOT `coalesce`, and this is the one column where it would be wrong: a NULL
-            # here is the caller ASKING for NULL, so `coalesce(:llm_model, llm_model)`
-            # would silently turn "clear my choice" into "change nothing". The CASE reads
-            # the second parameter — the same distinction `set_llm_model` carries all the
-            # way from the request body — with both columns still named literally, which
-            # is what `scripts/check_raw_sql.py` requires of every statement here.
-            "llm_model = CASE WHEN :set_llm_model THEN CAST(:llm_model AS text) "
-            "ELSE llm_model END, "
+            # NOT `coalesce`: a NULL here is the caller ASKING for NULL.
             "engine_voice_id = CASE WHEN :set_engine_voice_id "
             "THEN CAST(:engine_voice_id AS text) ELSE engine_voice_id END, "
             "engine_model_id = CASE WHEN :set_engine_model_id "
@@ -727,8 +710,6 @@ async def update_agent(
                 if language_primary is not None and languages_extra is not None
                 else list(languages_extra or ())
             ),
-            "llm_model": llm_model,
-            "set_llm_model": set_llm_model,
             "engine_voice_id": engine_voice_id,
             "set_engine_voice_id": set_engine_voice_id,
             "engine_model_id": engine_model_id,

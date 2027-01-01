@@ -44,7 +44,6 @@ import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { DIRECTION_COPY, isDeleted } from "@/lib/agentState";
 import { useAgent, useAgentLifecycle, type Agent } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
-import { agentOwnTier } from "@/lib/api/llmModels";
 import { usePendingChanges } from "@/lib/api/publishing";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { CopilotSurfaceScope, useCopilotSurface } from "@/lib/copilot/registry";
@@ -369,7 +368,6 @@ function Rows({
   const actions = useActionsLine(agent);
   const voiceless = pending.data?.voice !== undefined && pending.data.voice.configured === null;
   const direction = lookup(DIRECTION_COPY, agent.direction)?.label;
-  const ownModel = agentOwnTier(agent);
   return (
     // Seven parts opened at once is a page nobody reads and twenty reads at one press, so the one
     // button `FoldGroup` puts over its rows is left out.
@@ -440,11 +438,10 @@ function Rows({
           id={ROW_ID.settings}
           title={AGENT_TABS.settings}
           tone="settings"
-          hint="How it handles calls, its name, alerts and AI model."
+          hint="How it handles calls, its name and alerts."
           value={[
             direction,
             agent.direction !== "outbound" && formatCountOf(agent.inbound_number_count, "number"),
-            ownModel !== null && `AI model ${ownModel}`,
           ]
             .filter(Boolean)
             .join(", ")}

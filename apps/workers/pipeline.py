@@ -87,8 +87,8 @@ from apps.api.agents.call_rules import owner_rules
 from apps.api.agents.field_suggestions import queue_on_repeat
 from apps.api.agents.languages import platform_default_language
 from apps.api.agents.lead_fields import business_type_label
-from apps.api.agents.llm_models import resolve_call_model
 from apps.api.agents.models import AgentPurpose
+from apps.api.agents.own_model import own_model_for
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, unconfirmed_engine_call_id
 from apps.api.agents.speech_stops import keep_speech_stops
 from apps.api.agents.turn_checks import claims_done, without_lines
@@ -134,6 +134,7 @@ from apps.api.billing.played_calls import meter_played_call
 from apps.api.billing.rates import (
     CACHED_TOKENS_PER_UNIT,
     MONEY_Q,
+    PLATFORM_LLM_SOURCE,
     PREPAID_TIERS,
     ROUNDING,
     VALUE_VOICE_TIER,
@@ -144,8 +145,6 @@ from apps.api.billing.rates import (
     client_billed_seconds,
     llm_inr_per_ktok,
     llm_price_is_billable,
-    llm_surcharge_applies,
-    llm_surcharge_billed_inr,
 )
 from apps.api.billing.service import (
     BASE_OVERAGE_RUNG,
@@ -5821,65 +5820,25 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # meter — the voice column is only carried through for reporting now
                 # (one voice quality, one rate), so an absent agent changes no price.
                 #
-                # `organizations` is joined for the SECOND rung of the model resolution
-                # (`agents/llm_models.py`), in the SAME statement rather than a second
-                # round trip: both facts describe one call at one instant, and reading
-                # them apart would let an operator's edit land between them and stamp a
-                # row whose two halves describe different configurations.
                 text(
-                    "SELECT a.tts_voice, a.llm_model, o.default_llm_model, "
-                    "c.direction = 'inbound' "
+                    "SELECT a.tts_voice, c.direction = 'inbound' "
                     "FROM calls c "
                     "LEFT JOIN agents a ON a.id = c.agent_id AND a.tenant_id = c.tenant_id "
-                    "LEFT JOIN organizations o ON o.id = c.tenant_id "
                     "WHERE c.id = :cid AND c.tenant_id = :tid"
                 ),
                 {"cid": call_id, "tid": tenant_id},
             )
         ).first()
         # Unpacked ONCE. A call row that has gone missing between the pipeline reading it
-        # and this statement is the same "nothing configured" the LEFT JOINs already
-        # produce, so it is spelled as one absent triple rather than as a `None` guard
-        # repeated at each use — three guards is three chances for one of them to answer
-        # differently about the same row.
-        voice_id, agent_model, organization_model, inbound = (
-            config_row if config_row is not None else (None, None, None, False)
-        )
+        # and this statement is the same "nothing configured" the LEFT JOIN already
+        # produces.
+        voice_id, inbound = config_row if config_row is not None else (None, False)
         # THE RUNG A CALL IS METERED ON. There is one voice quality now (the single-tier
         # voice decision), so every call bills at the plan's BASE overage rate — a single
         # constant, `BASE_OVERAGE_RUNG`, not a per-voice choice. The old `billable_tier`
         # honesty rule (bill the cheaper rung for an unprovable premium voice) is gone
         # with the second voice it protected against. The CONFIGURED voice id is still
         # stamped below (`tts_voice`) for reporting; it no longer decides a price.
-        # WHICH LANGUAGE MODEL THIS CALL RAN, recorded for exactly the reason the TTS rung
-        # beside it is (D-454). A client now CHOOSES the model their agents run, the two
-        # selectable models differ by 2.7x on both token legs, and both of the columns
-        # that answer "which one" — `agents.llm_model` and `organizations
-        # .default_llm_model` — are mutable at any moment from two screens. So the model a
-        # past call ran is UNRECOVERABLE from the live rows the day after it ran, and
-        # `usage_events` is append-only (hard rule 4): if the fact is not stamped at
-        # metering time it cannot be back-filled by an UPDATE. Without it a month in which
-        # a client switched models is one nobody can take apart afterwards, which is
-        # precisely the question an unexplained Azure invoice asks.
-        #
-        # IT IS A CONFIGURATION READ, NOT A MEASUREMENT, and `llm_model_source` is where
-        # that is said out loud, for the vendor reason that no execution payload names the
-        # model that served the call
-        # (`billing/rates.py`). `agent` and `organization` mean somebody chose, at that
-        # level; `platform` means nobody did.
-        # Recording the resolution and its level, rather than one string pretending to be
-        # a measurement, is what keeps the row honest under both.
-        #
-        # NOT PRICED HERE, deliberately. The in-call language leg is BYOK: the engine pays
-        # nothing for it and reports nothing about it, so there is no token count to put a
-        # rupee against and `rates.py` says at length why inventing one would be worse than
-        # the gap. This is the identifier the gap will be closed WITH, not a charge.
-        #
-        # Asked of the engine the call RAN on, not the one selected now: where the model is in
-        # the minute's price a client's earlier choice is neither stamped nor charged.
-        llm = resolve_call_model(
-            snapshot.engine, agent_model=agent_model, organization_model=organization_model
-        )
         # WHICH VOICE TIER THIS CALL SPOKE ON (D-547). One derivation, in `agents/voices`,
         # from the voice id the agent row carries: an agent cannot hold a Cartesia voice
         # and a Sarvam tier because the tier is not stored anywhere to disagree. An absent
@@ -5898,23 +5857,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 tenant_id=tenant_id,
                 call_id=call_id,
             )
-        # WHICH SURCHARGE BUCKET THIS CALL'S MINUTES LAND IN (D-455). The paragraph above
-        # ends "NOT PRICED HERE, deliberately ... this is the identifier the gap will be
-        # closed WITH, not a charge", and that is still true of the LEG: the engine reports
-        # no tokens and nothing meters the language leg's supplier cost. What D-455 prices
-        # is not the leg — it is the CLIENT's upgrade, per minute, at the plan's own rate,
-        # and the stamp below is what decides which minutes it applies to.
-        #
-        # Computed in Python here and in SQL in `billing.service._SURCHARGED_MODEL_SQL`,
-        # because this call has to be placed in the same buckets the month is re-read in.
-        # Both spellings are built from the same two constants in `billing/rates.py` and
-        # `tests/llm_model_surcharge_test.py` runs them against each other over every
-        # model x source pair — the twin exists, so it is guarded rather than trusted.
-        llm_bucket = (
-            llm.model
-            if llm_surcharge_applies(model=llm.model, source=llm.source)
-            else UNSURCHARGED_MODEL
-        )
         already = (
             await session.execute(
                 text(
@@ -6044,13 +5986,15 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # and `usage_events` is append-only, so a fact not stamped at metering
                 # time is unrecoverable the day after.
                 "voice_tier": voice,
-                # D-454's model choice, stamped per row for the reason argued above.
+                # Which model the call ran on: a configuration read, stamped because the setting
+                # is mutable and this row is not. We chose it, whatever an old column of the
+                # agent or the account still names, so no model ever adds a charge (D-1411).
                 "llm_model": (
                     minute_cost.own_model
                     if minute_cost is not None and minute_cost.own_model is not None
-                    else llm.model
+                    else own_model_for(None)
                 ),
-                "llm_model_source": llm.source,
+                "llm_model_source": PLATFORM_LLM_SOURCE,
                 # An engine priced by attested minute (D-678): which rate, how many billed
                 # minutes after the pulse, and the figure — or `null` when it was unpriced.
                 **(
@@ -6404,14 +6348,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 payload={"tenant_id": str(tenant_id)},
                 dedupe_key=f"inbound-cutover:{call_id}",
             )
-        # THE UPGRADE THE CLIENT CHOSE (D-455), which is rupees and not minutes: it is a
-        # term of this tenant's plan row, not a property of the lots. A prepaid tenant
-        # normally has no plan row at all, so this is ₹0.00 and the wallet drains on the
-        # minutes alone.
-        surcharge_inr = llm_surcharge_billed_inr(
-            minutes=client_minutes if llm_bucket != UNSURCHARGED_MODEL else Decimal("0"),
-            surcharge=llm_surcharge,
-        )
         # WHAT THE WALLET WAS ACTUALLY DEBITED, which under D-547 is no longer computable
         # here: the price of a minute is a property of the LOT that pays for it, and which
         # lots pay is decided by walking them oldest-first inside the debit. So this hands
@@ -6434,7 +6370,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                     # number cannot price two of them (`CallDemand.fallback_rates`).
                     fallback_rates=fallback_rates,
                 ),
-                extra_inr=surcharge_inr,
             )
 
         # spend_state is the pre-dispatch gate (TRD §9): caps are enforced BEFORE a
@@ -6467,7 +6402,6 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             # The rung this call's minutes attribute against — the same value stamped on
             # the row above (one voice quality, so the base rung on every call).
             rung=BASE_OVERAGE_RUNG,
-            llm_model_bucket=llm_bucket,
             included_min=included_min,
             rate=overage_rate,
             rate_value=overage_rate_second,
@@ -6770,7 +6704,6 @@ async def _counter_increment(
     minutes: Decimal,
     seconds: Decimal,
     rung: str,
-    llm_model_bucket: str,
     included_min: Decimal,
     rate: Decimal,
     rate_value: Decimal | None,
@@ -6836,7 +6769,8 @@ async def _counter_increment(
         tenant_id=tenant_id,
         month=month,
         tier=rung,
-        llm_model_bucket=llm_model_bucket,
+        # No new minute is surcharged (D-1411); the month's earlier ones may be.
+        llm_model_bucket=UNSURCHARGED_MODEL,
         seconds=seconds,
         included_min=included_min,
         rate=rate,

@@ -13,17 +13,15 @@
     "which model is best",
     "model costs more"
   ],
-  "answer": "See it in Settings, under AI model. If the page says the model is included in your price for each minute, there is nothing to choose and nothing extra to pay.",
+  "answer": "There is nothing to choose. WHYB Voice picks the AI model for every agent, and it is included in your price for each minute, with nothing extra to pay.",
   "steps": [
-    "Open [[Settings]], then [[AI model]].",
-    "If there are choices, pick one and press [[Save model]]. It covers all your agents.",
-    "Each choice shows what it adds to a charged minute.",
-    "To set one agent apart, open [[Settings]] on its page, press what it thinks at and press [[Save choice]]."
+    "To change what your agent says or knows, open [[Agents]] and its script, or [[Knowledge]].",
+    "If its answers are wrong, tell us which call and we look at it."
   ],
   "notes": [
-    "Changing the model does not change the voice callers hear."
+    "Changing an agent's voice does not change how it thinks."
   ],
-  "screen": "/c/{slug}/settings/models",
+  "screen": "/c/{slug}/agents",
   "permission": "org:manage",
   "related": [
     "wrong-answers",
@@ -31,12 +29,8 @@
     "voice-and-language"
   ],
   "sources": [
-    "apps/web/src/components/modelTierSetting.tsx",
-    "apps/web/src/app/c/[slug]/settings/models/OrganizationDefault.tsx",
-    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/settingsTab.tsx",
-    "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
-    "apps/web/src/lib/clientNav.ts",
+    "apps/api/agents/own_model.py",
     "apps/api/agents/llm_routes.py",
-    "apps/api/agents/llm_tiers.py"
+    "apps/web/src/lib/clientNav.ts"
   ]
 }

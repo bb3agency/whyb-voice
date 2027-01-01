@@ -488,7 +488,6 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
         provider=GOOGLE_PROVIDER,
         serves_dashboard=True,
         blocked_reason=None,
-        account_chose_model=False,
     )
     monkeypatch.setattr(gate, "_agent", fake_agent)
     monkeypatch.setattr(gate, "_tried", fake_tried)
@@ -546,7 +545,6 @@ async def test_a_try_that_is_cut_off_does_not_say_trying_for_ever(
         provider=GOOGLE_PROVIDER,
         serves_dashboard=True,
         blocked_reason=None,
-        account_chose_model=False,
     )
 
     async def slow_agent(*_a: Any) -> Any:

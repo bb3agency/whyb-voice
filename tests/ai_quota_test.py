@@ -67,7 +67,7 @@ from apps.api.billing.models import (
     UNIT_TYPES,
     assert_units_are_disjoint,
 )
-from apps.api.billing.rates import llm_inr_per_ktok
+from apps.api.billing.rates import llm_inr_per_ktok, planning_llm_inr_per_ktok
 from apps.api.billing.service import (
     current_billing_month,
     get_balance,
@@ -83,7 +83,8 @@ from fastapi import Request
 from pydantic import ValidationError
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, AZURE_OPENAI_MODELS
+from tests.gemini_serving import record_gemini_prices
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT, COPILOT_PLANNING_MODEL_DEFAULT
 
 # A barrier this file waits on is either released by the other party (the race happened)
 # or times out (the lock stopped the other party getting that far). Both are information;
@@ -98,15 +99,15 @@ BARRIER_TIMEOUT = 1.0
 # token count rather than a round price, and what it buys is that these tests meter at the
 # prices production meters at.
 #
-# `gpt-4o-mini` is what an unconfigured deployment runs, so it is what these tests assert
-# against; the tests that are ABOUT the switch name both models explicitly.
-ASSIST_MODEL = AZURE_OPENAI_DEFAULT_MODEL
-ASSIST_PRICE = llm_inr_per_ktok(ASSIST_MODEL)
+# The two models the dashboard's assists and Pip's ordinary turns run on.
+ASSIST_MODEL = COPILOT_FAST_MODEL_DEFAULT
+ASSIST_MODELS = (COPILOT_FAST_MODEL_DEFAULT, COPILOT_PLANNING_MODEL_DEFAULT)
+ASSIST_PRICE = planning_llm_inr_per_ktok(ASSIST_MODEL)
 
-# 7,000 ktok in — chosen to cost ₹100.10, just over `self_serve`'s ₹100 allowance, so ONE
+# 4,210 ktok in — chosen to cost ₹100.198, just over `self_serve`'s ₹100 allowance, so ONE
 # default assist fills a tier exactly as the old ₹100 assist did. Derived below rather
 # than restated so a vendor price move changes the rupee figure and not this file's logic.
-FULL_TIER_TOKENS_IN = 7_000_000
+FULL_TIER_TOKENS_IN = 4_210_000
 ONE_ASSIST_INR = ktok(FULL_TIER_TOKENS_IN) * ASSIST_PRICE["in"]
 
 
@@ -116,6 +117,11 @@ REAL_BRAKE = ai_quota.platform_brake_tripped
 
 
 # --------------------------------------------------------------------- fixtures
+
+
+@pytest.fixture(autouse=True)
+def _our_models_are_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_gemini_prices(monkeypatch)
 
 
 @pytest.fixture(autouse=True)
@@ -1069,20 +1075,14 @@ async def test_a_tenant_under_its_ceiling_is_let_through_with_its_quota() -> Non
 def test_the_reference_assist_costs_what_the_published_price_says_it_does() -> None:
     """The arithmetic under `assist_nominal_inr`, spelled out once PER MODEL.
 
-    `gpt-4o-mini` at $0.15/$0.60 per 1M tokens and ₹95/USD is ₹0.0143 and ₹0.0570 per
-    1,000 tokens; 5,000 in and 1,500 out is ₹0.15700. `gpt-4.1-mini` at $0.40/$1.60 is
-    ₹0.0380 and ₹0.1520, so the same assist is ₹0.41800. If the price table moves and this
-    does not, one of the two is a typo.
-
-    EQUALITIES ON THE EXACT PAISE rather than a band, because this number has now moved
-    three times on model decisions alone (₹0.33475, then ₹0.50230 on `gemini-2.5-flash`,
-    now these two) and a band wide enough to have absorbed any of them silently would have
-    carried a stale nominal onto every screen. BOTH models are pinned because either can
-    be live: pinning only the default is exactly the blind spot D-410 introduced.
+    At ₹95/USD, $0.25/$1.50 per 1M tokens is ₹0.0238 and ₹0.1425 per 1,000, so 5,000 in and 1,500
+    out is ₹0.33275; $0.30/$2.50 makes the same assist ₹0.49875. Equalities on the exact figure:
+    a band would carry a stale nominal onto every screen. Both models are pinned because both are
+    live.
     """
-    assert ai_quota.reference_assist_cost_inr("gpt-4o-mini") == Decimal("0.15700")
-    assert ai_quota.reference_assist_cost_inr("gpt-4.1-mini") == Decimal("0.41800")
-    for model in AZURE_OPENAI_MODELS:
+    assert ai_quota.reference_assist_cost_inr(COPILOT_FAST_MODEL_DEFAULT) == Decimal("0.33275")
+    assert ai_quota.reference_assist_cost_inr(COPILOT_PLANNING_MODEL_DEFAULT) == Decimal("0.49875")
+    for model in ASSIST_MODELS:
         # Derived, never typed: the nominal IS the arithmetic, so a price change carries
         # the published "about N assists" with it instead of leaving it a month behind.
         nominal = assist_nominal_inr(model)
@@ -1096,7 +1096,7 @@ def test_every_price_in_the_table_is_expressible_in_the_column_that_stores_it() 
     """`unit_cost_paid` is NUMERIC(12,4). A price with a fifth decimal place is a price
     this ledger silently rounds, which is the exact failure per-KTOK metering exists to
     avoid — a per-TOKEN price would store as 0.0000 and meter every assist as free."""
-    for model in AZURE_OPENAI_MODELS:
+    for model in ASSIST_MODELS:
         for leg, price in llm_inr_per_ktok(model).items():
             assert price == price.quantize(Decimal("0.0001")), f"{model}/{leg} loses digits at 4dp"
             assert price > 0, leg
@@ -1105,14 +1105,8 @@ def test_every_price_in_the_table_is_expressible_in_the_column_that_stores_it() 
             # error rather than as "== 0" because the output case is the one a reader would
             # assume was fine.
             #
-            # THE THRESHOLD HAS A HISTORY AND D-410 REVERSED ITS DIRECTION. It moved 0.25 ->
-            # 0.15 as Gemini's output price ROSE (3.1 Flash-Lite lost 30%, 2.5 Flash 16.4%),
-            # and the note here said the output half of the argument was getting thinner with
-            # every price rise. Azure's models are cheaper, so the loss is back up — 74.2% on
-            # `gpt-4o-mini`'s output leg and 30.6% on `gpt-4.1-mini`'s — and the floor is left
-            # where it is rather than re-tightened to today's numbers, because it is a claim
-            # about what per-token storage does to SMALL prices and not a record of the
-            # cheapest model we have run. The input leg still loses everything on both.
+            # The floor is a claim about what per-token storage does to SMALL prices, not a record
+            # of the cheapest model we have run. The input leg loses everything on both.
             per_token = price / Decimal("1000")
             lost = (per_token - per_token.quantize(Decimal("0.0001"))).copy_abs() / per_token
             assert lost >= Decimal("0.15"), (
@@ -1122,7 +1116,7 @@ def test_every_price_in_the_table_is_expressible_in_the_column_that_stores_it() 
     # The input leg is the load-bearing half of that claim, so it is pinned separately:
     # a threshold satisfied only by the output leg would let the input price rise into
     # survivability with this test still green.
-    for model in AZURE_OPENAI_MODELS:
+    for model in ASSIST_MODELS:
         input_per_token = llm_inr_per_ktok(model)["in"] / Decimal("1000")
         assert input_per_token.quantize(Decimal("0.0001")) == Decimal("0.0000"), (
             f"{model}'s input leg now survives per-token storage — `billing/models.py`'s "
@@ -1130,16 +1124,10 @@ def test_every_price_in_the_table_is_expressible_in_the_column_that_stores_it() 
         )
 
 
-@pytest.mark.parametrize("model", sorted(AZURE_OPENAI_MODELS))
+@pytest.mark.parametrize("model", ASSIST_MODELS)
 def test_no_product_constant_is_out_by_an_order_of_magnitude(model: str) -> None:
     """Each of the four numbers, against what an assist actually costs — ON EVERY MODEL
-    AN OPERATOR CAN SELECT, not just the shipped default.
-
-    THAT PARAMETRISATION IS THE D-410 HALF OF THIS TEST. `Settings.azure_openai_model` is
-    live, so the binding constraint on a tier's allowance is the DEAREST selectable model
-    (`gpt-4.1-mini`, 2.7x the default): a ceiling checked only against the cheap model is a
-    ceiling that stops clearing the "enough to form an opinion" floor the moment somebody
-    flips a console switch, with no deploy and nothing turning red.
+    THE ASSISTS RUN ON: the dearer one is what binds a tier's allowance.
 
     The bands are wide on purpose — these are commercial terms and the founder may move
     them — but they are bands: every one of them fails on a misplaced decimal point,
@@ -1180,25 +1168,20 @@ def test_no_product_constant_is_out_by_an_order_of_magnitude(model: str) -> None
 # 9b. The priced model IS the model that ran (D-410)
 # ============================================================================
 #
-# `Settings.azure_openai_model` switches between two models 2.7x apart, LIVE, with no
-# deploy. Two things therefore have to follow the switch and neither did before D-410:
-# what a metered row was charged at, and what the screen estimates. The failure both
-# guard against is silent in every other way — a row whose `unit_cost_paid` was the
-# default model's price while `meta.model` names the other one is not a crash, not a type
-# error, and not correctable afterwards, because `usage_events` is append-only (hard rule
-# 4). `tests/llm_cost_model_test.py` holds the SIGNATURES that make it unwritable; these
-# two hold the rows and the screen.
+# The assistant's model is a live setting. Two things have to follow it: what a metered row was
+# charged at, and what the screen estimates. A row whose `unit_cost_paid` was another model's price
+# while `meta.model` names this one is no crash and no type error, and cannot be corrected after.
+# `tests/llm_cost_model_test.py` holds the SIGNATURES; these two hold the rows and the screen.
 
 
-@pytest.mark.parametrize("model", sorted(AZURE_OPENAI_MODELS))
+@pytest.mark.parametrize("model", ASSIST_MODELS)
 async def test_an_assist_is_metered_at_the_price_of_the_model_that_ran_it(model: str) -> None:
     """The ledger row carries the model AND the model's own price, and the writer is what
     keeps them equal — a caller cannot supply a price at all.
 
     Parametrised over both models rather than asserted on the default, because "the price
     followed the model" is only a claim if the two models are priced apart, and the run on
-    the non-default model is the one that would fail if the writer had reached for
-    `AZURE_OPENAI_DEFAULT_MODEL` anywhere inside itself.
+    the non-default model is the one that would fail if the writer had reached for a default.
     """
     tenant_id = await _tenant()
     metered = await _assist(tenant_id, tokens_in=2_000, tokens_out=1_000, model=model)
@@ -1231,27 +1214,18 @@ async def test_the_published_assist_estimate_follows_the_live_model_switch(
 ) -> None:
     """ "About N assists" describes the model that will serve the NEXT assist.
 
-    `assist_nominal_inr` used to be a module-level `Final`, computed once at import from
-    the shipped default — so an operator switching to the 2.7x model left every screen
-    quoting a count 2.6x too generous until somebody redeployed, and nothing looked wrong.
-    `AiQuota` now carries the model `read_ai_quota` read off the live setting, and the
-    count divides by THAT model's reference price.
-
     The rupee figures are deliberately NOT asserted to move: they are exact sums of rows
     already written, at whatever model actually ran them, and a month during which the
     switch was flipped legitimately holds both. Only the ESTIMATE takes a model.
     """
     tenant_id = await _tenant("self_serve")
-    other = next(iter(AZURE_OPENAI_MODELS - {AZURE_OPENAI_DEFAULT_MODEL}))
-
-    monkeypatch.setattr(
-        get_settings(), "azure_openai_model", AZURE_OPENAI_DEFAULT_MODEL, raising=False
-    )
+    other = COPILOT_PLANNING_MODEL_DEFAULT
+    monkeypatch.setattr(get_settings(), "copilot_fast_model", ASSIST_MODEL, raising=False)
     cheap = await _quota(tenant_id)
-    monkeypatch.setattr(get_settings(), "azure_openai_model", other, raising=False)
+    monkeypatch.setattr(get_settings(), "copilot_fast_model", other, raising=False)
     dear = await _quota(tenant_id)
 
-    assert cheap.assist_model == AZURE_OPENAI_DEFAULT_MODEL
+    assert cheap.assist_model == ASSIST_MODEL
     assert dear.assist_model == other
     assert cheap.requests_included == int(
         cheap.allowance_inr // assist_nominal_inr(cheap.assist_model)
@@ -1798,20 +1772,3 @@ def test_the_conftest_fixture_pins_the_implicit_clock_and_only_the_implicit_cloc
     assert ai_quota.month_is_ending(past) is False
     # Explicit: still the real answer, so the edge is still under test.
     assert ai_quota.month_is_ending(past, now=dt(2026, 8, 31, 23, 50, tzinfo=IST)) is True
-
-
-async def test_the_published_assist_estimate_is_for_our_gemini_while_it_answers(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Counted at the Azure model's price while Gemini answered, the screen promised a number of
-    uses the allowance does not hold (or fewer than it does)."""
-    from apps.api.agents import assist_leg
-
-    class Leg:
-        serves_dashboard = True
-
-    tenant_id = await _tenant("self_serve")
-    before = await _quota(tenant_id)
-    assert before.assist_model == get_settings().azure_openai_model
-    monkeypatch.setattr(assist_leg, "_google_leg", lambda _model: Leg())
-    assert (await _quota(tenant_id)).assist_model == get_settings().copilot_fast_model

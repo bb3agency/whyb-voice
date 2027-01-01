@@ -292,7 +292,6 @@ PROBES: Mapping[str, Probe] = {
         verified=True,
         refusal_statuses=(400, 401, 403),
     ),
-    # The OpenAI and Azure keys have no probe: no listing of theirs is called by this tree.
 }
 
 

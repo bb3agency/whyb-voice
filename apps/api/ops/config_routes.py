@@ -60,7 +60,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request, 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.engine import LLM_MODEL_NAMES, EngineCapabilities, leg_for_model
+from whyb_shared.engine import LLM_MODELS, EngineCapabilities
 
 from apps.api.agents.llm_models import ASSISTANT_MODEL_SETTINGS, unofferable_reason
 from apps.api.billing.credit_packs import (
@@ -250,10 +250,9 @@ class ConfigOptionOut(BaseModel):
     """One value a closed setting accepts.
 
     For a language-model setting, `provider` and `unavailable_reason` come from the offer
-    seam (`agents/llm_models.unofferable_reason`), so the console shows whether clients can
-    actually be given the model without re-deriving it. The value stays selectable either
-    way: the validator accepts it, and pointing a tier at a model before its key or price
-    lands is a legitimate order of work.
+    seam (`agents/llm_models.unofferable_reason`), so the console shows whether the model
+    can run here without re-deriving it. The value stays selectable either way: the validator
+    accepts it, and setting a model before its key or price lands is a legitimate order of work.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -263,10 +262,10 @@ class ConfigOptionOut(BaseModel):
     label: str
     #: One short line under the option, or null.
     hint: str | None
-    #: Our provider vocabulary (`azure_openai` | `openai` | `google`) for a model; else null.
+    #: Our provider vocabulary (`google`) for a model; else null.
     provider: str | None
-    #: Why clients cannot be offered this model today, in the operator's words; null when
-    #: they can, and always null for a setting that is not a model.
+    #: Why this model cannot run here today, in the operator's words; null when it can, and
+    #: always null for a setting that is not a model.
     unavailable_reason: str | None
 
 
@@ -578,18 +577,20 @@ def _options(field: ConfigField) -> list[ConfigOptionOut]:
     `ops/config_controls.choices_for`. A model field is recognised by every option being a
     catalogue model id, so a new model-typed setting is covered with no list here to extend.
     """
-    models = bool(field.options) and all(option in LLM_MODEL_NAMES for option in field.options)
-    # The assistant's two settings are judged by the assistant's rule (D-786), so a Gemini 3
-    # model refused on calls is not shown as unavailable there.
+    models = bool(field.options) and all(option in LLM_MODELS for option in field.options)
+    # The assistant's settings are judged by the assistant's rule (D-786), the others by what our
+    # own calls may run (D-817), which is how the write is judged too.
     off_call = field.key in ASSISTANT_MODEL_SETTINGS
     return [
         ConfigOptionOut(
             value=choice.value,
             label=choice.label,
             hint=choice.hint,
-            provider=leg_for_model(choice.value).provider if models else None,
+            provider=LLM_MODELS[choice.value].provider if models else None,
             unavailable_reason=(
-                unofferable_reason(choice.value, off_call=off_call) if models else None
+                unofferable_reason(choice.value, off_call=off_call, own_model_call=not off_call)
+                if models
+                else None
             ),
         )
         for choice in choices_for(field)

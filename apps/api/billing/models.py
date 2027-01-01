@@ -101,16 +101,8 @@ PAID_CREDIT_REASONS = ("topup",)
 # derived from it — past the quota a client is charged a FIXED block
 # (`billing/ai_quota.py`), never a token count.
 #
-# THE FIGURES ABOVE HAVE MOVED THREE TIMES AND D-410 REVERSED THEIR DIRECTION. They were
-# 3.1 Flash-Lite's ($0.25/$1.50, 30% wrong on the output leg), then `gemini-2.5-flash`'s
-# ($0.30/$2.50, 16%) — and the note here read "the argument for counting in thousands gets
-# weaker as the output price RISES". Azure OpenAI is cheaper, so the argument got stronger
-# again: 74% on `gpt-4o-mini` and 31% on `gpt-4.1-mini`, whose $0.40/$1.60 is the dearest
-# of the two models `azure_openai_model` selects between. The claim to re-argue rather than
-# re-state, the day it comes due, is unchanged — a model whose output rounds to within a
-# few percent of its per-token price would make this paragraph wrong. The prices themselves
-# live in ONE place, `billing/rates.py::llm_inr_per_ktok(model)`, with their source;
-# `tests/ai_quota_test.py` holds this paragraph to the arithmetic ON BOTH MODELS.
+# The prices themselves live in ONE place, `billing/rates.py::llm_inr_per_ktok(model)`, with
+# their source.
 #
 # `ai_assist_10ktok_cached_in` (D-816) is the share of an assist's input the provider served
 # from its prompt cache, priced at the attested cached rung and counted per TEN thousand
@@ -586,22 +578,10 @@ class Plan(PKMixin, TimestampMixin, Base):
     # WAYS: a live column absent from its model is `--autogenerate` proposing a DROP in a
     # diff a human is asked to skim.
     overage_rate_value: Mapped[Decimal | None] = mapped_column(MONEY)
-    # WHAT A CLIENT PAYS, PER MINUTE, FOR CHOOSING A DEARER LANGUAGE MODEL (D-455,
-    # migration e4a91c6b02d7). D-454 gave them the choice; this is the only place billing
-    # can put a price on it. `billing/rates.py::llm_surcharge_applies` decides WHICH
-    # minutes carry it, from the ledger's own `meta.llm_model` / `meta.llm_model_source`
-    # stamp and never from `agents.llm_model` — the live column would re-price every
-    # closed month the day a client switched.
-    #
-    # **IT ADDS TO `overage_rate`, it does not replace it.** The plan's per-minute rate is
-    # the base and the base-rate model (`rates.BASE_RATE_LLM_MODEL`) carries no surcharge
-    # at all, which is what makes the column safe on a live database: every plan that
-    # existed before it is NULL and bills exactly as it did.
-    #
-    # **NULL means "this plan quotes no model surcharge"** — an upgraded minute is billed
-    # at `overage_rate` like any other. It is NOT "the surcharge is zero": giving the
-    # better model away is a decision, never having been asked is not. The number is a
-    # founder decision and no default is invented here, for `overage_rate_second`'s reason.
+    # What a minute cost EXTRA when the client had chosen a dearer language model (D-455). No new
+    # minute takes it and no terms may quote it (D-1411); it prices the past minutes whose ledger
+    # stamp says a client chose the model (`rates.CLIENT_CHOSEN_LLM_SOURCES`). Added to
+    # `overage_rate`, never instead of it. NULL is "this plan quotes none", which is not zero.
     llm_model_surcharge: Mapped[Decimal | None] = mapped_column(MONEY)
     # ADMIN-owned ceilings. The client cannot move these — that is what makes them a
     # ceiling rather than a suggestion.
@@ -1039,12 +1019,7 @@ class CommitmentEvent(PKMixin, Base):
 class PlatformAiSpend(Base):
     """WHAT THE DASHBOARD-AI KEY HAS COST **US** THIS MONTH, across every tenant.
 
-    G-3 says WHYB Voice owns the dashboard-AI credential and absorbs the cost — Azure
-    OpenAI in `AZURE_LOCATION` since D-410, and this sentence said "the Gemini
-    credential" for long enough that the pricing block at the top of this same file had
-    already been re-argued for `gpt-4o-mini` while this one had not. The VENDOR is named
-    where the vendor is decided (`workers/extraction.py::azure_credentials`) rather than
-    restated on an ORM row, because that is the half that moves. That makes an
+    G-3 says WHYB Voice owns the dashboard-AI credential and absorbs the cost. That makes an
     unbounded bug a bill addressed to us, and no per-tenant quota can see it: a hundred
     tenants each politely inside their own ceiling is still a hundred ceilings of our
     money. This row is the brake that is independent of all of them

@@ -13,7 +13,7 @@ default value of 1.0", and lowering it "may lead to unexpected behavior, such as
 degraded performance" (ai.google.dev/gemini-api/docs/generate-content/gemini-3 and
 .../interactions/gemini-3, read 29 Nov 2026); `engine.keeps_default_temperature` is the trap
 that says which models. So on the platform's Gemini leg (`copilot_fast_model`, a Gemini 3
-Flash-Lite) the figures below reach only the Azure rung and the Sarvam standby, where low
+Flash-Lite) the figures below reach only the Sarvam standby, where low
 values are the usual choice for extraction and classification and a higher one buys variety
 where variety is the point (test callers, an opening line).
 

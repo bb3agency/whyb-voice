@@ -46,6 +46,7 @@ from tests.conftest import (
     make_tenant_with_pip,
     turn_pip_on_for_tests,
 )
+from tests.gemini_serving import gemini_serves
 from whyb_shared.call_script import SOUNDS_LIKE_MAX, ConversationStage
 
 MODEL = "gemini-3.1-flash-lite"
@@ -660,9 +661,7 @@ def keyed(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "gemini_api_key", "g-test", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_resource", "res", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "az", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
 
     async def _quiet(*args: Any, **kwargs: Any) -> None:
         return None
@@ -677,10 +676,10 @@ def _ok(raw: dict[str, Any]) -> bool:
     return True
 
 
-async def test_gemini_only_never_reaches_the_standby_or_azure(
+async def test_gemini_only_never_reaches_the_standby(
     keyed: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """FAILS IF: a Gemini failure on this job falls to Sarvam (ToS s.17.5) or Azure."""
+    """FAILS IF: a Gemini failure on this job falls to Sarvam (ToS s.17.5)."""
     dialects: list[str] = []
 
     async def _complete(leg: chat.ChatLeg, messages: Sequence[Any], **kw: Any) -> Any:

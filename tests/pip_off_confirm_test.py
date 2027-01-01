@@ -7,10 +7,10 @@ import pytest
 from apps.api.copilot.jobs_test import _client, _dnc_count, _headers, _stage_dnc
 from tests.api_security_test import _make_tenant
 from tests.conftest import turn_pip_on_for_tests
-from tests.pip_consent_test import WITHDRAW, azure_leg  # noqa: F401
+from tests.pip_consent_test import WITHDRAW, gemini_only  # noqa: F401
 
 
-@pytest.mark.usefixtures("azure_leg")
+@pytest.mark.usefixtures("gemini_only")
 async def test_an_approval_waiting_when_pip_is_turned_off_is_refused_and_changes_nothing() -> None:
     tenant_id, slug, token = await _make_tenant()
     staged = await _stage_dnc(tenant_id, token)

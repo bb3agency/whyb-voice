@@ -484,7 +484,7 @@ async def test_a_yes_sends_to_a_blocked_address_of_the_accounts_own() -> None:
 async def test_a_no_carries_its_reason_and_holds_the_next_ask_for_a_day() -> None:
     tenant_id, _agent, owner = await _tenant()
     operator = await _operator()
-    body = {"kind": "model_tier", "subject": "pro"}
+    body = {"kind": "older_credit_history"}
     async with _client() as client:
         asked = (await client.post(ASK, headers=owner, json=body)).json()
         path = _answer(tenant_id, asked["id"], "decline")
@@ -492,9 +492,7 @@ async def test_a_no_carries_its_reason_and_holds_the_next_ask_for_a_day() -> Non
         no = await client.post(path, headers=operator, json={"reason": "Not before January."})
         twice = await client.post(path, headers=operator, json={"reason": "again"})
         again = await client.post(ASK, headers=owner, json=body)
-        another = await client.post(
-            ASK, headers=owner, json={"kind": "model_tier", "subject": "plus"}
-        )
+        another = await client.post(ASK, headers=owner, json={"kind": "bigger_downloads"})
         mine = await client.get(ASK, headers=owner)
     assert blank.json()["type"].endswith("/client_request_answer")
     assert no.json()["status"] == "declined"
@@ -502,7 +500,7 @@ async def test_a_no_carries_its_reason_and_holds_the_next_ask_for_a_day() -> Non
     assert again.json()["type"].endswith("/client_request_too_soon")
     assert "Reload" not in again.json()["remediation"], "a reload changes nothing for a day"
     assert another.status_code == 201, "only the same thing waits a day"
-    declined = next(r for r in mine.json()["requests"] if r["subject"] == "pro")
+    declined = next(r for r in mine.json()["requests"] if r["kind"] == "older_credit_history")
     assert declined["answer"] == "Not before January."
     notice = await _bell(tenant_id)
     assert notice.detail == "Not before January." and notice.tone == "warning"

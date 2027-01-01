@@ -1526,20 +1526,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "DELETE /v1/ops/config/{key}": BoundedByConstruction(
         by="the ONE field reset, and its `options` list from the same registry."
     ),
-    # The model picker (D-454, widened to three legs). `available` is one row per member of
-    # `whyb_shared.engine.SELECTABLE_LLM_MODELS` — derived from `LLM_MODELS`, whose keys
-    # are the union of three closed `Literal`s — so its length is decided by a decision-log
-    # entry and never by anybody's row count. The client's two verbs answer in TIERS
-    # (`ClientLlmDefaultsOut`, D-680), the admin's two in models (`LlmDefaultsOut`); the write
-    # paths are declared too because each returns the freshly-read state.
-    #
-    # ⚠ THE BOUND MOVED FROM `AZURE_OPENAI_MODELS` TO THE WHOLE CATALOGUE AND IS STILL A
-    # BOUND, which is the only property this file is about. Widening a closed set does not
-    # weaken a bounded-by-construction claim; unclosing one would, and nothing here did.
-    # Note that a row per SELECTABLE model is the right ceiling even though the picker marks
-    # some rows unavailable: an unofferable model is PRESENT and marked (see
-    # `agents/llm_models.SelectableModel`), because a missing row tells an operator nothing
-    # and a row that says why tells them the one thing they can act on.
     # Agreements & readiness. Both verbs answer with the same `LegalReadinessOut`, and
     # both of its lists are bounded by constants in this repo: `documents` is one row per
     # member of `legal.catalogue.DOCUMENTS` (the published legal set), and `blockers` is
@@ -1562,8 +1548,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/usage": BoundedByConstruction(
         by=(
             "`llm_surcharge_tiers` names the tiers of the models this month's minutes "
-            "actually ran on, one entry each, so it is bounded by `LLM_MODEL_NAMES` — the "
-            "union of three closed Literals — and not by how much the tenant called. It is a "
+            "actually ran on, one entry each, so it is bounded by `LLM_MODEL_NAMES`, a closed "
+            "set, and not by how much the tenant called. It is a "
             "DISTINCT over the same month the totals are read from, so it cannot outgrow "
             "the catalogue even for a tenant that switched model every day of the month. "
             "Stated over the CATALOGUE rather than the selectable set because a historical "
@@ -1571,20 +1557,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "`LLM_MODELS` is keyed by `str` and keeps entries the Literals no longer carry."
         )
     ),
-    "GET /v1/organization/llm-defaults": BoundedByConstruction(
-        by="`available` is one row per `llm_tiers.LLM_TIERS` member — three client-facing tiers."
-    ),
-    "PUT /v1/organization/llm-defaults": BoundedByConstruction(
-        by="the same tier `available`, read back after the write — same closed set."
-    ),
     "GET /v1/admin/organizations/{org_id}/llm-defaults": BoundedByConstruction(
-        by=(
-            "`available` is one row per `SELECTABLE_LLM_MODELS` member, and `agents` is "
-            "capped by `roster.AGENT_ROSTER_LIMIT` in its query."
-        )
-    ),
-    "PUT /v1/admin/organizations/{org_id}/llm-defaults": BoundedByConstruction(
-        by="the same `available` and `agents`, read back after the write — same bounds."
+        by="`agents` is capped by `roster.AGENT_ROSTER_LIMIT` in its query."
     ),
     # The in-call Actions/tools feature. A tenant mints tools like it mints endpoints, so the
     # lists are caller-controlled and NOT bounded-by-nature — the bound is a real ceiling:

@@ -27,7 +27,8 @@ export function RecordRow({
   recorded: boolean;
   access: { allowed: boolean; reason: string | null };
   children: ReactNode;
-  form: (inline: InlineForm) => ReactNode;
+  /** Absent on a row kept as a record, which takes no new entry. */
+  form?: (inline: InlineForm) => ReactNode;
 }) {
   const inline = useInlineForm();
   const word = recorded ? "Change" : "Record";
@@ -35,7 +36,7 @@ export function RecordRow({
     <>
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
         <div className="w-full min-w-0 sm:flex-1">{children}</div>
-        {!inline.open && (
+        {form && !inline.open && (
           <div className="flex shrink-0 items-center gap-3 sm:flex-row-reverse">
             <ActionButton
               ref={inline.opener}
@@ -51,7 +52,7 @@ export function RecordRow({
           </div>
         )}
       </div>
-      {inline.open && <div className="mt-3 border-t border-line pt-4">{form(inline)}</div>}
+      {form && inline.open && <div className="mt-3 border-t border-line pt-4">{form(inline)}</div>}
     </>
   );
 }

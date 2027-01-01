@@ -1064,7 +1064,7 @@ async def _run(tenant_id: UUID, kind: JobKind, job_id: UUID, *, previous: str | 
             inputs.description,
             SYSTEM_PROMPT,
             parse=_parser(inputs),
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {
                     "name": "lead_detail_suggestions",

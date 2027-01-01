@@ -64,12 +64,8 @@ async def _startup() -> AsyncIterator[None]:
     the two sync readers billing/ and the picker consume (`ops/pricing_snapshot.py`) and
     begins polling `platform_model_prices`. Started HERE and not in `create_app` for the
     identical reason — it is a background poll, and voice-runtime must not inherit one. The
-    WORKER PROCESS CALLS IT TOO (`apps/workers/settings.py::startup`), and this paragraph
-    used to say it only "should ... once an OpenAI/Google model is selectable, until then
-    only Azure is offerable". Both halves are dead: all three provider legs are on offer
-    (`agents/llm_models.offerable_models`), and the worker is where the dashboard assist is
-    actually billed — running it with no reader installed priced every non-Azure assist off
-    a catalogue figure that hard rule 7 forbids reaching `unit_cost_paid`.
+    WORKER PROCESS CALLS IT TOO (`apps/workers/settings.py::startup`), because the worker is
+    where most dashboard assists are billed.
 
     `start_fx_refresher` is the third, and it puts the PUBLISHED USD→INR rate into this
     process's memory so a vendor's dollars convert at it without a database round trip. The
@@ -180,7 +176,6 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.agents.lead_fields_routes import admin_router as lead_fields_admin_router
     from apps.api.agents.lead_fields_routes import router as lead_fields_router
     from apps.api.agents.llm_routes import admin_router as llm_defaults_admin_router
-    from apps.api.agents.llm_routes import router as llm_defaults_router
     from apps.api.agents.prompt_routes import router as prompt_admin_router
     from apps.api.agents.publishing_routes import router as publishing_router
     from apps.api.agents.readiness_routes import router as readiness_router
@@ -491,11 +486,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(own_words_router)
     application.include_router(business_copy_admin_router)
     application.include_router(agents_router)
-    # The ACCOUNT-level model default (D-454). Its own paths (`/v1/organization/...`,
-    # `/v1/admin/organizations/...`) collide with nothing above, so mount order is not
-    # load-bearing here — unlike `engine_catalogue_router`, whose literal segment lives under
-    # `/v1/agents/`.
-    application.include_router(llm_defaults_router)
+    # Which model one client's agents answer with, for the operator.
     application.include_router(llm_defaults_admin_router)
     # The pause before replying and the hang-up (D-751): four-segment agent paths and
     # `/v1/organization/...`, so mount order is not load-bearing.

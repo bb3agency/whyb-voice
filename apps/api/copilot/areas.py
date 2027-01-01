@@ -333,7 +333,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry(
         "agent_settings_set",
         "agents",
-        "how it sounds and handles calls, longest call, AI model, caller memory, screen guide",
+        "how it sounds and handles calls, longest call, caller memory, screen guide",
     ),
     AreaEntry(
         "agent_handover_set",
@@ -452,9 +452,6 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     # D-938: the coverage audit's missing buttons and "how do I" (`coverage_actions.py`).
     AreaEntry("help_lookup", "settings", "how to do anything in WHYB Voice: screen, term, action"),
     AreaEntry("connection_check", "integrations", "does a connected account still work"),
-    AreaEntry(
-        "account_model_tier_set", "settings", "AI model tier of agents with none of their own"
-    ),
     AreaEntry("agent_team_alert_set", "agents", "may it message the team during a call"),
     AreaEntry(
         "job_team_alert_set",

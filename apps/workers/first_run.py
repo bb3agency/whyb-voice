@@ -33,7 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_frame import BUSINESS_FRAME
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.lead_fields import maybe_name_core_details
 from apps.api.agents.starter_plans import maybe_write_starter_steps
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped
@@ -561,7 +561,7 @@ async def read_and_ask(tenant_id: UUID, run_id: UUID, row: Any) -> _Read:
         vertical = None if row.vertical_template is None else str(row.vertical_template)
         profile = await load_profile(session, tenant_id=tenant_id)
         words = await question_words(session, tenant_id=tenant_id)
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         braked = await platform_brake_tripped(session)
     questions = fallback_questions(profile, vertical, limit=MAX_QUESTIONS, words=words)
     disclosure: str | None = None
@@ -588,7 +588,7 @@ async def read_and_ask(tenant_id: UUID, run_id: UUID, row: Any) -> _Read:
             ),
             questions_instruction(picked),
             parse=_questions_parser(profile, words, given, lines),
-            azure_format=QUESTIONS_FORMAT,
+            json_format=QUESTIONS_FORMAT,
             tenant_leg=tenant_leg,
             quota_exhausted=braked,
             max_tokens=1_800,

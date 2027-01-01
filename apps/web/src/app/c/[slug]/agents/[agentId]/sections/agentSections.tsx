@@ -75,7 +75,6 @@ const ANCHOR_ROW: Readonly<Record<string, AgentRow>> = {
   [CALL_HANDLING_ANCHOR]: "settings",
   [WHAT_IT_IS_ANCHOR]: "settings",
   "team-alerts": "settings",
-  "how-it-thinks": "settings",
   [TRY_PANEL_ANCHOR]: "knowledge",
   "practice-callers": "knowledge",
 };

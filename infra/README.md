@@ -164,8 +164,7 @@ written. Do not assume any of it works.
    users reading recordings back through presigned URLs are in India, and wal-g pushes and
    restores from that same host. The hint carries no price: R2's published rates have no
    location dimension and egress is free, so this is a placement choice and not a cost one.
-   **The Azure move to `eastus2` does not touch this and must not be read as touching it**:
-   no LLM leg reads or writes object storage — `apps/api/crm/assist.py` and
+   **Which language model answers does not touch this**: no LLM leg reads or writes object storage — `apps/api/crm/assist.py` and
    `apps/workers/extraction.py` take the transcript from the database — so the model region
    and the bucket region are independent choices.
 

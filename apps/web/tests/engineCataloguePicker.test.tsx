@@ -422,17 +422,6 @@ describe("the price of a minute on each voice (PLAN 2026-11-28 §7)", () => {
     expect(await groupText("Clear voices")).not.toMatch(/₹/);
   });
 
-  it("says the AI model's charge apart, never added into the voice's", async () => {
-    await renderClientPage(<Picker />, {
-      [ENGINE_CATALOGUE_PATH]: CATALOGUE,
-      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, llm_surcharged: true }),
-      "/v1/billing/wallet/lots": { lots: [LOT], tiers: [], overdraft_inr: "0.0000" },
-      "/v1/organization/llm-defaults": { upgrade_surcharge_inr_per_minute: "1.5000", options: [] },
-    });
-    await waitFor(async () => expect(await groupText("Clear voices")).toContain("+ ₹1.50 a minute for the AI model"));
-    expect(await groupText("Clear voices")).toContain("₹4.25 a minute");
-  });
-
   it("names no provider", async () => {
     const { container } = await renderClientPage(<Picker />, {
       [ENGINE_CATALOGUE_PATH]: CATALOGUE,

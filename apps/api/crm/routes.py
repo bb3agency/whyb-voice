@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import OutcomeTag
 
-from apps.api.agents.llm_tiers import client_model_labels
+from apps.api.agents.model_labels import client_model_labels
 from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.agents.trial_panel import read_trial_panel
 from apps.api.analytics.service import MAX_RANGE_DAYS, resolve_window

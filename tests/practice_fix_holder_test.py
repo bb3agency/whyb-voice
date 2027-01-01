@@ -20,6 +20,7 @@ from apps.workers import agent_test_conversations as worker
 from apps.workers import chat
 from sqlalchemy import text
 from tests.agent_test_loop_test import NOT_INTERESTED, _agent, _edit, _failed_run, _model
+from tests.gemini_serving import gemini_serves
 from whyb_shared.call_script import CallScript, ConversationStage
 
 SCRIPT = CallScript(
@@ -40,11 +41,9 @@ OPENING = _edit("set_part", part="opening_line", text="Hello, Raghava Organics h
 
 
 @pytest.fixture
-def azure(monkeypatch: pytest.MonkeyPatch) -> None:
+def our_model(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 
 
@@ -85,7 +84,7 @@ async def _proposal(tenant_id: uuid.UUID, table: str, holder_id: uuid.UUID) -> A
 
 
 async def test_one_line_gets_the_script_fix_as_a_pip_draft_and_facts_stay_on_the_run(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF a practice test's script fix is written anywhere but the agent's line, goes
     live by itself, carries an opening-line edit (the notices are said there, D-971), or the
@@ -134,7 +133,7 @@ async def test_one_line_gets_the_script_fix_as_a_pip_draft_and_facts_stay_on_the
 
 
 async def test_several_holders_need_a_choice_and_the_chosen_campaign_gets_the_draft(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF a request with several lines or campaigns guesses one, the named one is not
     where the draft lands, or one not this agent's is accepted."""
@@ -192,7 +191,7 @@ async def test_several_holders_need_a_choice_and_the_chosen_campaign_gets_the_dr
 
 
 async def test_auto_improve_with_several_holders_offers_facts_and_asks_where(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, agent_id = await _agent()
     first = await _line(tenant_id, agent_id, "Main line")
@@ -210,7 +209,7 @@ async def test_auto_improve_with_several_holders_offers_facts_and_asks_where(
 
 
 async def test_no_holder_offers_facts_and_says_where_script_fixes_would_go(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, agent_id = await _agent()
     run_id = await _failed_run(tenant_id, agent_id, [NOT_INTERESTED])
@@ -226,7 +225,7 @@ async def test_no_holder_offers_facts_and_says_where_script_fixes_would_go(
 
 
 async def test_a_draft_already_waiting_is_never_replaced(
-    azure: None, monkeypatch: pytest.MonkeyPatch
+    our_model: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF a practice fix overwrites a Pip draft the owner has not reviewed, or the
     round is then remembered as answered, so asking again after the review is refused."""

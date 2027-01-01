@@ -48,7 +48,7 @@ module and the route stringifies at the boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
@@ -86,11 +86,10 @@ log = get_logger(__name__)
 # `client_cap_*` is in neither and is deliberately absent from `TERM_COLUMNS` entirely: it is
 # carried, not stated (module docstring).
 #
-# D-707 (10 Oct 2026): every client buys prepaid credits, so the route refuses a figure in
-# any retainer column (setup fee, monthly fee, included minutes, both overage rates) and
-# only `llm_model_surcharge` is still written here. The columns stay in this list because
-# rows written before D-707 still price the months they covered, and `states_pricing`
-# must keep reading them; step 2 of the two-step drops them.
+# D-707 (10 Oct 2026): every client buys prepaid credits, so the route refuses a figure in any
+# retainer column (setup fee, monthly fee, included minutes, both overage rates), and since D-1411
+# in `llm_model_surcharge` too. The columns stay in this list because older rows still price the
+# months they covered, and `states_pricing` must keep reading them.
 PRICING_COLUMNS: tuple[str, ...] = (
     "setup_fee",
     "monthly_fee",
@@ -196,10 +195,8 @@ class CommercialTerms:
     # founder decision, and until it is made the column stays NULL and billing quotes one
     # rate (`billing/models.py::Plan`).
     overage_rate_second: Decimal | None = None
-    # What a minute costs EXTRA when the client chose a dearer language model (D-455,
-    # `billing/models.py::Plan.llm_model_surcharge`). Settable and UNSET for
-    # `overage_rate_second`'s reason: the number is a founder decision, and until it is
-    # made the column stays NULL and a model choice moves the bill by nothing.
+    # What an older row charged a minute for a dearer model its client chose (D-455). Nobody states
+    # it any more: `record_terms` carries the figure of the row it supersedes (D-1411).
     llm_model_surcharge: Decimal | None = None
     hard_cap_min: int | None = None
     hard_cap_spend: Decimal | None = None
@@ -452,6 +449,12 @@ async def record_terms(
     # change dated for next month supersedes whatever will be in force then, and
     # comparing it against today's row would call an unchanged future write a change.
     superseded = await plan_in_effect(session, tenant_id=tenant_id, at=terms.effective_from)
+    # No new minute takes a model surcharge (D-1411), and the minutes of this month that already
+    # did must keep their price when a ceiling changes, so the older figure is carried.
+    terms = replace(
+        terms,
+        llm_model_surcharge=superseded.terms.llm_model_surcharge if superseded else None,
+    )
     if superseded is not None and _same_terms(superseded, terms):
         # Nothing was written, so nothing can have moved the ceiling. Deliberately NOT
         # recomputed here: the flag is derived from terms this call did not change, and

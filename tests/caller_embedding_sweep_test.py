@@ -33,7 +33,7 @@ from tests.conftest import turn_pip_off_for_tests, turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
 
 _LEG = ChatLeg(
-    url="https://example.invalid/embeddings", api_key="k", wire_model="d", dialect="openai"
+    url="https://example.invalid/embeddings", api_key="k", wire_model="d", dialect="google"
 )
 
 

@@ -13,7 +13,7 @@
 
 The provider is stubbed. This suite asserts the JOB's contract — what it reads, what it
 writes, what it refuses, what it spends — not what a model says; a test that needed a live
-Azure key would assert nothing on any machine that has none.
+Gemini key would assert nothing on any machine that has none.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import chat, copilot_memory, retention
 from sqlalchemy import text
 from tests.conftest import _owner_of, create_org_with_receptionist, turn_pip_on_for_tests
+from tests.gemini_serving import gemini_is_off, gemini_serves
 
 
 async def _tenant_with_user() -> tuple[uuid.UUID, uuid.UUID]:
@@ -413,7 +414,7 @@ class _StubProvider:
 
 @pytest.fixture
 def stub_provider(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Azure 'configured', and `chat.complete` replaced. Returns a factory so a test can
+    """Our Gemini serving, and `chat.complete` replaced. Returns a factory so a test can
     choose what the model says."""
 
     def install(
@@ -423,9 +424,7 @@ def stub_provider(monkeypatch: pytest.MonkeyPatch) -> Any:
         outdated: list[int] | None = None,
     ) -> _StubProvider:
         provider = _StubProvider(facts, usage=usage, outdated=outdated)
-        monkeypatch.setattr(
-            copilot_memory, "azure_credentials", lambda: ("res", "key", "gpt-4o-mini-dep")
-        )
+        gemini_serves(monkeypatch)
         monkeypatch.setattr(copilot_memory.chat, "complete", provider.complete)
         return provider
 
@@ -668,16 +667,14 @@ async def test_a_tenant_with_no_language_credential_is_a_no_op(
 ) -> None:
     """Tolerant boot: a deployment with no credential runs every other queue and says so
     at `/healthz/ready`, rather than crash-looping or alerting daily."""
-    monkeypatch.setattr(copilot_memory, "azure_credentials", lambda: None)
+    gemini_is_off(monkeypatch)
     assert await copilot_memory.distil_copilot_memories({}) == "no_provider"
 
 
-async def test_gemini_distils_first_and_azure_is_not_required(
+async def test_the_serving_leg_distils_and_is_metered_as_itself(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Gemini is the main model (D-899): when its leg serves the dashboard the job runs on
-    it with no Azure configured, asks it for the schema-shaped answer, and meters the
-    Gemini model rather than the Azure setting."""
+    """The job asks the leg for the schema-shaped answer and meters the model that answered."""
     from apps.api.agents import assist_leg
     from apps.api.core.settings import get_settings
     from apps.workers.extraction import GOOGLE_PROVIDER, TenantModelLeg
@@ -689,11 +686,9 @@ async def test_gemini_distils_first_and_azure_is_not_required(
         provider=GOOGLE_PROVIDER,
         serves_dashboard=True,
         blocked_reason=None,
-        account_chose_model=False,
     )
     monkeypatch.setattr(assist_leg, "google_assist_leg", lambda: serving)
     monkeypatch.setattr(get_settings(), "gemini_api_key", "test-gemini-key")
-    monkeypatch.setattr(copilot_memory, "azure_credentials", lambda: None)
     seen: list[tuple[Any, Any]] = []
     provider = _StubProvider(["The clinic opens at nine."])
 

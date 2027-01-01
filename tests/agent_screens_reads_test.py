@@ -25,7 +25,6 @@ ACCOUNT_READS = (
     "/v1/first-run",
     "/v1/trial",
     "/v1/trial/calls",
-    "/v1/organization/llm-defaults",
     "/v1/organization/call-handling",
     "/v1/business-profile",
     "/v1/business-copy",

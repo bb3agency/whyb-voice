@@ -61,13 +61,9 @@ def test_no_leg_without_the_google_data_use_attestation(monkeypatch: pytest.Monk
         install_dashboard_data_use_reader(None)
 
 
-def test_azure_credentials_do_not_make_an_embedding_leg(monkeypatch: pytest.MonkeyPatch) -> None:
-    """One encoder: with Azure configured and no Gemini key there is nothing to embed with."""
-    settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-eus2", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "az-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "gpt-4o-mini", raising=False)
-    monkeypatch.setattr(settings, "gemini_api_key", None, raising=False)
+def test_without_our_key_there_is_no_embedding_leg(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One encoder: with no Gemini key there is nothing to embed with."""
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None, raising=False)
     install_dashboard_data_use_reader(lambda: frozenset({"google"}))
     try:
         assert embedding.embedding_leg() is None

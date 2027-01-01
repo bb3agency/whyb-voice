@@ -16,7 +16,7 @@ What is under test:
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from apps.api.admin import business_type
@@ -141,7 +141,7 @@ def _suggests(monkeypatch: pytest.MonkeyPatch, answer: str | None) -> list[str]:
 
             raise ProblemError.business_rule("assist_unavailable", "no model")
         value = kwargs["parse"]({"business_type": answer, "reason": "sells chilli powder"})
-        return JsonAnswer(value=value, capability=None, usage=None)  # type: ignore[arg-type]
+        return JsonAnswer(value=value, capability=cast(Any, None), model="fake")
 
     async def no_meter(*args: Any, **kwargs: Any) -> None:
         return None

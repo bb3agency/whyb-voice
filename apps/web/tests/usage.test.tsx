@@ -261,38 +261,6 @@ describe("the usage panel", () => {
   });
 
   /**
-   * THE CHARGE POINTS AT THE CONTROL THAT CAUSED IT.
-   *
-   * A model surcharge is the one line on this panel that an owner can act on themselves:
-   * D-454 made the model a client's choice, so "why am I paying this" and "how do I stop
-   * paying it" have the same answer and it is a screen in this console. Without the link
-   * the honest next step is a support ticket about a charge we deliberately handed them
-   * the control over.
-   *
-   * It is conditional on the same figure as the row itself. A pointer to the model picker
-   * on a month nobody was surcharged for is an invitation to spend money, printed under a
-   * heading about a bill.
-   */
-  it("sends an owner from the upgrade charge to the setting that causes it", async () => {
-    const { container } = await renderBillingHub(
-      routes({ "/v1/usage": surchargedUsage() }),
-      "Overview",
-    );
-
-    await screen.findByText("Extra charges");
-    const link = screen.getByRole("link", { name: "Change AI model" });
-    expect(link.getAttribute("href")).toBe("/c/acme/settings/models");
-    expect(container.textContent).toContain("Charged for the AI model you chose");
-  });
-
-  it("does not offer the model picker from a month nothing was surcharged", async () => {
-    await renderBillingHub(routes(), "Overview");
-
-    await screen.findByText("Extra charges");
-    expect(screen.queryByRole("link", { name: "Change AI model" })).toBeNull();
-  });
-
-  /**
    * A RATE WE DO NOT HAVE IS NOT A RATE OF ZERO.
    *
    * `llm_surcharge_rate_inr` is `string | null` on the wire and the null means the plan

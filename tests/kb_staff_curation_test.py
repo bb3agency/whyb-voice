@@ -429,13 +429,13 @@ async def test_the_grant_reaches_the_three_curation_routes_and_stops_there() -> 
             SWITCH, headers=_h(staff, slug), json={"staff_may_curate_knowledge": False}
         )
         settings = await http.put(
-            "/v1/organization/llm-defaults",
+            "/v1/organization/app-language",
             headers=_h(staff, slug),
-            json={"default_llm_tier": "standard"},
+            json={"language": "en"},
         )
     assert escalation.status_code == 403, "staff must not be able to change the switch"
     assert settings.status_code == 403, (
-        "curating knowledge must not have carried the account's model choice with it"
+        "curating knowledge must not have carried the account's settings with it"
     )
 
 

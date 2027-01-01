@@ -35,7 +35,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.qa_report import QaReport
 
-from apps.api.agents.llm_tiers import client_model_label
+from apps.api.agents.model_labels import client_model_label
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db

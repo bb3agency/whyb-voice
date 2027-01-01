@@ -166,8 +166,6 @@ def _agent_row(voice_id: str, language: str) -> AgentRow:
         "disclosure_line": None,
         "stt_provider": None,
         "stt_model": None,
-        "llm_model": None,
-        "organization_llm_model": None,
         "tts_provider": None,
         "tts_voice": None,
         "engine_voice_id": voice_id,

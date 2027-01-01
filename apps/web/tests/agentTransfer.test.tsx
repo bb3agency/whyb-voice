@@ -67,11 +67,6 @@ const AGENT: Agent = {
   published: true,
   inbound_number_count: 1,
   extraction_fields: [],
-  llm_tier: null,
-  llm_tier_effective: "standard",
-  llm_tier_label: "Standard",
-  llm_tier_source: "platform",
-  llm_surcharged: false,
 };
 
 const page = <AgentTransferPage params={Promise.resolve({ slug: "acme", agentId: "agent-1" })} />;

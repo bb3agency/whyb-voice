@@ -300,31 +300,11 @@ requirement for a sub-64-bit authenticator looks like when it is taken seriously
   (`PLATFORM_KEK_RETIRED`).
 - **Webhooks**: the carrier's callbacks carry our secret, and Plivo's its signature; the poller is the
   truth (TRD §5); outbound HMAC-signed with a bounded retry budget.
-- **Model residency**: `scripts/check_model_residency.py` fails the build if the region is
-  spelled anywhere but the single frozen `AZURE_LOCATION`, if any `Settings` field could
-  carry a region or an endpoint, if an Azure endpoint is constructed anywhere but
-  `azure_openai_base_url()`, or if that builder could emit a region at all.
-
-  **⚠ THIS PARAGRAPH USED TO CLAIM THE OPPOSITE OF THE TRUTH AND THE CORRECTION MATTERS
-  MORE HERE THAN ANYWHERE ELSE IN THIS TREE.** It said model residency was *"the one
-  residency guarantee that is enforced rather than asserted"*. Under D-127 that was
-  accurate: a Vertex URL carried `asia-south1` in the host **and** the path, so the guard
-  read the region off the literal and proved where traffic went. Under D-410 it is
-  **backwards**. `https://<resource>.openai.azure.com/openai/v1` names no region — the
-  region is a property of the Azure RESOURCE — so what the build proves is narrower and
-  must be stated narrowly: *there is no code path that can change where the traffic goes
-  without editing one frozen constant.* Where it actually goes is **asserted by
-  configuration and attested by a human** in the Azure portal (OPERATIONS §2 gates 20 and
-  20c), filed in `docs/evidence/`.
-
-  ⚠ **AND SINCE D-449 (22 Aug 2026) THE STATEMENT IS NOT AN INDIA STATEMENT AT ALL.** The
-  region is `eastus2`. The client-facing India warranty is WITHDRAWN across `/legal/dpa`,
-  `/legal/privacy`, `/legal/subprocessors` and the public landing page; the speech legs
-  remain SARVAM, and the caller's transcript reaches a US model on every turn as
-  it is spoken. ⚠ **This sentence used to end "the speech legs remain Sarvam and Indian" —
-  see the 27 Aug 2026 correction immediately below: that was a claim about the VENDOR, and
-  the vendor's own policy permits it to process outside India.** Read everything below as a claim about a NAMED REGION and an accurate
-  sub-processor disclosure, never as localisation.
+- **Model provider** (D-1411): `scripts/check_model_residency.py` fails the build on a second
+  language-model provider, on a `Settings` field that could carry a provider, a region or an
+  endpoint, and on a model endpoint built anywhere but the one builder. That is the warranty the DPA
+  gives. It proves nothing about WHERE the model runs: our provider lets us choose no region, and the
+  client-facing India warranty was withdrawn by D-449.
 
   ⚠ **AND ON 27 AUG 2026 THE SPEECH LEG STOPPED BEING AN INDIA CLAIM AS WELL.** Everything
   in this document that read *"the speech legs remain Sarvam and Indian"* was a claim about
@@ -967,6 +947,9 @@ shape `check_model_lifecycle.py` already uses to consume
 `docs/evidence/azure-deployment-attestation.json`. Owner: ours (guards/config lane, not
 this one). No external dependency.
 
+**D-1411 (31 Dec 2026) closed the rest**: there is no resource setting any more, so nothing a person can
+type decides where the model runs, and the DPA's warranty names the provider and not a region.
+
 ### F-14 — Two published documents promised a recording control the product does not have. **CLOSED on the copy, 22 Aug 2026; the mechanism is open.**
 
 `/legal/privacy` §4.1 told callers that *"if a caller declines recording during the call,
@@ -1043,6 +1026,9 @@ plans, credits, spend caps, agents, and now **which model a tenant's agents run*
 now carries a fourth bullet saying so, and saying that each such change is audited —
 which it is: both doors of that route call `write_audit` with the value and whether it
 moved.
+
+**D-1411 (31 Dec 2026) closed the screen half and the route**: no screen and no route chooses a model, and
+no model adds a charge.
 
 ### F-16 — The in-app assistant became an agent, gained a memory, and no published document said so. **CLOSED on the client-facing copy, 1 Sept 2026. Two mechanism halves are open and each has a named owner.**
 
@@ -1225,7 +1211,7 @@ clause 9 and `/legal/privacy` §8 — a decision taken and a document that never
   model, the date-carrying constant
   and the test that turned CI red thirty days out are all deleted, and R-04 closes. **No
   vendor-imposed model deadline is currently on this calendar** — if one is announced for
-  `AZURE_OPENAI_DEFAULT_MODEL`, it comes back here and into a date-carrying constant, which
+  a Gemini model we run, it comes back here and into a date-carrying constant, which
   is the mechanism that worked.
 - **Quarterly** — re-check: whether TRAI has amended the TCCCPR again (T-10; last: the Fourth
   Amendment, 4 Nov 2026); whether rule 1 of the DPDP Rules or rule 8(3) has been changed (DP-14a);

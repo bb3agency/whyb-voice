@@ -9,7 +9,7 @@ WHY IT LIVES IN `apps/workers` AND REUSES THE ASSIST LADDER. CLAUDE.md's Do-NOT 
 model calls out of request handlers; the dashboard-AI assist (`crm/assist.py` +
 `workers/extraction.run_assist`) is the established controlled path, so this is the same
 shape rather than a second one: the SAME `assist_capability` selector decides who answers
-(the account's Gemini, Azure where configured, Sarvam disclosed-fallback, else a refusal),
+(our Gemini, Sarvam disclosed-fallback, else a refusal),
 the SAME `workers/chat.py` makes the request and reads the `usage` block back for metering,
 the SAME `ASSIST_TIMEOUT_S` bounds each leg.
 
@@ -41,7 +41,6 @@ from whyb_shared.call_script import (
 )
 from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
-    azure_openai_base_url,
     google_openai_compat_base_url,
 )
 from whyb_shared.opening_notices import WovenNotices, woven_notice_problems
@@ -83,7 +82,6 @@ from apps.workers.chat import TokenUsage
 from apps.workers.extraction import (
     ASSIST_LADDER_LEGS,
     ASSIST_TIMEOUT_S,
-    AZURE_PROVIDER,
     GOOGLE_PROVIDER,
     PROVIDER_UNAVAILABLE_REASON,
     SARVAM_CHAT_URL,
@@ -95,7 +93,6 @@ from apps.workers.extraction import (
     _first_json_object,
     assist_capability,
     assist_unavailable,
-    azure_credentials,
     ladder_deadlines,
     refused_after_spend,
     request_timeout,
@@ -539,43 +536,6 @@ def _strict(schema_name: str, schema: dict[str, object]) -> dict[str, object]:
     }
 
 
-async def _json_via_azure(
-    description: str,
-    instruction: str,
-    response_format: dict[str, object],
-    ask: _Ask,
-    *,
-    deadline: float | None = None,
-    repair: Repair | None = None,
-) -> _RawJson | None:
-    """Ask Azure OpenAI for one JSON answer, or None if it holds no credential or did not
-    answer. The v1 surface built by the one endpoint builder, a static bearer key, Structured
-    Outputs with a degrade to `json_object`. No thinking is sent (`chat.thinking_wire`)."""
-    credentials = azure_credentials()
-    if credentials is None:
-        return None
-    resource, api_key, deployment = credentials
-    leg = chat.ChatLeg(
-        url=f"{azure_openai_base_url(resource)}/chat/completions",
-        api_key=api_key,
-        wire_model=deployment,
-        dialect="openai",
-    )
-    return await _json_via_leg(
-        leg,
-        AZURE_PROVIDER,
-        description,
-        instruction,
-        response_format,
-        max_tokens=ask.max_tokens,
-        temperature=ask.settings.temperature,
-        timeout_s=ask.timeout_s,
-        deadline=deadline,
-        health_leg=ask.health_leg,
-        repair=repair,
-    )
-
-
 async def _json_via_google(
     model: str,
     description: str,
@@ -587,12 +547,12 @@ async def _json_via_google(
     flex: chat.FlexRequest | None = None,
     repair: Repair | None = None,
 ) -> _RawJson | None:
-    """The account's own Gemini model on D-478's leg, or None without the key or an answer.
+    """Our Gemini model on D-478's leg, or None without the key or an answer.
 
     Google's OpenAI-compatible surface takes a strict `json_schema` response format: its
     structured-output example passes a schema class through the client's `parse` helper
     (ai.google.dev/gemini-api/docs/openai, updated 13 Oct 2026, read 14 Oct 2026). A 400 on
-    it degrades to `json_object` exactly as Azure's does. The task's thinking level is sent
+    it degrades to `json_object`. The task's thinking level is sent
     (`workers/generation.TASKS`); its temperature only where the model takes one.
     """
     api_key = get_settings().gemini_api_key
@@ -810,8 +770,8 @@ class JsonAnswer[T]:
 
     value: T
     capability: AssistCapability
+    model: str
     usage: TokenUsage | None = None
-    model: str | None = None
     earlier: tuple[PaidTurn, ...] = ()
     #: `flex` only when every attempt that wrote the answer was served on Flex (D-930).
     service_tier: chat.ServiceTier = "standard"
@@ -962,7 +922,7 @@ async def ask_json[T](
     *,
     task: str,
     parse: Callable[[dict[str, Any]], T | None],
-    azure_format: dict[str, object] | None = None,
+    json_format: dict[str, object] | None = None,
     tenant_leg: TenantModelLeg | None = None,
     quota_exhausted: bool = False,
     max_tokens: int = _DRAFT_MAX_TOKENS,
@@ -975,19 +935,18 @@ async def ask_json[T](
     trace: AskTrace | None = None,
     standby_after_answer: bool = True,
 ) -> JsonAnswer[T]:
-    """THE dashboard AI ladder for a JSON answer: the paid leg `assist_capability` picks (the
-    account's own Gemini model when it serves the dashboard, else Azure), the disclosed
-    Sarvam leg if that cannot or does not answer, a refusal only when nothing can
+    """THE dashboard AI ladder for a JSON answer: our Gemini when it serves the dashboard, the
+    disclosed Sarvam leg if that cannot or does not answer, a refusal only when nothing can
     (`run_assist`'s rule).
 
     `task` names the job in `workers/generation.TASKS`, which holds its temperature and
     thinking level; nothing here or at the call site spells either. Every leg is asked for
-    `azure_format` (a strict schema where the caller has one), degrading to `json_object`
+    `json_format` (a strict schema where the caller has one), degrading to `json_object`
     on a 400. The answer carries a `GenerationRecord` naming the task, a fingerprint of
     `instruction`, the leg and the repairs, which the meter writes beside its tokens.
 
     `gemini_only` is the ladder with one rung: the Gemini leg `tenant_leg` names, with the
-    one repair, and a refusal where the ladder would have gone to Azure or the Sarvam
+    one repair, and a refusal where the ladder would have gone to the Sarvam
     standby. For a job that reads callers' redacted questions and must not reach a vendor
     whose terms permit training on inputs (Sarvam ToS s.17.5, D-827).
 
@@ -1020,10 +979,8 @@ async def ask_json[T](
     """
     ask = _Ask(task_settings(task), max_tokens, timeout_s, health_leg)
     prompt = prompt_fingerprint(instruction)
-    response_format = azure_format or {"type": "json_object"}
-    capability = assist_capability(
-        tenant_leg=tenant_leg, quota_exhausted=quota_exhausted, allow_azure=not gemini_only
-    )
+    response_format = json_format or {"type": "json_object"}
+    capability = assist_capability(tenant_leg=tenant_leg, quota_exhausted=quota_exhausted)
     if not capability.available:
         raise assist_unavailable(capability)
     if gemini_only and capability.provider != GOOGLE_PROVIDER:
@@ -1042,36 +999,22 @@ async def ask_json[T](
         standby_until += asked.wait_s
     earlier: list[PaidTurn] = []
     answered_unusably = False
-    if capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
-        model: str | None = (
-            tenant_leg.model
-            if capability.provider == GOOGLE_PROVIDER and tenant_leg is not None
-            else None
-        )
+    if capability.provider == GOOGLE_PROVIDER and tenant_leg is not None:
+        model = tenant_leg.model
 
         async def paid_answer(
             tier: chat.FlexRequest | None = None, repair: Repair | None = None
         ) -> _RawJson | None:
-            if model is not None:
-                answer = await _json_via_google(
-                    model,
-                    description,
-                    instruction,
-                    response_format,
-                    ask,
-                    deadline=paid_until,
-                    flex=tier,
-                    repair=repair,
-                )
-            else:
-                answer = await _json_via_azure(
-                    description,
-                    instruction,
-                    response_format,
-                    ask,
-                    deadline=paid_until,
-                    repair=repair,
-                )
+            answer = await _json_via_google(
+                model,
+                description,
+                instruction,
+                response_format,
+                ask,
+                deadline=paid_until,
+                flex=tier,
+                repair=repair,
+            )
             if answer is not None:
                 _note_answer(PaidTurn(answer.usage, capability, model))
             return answer
@@ -1117,26 +1060,22 @@ async def ask_json[T](
         if value is None and sent_back and salvage is not None and data is not None:
             value = _parsed(salvage, data)
         if value is not None:
-            # `None` on Azure: `meter_assist` names the live `azure_openai_model`.
-            wrote = model or get_settings().azure_openai_model
             return _answered(
                 JsonAnswer(
                     value=value,
                     capability=capability,
                     usage=spent,
-                    model=wrote,
+                    model=model,
                     service_tier=tier,
                 ),
                 GenerationRecord(
                     task=task,
                     prompt=prompt,
                     provider=str(capability.provider),
-                    model=wrote,
-                    thinking=ask.settings.thinking if model is not None else "not_sent",
+                    model=model,
+                    thinking=ask.settings.thinking,
                     temperature=temperature_label(
                         sent_temperature(model, ask.settings.temperature)
-                        if model is not None
-                        else ask.settings.temperature
                     ),
                     output_format=last.output_format if last is not None else "json_object",
                     repairs=rounds,

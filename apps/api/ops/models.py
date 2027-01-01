@@ -286,13 +286,13 @@ class PlatformModelPrice(Base):
     """One OPERATOR-ATTESTED vendor list price for one LLM model, effective-dated (§5).
 
     THE PRICE HARD RULE 7 HAS NO 'REPORTED' TIER FOR. `whyb_shared.engine.LlmModelSpec`
-    refuses to make a model selectable on an unverified price, and every OpenAI/Google
-    pricing page is egress-blocked from this deployment — so no price for those legs can be
-    VERIFIED in the tree. The founder's own workflow supplies the missing evidence class:
-    the AUTHORITATIVE billing price is a value the operator reads off THEIR OWN vendor
-    console or invoice and types here. That is first-party evidence and the only figure true
-    for THIS account, which a published list price never is (a Regional Standard deployment
-    is reported to cost more than the Global Standard list `LlmModelSpec` carries).
+    refuses to make a model selectable on an unverified price, and the vendor's pricing page
+    is egress-blocked from this deployment, so no price can be VERIFIED in the tree. The founder's
+    own workflow supplies the missing evidence class: the AUTHORITATIVE billing price is a value
+    the operator reads off THEIR OWN vendor console or invoice and types here. That is first-party
+    evidence and the only figure true for THIS account, which a published list price never is (a
+    Regional Standard deployment is reported to cost more than the Global Standard list
+    `LlmModelSpec` carries).
 
     CONFIG, NOT A SECRET — so it is NOT in `platform_secrets` and NOT encrypted. A price has
     to be auditable and revertible (an operator has to see what it is set to and correct a
@@ -310,7 +310,7 @@ class PlatformModelPrice(Base):
     `platform_secrets`); the blanket `whyb_forbid_mutation` applies, so EVERY column is
     immutable once written.
 
-    NOT tenant-scoped and never will be: one account, one Azure/OpenAI/Google subscription,
+    NOT tenant-scoped and never will be: one account, one Google subscription,
     one price per model at an instant — there is no tenant whose row this could be. It is
     `platform_*`-named for the family it belongs to, and registered in
     `db/registry.RLS_EXEMPT_TENANT_COLUMNS` with that as the written reason (the RLS sweep's
@@ -346,8 +346,8 @@ class PlatformModelPrice(Base):
         PgUUID(as_uuid=True), ForeignKey("admin_users.id"), nullable=False
     )
     attested_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
-    #: WHERE the figure came from, in the operator's words — "Azure invoice 2026-08, line 3",
-    #: "openai.com/api/pricing 23 Aug 2026". Required at the boundary (it is the evidence that
+    #: WHERE the figure came from, in the operator's words — "Google invoice 2026-08, line 3",
+    #: "the vendor's price page, 23 Aug 2026". Required at the boundary (it is the evidence that
     #: makes this an attestation rather than a guess) and NOT NULL here.
     source_note: Mapped[str] = mapped_column(Text, nullable=False)
     #: USD per MILLION input tokens the vendor served from its prompt cache, or NULL when
@@ -669,9 +669,8 @@ class PlatformDashboardDataUse(Base):
 
     A single "yes, the terms are fine" boolean is unfalsifiable and un-recheckable. The tier
     that decides the terms is a property of the vendor's PROJECT, not of the API key, and the
-    binding between the two is the one joint nothing in this tree can verify — which is
-    exactly the shape of the Azure region attestation (OPERATIONS §2 gate 20), where the
-    portal is the only instrument. So the row captures the project by id, and the two
+    binding between the two is the one joint nothing in this tree can verify: the vendor's
+    console is the only instrument. So the row captures the project by id, and the two
     independent settings that can each defeat the paid tier, separately:
 
     * `vendor_account_ref` — the vendor project/account the credential belongs to. FIRST

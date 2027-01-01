@@ -24,7 +24,7 @@ from uuid import UUID
 from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.draft_checks import clip_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.billing.models import ASSIST_FEATURE_KNOWLEDGE_DIGEST
@@ -253,7 +253,7 @@ async def _mark(session: Any, source: _Source, state: str) -> None:
 async def _write_one(tenant_id: UUID, source: _Source) -> str:
     async with tenant_session(tenant_id) as session:
         quota = await read_ai_quota(session, tenant_id=tenant_id)
-        leg = await account_assist_leg(session)
+        leg = google_assist_leg()
         if quota.at_ceiling or quota.platform_paused:
             await _mark(session, source, DIGEST_NO_ALLOWANCE)
             return DIGEST_NO_ALLOWANCE
@@ -270,7 +270,7 @@ async def _write_one(tenant_id: UUID, source: _Source) -> str:
                     INSTRUCTION,
                     parse=partial(digest_from, source=part, last=False),
                     salvage=partial(digest_from, source=part, last=True),
-                    azure_format=FORMAT,
+                    json_format=FORMAT,
                     tenant_leg=leg,
                     max_tokens=ASK_MAX_TOKENS,
                     timeout_s=ASK_TIMEOUT_S,

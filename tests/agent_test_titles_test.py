@@ -70,7 +70,7 @@ def test_the_writer_is_told_six_words_and_its_schema_says_so() -> None:
     title_field = agent_test_ai._SCENARIO_PROPERTIES["title"]
     assert isinstance(title_field, dict)
     assert title_field["type"] == "string"
-    # Azure's strict schema refuses `maxLength`; the bound is the server's.
+    # A strict schema refuses `maxLength`; the bound is the server's.
     assert "maxLength" not in title_field
 
 

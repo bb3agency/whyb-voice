@@ -124,8 +124,8 @@ _EMPTY = PricingSnapshot(
     installed_providers=frozenset(),
     dashboard_data_use=frozenset(),
     # THE PICKER'S OWN DEFAULT, not an empty set, and the difference is a screen with no
-    # voices on it. The three LLM fields above fail safe when empty ("nothing attested,
-    # Azure-only"); this one does not — an empty set refuses EVERY voice, including the
+    # voices on it. The three LLM fields above fail safe when empty (nothing attested);
+    # this one does not — an empty set refuses EVERY voice, including the
     # Sarvam tier, whose cost the engine meters and which needs no attestation at all. So
     # the cold snapshot is built from the one function that states that rule
     # (`voice_offer.default_tts_price_is_billable`) rather than from a second spelling of
@@ -182,8 +182,7 @@ async def refresh_pricing_snapshot() -> PricingSnapshot:
     """Re-read the price store and the installed credentials into the process snapshot.
 
     Never raises — a price store this process cannot read must not take down the metering
-    path or the picker; the last good snapshot (empty on a cold start, which bills Azure off
-    its verified catalogue reading exactly as before this seam existed) keeps serving, and
+    path or the picker; the last good snapshot (empty on a cold start) keeps serving, and
     the failure is logged. Same fail-safe direction as `platform_config.refresh`.
     """
     global _snapshot
@@ -196,15 +195,6 @@ async def refresh_pricing_snapshot() -> PricingSnapshot:
             # `agents.llm_models.installed_llm_providers()`'s default when nothing is
             # stored.
             #
-            # ⚠ **THIS SAID "already carries the azure-always rule … and never makes an
-            # Azure-catalogue model disappear from the picker". THERE IS NO SUCH RULE ANY
-            # MORE AND THE SECOND HALF IS NOW BACKWARDS.** `model_pricing.installed_llm_legs`
-            # adds `azure_openai` only when `azure_credentials()` returns all three of
-            # resource, key and deployment — so on a deployment where those are unset,
-            # making every Azure model disappear from the picker is exactly and correctly
-            # what this does. A comment promising the opposite is how the defect that
-            # change fixed — offering a model the kitchen cannot cook — would get
-            # reintroduced by the next reader.
             installed = await installed_llm_legs(session)
             data_use = await dashboard_permitted_providers(session)
             # THROUGH THE DOOR, once per provider, rather than reading the price table and
@@ -286,8 +276,7 @@ def install_pricing_readers() -> None:
 
     Idempotent — installing twice registers the same five functions. Called from startup,
     beside `start_pricing_refresher`; a process that installs but never refreshes serves the
-    empty snapshot, which is the safe "nothing attested, Azure-only" default the catalogue
-    lane designed for.
+    empty snapshot, which is the safe "nothing attested" default.
     """
     install_llm_price_attestations(_read_attestations)
     install_inr_llm_price_attestations(_read_inr_attestations)
@@ -311,8 +300,8 @@ def uninstall_pricing_readers() -> None:
 async def _poll_forever() -> None:
     # Refresh first, then sleep, for `platform_config._poll_forever`'s reason: a process
     # that just started is the one most likely to be serving the empty default, and making
-    # it wait a full interval before its first read would offer Azure-only for 30s after
-    # every deploy for no reason. `refresh_pricing_snapshot` never raises, so this loop
+    # it wait a full interval before its first read would keep the assistant off our Gemini for
+    # 30s after every deploy for no reason. `refresh_pricing_snapshot` never raises, so this loop
     # cannot die.
     while True:
         await refresh_pricing_snapshot()

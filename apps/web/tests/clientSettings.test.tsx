@@ -21,7 +21,6 @@ const READS = {
   "/v1/invitations": problem(403, { title: "Not allowed" }),
   "/v1/team-alerts/contacts": { contacts: [], max_contacts: 10, whatsapp_accounts: [] },
   "/v1/organization/call-notices": { ai_disclosure_enabled: true, recording_notice_enabled: false },
-  "/v1/organization/llm-defaults": problem(500),
   "/v1/dnc?limit=500": [],
   "/v1/legal/readiness": { ...LEGAL_READY, outstanding_documents: 2 },
   "/v1/compliance/kyc": problem(500),
@@ -66,7 +65,7 @@ describe("the Settings page", () => {
     expect(row("Data requests")?.textContent).toBe("Data requests1 overdue");
     expect(row("Call notices")?.textContent).toBe("Call noticesAI notice on, recording notice off");
     expect(row("Do not call")?.textContent).toBe("Do not callNo numbers");
-    for (const silent of ["Team", "AI model", "Verify your business", "Business details"]) {
+    for (const silent of ["Team", "Verify your business", "Business details"]) {
       expect(row(silent)?.textContent, silent).toBe(silent);
       expect(row(silent)?.querySelector('[aria-label="Done"]'), silent).toBeNull();
     }

@@ -378,7 +378,7 @@ async def test_outcomes_mode_runs_the_outcomes_request(fake: FakeModel) -> None:
         instruction="outcomes",
         parse=lambda raw: "parsed",
         salvage=lambda raw: None,
-        azure_format={"type": "json_object"},
+        json_format={"type": "json_object"},
         max_tokens=100,
     )
     result = await write_script(WriteRequest("outcomes", _context(), base=_script(), outcomes=ask))

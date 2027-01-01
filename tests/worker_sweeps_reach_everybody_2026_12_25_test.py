@@ -29,7 +29,7 @@ from apps.workers.chat import ChatLeg
 from apps.workers.fleet_walk import WalkBudget, WalkCursor
 from arq import Retry
 
-_LEG = ChatLeg(url="https://example.invalid/e", api_key="k", wire_model="d", dialect="openai")
+_LEG = ChatLeg(url="https://example.invalid/e", api_key="k", wire_model="d", dialect="google")
 
 
 def _ids(count: int) -> list[uuid.UUID]:

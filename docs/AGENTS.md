@@ -57,23 +57,20 @@ calls them. What only a real account can prove is OPERATIONS §2's E-series.
 ## Project
 
 Multi-tenant AI voice-agent SaaS (India, Telugu-first). Outside the
-call, two language legs are ours: **dashboard AI** on **our Gemini first** (D-899), then
-**Azure OpenAI in East US 2** where configured (`AZURE_LOCATION`, `eastus2`; default
-`AZURE_OPENAI_DEFAULT_MODEL`, `gpt-4o-mini`), then the Sarvam standby, under
+call, two language legs are ours: **dashboard AI** on **our Gemini**, the one
+language-model provider, fixed in the source (D-1411), then the Sarvam standby, under
 D-127's redaction rules (Pip excepted while it is on for the account, D-788, D-1363: its primary
 model then receives what is typed, attached and read unmasked; the standby stays masked); and
 the **first post-call extraction on Sarvam, permanently**,
-because it reads the raw transcript (`GEMINI_EXTRACTION_DEFAULT is False`). What a client
-may pick is `agents/llm_models.offerable_models()` — selectable AND credentialled AND priced
-— never a constant; a catalogue price has no path to `unit_cost_paid` (hard rule 7 is
-structural), and every `gemini-3.*` stays refused because its Flash models cannot fully turn
-thinking off, so a turn can return no content.
+because it reads the raw transcript (`GEMINI_EXTRACTION_DEFAULT is False`). Nobody chooses a
+model for a client and no model adds a charge. A model runs where it is permitted AND
+credentialled AND priced (`agents/llm_models.py`), never by a constant; a catalogue price has no
+path to `unit_cost_paid` (hard rule 7 is structural).
 
 Two things a new agent must not overstate. **(a) There is no India residency claim on any
-language leg.** `<resource>.openai.azure.com` names no region, so the guard proves only that
-one constant spells it and no endpoint is built outside `azure_openai_base_url()`; the
-resource's region and its **Regional-not-Global** deployment type are attested by a human
-(OPERATIONS §2 gates 20 and 20c). **(b) Sarvam is an Indian company, which is not a residency
+language leg.** Our provider lets us choose no region. `scripts/check_model_residency.py` proves
+only whose model it is: one declared provider, one endpoint builder, and no setting that could
+change either. **(b) Sarvam is an Indian company, which is not a residency
 claim.** Its privacy policy says personal data *"may be transferred to and processed in
 countries outside India"*, and it trains on inputs and outputs unless the account switches
 that off. It is switched off in our Sarvam and Cartesia accounts since 29 December 2026

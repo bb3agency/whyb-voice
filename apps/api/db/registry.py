@@ -924,7 +924,7 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     ),
     "platform_model_prices": (
         "platform-scoped, admin realm only (PLATFORM-CONFIG §5). Operator-attested vendor "
-        "list prices per LLM model, effective-dated — one Azure/OpenAI/Google subscription "
+        "list prices per LLM model, effective-dated — one Google subscription "
         "for the whole deployment, one price per model at an instant, so there is no tenant "
         "whose row this could be and it carries no tenant_id. Reachable only behind "
         "`platform:config` in the admin realm; every attestation is step-up confirmed and "

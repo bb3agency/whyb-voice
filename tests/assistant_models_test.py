@@ -166,7 +166,6 @@ def test_an_attested_default_is_offered_to_the_assistant_and_not_to_calls(
     offered = llm_models.off_call_offerable_models()
     for model in DEFAULTS:
         assert model in offered
-        assert model not in llm_models.offerable_models()
         assert llm_models.unofferable_reason(model, off_call=True) is None
         assert llm_models.unofferable_reason(model) == LLM_MODELS[model].withdrawn_reason
         priced = rates.llm_inr_per_ktok(model)
@@ -194,7 +193,7 @@ def test_pip_sends_no_temperature_to_a_gemini_3_model_and_keeps_it_elsewhere() -
         assert keeps_default_temperature(model)
         assert service.answer_temperature(_leg(model)) is None
     assert service.answer_temperature(_leg(GEMINI_25_FLASH_LITE)) == (service.ANSWER_TEMPERATURE)
-    assert service.answer_temperature(_leg("an-azure-deployment")) == service.ANSWER_TEMPERATURE
+    assert service.answer_temperature(_leg("a-model-of-no-family")) == service.ANSWER_TEMPERATURE
 
 
 @pytest.mark.parametrize("model", [COPILOT_FAST_MODEL_DEFAULT, GEMINI_25_FLASH_LITE])
@@ -241,7 +240,6 @@ def test_the_dashboard_google_leg_runs_the_fast_model_only_when_priced(
     google_key_and_prices.add(COPILOT_FAST_MODEL_DEFAULT)
     priced = assist_leg.google_assist_leg()
     assert priced.model == COPILOT_FAST_MODEL_DEFAULT
-    assert priced.account_chose_model is False
 
 
 # --- photo reading -------------------------------------------------------------------------

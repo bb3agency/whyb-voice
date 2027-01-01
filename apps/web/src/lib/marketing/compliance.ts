@@ -99,24 +99,21 @@ export const SHOWN_RULES = COMPLIANCE_INVARIANTS.filter(({ icon }) => icon !== B
  * endpoint built by hand.
  */
 export const WHERE_IT_RUNS =
-  "Every call is run by our own program, on services we hold accounts with. Our phone " +
-  "carrier turns what your caller says into text, which its documentation says it does in " +
-  "India and in the United States, and speaks for some agents on our cheaper voice. An Indian " +
-  "company hears the caller when the carrier cannot, speaks for the other agents on that " +
-  "voice, and does the first reading of each transcript after the call. That the company is " +
-  "Indian does not mean the data stays in India: its own published privacy policy permits it " +
-  "to process personal data outside India, including on United States cloud infrastructure. " +
-  "The language model that answers " +
-  "your caller comes from a provider that lets us choose no region, so assume the sound " +
-  "and the words of a call leave India while it lasts. On our dearer voice, the voice your " +
-  "caller hears is a different vendor again, which has not been established to process in " +
-  "India. A hosted voice platform in the United States is kept ready as a backup, and runs " +
-  "calls only while we have switched them to it. The sub-processor page says which part is " +
-  "where before you sign. The language model behind " +
-  "your dashboard assistant, Pip, is not Indian either: it runs on a large cloud " +
-  "provider’s paid AI service, which does not train on what it is sent and may process or " +
-  "briefly hold it in any country where that provider has facilities. The sub-processor " +
-  "page describes it.";
+  "Every call is run by our own program, on services we hold accounts with. Our phone carrier " +
+  "turns what your caller says into text, which its documentation says it does in India and " +
+  "in the United States, and speaks for some agents on our cheaper voice. An Indian company " +
+  "hears the caller when the carrier cannot, speaks for the other agents on that voice, and " +
+  "does the first reading of each transcript after the call. That the company is Indian does " +
+  "not mean the data stays in India: its own published privacy policy permits it to process " +
+  "personal data outside India, including on United States cloud infrastructure. The language " +
+  "model that answers your caller comes from a provider that lets us choose no region, so " +
+  "assume the sound and the words of a call leave India while it lasts. On our dearer voice, " +
+  "the voice your caller hears is a different vendor again, which has not been established to " +
+  "process in India. The sub-processor page says which part is where before you sign. The " +
+  "language model behind your dashboard assistant, Pip, is not Indian either: it runs on a " +
+  "large cloud provider’s paid AI service, which does not train on what it is sent and may " +
+  "process or briefly hold it in any country where that provider has facilities. The " +
+  "sub-processor page describes it.";
 
 /**
  * What happens to a caller's data once the call is over.

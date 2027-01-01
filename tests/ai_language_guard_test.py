@@ -166,12 +166,10 @@ def test_a_say_step_is_spoken_and_a_guide_step_is_an_instruction() -> None:
 
 @pytest.fixture
 def gemini(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Gemini and Sarvam keyed, no Azure leg: the production shape of the dashboard ladder."""
+    """Gemini and Sarvam keyed: the production shape of the dashboard ladder."""
     settings = get_settings()
     monkeypatch.setattr(settings, "gemini_api_key", "g-test", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
-    for field in ("azure_openai_resource", "azure_openai_api_key", "azure_openai_deployment"):
-        monkeypatch.setattr(settings, field, None, raising=False)
 
     async def _quiet(*args: Any, **kwargs: Any) -> None:
         return None

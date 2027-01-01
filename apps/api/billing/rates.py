@@ -81,12 +81,12 @@ from typing import Final, Literal, cast
 
 from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import (
-    AZURE_OPENAI_DEFAULT_MODEL,
     EMBEDDING_MODELS,
     LLM_MODELS,
     SELECTABLE_LLM_MODELS,
 )
 from whyb_shared.model_lifecycle import TtsProvider
+from whyb_shared.past_llm_models import PAST_LLM_MODELS, PLAN_RATE_MODEL_REFERENCE
 
 from apps.api.billing.models import MONEY
 from apps.api.billing.own_stack_costs import minute_parts, parts_total
@@ -313,44 +313,26 @@ def assert_rate_is_meterable(rate: Decimal, *, subject: str, unit: str) -> Decim
     )
 
 
-# --- the LLM leg, which stopped being free (D-400) and now has TWO prices (D-410) ----
+# --- the LLM leg, which stopped being free (D-400) -------------------------------------
 #
 # D-36 priced the in-call LLM leg at ₹0.00 because Sarvam 105B is free per token, and
-# TRD §10 has reasoned the whole margin from that zero since. D-400 ended the zero by
-# moving the leg to a paid account; D-410 moved it again, to Azure OpenAI (South India then,
-# `eastus2` since D-449). THE REGION MOVE DID NOT MOVE THESE NUMBERS and deliberately was
-# not made an excuse to re-derive them: they are the same GLOBAL STANDARD list prices
-# `LLM_MODELS[model].price` has always carried, and the gap between that and what we
-# actually buy — a Regional Standard deployment, reported at roughly 5-10% more — is still
-# carried as an unpaid gate rather than folded in as a multiplier. Whether Azure's regional
-# list differs between `southindia` and `eastus2` is a question the first invoice answers
-# (OPERATIONS §2); inventing a factor for it here would make every derived figure in
-# TRD §10 unfalsifiable, which is the exact failure that gate exists to avoid.
+# TRD §10 reasoned the whole margin from that zero until the leg moved to a paid account.
 # This block is where the replacement number comes from, in the same shape as the TTS
 # card above: one statement of the vendor's price, everything else derived, and the doc
 # that quotes it checked against it.
 #
-# **WHAT D-410 CHANGED HERE IS NOT THE PRICE, IT IS THE ARITY.** Until it, one model
-# shipped and one pair of numbers described the whole leg, so a cost function needed no
-# argument to know what it was pricing. Now `Settings.azure_openai_model` is a LIVE
-# console switch between `gpt-4o-mini` and `gpt-4.1-mini`, and `gpt-4.1-mini` costs 2.7x
-# the default on BOTH legs. So EVERY function below takes the model EXPLICITLY and none
-# of them has a default: a cost function that silently priced the shipped default while
-# the deployment ran the other model would under-report the leg by 63% on every call and
-# would look correct in every test that never flipped the switch. That is a metering
-# defect with no other detector, and the shape of it — one identifier changing under a
-# constant nobody re-derived — is D-103/D-105 arriving on the money axis for the third
-# time. `tests/llm_cost_model_test.py` is what keeps the defaults off.
+# EVERY function below takes the model EXPLICITLY and none of them has a default: a cost
+# function that silently priced one model while the deployment ran another would under-report
+# the leg on every call and look correct in every test. `tests/llm_cost_model_test.py` is what
+# keeps the defaults off.
 #
 # ⚠ **NOTHING IS BILLING THE IN-CALL LEG, AND THAT IS NOT AN OVERSIGHT — IT IS
 # PERMANENT.** WE CANNOT SEE THE TOKENS: `CostBreakdown` carries a per-leg cost in the
 # engine's currency and, on a BYOK leg, the engine pays nothing and reports nothing —
 # which is exactly the blindness `ENGINE_REPORTS_TTS_MODEL` documents one section up,
-# arriving on a second leg. The truth will be the AZURE invoice, per subscription and not
-# per tenant, and it will read HIGHER than these numbers by the regional-deployment
-# premium that `LLM_MODELS[model].price` deliberately does not fold in. So these
-# constants price the DECISION (TRD §10's unit economics, the margin a founder is
-# choosing) and deliberately do not pretend to meter a call. The DASHBOARD leg is
+# arriving on a second leg. The truth is the vendor's invoice, per account and not
+# per tenant. So these constants price the DECISION (TRD §10's unit economics, the margin a
+# founder is choosing) and deliberately do not pretend to meter a call. The DASHBOARD leg is
 # different and is metered for real — `billing/ai_quota.py` prices it from this table.
 
 #: ₹95 = US$1.00: the ONE rate every frozen USD→INR conversion in this repository is struck
@@ -433,9 +415,8 @@ def _usd_mtok_to_inr_ktok(
 #: one exchange rate above.
 #:
 #: ⚠ **IT IS NOT WHAT ANYTHING IS BILLED AT.** Read `LlmPrice` in the portability contract
-#: for the full argument; the short form is that a list price is not what an account pays —
-#: Azure's Regional Standard is vendor-confirmed at +10% on the figures below, Gemini's
-#: 3.6/3.7 Flash step 2x on 1 Jan 2027, and negotiated rates and promotional tiers are
+#: for the full argument; the short form is that a list price is not what an account pays:
+#: Gemini's 3.6/3.7 Flash step 2x on 1 Jan 2027, and negotiated rates and promotional tiers are
 #: invisible on any page. The BILLING figure is `llm_inr_per_ktok`, which reads an operator's
 #: attestation of their own invoice. This table drives TRD §10's margin model, the operator
 #: console's pre-fill, and the picker's per-minute estimate.
@@ -448,30 +429,25 @@ def _usd_mtok_to_inr_ktok(
 #: ImportError at collection time instead.
 _LLM_INR_PER_KTOK: Final[Mapping[str, Mapping[str, Decimal]]] = MappingProxyType(
     {
-        model: _usd_mtok_to_inr_ktok(
-            input_usd=LLM_MODELS[model].price.input_usd_per_mtok,
-            output_usd=LLM_MODELS[model].price.output_usd_per_mtok,
-        )
-        # SELECTABLE, not the whole catalogue, and the distinction is now about ROT rather
-        # than about hard rule 7. It used to be the money rule itself: a REPORTED price one
-        # `selectable=True` edit away from `unit_cost_paid` was the hazard, and excluding the
-        # withdrawn models was the guard. That hazard is gone by construction — nothing here
-        # reaches a bill. What remains is the older reason `PRICED_LLM_MODELS` was held equal
-        # to the choosable set in both directions: a reference figure for a model nobody may
-        # choose is a number that rots unnoticed, and a choosable model with no reference is
-        # a blank cell on the console where the pre-fill should be.
-        for model in SELECTABLE_LLM_MODELS
+        **{
+            # SELECTABLE, not the whole catalogue: a reference figure for a model no call may
+            # run is a number that rots unnoticed.
+            model: _usd_mtok_to_inr_ktok(
+                input_usd=LLM_MODELS[model].price.input_usd_per_mtok,
+                output_usd=LLM_MODELS[model].price.output_usd_per_mtok,
+            )
+            for model in SELECTABLE_LLM_MODELS
+        },
+        # What every plan rate and both frozen floors were struck at, never a call.
+        PLAN_RATE_MODEL_REFERENCE: _usd_mtok_to_inr_ktok(
+            input_usd=PAST_LLM_MODELS[PLAN_RATE_MODEL_REFERENCE].input_usd_per_mtok,
+            output_usd=PAST_LLM_MODELS[PLAN_RATE_MODEL_REFERENCE].output_usd_per_mtok,
+        ),
     }
 )
 
-#: The models this repository can put a rupee REFERENCE figure on, as a value.
-#:
-#: **IT EQUALS `SELECTABLE_LLM_MODELS` AND NO LONGER `AZURE_OPENAI_MODELS`.** That older
-#: identity was true while Azure was the only leg anything was offered on, and several tests
-#: and documents asserted it as if it were the invariant. It never was: the invariant is that
-#: the reference card and the permitted set are the SAME SET, in both directions, so neither
-#: can grow a member the other has not heard of. `tests/llm_model_selection_test.py` fails on
-#: either direction.
+#: The models this repository can put a rupee REFERENCE figure on, as a value: the ones a call
+#: may run on merit and the plan rate's own reference.
 PRICED_LLM_MODELS: Final[frozenset[str]] = frozenset(_LLM_INR_PER_KTOK)
 
 
@@ -654,11 +630,9 @@ def inr_llm_inr_per_ktok(model: str) -> Mapping[str, Decimal] | None:
 
 # --- THE OPERATOR-ATTESTED BILLING PRICE ---------------------------------------------
 #
-# **WHY A BILL IS PRICED FROM AN ATTESTATION AND NOT FROM A PAGE.** This product now runs on
-# three vendors, and the founder holds all three accounts and installs all three keys. The
-# only figure that is TRUE for this subscription is the one on this subscription's invoice:
-# Azure's mandated Regional Standard deployment is vendor-confirmed at +10% over the Global
-# list price the reference card carries, Google's 3.6/3.7 Flash carry a dated 2x step on
+# **WHY A BILL IS PRICED FROM AN ATTESTATION AND NOT FROM A PAGE.** The only figure that is TRUE
+# for this account is the one on this account's invoice: Google's 3.6/3.7 Flash carry a dated 2x
+# step on
 # 1 Jan 2027, and negotiated rates, committed-use discounts and promotional tiers appear on
 # no published page at all. So the authoritative number is a FIRST-PARTY reading of a real
 # invoice, and hard rule 7 is satisfied by it in a way no page-scrape could satisfy it.
@@ -787,8 +761,7 @@ def attested_llm_prices() -> Mapping[str, LlmPriceAttestation]:
     """Every attestation on file. EMPTY when nothing is installed, never an error.
 
     Empty is the correct state for CI, for a fresh deployment and for every unit test, and it
-    is not a failure — it means the Azure leg bills off its verified catalogue reading exactly
-    as it did before this seam existed, and the other two legs are simply not offerable yet.
+    is not a failure: it means no model may be used yet.
     """
     if _attestation_reader is None:
         return MappingProxyType({})
@@ -801,9 +774,7 @@ def llm_price_is_billable(model: str) -> bool:
     True on exactly two grounds, and there is no third:
 
     1. **An operator attested it** — a first-party reading of this account's own invoice.
-    2. **The catalogue price was READ FROM THE VENDOR** (`price.evidence.verified`) — the
-       incumbent Azure figures, which is why the Azure leg bills today with nothing installed
-       and why this change moves no existing behaviour.
+    2. **The catalogue price was READ FROM THE VENDOR** (`price.evidence.verified`).
 
     A REPORTED figure — a tracker, a search summary, a vendor page nobody in this repository
     can re-fetch — is never billable, and no edit to `LLM_MODELS` can make it so. That is the
@@ -824,7 +795,7 @@ def llm_price_is_billable(model: str) -> bool:
         return spec.price.evidence.verified
     # THE ENCODER CATALOGUE IS ASKED SECOND AND UNDER THE SAME TWO GROUNDS (D-608), never
     # under a looser one. `EMBEDDING_MODELS` carries a one-legged price whose evidence is
-    # `verified=False` today — OpenAI's price page was never read here — so this arm returns
+    # `verified=False` today, so this arm returns
     # False for every encoder until an operator attests, which is why the dashboard's vector
     # arm is off on a fresh deployment and says so in one log line rather than embedding for
     # free.
@@ -839,22 +810,15 @@ def llm_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
     the only correct price is the one for the model the caller actually used — and the caller
     is the only one who knows it. Every reachable call site therefore names it.
 
-    **THE ATTESTATION WINS WHEREVER THERE IS ONE, INCLUDING OVER A VERIFIED AZURE FIGURE**,
-    and that ordering is deliberate rather than incidental. The catalogue's Azure prices are a
-    Global Standard LIST reading; we are mandated onto REGIONAL Standard, which the vendor's
-    own East US 2 card puts at +10%. So an operator who has entered what their invoice says is
-    holding a strictly better number than the one in source, and a rate card that preferred
-    its own constant would be preferring a figure it can prove is low.
+    **THE ATTESTATION WINS WHEREVER THERE IS ONE**: an operator who has entered what their
+    invoice says is holding a strictly better number than the one in source.
 
     **AND IT RAISES RATHER THAN RETURNING ZERO FOR A MODEL NOBODY PRICED**, which is the
     behaviour hard rule 7 actually needs. An unpriced minute is not a free minute, it is an
     UNMETERED one: a leg quietly returning ₹0 looks like a working deployment, produces
     `usage_events` rows that reconcile against nothing, and is discovered when somebody
-    compares a vendor invoice to a month of ledger. `offerable_models()` is what stops a
-    client ever reaching this arm — a model with no billable price is not offered, is refused
-    by `validate_llm_model` and is refused again at publish — so this raise is for the way in
-    that no picker guards: an identifier read back off a historical row, or an operator
-    revoking an attestation under accounts that already chose.
+    compares a vendor invoice to a month of ledger. `agents/llm_models.unofferable_reason` is
+    what stops a job reaching this arm: a model with no billable price is never called.
     """
     attested = attested_llm_prices().get(model)
     if attested is not None:
@@ -1005,23 +969,11 @@ def llm_cost_inr_per_minute(minutes: int, *, model: str) -> Decimal:
     "what did we pay" and "what does the client owe", and this function answers the first.
 
     WHAT A CLIENT ACTUALLY PAYS FOR A MINUTE is `prepaid_billed_inr` on the prepaid motion
-    and `billing.service.priced_overage` on the managed one, PLUS the model surcharge their
-    plan quotes (`plans.llm_model_surcharge`, D-455). **None of the three takes a model,
-    and that is still the whole point**: minutes are billed at the plan's rate, and the
-    upgrade is billed at the plan's SURCHARGE — a rate a founder set, never a figure
-    derived from this function.
-
-    **THIS PARAGRAPH USED TO END "and moves their bill by exactly zero", WHICH WAS TRUE AND
-    WAS THE DEFECT.** D-454 gave clients the choice and nothing priced it, so a client
-    moving onto a model that costs us 2.7x paid nothing more. D-455 is the repricing;
-    what has NOT changed is that this figure is still ours and is still not the client's
-    price. A screen that prints it beside the words "what you pay" is wrong twice — it
-    states a number nobody is charged, and it publishes our supplier cost and hence our
-    margin to the client it is a margin on. The client-facing figure is
-    `client_surcharge_inr_per_minute` (`agents/llm_routes.py`), and this one appears only
-    on the operator's console; `tests/llm_cost_model_test.py` pins that no function
-    deciding a client's bill can be told which model ran, so the two cannot be quietly
-    reconciled the wrong way round.
+    and `billing.service.priced_overage` on the managed one. Neither takes a model: minutes are
+    billed at the plan's rate, and no model adds a charge (D-1411). This figure is ours and appears
+    only on the operator's console, because a client's screen that printed it would publish our
+    margin; `tests/llm_cost_model_test.py` pins that no function deciding a client's bill can be
+    told which model ran.
 
     **IT PRICES FROM THE CATALOGUE REFERENCE, NOT FROM THE ATTESTED FIGURE**, and that is
     the one thing to know before reusing it. Its readers are TRD §10.1's published per-model
@@ -1031,8 +983,7 @@ def llm_cost_inr_per_minute(minutes: int, *, model: str) -> Decimal:
     and absent in CI, so pricing this from it would make a documentation gate unrunnable
     anywhere the console had not been filled in, and would make TRD's published economics
     move when an operator typed. What a minute actually COSTS this account is
-    `llm_inr_per_ktok`, and the gap between the two is the known +10% Regional Standard
-    premium named at `_LLM_INR_PER_KTOK`.
+    `llm_inr_per_ktok`.
 
     Rounded ONCE, at the end. Quantizing per turn would round 6·N times and drift.
     """
@@ -1046,8 +997,8 @@ def llm_cost_inr_per_minute(minutes: int, *, model: str) -> Decimal:
 def own_model_reference_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
     """`llm_reference_inr_per_ktok` for a model our calls may run on our key (D-817).
 
-    That leg also runs `own_model_call` models no client may choose, which the reference card
-    leaves out because it is held equal to the choosable set (`PRICED_LLM_MODELS`); their
+    That leg also runs `own_model_call` models, which the reference card leaves out because it
+    is held to the ones selectable on merit (`PRICED_LLM_MODELS`); their
     figure is derived here from the same catalogue list price by the same conversion. A
     margin guard, never a charge: what a call costs is metered at `llm_inr_per_ktok`.
     """
@@ -1057,6 +1008,16 @@ def own_model_reference_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
     return _usd_mtok_to_inr_ktok(
         input_usd=spec.price.input_usd_per_mtok, output_usd=spec.price.output_usd_per_mtok
     )
+
+
+def planning_llm_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
+    """What an ESTIMATE on `model` is struck at: the billable price, or the list price of a
+    model in the catalogue nobody has attested yet. Never a charge."""
+    if not llm_price_is_billable(model) and (spec := LLM_MODELS.get(model)) is not None:
+        return _usd_mtok_to_inr_ktok(
+            input_usd=spec.price.input_usd_per_mtok, output_usd=spec.price.output_usd_per_mtok
+        )
+    return llm_inr_per_ktok(model)
 
 
 def _reference_call_inr_per_minute(
@@ -1184,8 +1145,8 @@ _SECONDS_PER_MINUTE: Final[Decimal] = _SECONDS_PER_HOUR / _MINUTES_PER_HOUR
 #                               because the curve is quadratic in call length
 #                               (`llm_cost_inr_per_minute`), so 10 min is the worst of the
 #                               three the doc publishes; the model is the one the plan
-#                               rate is frozen against (`BASE_RATE_LLM_MODEL` below is
-#                               this same constant — `tests/cost_floor_test.py` pins it).
+#                               rate is frozen against (`PLAN_RATE_MODEL_REFERENCE`;
+#                               `tests/cost_floor_test.py` pins it).
 #   TTS                  ₹1.4580 ESTIMATE over VENDOR-PUBLISHED — `TTS_INR_PER_10K_CHARS`
 #                               at the TOP of `TTS_ASSUMED_CHARS_PER_CALL_MINUTE` (540
 #                               chars/min, itself unmeasured — pilot gate 12).
@@ -1237,7 +1198,7 @@ def _ex_tts_cost_inr_per_min() -> Decimal:
         ENGINE_PLATFORM_FEE_INR_PER_MIN
         + stt_rate_inr_per_minute()
         + llm_cost_inr_per_minute(
-            COST_FLOOR_REFERENCE_CALL_MINUTES, model=AZURE_OPENAI_DEFAULT_MODEL
+            COST_FLOOR_REFERENCE_CALL_MINUTES, model=PLAN_RATE_MODEL_REFERENCE
         )
     )
 
@@ -1714,7 +1675,7 @@ def ex_tts_cost_inr_per_min_at(usd_inr: Decimal) -> Decimal:
     The engine's platform fee is published in dollars ($0.01/min) and is genuinely
     FX-sensitive. Sarvam STT is priced in rupees, so there is nothing to convert. The LLM
     leg is dollars but stays at `PLANNING_USD_INR` whatever `usd_inr` is passed:
-    `BASE_RATE_LLM_MODEL` is the model our plan rate is struck against, and converting it
+    `PLAN_RATE_MODEL_REFERENCE` is the model our plan rate is struck against, and converting it
     at a live quote would move TRD §10's fifteen cost points with a currency feed. It is
     ₹0.2411 of either floor, so at a live rate the gap between the two conversions is a
     fraction of a paisa per point of FX.
@@ -1723,7 +1684,7 @@ def ex_tts_cost_inr_per_min_at(usd_inr: Decimal) -> Decimal:
         ENGINE_PLATFORM_FEE_USD_PER_MIN * usd_inr
         + stt_rate_inr_per_minute()
         + llm_cost_inr_per_minute(
-            COST_FLOOR_REFERENCE_CALL_MINUTES, model=AZURE_OPENAI_DEFAULT_MODEL
+            COST_FLOOR_REFERENCE_CALL_MINUTES, model=PLAN_RATE_MODEL_REFERENCE
         )
     )
 
@@ -2776,146 +2737,63 @@ CLIENT_BILLED_SECONDS_SQL: Final = (
 )
 
 
-# --- the MODEL SURCHARGE: the client's half of D-454's choice (D-455) -----------------
+# --- the MODEL SURCHARGE, as past months carry it (D-455, ended by D-1411) ------------
 #
-# **THE DEFECT THIS CLOSES.** D-454 gave a client a picker over `AZURE_OPENAI_MODELS`, and
-# `llm_cost_inr_per_minute` above records that `gpt-4.1-mini` costs us 2.7x the default on
-# both token legs. Nothing downstream priced that: `plans` had no model column,
-# `prepaid_billed_inr` and `billing.service.priced_overage` price MINUTES at the plan's
-# rate, and neither takes a model. So the dearer model was pure margin loss — a client
-# could move their whole account onto it and their bill moved by exactly ₹0.00. The
-# paragraph on `llm_cost_inr_per_minute` still stands unchanged and is the reason THIS is
-# a separate number: our supplier cost is not a client price and must never be published
-# as one. What a client pays for the upgrade is a term of their PLAN
-# (`plans.llm_model_surcharge`), decided by a founder, and it is quoted per minute like
-# every other rate on that row.
-#
-# **A SURCHARGE, NOT A REPLACEMENT RATE**, and that is what makes it shippable: the plan's
-# per-minute rate stays the base, a NULL surcharge reproduces today's arithmetic exactly on
-# every existing plan, and the base-rate model is free of change by construction. There is
-# no repricing of live plans anywhere in this change.
+# A client could once choose a dearer model, and a plan could quote a per-minute surcharge for
+# it (`plans.llm_model_surcharge`). Nobody chooses a model now and no model adds a charge: every
+# call is stamped `PLATFORM_LLM_SOURCE`, which the rule below never surcharges. The rule stays
+# because a closed month is re-read from its own ledger stamps, and a statement printed again
+# must say what it said.
 
-#: The model the plan's per-minute rate is struck AT. Any other model a client CHOOSES is
-#: an upgrade and carries the plan's surcharge.
-#:
-#: **THE FROZEN CONSTANT, NOT `Settings.azure_openai_model`, AND THE OPPOSITE CHOICE FROM
-#: `agents/llm_models.platform_default_model()`.** That function reads the live setting
-#: because it answers "what will an agent RUN"; this answers "what was the price struck
-#: for", which is a fact about a rate card and must not move when an operator flips a
-#: console switch. If it read the live setting, flipping the platform default would
-#: silently re-classify every historical minute — the ledger stamp
-#: (`usage_events.meta.llm_model`) exists precisely so a past call's model survives the
-#: live rows moving, and a baseline that moved would throw that away one layer up.
-BASE_RATE_LLM_MODEL: Final = AZURE_OPENAI_DEFAULT_MODEL
+#: The only `llm_model_source` a call is stamped with: we chose the model.
+PLATFORM_LLM_SOURCE: Final = "platform"
 
-#: The `llm_model_source` values that mean **the client chose it** (`agents/llm_models.py`
-#: resolves `agent` -> `organization` -> `platform`).
-#:
-#: **`platform` IS DELIBERATELY ABSENT, AND IT IS THE SAFETY PROPERTY OF THIS WHOLE
-#: FEATURE.** `platform` means nobody on the client's side picked anything — the model is
-#: whatever `Settings.azure_openai_model` happens to be. An operator flipping that switch
-#: would otherwise raise the bill of every client who had never touched the picker, on the
-#: next call, with no consent and no notice. A surcharge is the price of an upgrade the
-#: client asked for; an upgrade we imposed is our cost.
+#: The `llm_model_source` values that mean **the client chose it**, on rows written before
+#: D-1411. `platform` is deliberately absent: a surcharge was the price of an upgrade the client
+#: asked for, and an upgrade we made is our cost.
 CLIENT_CHOSEN_LLM_SOURCES: Final[frozenset[str]] = frozenset({"agent", "organization"})
 
 
 def is_surchargeable_llm_model(model: str | None) -> bool:
-    """Is this model an UPGRADE on the one the plan's rate is struck at — i.e. dearer?
+    """Was this model an UPGRADE on the one the plan's rate is struck at — dearer on both legs?
 
-    **IT USED TO MEAN "NOT THE BASE MODEL", AND THAT BROKE THE DAY A CHEAPER MODEL EXISTED.**
-    While every choosable model was an Azure one dearer than `gpt-4o-mini`, "not the base"
-    and "an upgrade" were the same set. They stopped being on the multi-provider offering:
-    `gemini-2.5-flash-lite` lists at $0.10/$0.40 against the base model's $0.15/$0.60 —
-    CHEAPER on both legs. Under the old test a client moving onto it would have been charged
-    the plan's upgrade surcharge **for saving us money**, which is not a pricing disagreement
-    but a charge for something we did not supply.
+    Both legs, not their blend: a model cheaper on input and dearer on output is not a
+    straightforward upgrade, and False is the answer that cannot overcharge. A cheaper model
+    was never a credit either: what a client pays is a term of their plan.
 
-    **SO THE SURCHARGE FLOORS AT ZERO, AND THERE IS NO NEGATIVE ARM.** A model at or below the
-    base rate on either leg is simply not surcharged; it is not a credit. The rejected
-    alternative was a signed differential that discounts a client onto a cheaper model, and it
-    was rejected on the same ground D-455 gives for the surcharge itself: what a client PAYS
-    is a term of their plan set by a founder, not a figure derived from our supplier cost. A
-    derived discount would publish our margin in the one direction a client could arithmetic
-    backwards, and `tests/llm_cost_model_test.py` pins that no function deciding a client's
-    bill can be told which model ran. A cheaper model is a cheaper minute for US; the client
-    keeps their plan's rate.
-
-    **BOTH LEGS MUST BE DEARER, not their blend**: a model cheaper on input and dearer on
-    output is not a straightforward upgrade, and which way it lands depends on a
-    conversation's shape rather than on a rate card. That is a founder's decision, not a
-    predicate's, and this returns False so the default is the one that cannot overcharge.
-
-    **TOTAL AND NEVER RAISING**, including on an identifier this repository no longer prices.
-    A model read back off a historical `usage_events` row is exactly what `llm_inr_per_ktok`
-    refuses, and a month that cannot be re-priced is not an acceptable answer for a statement.
-    An unknown model is therefore NOT surcharged — the same client-favouring asymmetry the
-    overage rung reader applies to a call with no stamped rung, and for the same reason: the
+    TOTAL AND NEVER RAISING: an unknown name on an old row is not surcharged, because the
     absence of evidence is never evidence of the dearer thing.
 
-    **PRICED FROM THE CATALOGUE REFERENCE, NOT FROM THE ATTESTATION.** Which models are
-    upgrades is a property of the rate card a plan was written against, and it must not change
-    because an operator entered an invoice figure this morning — that would silently
-    re-classify what an account is billed for, which is the same frozen-baseline argument
-    `BASE_RATE_LLM_MODEL` carries one paragraph up.
+    From the LIST prices, never an operator's attestation: which models were upgrades is a
+    property of the rate card a plan was written against, and must not change because somebody
+    entered an invoice figure this morning.
     """
-    if not model or model == BASE_RATE_LLM_MODEL:
+    if not model or model == PLAN_RATE_MODEL_REFERENCE:
         return False
+    listed = _listed_usd_per_mtok(model)
+    if listed is None:
+        return False
+    base = PAST_LLM_MODELS[PLAN_RATE_MODEL_REFERENCE]
+    return listed[0] > base.input_usd_per_mtok and listed[1] > base.output_usd_per_mtok
+
+
+def _listed_usd_per_mtok(model: str) -> tuple[Decimal, Decimal] | None:
+    """What `model` listed at, whether we run it or only once did; None for a name we never had."""
     spec = LLM_MODELS.get(model)
-    base = LLM_MODELS.get(BASE_RATE_LLM_MODEL)
-    if spec is None or base is None:
-        return False
-    return (
-        spec.price.input_usd_per_mtok > base.price.input_usd_per_mtok
-        and spec.price.output_usd_per_mtok > base.price.output_usd_per_mtok
-    )
+    if spec is not None:
+        return spec.price.input_usd_per_mtok, spec.price.output_usd_per_mtok
+    past = PAST_LLM_MODELS.get(model)
+    return None if past is None else (past.input_usd_per_mtok, past.output_usd_per_mtok)
 
 
-def llm_surcharge_applies(*, model: str | None, source: str | None) -> bool:
-    """Does the plan's model surcharge apply to a minute metered with this stamp?
-
-    Both halves of the ledger stamp are read, and each refuses on its own:
-
-    * an unrecognised, absent or base-rate `model` is not an upgrade (see above). A row
-      written before D-454 stamped the model carries neither key and bills as base, which
-      is the same client-favouring asymmetry the overage rung reader applies to an
-      unattributed call — the absence of evidence is never evidence of the dearer thing;
-    * a `source` outside `CLIENT_CHOSEN_LLM_SOURCES` means the client did not choose it.
-
-    **PRICED FROM THE STAMP, NEVER FROM `agents.llm_model`.** Both columns behind that
-    stamp are editable from two screens in two realms, so reading them at invoice time
-    would re-price every closed month the moment a client switched. The stamp is what
-    `apps/workers/pipeline.py::_meter` writes for this exact reason.
-    """
-    return is_surchargeable_llm_model(model) and source in CLIENT_CHOSEN_LLM_SOURCES
-
-
-def llm_surcharge_billed_inr(*, minutes: Decimal, surcharge: Decimal | None) -> Decimal:
-    """What a client is charged for `minutes` run on an upgraded model. ONE CALL'S WORTH.
-
-    The exact sibling of `prepaid_billed_inr`, at the same quantum and for the same
-    readers: this is a LEDGER-scale figure (`MONEY_Q`, the NUMERIC(12,4) storage scale of
-    the columns it lands in) charged against ONE call's own minutes, so a client reading
-    their wallet entry by entry sees a call charged for its own length.
-
-    A whole MONTH's surcharge is `billing.service.priced_llm_surcharge`, which quantizes to
-    PAISE once over the month's allocated minutes — the same two-quantum split
-    `prepaid_billed_inr` and `calling_revenue_inr` already carry, with the same bounded
-    residual between them that `calling_revenue_inr` measures and names.
-
-    `None` is "this plan quotes no surcharge" and returns zero, which is also what a
-    quoted surcharge of zero returns: a plan may legitimately give the upgrade away, and
-    the DISTINCTION between the two is kept where it means something (on the plan row and
-    on the screens that publish a rate), never in the amount.
-    """
-    if surcharge is None or minutes <= 0 or surcharge <= 0:
-        return Decimal("0").quantize(MONEY_Q, rounding=ROUNDING)
-    return (surcharge * minutes).quantize(MONEY_Q, rounding=ROUNDING)
+#: Every name a ledger stamp can carry that a surcharge ever applied to.
+SURCHARGEABLE_LLM_MODELS: Final[frozenset[str]] = frozenset(
+    model for model in (*LLM_MODELS, *PAST_LLM_MODELS) if is_surchargeable_llm_model(model)
+)
 
 
 __all__ = [
     "ASSUMED_SPEAKING_RATE",
-    "BASE_RATE_LLM_MODEL",
     "CACHED_TOKENS_PER_UNIT",
     "CARTESIA_BEST_MARGINAL_COST_INR_PER_MIN",
     "CARTESIA_COST_FLOOR_INR_PER_MIN",
@@ -2942,6 +2820,7 @@ __all__ = [
     "MONEY_Q",
     "OWN_MODEL_FLOOR_CALL_MINUTES",
     "PLANNING_USD_INR",
+    "PLATFORM_LLM_SOURCE",
     "PREMIUM_VOICE_TIER",
     "PREPAID_TIERS",
     "PRICED_LLM_MODELS",
@@ -2953,6 +2832,7 @@ __all__ = [
     "SARVAM_PRICED_LLM",
     "SELF_SERVE_COST_FLOOR_INR_PER_MIN",
     "STT_INR_PER_HOUR",
+    "SURCHARGEABLE_LLM_MODELS",
     "TTS_ASSUMED_CHARS_PER_CALL_MINUTE",
     "TTS_INR_PER_10K_CHARS",
     "VALUE_VOICE_TIER",
@@ -3002,10 +2882,9 @@ __all__ = [
     "llm_inr_per_ktok",
     "llm_price_is_billable",
     "llm_reference_inr_per_ktok",
-    "llm_surcharge_applies",
-    "llm_surcharge_billed_inr",
     "own_model_floor_inr_per_min",
     "own_model_reference_inr_per_ktok",
+    "planning_llm_inr_per_ktok",
     "prepaid_billed_inr",
     "pulsed_seconds",
     "rate_margin",

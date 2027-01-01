@@ -458,50 +458,25 @@ jobs:
         # first time on the production host. Syntax-decidable; no daemon, no network.
         run: uv run python -m scripts.check_deploy_workflow
 
-      - name: "Guardrail: model residency (D-449 eastus2 only — India claim withdrawn)"
+      - name: "Guardrail: one language-model provider, fixed in the source (D-1411)"
         if: ${{ !cancelled() }}
-        # The region may not be settable from the ops console — a residency posture an
-        # operator can change from a web form is one a click can invert — and no Azure
-        # endpoint may be constructed outside the one builder. Decidable from syntax, so
-        # no database and no network. It is the one guardrail whose whole value is that
-        # it blocks a merge.
-        #
-        # THE STEP NAME CARRIES THE DECISION NUMBER AND THE REGION because it is what an
-        # operator reads on a red run. It has now been wrong twice in the same way: it said
-        # `D-127 asia-south1` after D-410 moved the leg to Azure `southindia`, and
-        # `D-410 southindia` after D-449 moved the region to `eastus2` — each time sending
-        # whoever hit it to the wrong decision row. A label is documentation with the
-        # shortest path to a human, and a stale one is worse than none.
-        #
-        # IT SAYS "India claim withdrawn" ON PURPOSE. D-449 is not an upgrade: this product
-        # no longer claims that a client's caller's words reach a language model inside
-        # India. Anyone reading this step to find out what residency we hold should read
-        # that in the label rather than infer it from a region code they may not recognise.
-        #
-        # It proves LESS than the Vertex form did and the script says so on every run:
-        # `<resource>.openai.azure.com` names no region, so what is proved here is that no
-        # code path can change the destination without editing one frozen constant. That
-        # the resource is in East US 2, and that its deployment is Regional Standard and
-        # not Global, are human attestations — OPERATIONS §2 gates 20 and 20c.
+        # The legal pages promise a client that no setting, console control or environment
+        # variable can point the language model at another company. This refuses a second declared
+        # provider, an endpoint built outside the one builder, another provider's client library,
+        # and a setting whose name or value could hold a provider, an address or a region.
+        # Decidable from syntax, so no database and no network. It proves nothing about WHERE the
+        # model runs: our provider lets us choose no region, and we claim none.
         run: uv run python -m scripts.check_model_residency
 
       - name: "Guardrail: no allow-listed model is past its retirement date (D-432)"
         if: ${{ !cancelled() }}
-        # The step above asks WHERE the model runs; this one asks WHEN it stops
-        # answering. Until D-432 the allow-list carried no lifecycle at all: D-410
-        # deleted `GEMINI_DEFAULT_LLM_RETIRES` and read the absence of a dated constant
-        # as a benefit, but what actually left with Gemini was GEMINI'S date — a rented
-        # model on a vendor's clock arrived at Azure unchanged, and the failure it buys
-        # is a `410 Gone` on the in-call leg, mid-call, with nobody watching.
-        #
-        # Every model in `AZURE_OPENAI_MODELS` now declares a retirement date and a
-        # deployment-type constraint WITH its source and the date it was read
-        # (`whyb_shared/model_lifecycle.py`) — because these dates move: Microsoft
-        # extended `gpt-4o-mini` from 2026-10-01 to 2027-04-14 in one unannounced edit.
+        # The step above asks WHOSE the model is; this one asks WHEN it stops answering. A rented
+        # model is on its vendor's clock, and what a passed date buys is a `410 Gone` mid-call.
+        # Every model we run declares a retirement date, or that the vendor announced none, WITH
+        # its source and the day it was read (`whyb_shared/model_lifecycle.py`).
         # Exit 1 = a date has passed, or nothing in the list outlives the 120-day lead.
-        # Exit 2 = REFUSED: the allow-list, the table or a filed portal attestation could
-        # not be read, and a guard that cannot see its subject must never print OK.
-        # Decidable from source; no database, no network, no credential.
+        # Exit 2 = REFUSED: the catalogue or the table could not be read, and a guard that cannot
+        # see its subject must never print OK. Decidable from source.
         run: uv run python -m scripts.check_model_lifecycle
 
       - name: "Guardrail: audit rows record the caller, not the proxy"

@@ -141,9 +141,7 @@ async def test_a_calling_number_refused_holds_its_own_campaign_only(
 
 @pytest.mark.parametrize("code", ["3040", "3070", "3080", "3090", "3130"])
 def test_a_call_a_network_stopped_is_not_a_person_who_did_not_answer(code: str) -> None:
-    event = read_event(
-        "plivo", {"CallUUID": "c-1", "CallStatus": "completed", "HangupCauseCode": code}
-    )
+    event = read_event({"CallUUID": "c-1", "CallStatus": "completed", "HangupCauseCode": code})
     assert event is not None and event.status == "failed"
 
 

@@ -264,7 +264,7 @@ def test_the_block_is_small_by_construction() -> None:
         # `screens.CLIENT_SCREENS` — the element carries NAMES, never routes and never a
         # tenant string — which is why it is allowed in a block whose whole discipline is
         # that its size cannot be moved by data.
-        viewer=context.viewer_for(role="staff", route="/c/{slug}/settings/models"),
+        viewer=context.viewer_for(role="staff", route="/c/{slug}/account"),
         account=WORST_ACCOUNT,
     )
     assert len(context.render_live(worst).encode("utf-8")) < 1_450
@@ -320,7 +320,7 @@ def test_the_live_block_follows_the_screen_and_precedes_the_restated_rules() -> 
 
 
 def test_the_static_prefix_is_byte_identical_across_two_different_live_states() -> None:
-    """THE CACHE PROPERTY, restated for this feature. Azure's prompt caching keys on a
+    """THE CACHE PROPERTY, restated for this feature. Gemini's implicit caching keys on a
     leading run of identical tokens; the live block changes on every call that lands, so a
     design that put it anywhere in the prefix would give the copilot a hit rate of zero.
 

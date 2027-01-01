@@ -140,8 +140,8 @@ EX_CONFIG = 78
 # reader will otherwise re-do it. D-408 extracted it to `apps/api/core/heartbeat.py`
 # because a SECOND observer — the in-call LLM credential-rotation loop — needed the same
 # mechanism from async code, and two copies of a retry policy is two things to get right.
-# D-410 deleted that observer: Azure OpenAI takes a static key, so there is no rotation
-# loop to watch. A shared module with one caller is not sharing, it is indirection, and
+# That observer is gone: the provider takes a static key, so there is no rotation loop to
+# watch. A shared module with one caller is not sharing, it is indirection, and
 # this particular indirection also cost something concrete — it put an `apps.api.core`
 # import at MODULE scope in a script whose whole discipline (see above) is that it must
 # survive the failures it reports and therefore imports as little as possible.

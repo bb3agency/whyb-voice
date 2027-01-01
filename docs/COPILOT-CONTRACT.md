@@ -252,8 +252,8 @@ copy the body.
    `tests/fixtures/copilot_tool_choice.json` (and one it must not, as `forbid`, if it
    overlaps a sibling). CI checks the fixture against the live arrays with no model
    (`make copilot-eval`); an operator with a key scores the real model with
-   `make copilot-eval PROVIDER=google MODEL=<fast, planning or hard tier id>` (or
-   `PROVIDER=azure`), before and after a prompt or description change, on both tiers.
+   `make copilot-eval PROVIDER=google MODEL=<fast, planning or hard tier id>`,
+   before and after a prompt or description change, on both tiers.
    For whole answers and their cost (D-816), run the live eval on a deployment with the real
    keys and a demo account, never in CI: `uv run python -m scripts.copilot_tool_eval --live
    --spend --tenant=<demo account id> --record=before.json`, change, run again into
@@ -713,7 +713,7 @@ lived in a route body it moved into a service both doors call.
 |---|---|---|
 | `agent_restore` | immediate, `org:manage`, `agent.restored` | `lifecycle.restore_agent`; Undo archives again while the agent is still paused with no number given to it (`ActionTool.acts_on_archived` exempts it from the deleted-agent refusal) |
 | `agent_prepare` | confirm, `org:manage`, `agent.prepared` | `lifecycle.prepare_agent` ("Get it ready") |
-| `agent_settings_set` | confirm, `agents:write` (owner settings also need `org:manage`, checked inside), `agent.settings_set` | `voice_tuning.set_voice_tuning`, `call_handling.set_agent_call_handling` (or, with `scope` `all_agents`, the "All my agents" choice: `call_handling.set_call_handling_for_all_agents`, D-898), `publishing.set_call_cap`, `llm_tiers.resolve_agent_tier` + `lifecycle.update_agent`, `publishing.set_caller_memory` |
+| `agent_settings_set` | confirm, `agents:write` (owner settings also need `org:manage`, checked inside), `agent.settings_set` | `voice_tuning.set_voice_tuning`, `call_handling.set_agent_call_handling` (or, with `scope` `all_agents`, the "All my agents" choice: `call_handling.set_call_handling_for_all_agents`, D-898), `publishing.set_call_cap`, `lifecycle.update_agent`, `publishing.set_caller_memory` |
 | `agent_handover_set` | confirm, `org:manage`, `agent.handoff.replace` | `handoff.replace_handoff`, urgent calls too (D-1380) |
 | `agent_action_set` / `_switch` / `_remove` | confirm, `org:manage`, `action_tool.saved` / `.switched` / `.deleted` | `actions/agent_tools` (each re-syncs every agent it changed). `_set` changes the shared set-up, or with `campaign_id` or `line_id` that one campaign or line alone; `_switch` is the agent's switch, or with either id that job's own, also adds a ready set-up by its id and, with `every_agent`, makes one for every agent (D-1155, D-1178) |
 | `lead_fields_keep_draft` | confirm, `org:manage`, `lead_fields.draft_reviewed` | `agents/lead_fields_writes.keep_draft` |
@@ -726,8 +726,7 @@ lived in a route body it moved into a service both doors call.
 * **`agent_settings_set` takes `changes: [{setting, value}]`**, values as words (`on`/`off`,
   numbers, `default` to follow the account or the voice). Each value is parsed and checked by
   the writer's own range check while the card is drawn; volume and emotion are refused on a
-  voice that is not Studio. AI model is a tier, so only `offerable_models()` can be chosen
-  (`resolve_tier_choice`).
+  voice that is not Studio. No setting chooses a model (D-1411).
 * **Never through Pip:** connecting an account (keys, OAuth), and switching caller memory on
   before the owner has confirmed its statement on the Settings tab — the planner refuses and
   sends the person there; `set_caller_memory` is always called with `attested_by=None`.

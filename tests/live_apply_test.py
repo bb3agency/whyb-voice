@@ -24,8 +24,12 @@ from apps.workers import live_apply as worker
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.live_apply_support import drain_live_apply
-from tests.llm_model_selection_test import _published, _second_agent, _tenant
+from tests.live_apply_support import (
+    client_with_owner,
+    drain_live_apply,
+    published_agent,
+    second_agent,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -86,7 +90,7 @@ def _counting(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 async def test_a_queue_writes_a_run_and_its_outbox_message_in_the_same_transaction() -> None:
-    tenant_id, _agent, _bearer = await _tenant()
+    tenant_id, _agent, _bearer = await client_with_owner()
     run_id = await _queue(tenant_id, "lead_calling.detect_machines")
     run = await _run(run_id)
     assert (run.scope, run.tenant_id, run.status) == ("tenant", tenant_id, "pending")
@@ -97,11 +101,11 @@ async def test_a_queue_writes_a_run_and_its_outbox_message_in_the_same_transacti
 async def test_a_pending_run_absorbs_a_later_save_and_a_newer_run_supersedes_a_running_one() -> (
     None
 ):
-    tenant_id, _agent, _bearer = await _tenant()
+    tenant_id, _agent, _bearer = await client_with_owner()
     first = await _queue(tenant_id, "business_profile")
-    again = await _queue(tenant_id, "default_llm_model")
+    again = await _queue(tenant_id, "call_cap")
     assert again == first
-    assert (await _run(first)).reasons == ["business_profile", "default_llm_model"]
+    assert (await _run(first)).reasons == ["business_profile", "call_cap"]
 
     async with untenanted_session() as session:
         await session.execute(
@@ -122,9 +126,9 @@ async def test_the_scope_must_name_its_target() -> None:
 
 
 async def test_every_live_agent_is_republished_and_a_draft_is_not() -> None:
-    tenant_id, agent_id, _bearer = await _tenant()
-    ref = await _published(tenant_id, agent_id)
-    draft_id = await _second_agent(tenant_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    ref = await published_agent(tenant_id, agent_id)
+    draft_id = await second_agent(tenant_id)
     # A script edit waiting behind "Put it live": staged on the live agent, not applied.
     async with tenant_session(tenant_id) as session:
         await prompts.write_prompt_version(
@@ -159,9 +163,9 @@ async def test_a_live_agent_takes_an_update_while_its_account_owes_an_agreement(
     to re-accept. The agent is already on the phone; only going live waits on agreements."""
     from apps.api.legal import service as legal
 
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
-    draft_id = await _second_agent(tenant_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
+    draft_id = await second_agent(tenant_id)
 
     async def owed(_session: Any, *, tenant_id: uuid.UUID) -> tuple[str, str]:
         return (legal.AGREEMENTS_RULE, legal.AGREEMENTS_REASON)
@@ -182,8 +186,8 @@ async def test_a_live_agent_takes_an_update_while_its_account_owes_an_agreement(
 async def test_an_agent_the_platform_walk_failed_is_tried_once_more_at_the_next_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     revision = uuid.uuid4().hex[:16]
     monkeypatch.setattr(live_apply, "platform_prompt_revision", lambda: revision)
     async with untenanted_session() as session:
@@ -220,10 +224,10 @@ async def test_an_agent_the_platform_walk_failed_is_tried_once_more_at_the_next_
 async def test_a_platform_wide_change_is_walked_in_bounded_batches_from_a_cursor(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
-    second = await _second_agent(tenant_id)
-    await _published(tenant_id, second)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
+    second = await second_agent(tenant_id)
+    await published_agent(tenant_id, second)
     seen = _counting(monkeypatch)
     monkeypatch.setattr(worker, "BATCH_SIZE", 1)
     run_id = await _queue(tenant_id)
@@ -244,8 +248,8 @@ async def test_a_platform_wide_change_is_walked_in_bounded_batches_from_a_cursor
 async def test_a_refusal_no_retry_can_fix_is_recorded_and_alarmed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     alarms: list[tuple[str, dict[str, str]]] = []
     monkeypatch.setattr(worker, "alert", lambda stage, code, **kw: alarms.append((code, kw)))
 
@@ -272,8 +276,8 @@ async def test_a_line_the_platform_refused_is_recorded_not_counted_applied(
     from apps.api.agents import service as agents_service
     from tests.call_notices_holders_test import _line
 
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     line_id = await _line(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -302,8 +306,8 @@ async def test_a_line_the_platform_refused_is_recorded_not_counted_applied(
 async def test_a_transient_failure_retries_that_agent_and_settles_the_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     real = worker.converge_agent
 
     async def flaky(**_: Any) -> Any:
@@ -347,8 +351,8 @@ async def test_a_retry_is_queued_in_the_transaction_that_moves_the_cursor_past_i
 ) -> None:
     """Committed apart, a worker dying between the two re-walked the agent on resume and
     queued a second retry that `retrying` counted once, so the run never finished."""
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
 
     async def flaky(**_: Any) -> Any:
         raise ProblemError(kind="dependency", code="engine_unreachable", title="x", detail="y")
@@ -378,8 +382,8 @@ async def test_a_retry_is_queued_in_the_transaction_that_moves_the_cursor_past_i
 async def test_an_agent_that_never_recovers_is_given_up_and_alarmed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     alarms: list[str] = []
     monkeypatch.setattr(worker, "alert", lambda stage, code, **kw: alarms.append(code))
 
@@ -399,10 +403,10 @@ async def test_an_agent_that_never_recovers_is_given_up_and_alarmed(
 async def test_a_retry_run_again_after_a_kill_does_not_hide_the_next_agents_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
-    second = await _second_agent(tenant_id)
-    await _published(tenant_id, second)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
+    second = await second_agent(tenant_id)
+    await published_agent(tenant_id, second)
     alarms: list[str] = []
     monkeypatch.setattr(worker, "alert", lambda stage, code, **kw: alarms.append(code))
     converge = worker.converge_agent
@@ -432,8 +436,8 @@ async def test_an_outage_longer_than_the_ladder_is_waited_out(
 ) -> None:
     """The platform down for everybody is not this agent failing: a saved change is not
     turned into a republish somebody has to remember."""
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     alarms: list[str] = []
     monkeypatch.setattr(worker, "alert", lambda stage, code, **kw: alarms.append(code))
 
@@ -511,7 +515,7 @@ async def test_a_run_that_never_started_is_resumed_however_many_saves_it_absorbs
         resumed.append(run_id)
 
     monkeypatch.setattr(worker, "resume_walk", resume)
-    tenant_id, _agent_id, _bearer = await _tenant()
+    tenant_id, _agent_id, _bearer = await client_with_owner()
     async with untenanted_session() as session:
         stuck = await queue_live_apply(session, scope="platform", reason="test")
     try:
@@ -547,8 +551,8 @@ async def test_a_run_whose_retry_was_lost_is_walked_again_and_ends(
         resumed.append(run_id)
 
     monkeypatch.setattr(worker, "resume_walk", resume)
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     run_id = await _queue(tenant_id)
     original = worker.converge_agent
 
@@ -593,8 +597,8 @@ def _lead_calling_app() -> FastAPI:
 
 
 async def test_the_answering_machine_switch_queues_the_clients_live_apply() -> None:
-    tenant_id, agent_id, bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     headers = {"Authorization": f"Bearer {bearer}"}
     async with AsyncClient(
         transport=ASGITransport(app=_lead_calling_app()), base_url="http://api"
@@ -656,9 +660,9 @@ async def test_the_migration_rewrites_only_exact_old_outputs_and_queues_the_clie
     from sqlalchemy import create_engine as create_sync_engine
     from tests.disclosure_toggle_test import _load_revision
 
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
-    edited = await _second_agent(tenant_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
+    edited = await second_agent(tenant_id)
     async with tenant_session(tenant_id) as session:
         name = (await session.execute(text("SELECT name FROM organizations"))).scalar()
         await session.execute(
@@ -727,7 +731,7 @@ async def test_the_migration_rewrites_only_exact_old_outputs_and_queues_the_clie
 
 
 async def test_a_pending_platform_run_covers_a_clients_later_change() -> None:
-    tenant_id, _agent, _bearer = await _tenant()
+    tenant_id, _agent, _bearer = await client_with_owner()
     async with untenanted_session() as session:
         platform = await queue_live_apply(session, scope="platform", reason="webhook_base_url")
     try:

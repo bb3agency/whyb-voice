@@ -442,6 +442,7 @@ class _Spent:
 
     usage: TokenUsage | None
     capability: AssistCapability
+    model: str
 
 
 async def _store(
@@ -471,7 +472,7 @@ async def _meter(
             session,
             tenant_id=tenant_id,
             ref=new_assist_ref(),
-            result=_Spent(TokenUsage(tokens_in, tokens_out), capability),
+            result=_Spent(TokenUsage(tokens_in, tokens_out), capability, model),
             model=model,
             feature=crm_assist.ASSIST_FEATURE_SCRIPT_DRAFT,
         )

@@ -38,7 +38,7 @@ handler. This calls one, and the exception is argued rather than assumed — the
 
 The rule's purpose is to keep vendor latency off the latency-critical path and off a
 blocking worker. Neither applies: the voice path is `apps/voice-runtime` and is not
-this, and every hop here is `await`ed on an asyncio loop, so a slow Azure occupies no
+this, and every hop here is `await`ed on an asyncio loop, so a slow provider occupies no
 thread. What it DOES occupy is one pooled Postgres connection for the length of the
 round trip, because `Depends(db)`'s transaction is open across it and `app.tenant_id` is
 transaction-local (`db/session.tenant_session`) so the transaction cannot be committed
@@ -46,7 +46,7 @@ and resumed.
 
 That cost is real and this paragraph USED TO STATE ITS BOUND WRONG, which is how the
 collision below survived review: it said "bounded by `EXTRACTION_TIMEOUT_S` (30s)", and
-`run_assist` runs TWO provider legs in series — Azure, then the disclosed Sarvam fallback
+`run_assist` runs TWO provider legs in series — Gemini, then the disclosed Sarvam fallback
 — so 30s per leg was ~60s of provider wait, plus this route's own idempotency claim,
 quota gate, transcript load, metering and audit write, behind an `api.` vhost whose
 `proxy_read_timeout` is 60s. The connection was held for the longer of the two numbers
@@ -78,7 +78,7 @@ SUBJECT → GATE → RUN → METER, and each arrow is load-bearing:
 2. **gate before run.** `require_ai_assist` RAISES, so a refusal happens before a token
    is spent: a refused request costs nothing, which is the only reading of G-4 under
    which a ceiling is a ceiling.
-3. **run before meter.** The quantity metered is Azure's own count, which does not
+3. **run before meter.** The quantity metered is the provider's own count, which does not
    exist until the call returns. `AssistResult.usage is None` is handled by
    `meter_assist` below and never by inventing a number.
 4. **meter is unconditional on a run that returned.** A completed assist is money spent
@@ -112,11 +112,9 @@ from apps.api.billing.rates import llm_price_is_billable
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.crm.captured import holder_fields
 from apps.workers.chat import TokenUsage
 from apps.workers.extraction import (
-    AZURE_PROVIDER,
     GOOGLE_PROVIDER,
     SARVAM_PROVIDER,
     AssistCapability,
@@ -223,11 +221,11 @@ ASSIST_FEATURE_CALLER_EMBED: Final = "caller_embed"
 
 
 class MeterableAssist(Protocol):
-    """The two things `meter_assist` needs from a completed assist, whatever the surface.
+    """The things `meter_assist` needs from a completed assist, whatever the surface.
 
     `AssistResult` (re-summarise, `workers/extraction`) and `ScriptDraft` (the AI script
     writer, `workers/script_assist`) both satisfy this structurally, so ONE metering path
-    prices both — the alternative is a second copy of the Azure/Sarvam/unknown-provider
+    prices both — the alternative is a second copy of the Gemini/Sarvam/unknown-provider
     money branches below, which is exactly the kind of subtle duplication a ledger cannot
     afford to have drift. Neither surface's own richer result (an `ExtractionOutput`, a
     `CallScript`) is metering's business; the tokens and who produced them are.
@@ -238,6 +236,9 @@ class MeterableAssist(Protocol):
 
     @property
     def capability(self) -> AssistCapability: ...
+
+    @property
+    def model(self) -> str: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -365,7 +366,7 @@ async def meter_assist(
     ref: str,
     result: MeterableAssist,
     feature: str = ASSIST_FEATURE_RESUMMARISE,
-    model: str | None = None,
+    model: str,
     unused: bool = False,
     service_tier: str = "standard",
 ) -> AssistMetering:
@@ -391,7 +392,7 @@ async def meter_assist(
       price or no usage block, nothing is written — never `qty = 0` rows, which D-140
       refused as a FABRICATED quantity that would also move `read_ai_quota`'s
       `requests_used`.
-    * **An Azure answer Azure did not count.** We paid Microsoft and cannot say how much.
+    * **A Gemini answer Google did not count.** We paid and cannot say how much.
       Also unwritten, for the same reason and with the opposite severity: this is a
       METERING OUTAGE — every assist in this state is spend the per-tenant ceiling and
       the platform brake are both blind to — so it fires `alert()` rather than an info
@@ -399,42 +400,14 @@ async def meter_assist(
       refused; the brake going quiet is a thing an operator can act on, and a plausible
       invented number is not.
 
-      WHAT "NO USAGE" MEANS HERE IS THE ADAPTER'S ANSWER, NOT A CLAIM ABOUT AZURE
-      (D-410). `workers/extraction.py::_azure_usage` returns None when the response
-      carried no `usage` block, and this branch reports exactly that. Why a 200 would
-      arrive without one is a vendor behaviour nobody in this repository has observed, so
-      nothing is asserted about it and nothing is inferred from it — the alert says what
-      was seen and asks an operator to look, which is the only honest shape for a metering
-      outage whose cause is on somebody else's side.
-
     Never raises. It runs after the provider has been paid, in the same transaction as
     everything else the request writes (§4's rule that the record and the act commit
     together), and a metered assist undone by a failure to talk about it would be the
     money hole this whole path exists to close.
     """
-    # THE MODEL THE LEDGER NAMES, and it is the model rather than the deployment on
-    # purpose (D-410). Azure serves a model under a deployment ID the operator chose; the
-    # deployment is a routing label that says nothing about price or quality, so a ledger
-    # row naming it could not be priced later and would silently re-baseline on a console
-    # rename. `azure_extractor()` builds the client with this same setting, which is why
-    # this is a read of the setting rather than a constant: `azure_openai_model` is
-    # D-410's LIVE switch (`gpt-4.1-mini` costs 2.7x the default on both legs), so a
-    # constant here would name a model nothing ran on within one poll of an operator
-    # flipping it. Read AFTER the run, so an operator who flips it mid-request has the
-    # ledger name the model the answer probably came from rather than the one it
-    # certainly did not — the residual race is one request wide and the alternative is
-    # widening `AssistResult` to carry the model, which is a Protocol change for a
-    # one-request window.
-    #
-    # **`model` PASSED IN OVERRIDES THE AZURE SETTING, AND THE GEMINI LEG IS WHY (D-478).**
-    # A dashboard assist answered on the account's own Gemini model ran a DIFFERENT model
-    # than `azure_openai_model` names, and `rates.llm_inr_per_ktok` prices Gemini directly —
-    # so metering it under the Azure model would put a wrong `unit_cost_paid` and a wrong
-    # `meta.model` on an APPEND-ONLY row. The caller that knows which model answered (the
-    # copilot route, from `CopilotSpend.model`) passes it; the surfaces that run only Azure
-    # pass nothing and keep the live-switch read. `None` is "this ran on Azure", never a
-    # missing value.
-    model = model or get_settings().azure_openai_model
+    # `model` is required and has no fallback: the caller is the only one who knows which model
+    # answered, and a default here would put a wrong price on an append-only row, or fail on an
+    # answer already paid for the day the default's name is withdrawn.
     usage = result.usage
     if result.capability.provider == SARVAM_PROVIDER:
         return await _meter_standby(
@@ -447,13 +420,10 @@ async def meter_assist(
             generation=_generation_meta(result),
         )
     if usage is None:
-        if result.capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
-            # BOTH PAID LEGS, ONE ALERT. Azure and the account's own Gemini (D-478) are both
-            # metered spend; an answer either returned without a `usage` block is a metering
-            # OUTAGE on the surface `result.capability.provider` names — never estimated,
-            # because a fabricated quantity on an append-only ledger is worse than a hole a
-            # human is told about. The provider is on the alert so an operator knows which
-            # vendor to look at.
+        if result.capability.provider == GOOGLE_PROVIDER:
+            # Metered spend returned without a `usage` block is a metering OUTAGE, never
+            # estimated: a fabricated quantity on an append-only ledger is worse than a hole a
+            # human is told about.
             alert(
                 "CORE_LOGIC",
                 "ai_assist_unmeterable",
@@ -475,7 +445,7 @@ async def meter_assist(
             )
         else:
             # THE CLOSED SET IS NOW CLOSED, and this arm is why. The free branch above
-            # used to be a bare `else`: it SAID "not Azure" and MEANT "Sarvam", a fact
+            # used to be a bare `else`: it SAID "not paid" and MEANT "Sarvam", a fact
             # owned by `assist_capability`'s ladder in `apps/workers/extraction.py` and
             # depended on here with nothing comparing the two. The default for an
             # unrecognised provider was therefore "free" — on an APPEND-ONLY ledger, where
@@ -519,13 +489,7 @@ async def meter_assist(
         tokens_out=usage.output_tokens,
         cached_tokens_in=usage.cached_tokens_in,
         usage_incomplete=usage.incomplete,
-        # THE MODEL, AND THE PRICE IS DERIVED FROM IT rather than passed beside it
-        # (D-410). This call used to hand over two rupee figures and a model name as
-        # three independent arguments, which is a ledger row whose `unit_cost_paid` can
-        # disagree with its own `meta.model` — on an APPEND-ONLY table, invisibly, once
-        # `azure_openai_model` became a live switch between two models 2.7x apart.
-        # `record_ai_assist_usage` reads `rates.llm_inr_per_ktok(model)` and refuses an
-        # unpriced identifier, so that row is now unrepresentable.
+        # The price is derived from the model, so a row's cost cannot disagree with its model.
         model=model,
         feature=ASSIST_FEATURE_UNUSED if unused else feature,
         extra_meta=({"unused_for": feature} if unused else {}) | _generation_meta(result) or None,
@@ -645,7 +609,7 @@ async def meter_platform_assist(
     ref: str,
     result: MeterableAssist,
     feature: str = ASSIST_FEATURE_ADMIN_COPILOT,
-    model: str | None = None,
+    model: str,
 ) -> AssistMetering:
     """`meter_assist` for the surface whose payer is the PLATFORM (D-499).
 
@@ -673,7 +637,6 @@ async def meter_platform_assist(
     provider has been paid, and a metered answer undone by a failure to talk about it is a
     money hole rather than a tidy rollback.
     """
-    model = model or get_settings().azure_openai_model
     usage = result.usage
     if result.capability.provider == SARVAM_PROVIDER:
         # The platform already pays here, so the standby is recorded like any other leg —
@@ -691,7 +654,7 @@ async def meter_platform_assist(
             return AssistMetering(metered=False, cost_inr=Decimal("0"))
         model = SARVAM_DEFAULT_LLM
     if usage is None:
-        if result.capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER):
+        if result.capability.provider == GOOGLE_PROVIDER:
             alert(
                 "CORE_LOGIC",
                 "admin_ai_assist_unmeterable",

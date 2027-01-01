@@ -52,12 +52,10 @@ from whyb_shared.extraction import ExtractionField
 from whyb_shared.lead_fields import business_only
 
 from apps.api.agents.languages import Language, published_extra_languages
-from apps.api.agents.llm_models import resolve_call_model
-from apps.api.agents.llm_tiers import engine_model_token, tier_label, tier_of_model
+from apps.api.agents.model_labels import engine_model_token
 from apps.api.agents.models import AgentStatus, is_published
 from apps.api.agents.schemas import AgentOut
 from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
-from apps.api.billing.rates import llm_surcharge_applies
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION, statement_is_current
 from apps.api.compliance.disclosure import truthful_answer_promise
@@ -92,12 +90,8 @@ AGENT_ROSTER_SQL = (
     f"a.ai_disclosure_line, {AI_NOTICE_SQL}, "
     f"a.recording_notice_line, {RECORDING_NOTICE_SQL}, a.archived_at, "
     "(SELECT count(*) FROM phone_numbers pn WHERE pn.agent_id = a.id), "
-    # The two rungs of the model fallback that live in the database (D-454). Joined
-    # rather than fetched per row: `organizations` is one PK lookup and RLS makes it the
-    # caller's own row, and resolving the fallback from two statements would let an
-    # account default change land between them — a roster whose rows disagree about which
-    # model the account runs.
-    "a.llm_model, o.default_llm_model, "
+    # Slots 15 and 16 are unused since D-1411 (they were the old model choices).
+    "NULL, NULL, "
     # Sentence three and its switch (D-507). APPENDED rather than slotted beside the two
     # sentences above, so every existing positional index below keeps meaning what it
     # meant — a shifted index in a positional row read is a silent field swap.
@@ -149,15 +143,6 @@ def _jobs_fields(lists: Any) -> list[ExtractionField]:
 
 def agent_out(r: Any) -> AgentOut:
     """One roster row as the wire model. THE ONLY mapper for that query."""
-    # Through the ONE resolver (`agents/llm_models.py`), so the roster, the detail route
-    # and the config the engine is actually sent cannot disagree about which model an
-    # agent runs or which level chose it.
-    resolved = resolve_call_model(r[6], agent_model=r[15], organization_model=r[16])
-    # The client reads TIERS, never the model (D-680); every catalogue model has one, and
-    # both columns are CHECKed to the catalogue, so a `None` here is a broken invariant.
-    effective_tier = tier_of_model(resolved.model)
-    if effective_tier is None:
-        raise RuntimeError("the model in force has no tier")
     # ONE READ of the engine's recording fact for both sentences that depend on it, so the
     # opening a client is shown and the answer they are promised cannot disagree.
     engine = engine_named(engine_of_ref(r[7]))
@@ -207,11 +192,6 @@ def agent_out(r: Any) -> AgentOut:
         purpose=r[27],
         archived_at=r[13],
         inbound_number_count=int(r[14]),
-        llm_tier=tier_of_model(r[15]),
-        llm_tier_effective=effective_tier,
-        llm_tier_label=tier_label(effective_tier),
-        llm_tier_source=resolved.source,
-        llm_surcharged=llm_surcharge_applies(model=resolved.model, source=resolved.source),
         engine_voice_id=r[19],
         engine_model_id=engine_model_token(r[20]) if r[20] is not None else None,
         opening_line=notices,
