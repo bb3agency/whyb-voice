@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { Bot, Check, Clock, Minus, Pencil, PhoneCall, RotateCw, UserX } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { CardName, LightBand, LightTile, TintCard } from "@/components/console/lightCards";
+import { CardName, LightBand, LightTile, TileFigure, TintCard } from "@/components/console/lightCards";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, formatCount, formatIST, formatPhone } from "@/components/ui";
 import { callsAtOnce, useMyCallLines, type MyCallLines } from "@/lib/api/callLines";
 import { useUpdateCampaign, type CampaignProgress } from "@/lib/api/campaigns";
@@ -46,7 +45,7 @@ export function CampaignSettings({
           <CardName icon={Clock} place="green">
             When it calls
           </CardName>
-          <Headline under={`${daysWords(window.days) ?? "Every day"}${(progress.holidays_ahead ?? []).length > 0 ? " but your holidays" : ""}, India time`}>{`${clockWords(window.start)} to ${clockWords(window.end)}`}</Headline>
+          <TileFigure under={`${daysWords(window.days) ?? "Every day"}${(progress.holidays_ahead ?? []).length > 0 ? " but your holidays" : ""}, India time`}>{`${clockWords(window.start)} to ${clockWords(window.end)}`}</TileFigure>
           <div className="mt-4 space-y-3">
             <DayLine start={window.start} end={window.end} />
             <WeekDots days={window.days} />
@@ -56,7 +55,7 @@ export function CampaignSettings({
           <CardName icon={RotateCw} place="sunrise">
             If nobody answers
           </CardName>
-          <Headline under={triesApart(progress.retry_policy)}>{tries === 1 ? "1 try" : `${formatCount(tries)} tries`}</Headline>
+          <TileFigure under={triesApart(progress.retry_policy)}>{tries === 1 ? "1 try" : `${formatCount(tries)} tries`}</TileFigure>
           <div className="mt-4">
             <TrySteps tries={tries} />
           </div>
@@ -69,9 +68,9 @@ export function CampaignSettings({
           <CardName icon={PhoneCall} place="sea">
             Calls at once
           </CardName>
-          <Headline under={atOnce === 1 ? "One person at a time" : "People called at the same time"}>
+          <TileFigure under={atOnce === 1 ? "One person at a time" : "People called at the same time"}>
             {atOnce === 1 ? "1" : `Up to ${formatCount(atOnce)}`}
-          </Headline>
+          </TileFigure>
           <div className="mt-4">
             <CallsTogether calls={atOnce} />
           </div>
@@ -102,16 +101,6 @@ export function CampaignSettings({
         <ChangeThese slug={slug} campaignId={campaignId} progress={progress} />
       </div>
     </section>
-  );
-}
-
-/** What a tile says in one look, and the line under it. */
-function Headline({ under, children }: { under: ReactNode; children: ReactNode }) {
-  return (
-    <>
-      <p className="mt-3 text-figure text-ink tabular-nums">{children}</p>
-      <p className="text-body text-ink-muted">{under}</p>
-    </>
   );
 }
 

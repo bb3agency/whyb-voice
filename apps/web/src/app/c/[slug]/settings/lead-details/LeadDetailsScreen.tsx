@@ -1,11 +1,10 @@
 "use client";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { CallOutcomesView } from "@/components/leadFields/CallOutcomesView";
 import { PageStack, Panel } from "@/components/console/panel";
-import { LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
+import { WhatIsNoted } from "@/components/leadFields/WhatIsNoted";
 import { ProblemNotice, Skeleton } from "@/components/ui";
-import { useCallOutcomes, useDraftCallOutcomes, useSaveCallOutcomes } from "@/lib/api/callOutcomes";
+import { useCallOutcomes } from "@/lib/api/callOutcomes";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useOwnWords } from "@/lib/api/ownWords";
 import {
@@ -17,33 +16,22 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
-import { useVerticalExamples } from "@/lib/useVerticalExamples";
-
-import { CLIENT_JOB_NOTES } from "../../campaigns/CampaignNotes";
-import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 
 /**
- * Lead details: what every call of this business writes down (founder decision 15), one row
- * per campaign and Inbound line (D-1029) that says what it notes. Readable by everyone on the account; changed by the
- * owner, and by an operator in a view-as session.
+ * What is noted: its reads and writes, and what it tells Pip. Readable by everyone on the account;
+ * changed by the owner, and by an operator in a view-as session.
  */
 export function LeadDetailsScreen() {
-  const { session, href } = useClientRealm();
-  const slug = session.orgSlug;
+  const { session } = useClientRealm();
   const fields = useLeadFields(session);
   const write = useWriteAccess(session, "org:manage", "change what is noted");
-  const eg = useVerticalExamples();
   const own = useOwnWords();
   const outcomes = useCallOutcomes(session);
-  const saveOutcomes = useSaveCallOutcomes(session);
-  const draftOutcomes = useDraftCallOutcomes(session);
   const reviewDraft = useReviewLeadFieldsDraft(session);
   const replaceFields = useReplaceLeadFields(session);
   const nameCore = useNameCoreDetails(session);
   // The views draw each write's busy face, saved tick and refusal beside its own button, so a
   // failure stays inline rather than being said twice in a toast.
-  useActionFeedback(saveOutcomes, { errorDisplay: "inline" });
-  useActionFeedback(draftOutcomes, { errorDisplay: "inline-only" });
   useActionFeedback(reviewDraft, { errorDisplay: "inline" });
   useActionFeedback(replaceFields, { errorDisplay: "inline" });
   useActionFeedback(nameCore, { errorDisplay: "inline" });
@@ -57,10 +45,9 @@ export function LeadDetailsScreen() {
       return read.data;
     },
   };
-  const links: JobLinks = {
-    open: (kind, id) => href(kind === "campaign" ? `/c/${slug}/campaigns/${id}` : `/c/${slug}/inbound/${id}`),
-    create: (kind) => href(kind === "campaign" ? `/c/${slug}/campaigns/new` : `/c/${slug}/inbound`),
-  };
+
+  // Nobody talks on their calls, so the endings they are listed with never happen.
+  const playing = new Set(fields.data?.jobs.filter((job) => job.plays_message).map((job) => job.id));
 
   useCopilotSurface({
     route: "/c/{slug}/settings/lead-details",
@@ -83,7 +70,9 @@ export function LeadDetailsScreen() {
           ...fields.data.jobs.map((job) => ({
             key: `${job.kind}_${job.id}`,
             label: `What the ${job.kind === "campaign" ? "campaign" : "line"} ${job.name} notes (names only; ${job.kind} id ${job.id})`,
-            value: job.fields.map((f) => f.label).join(", ") || "only the fixed details",
+            value: job.plays_message
+              ? "nothing: its calls play a message and nobody talks"
+              : job.fields.map((f) => f.label).join(", ") || "only the fixed details",
           })),
           {
             key: "draft",
@@ -94,7 +83,7 @@ export function LeadDetailsScreen() {
                 : (fields.data.draft?.status ?? (fields.data.can_draft ? "not yet" : "not needed")),
           },
           ...(outcomes.data
-            ? outcomes.data.jobs.map((job) => ({
+            ? outcomes.data.jobs.filter((job) => !playing.has(job.id)).map((job) => ({
                 key: `outcomes_${job.id}`,
                 label: `How calls of the ${job.kind === "campaign" ? "campaign" : "line"} ${job.name} can end (names only)`,
                 value: job.outcomes.map((o) => o.label).join(", ") || "none",
@@ -133,40 +122,7 @@ export function LeadDetailsScreen() {
   return (
     <PageStack>
       {fields.error ? <ProblemNotice what={`Your ${own.person} details did not load.`} error={fields.error} onRetry={() => void fields.refetch()} /> : null}
-      <LeadDetailsView
-        data={fields.data}
-        audience="client"
-        canWrite={write.allowed}
-        writeReason={write.reason}
-        writes={writes}
-        source={CLIENT_JOB_NOTES}
-        links={links}
-        after={
-          <>
-            {!outcomes.data ? (
-              <FoldSection id="how-calls-end" title="How calls end" tone="results" value={outcomes.error ? NOT_LOADED() : undefined}>
-                {outcomes.error ? (
-                  <ProblemNotice what="How calls end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />
-                ) : (
-                  <Skeleton rows={4} label="Loading how calls end" />
-                )}
-              </FoldSection>
-            ) : (
-              <CallOutcomesView
-                data={outcomes.data}
-                canWrite={write.allowed}
-                save={saveOutcomes}
-                reload={async () => {
-                  const read = await outcomes.refetch({ throwOnError: true });
-                  return read.data ?? outcomes.data;
-                }}
-                draft={draftOutcomes}
-                examples={eg}
-              />
-            )}
-          </>
-        }
-      />
+      <WhatIsNoted data={fields.data} outcomes={outcomes} canWrite={write.allowed} writeReason={write.reason} writes={writes} />
     </PageStack>
   );
 }

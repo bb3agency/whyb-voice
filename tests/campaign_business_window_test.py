@@ -169,7 +169,7 @@ async def test_a_campaign_calls_in_the_hours_its_screen_says_before_any_are_save
             {"t": tenant_id, "h": '{"mon": {"opens": "10:00", "closes": "19:00"}, "sun": null}'},
         )
     async with tenant_session(tenant_id) as session:
-        shown = await campaigns.business_hours_view(session)
+        shown = campaigns.business_hours_view(await lead_policy.load_plan(session))
     assert shown == {
         "start": "10:00",
         "end": "19:00",
@@ -184,7 +184,7 @@ async def test_a_campaign_follows_its_business_unless_it_sets_its_own() -> None:
     other, _ = await _dialable_tenant()
     campaign_id = await _campaign(tenant_id, agent_id, status="running")
     async with tenant_session(tenant_id) as session:
-        until_saved = await campaigns.business_hours_view(session)
+        until_saved = campaigns.business_hours_view(await lead_policy.load_plan(session))
     assert await _resolved(tenant_id, campaign_id) == until_saved
 
     await _save_hours(other, ["mon"])

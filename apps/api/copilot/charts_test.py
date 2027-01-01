@@ -106,7 +106,7 @@ async def test_the_proof_charts_read_the_screens_figures() -> None:
     assert rows["Answered call"] == ["2", "6.25"]
     assert rows["Interested person"] == ["1", "12.50"]
     assert len(rows) == 2
-    assert "What is noted" in cost.counted
+    assert "under Endings" in cost.counted
     speed = await _build(tenant_id, "reply_speed", days=14)
     assert speed.kind == "table" and len(speed.rows) == 2
     assert speed.rows[0][1] == "3"  # this week's calls, newest first

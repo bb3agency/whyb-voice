@@ -89,7 +89,7 @@ export function UsageView({
         session={session}
         allowed={billingAllowed}
         dates={resultDates}
-        goalsHref={href(`/c/${slug}/settings/lead-details`)}
+        goalsHref={href(`/c/${slug}/settings/lead-details#how-calls-end`)}
       />
       {wallet?.prepaid && (
         <FoldSection

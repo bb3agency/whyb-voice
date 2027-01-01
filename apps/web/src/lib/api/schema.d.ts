@@ -37404,6 +37404,8 @@ export interface components {
             live: boolean;
             /** Name */
             name: string;
+            /** Plays Message */
+            plays_message: boolean;
             /** Status */
             status: string;
             /** Untouched */
