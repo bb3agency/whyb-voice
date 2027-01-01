@@ -89,7 +89,13 @@ function GroupTiles({ sorted, chosen, onChoose }: { sorted: Sorted; chosen: Peop
 }
 
 /** What is open over the list. */
-type Sheet = { kind: "agent" | "team"; taken: Taken } | { kind: "mine" } | { kind: "person" | "result"; person: SortedPerson } | null;
+type Sheet =
+  | { kind: "agent"; taken: Taken }
+  | { kind: "team"; taken: Taken }
+  | { kind: "mine" }
+  | { kind: "person"; person: SortedPerson }
+  | { kind: "result"; person: SortedPerson }
+  | null;
 
 const one = (person: SortedPerson): Taken => ({ chosen: { contact_ids: [person.id] }, count: 1 });
 

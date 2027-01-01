@@ -19,7 +19,7 @@ import { AgainOn, ResultTiles, SECTION, calledName, firstName, useHearing } from
 function placeWords(person: MyPerson): string {
   switch (person.place) {
     case "asked":
-      return person.call_at ? `Asked for ${formatIST(person.call_at)}` : "Asked for today";
+      return person.call_at ? `Asked for ${formatIST(person.call_at).split(", ").at(-1)} today` : "Asked for today";
     case "overdue":
       return person.call_on ? `Asked for ${formatDayShort(person.call_on)}` : "Overdue";
     case "later":
