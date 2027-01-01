@@ -472,6 +472,16 @@ async def test_an_entry_that_came_too_late_is_shown_to_the_owner_and_not_called(
     assert "Call them yourself" in shown.items[0].detail
 
 
+async def test_a_second_entry_that_came_too_late_books_no_call() -> None:
+    world = await _world()
+    phone = _phone()
+    await world.fill(phone)
+    await world.called(phone, ago=timedelta(days=9))
+    await world.run("UPDATE campaign_contacts SET form_asked_at = now() - interval '9 days'")
+    await world.fill(phone, at=datetime.now(UTC) - timedelta(days=8))
+    assert await world.count("scheduled_callbacks") == 0
+
+
 async def test_somebody_whose_time_passed_while_it_was_paused_is_left_out_and_shown() -> None:
     world = await _world()
     phone = _phone()

@@ -1,0 +1,50 @@
+{
+  "id": "link-a-form-to-a-campaign",
+  "title": "Call whoever fills in a form, from one campaign",
+  "kind": "how",
+  "questions": [
+    "How do I link a Google Form to a campaign?",
+    "Can a campaign call people who fill in my form?",
+    "How do I connect Typeform or Tally to a campaign?",
+    "How do I unlink a form from a campaign?",
+    "My campaign says Waiting for new people. What is that?"
+  ],
+  "also": [
+    "google form responses should get a call",
+    "wordpress form for one offer",
+    "form filled but campaign did not call",
+    "waiting for new people"
+  ],
+  "answer": "Link the form on the campaign's [[People]] tab. That campaign then calls whoever fills it in, and nobody else calls them.",
+  "steps": [
+    "Open [[Campaigns]], open the campaign, then [[People]], and press [[Link a form]].",
+    "For [[Google Form]], pick the sheet your form saves its answers to.",
+    "For [[Website]], press [[Get its address]] and paste that address in your form. Then fill the form in once yourself.",
+    "For [[Connected]], pick a source you already have.",
+    "Check which answer is the phone, the name and [[May we call?]].",
+    "Press [[Link it]], or [[Done]] for a website form."
+  ],
+  "notes": [
+    "While a campaign with a form has nobody left to call it says [[Waiting for new people]]. That costs nothing.",
+    "Somebody who says no to calls is saved, and never called.",
+    "While the campaign is stopped, people who fill the form in wait until you start it again.",
+    "To stop it, press [[Unlink]] in the form's menu. Your usual calls to new {people} take over from then on."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "org:manage",
+  "related": [
+    "add-people-to-a-campaign",
+    "connect-a-lead-source",
+    "new-lead-calling",
+    "campaign-is-not-calling"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/JobForms.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/LinkFormDrawer.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/FormReads.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/campaignStatus.tsx",
+    "apps/api/campaigns/forms.py",
+    "apps/api/campaigns/form_routes.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

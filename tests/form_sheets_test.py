@@ -486,3 +486,97 @@ async def test_another_tenant_sees_no_row(google: Google, table: str) -> None:
                 ),
                 {"t": world.tenant, "f": world.form},
             )
+
+
+# --- what Google answers, and the look each minute ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("status", "problem"),
+    [(401, "reconnect"), (403, "not_shared"), (404, "not_found"), (400, "tab_missing")],
+)
+async def test_each_refusal_of_google_is_its_own_plain_words(status: int, problem: str) -> None:
+    with pytest.raises(form_sheets.SheetRefusedError) as refused:
+        await _ask(httpx.Response(status, json={}))
+    assert refused.value.problem == problem and problem in form_sheets.PROBLEMS
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(429, json={}),
+        httpx.Response(503, json={}),
+        httpx.Response(200, text="<html>"),
+        httpx.ConnectError("no"),
+    ],
+)
+async def test_google_being_away_is_nobodys_fault(answer: httpx.Response | Exception) -> None:
+    with pytest.raises(form_sheets.SheetAwayError):
+        await _ask(answer)
+
+
+async def _ask(answer: httpx.Response | Exception) -> Any:
+    def reply(_request: httpx.Request) -> httpx.Response:
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    request = PreparedRequest(
+        method="GET",
+        url=f"https://sheets.googleapis.com/v4/spreadsheets/{SHEET}",
+        headers={},
+        json_body=None,
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+        return await form_sheets.ask(request, client)
+
+
+async def test_a_google_account_taken_away_is_said_and_not_tried() -> None:
+    world = await _world()
+    async with httpx.AsyncClient() as client, tenant_session(world.tenant) as session:
+        for credential in (None, uuid.uuid4()):
+            with pytest.raises(form_sheets.SheetRefusedError) as refused:
+                await form_sheets.token_of(
+                    session, tenant_id=world.tenant, credential_id=credential, client=client
+                )
+            assert refused.value.problem == "disconnected"
+
+
+async def test_each_minute_asks_for_the_sheets_that_are_due_once(
+    google: Google, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = await _world()
+    form = await _linked(world)
+    asked: list[tuple[str, str]] = []
+
+    async def note(job: str, payload: dict[str, Any], *, job_id: str) -> None:
+        asked.append((payload["webhook_id"], job_id))
+
+    monkeypatch.setattr(linked_forms, "enqueue", note)
+    mine = lambda: [job for webhook, job in asked if webhook == str(form)]  # noqa: E731
+
+    await world.run("UPDATE form_sheets SET next_read_at = now() - interval '1 second'")
+    await linked_forms.linked_form_tick({})
+    assert len(mine()) == 1
+    await world.run("UPDATE inbound_webhooks SET active = false WHERE id = :f", f=form)
+    await linked_forms.linked_form_tick({})
+    assert len(mine()) == 1, "a form switched off is not read"
+
+
+async def test_one_account_that_fails_does_not_stop_the_others(
+    google: Google, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _linked(await _world())
+    await _linked(await _world())
+    seen = 0
+
+    async def fails_first(_tenant: UUID) -> tuple[int, int]:
+        nonlocal seen
+        seen += 1
+        if seen == 1:
+            raise RuntimeError("down")
+        return 1, 0
+
+    monkeypatch.setattr(linked_forms, "_one_account", fails_first)
+    said = await linked_forms.linked_form_tick({})
+    assert seen >= 2 and said.endswith("failed=1")

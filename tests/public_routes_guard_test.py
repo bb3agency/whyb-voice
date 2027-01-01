@@ -291,8 +291,11 @@ class TestWiring:
         RAISED 79 -> 80 for `POST /hooks/v1/google/calendar`: Google's notice that a client's
         calendar changed. Believed only with the secret of a channel we made.
 
-        LOWERED 80 -> 79 (D-1408): our loop asks who is calling through the door it already has."""
-        assert len(exempt) <= 79, sorted(exempt)
+        LOWERED 80 -> 79 (D-1408): our loop asks who is calling through the door it already has.
+
+        RAISED 79 -> 80 for `POST /hooks/v1/form/{webhook_id}` (D-1416): the address a website form
+        sends to. Its secret is checked before the body is read, and every refusal is one 404."""
+        assert len(exempt) <= 80, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------
