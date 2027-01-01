@@ -48,7 +48,7 @@ import {
 } from "@/components/ui";
 import { LINE_TEST_ANCHOR } from "@/lib/api/agentJobs";
 import { useAgents } from "@/lib/api/agents";
-import { DAYS, DAY_LABELS, useBusinessProfile } from "@/lib/api/businessProfile";
+import { useBusinessProfile, type DayHours } from "@/lib/api/businessProfile";
 import { useCampaignNumbers } from "@/lib/api/campaigns";
 import { useAiWithheld, useWriteAccess } from "@/lib/api/hooks";
 import {
@@ -81,7 +81,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
-import { openWords } from "@/lib/clock";
+import { daysWords, weekOf } from "@/lib/weekWords";
 import { languageLabel } from "@/lib/languageNames";
 import { callResult } from "@/lib/resultTone";
 
@@ -886,43 +886,21 @@ function LineCallBack({ slug, lineId }: { slug: string; lineId: string }) {
   return line ? <CallBackButton slug={slug} lineId={lineId} waiting={line.waiting} /> : null;
 }
 
-type DayHours = NonNullable<ReturnType<typeof useBusinessProfile>["data"]>["hours"][number];
-
-/** "Monday to Saturday", "Monday and Friday", from days in week order. */
-function daysWords(days: readonly (typeof DAYS)[number][]): string {
-  const at = days.map((day) => DAYS.indexOf(day));
-  const names = days.map((day) => DAY_LABELS[day]);
-  if (days.length > 2 && at.every((n, i) => i === 0 || n === at[i - 1]! + 1)) return `${names[0]} to ${names.at(-1)}`;
-  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
 /** The week in a sentence: the days that keep the same hours together, then those closed or not set. */
 export function OpeningHours({ hours }: { hours: readonly DayHours[] }) {
   if (hours.length === 0) return <>No opening hours set yet</>;
-  const byDay = new Map(hours.map((day) => [day.day, day]));
-  const open = new Map<string, (typeof DAYS)[number][]>();
-  const closed: (typeof DAYS)[number][] = [];
-  const unset: (typeof DAYS)[number][] = [];
-  for (const day of DAYS) {
-    const entry = byDay.get(day);
-    if (!entry) unset.push(day);
-    else if (entry.closed) closed.push(day);
-    else {
-      const when = openWords({ ...entry, opens: entry.opens ?? "?", closes: entry.closes ?? "?" });
-      open.set(when, [...(open.get(when) ?? []), day]);
-    }
-  }
+  const { open, closed, unset } = weekOf(hours);
   const isOrAre = (days: readonly unknown[]) => (days.length === 1 ? "is" : "are");
   return (
     <>
-      {open.size === 0 ? "Closed on every day set" : "Open "}
-      {[...open].map(([when, days], index) => (
+      {open.length === 0 ? "Closed on every day set" : "Open "}
+      {open.map(({ when, days }, index) => (
         <Fragment key={when}>
           {index > 0 ? "; " : null}
           <b className="font-semibold">{`${daysWords(days)}, ${when}`}</b>
         </Fragment>
       ))}
-      {closed.length > 0 && open.size > 0 ? (
+      {closed.length > 0 && open.length > 0 ? (
         <span className="mt-0.5 block text-meta text-ink-muted">{`${daysWords(closed)} ${isOrAre(closed)} closed`}</span>
       ) : null}
       {unset.length > 0 ? (

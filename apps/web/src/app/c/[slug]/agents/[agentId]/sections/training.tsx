@@ -45,7 +45,7 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import type { Place } from "@/lib/places";
 import { asText } from "@/lib/copilot/types";
 
-import { knowledgeTally } from "../../../knowledge/WhatItKnows";
+import { knowledgeTally } from "../../../knowledge/tally";
 import { countsOf, lastRunScore } from "../test/testCopy";
 import { TestSection } from "../test/TestSection";
 import { KnownFactsPanel } from "./knownFacts";
@@ -95,7 +95,7 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
 
   return (
     <RowCards>
-      <QuestionsToAnswer agentId={agent.id} focus={focus} headingLevel={3} brief />
+      <QuestionsToAnswer agentId={agent.id} focus={focus} />
       <section aria-label="How it does" className="@container">
         <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-[1.45fr_0.5fr_0.5fr] @3xl:grid-rows-[auto_1fr]">
           <div className="col-span-2 @3xl:col-span-1 @3xl:row-span-2">

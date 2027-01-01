@@ -1488,6 +1488,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # resolves the row through `kb_uploads` under the caller's tenant session.
     ("GET", "/v1/kb/uploads/{upload_id}", {}, {}),
     ("GET", "/v1/kb/uploads/{upload_id}/original", {}, {}),
+    ("GET", "/v1/kb/uploads/{upload_id}/photo", {}, {}),
     ("POST", "/v1/kb/uploads/{upload_id}/confirm", {}, {}),
     ("DELETE", "/v1/kb/uploads/{upload_id}", {}, {}),
     # D-893 L8: the stored words of a file, renaming it and reading it again.

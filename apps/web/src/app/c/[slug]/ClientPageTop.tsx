@@ -103,6 +103,7 @@ const RECORD_TITLES: Readonly<Record<string, string>> = {
   get campaigns() { return say("One campaign"); },
   get "follow-ups"() { return say("One Follow-up"); },
   get inbound() { return say("One Inbound line"); },
+  get knowledge() { return say("One file or website"); },
 };
 
 /**
@@ -135,6 +136,7 @@ const RECORDS = {
   calls: { get back() { return say("All calls"); }, get opening() { return say("Opening the call…"); }, shape: "columns" },
   "follow-ups": { get back() { return say("All Follow-ups"); }, get opening() { return say("Opening the Follow-up…"); }, shape: "page" },
   inbound: { get back() { return say("All Inbound lines"); }, get opening() { return say("Opening the line…"); }, shape: "page" },
+  knowledge: { get back() { return say("What they know"); }, get opening() { return say("Opening it…"); }, shape: "columns" },
 } as const;
 type RecordList = keyof typeof RECORDS | "leads";
 

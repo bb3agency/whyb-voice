@@ -1,21 +1,17 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { USED_WHERE } from "@/app/c/[slug]/knowledge/CallInstructions";
-import KnowledgePage from "@/app/c/[slug]/knowledge/page";
+import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
+import { USED_WHERE } from "@/app/c/[slug]/knowledge/[sourceId]/UploadPage";
 import type { Me } from "@/lib/api/client";
 import type { KbUpload, KbUploadText } from "@/lib/api/kb";
 
 import { expectNoA11yViolations } from "./a11y";
-import { businessProfileFixture } from "./businessProfileFixture";
-import { renderClientPage, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
-
-everyRowOpen();
+import { problem, renderClientPage, type Routes } from "./harness";
 
 /**
- * THE READER (D-893 L8): a file's or link's row opens the words we hold for it, a page at a
- * time, says plainly whether the agents use it, and offers Rename, Replace file and Remove.
+ * ONE SOURCE'S OWN PAGE (D-893 L8): the words we hold for a file or link, a page at a time, whether the
+ * agents use it, what we could not read of it, and Rename, Replace file and Remove.
  */
 
 const OWNER: Me = {
@@ -48,7 +44,7 @@ const MENU: KbUpload = {
   read_state: "ready",
   read_detail: null,
   page_count: 2,
-  reaches_agents: false,
+  reaches_agents: true,
 };
 
 function page(n: number, words: string): KbUploadText {
@@ -56,8 +52,8 @@ function page(n: number, words: string): KbUploadText {
     upload_id: "u1",
     name: "Menu.pdf",
     kind: "file",
-    state: "not_used_yet",
-    reaches_agents: false,
+    state: "in_use",
+    reaches_agents: true,
     origin: "Menu.pdf",
     version: 1,
     page: n,
@@ -67,64 +63,65 @@ function page(n: number, words: string): KbUploadText {
   };
 }
 
-async function openReader(me: Me = OWNER, over: Routes = {}) {
-  const rendered = await renderClientPage(<KnowledgePage />, {
+async function openSource(me: Me = OWNER, over: Routes = {}, id = "u1") {
+  return await renderClientPage(<SourceScreen sourceId={id} />, {
     "/v1/me": me,
-    "/v1/kb/notes": { notes: [] },
     "/v1/kb/uploads": [MENU],
-    "/v1/teach/questions": { items: [], open_count: 0 },
-    ...SCRIPT_COUNTS,
-    "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
-    "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
-    "/v1/kb/teach/open": { teaching: null },
-    "/v1/business-profile": businessProfileFixture(),
-    "/v1/agents": [],
     "/v1/kb/uploads/u1/text?page=1": page(1, "Thali costs 180 rupees."),
     "/v1/kb/uploads/u1/text?page=2": page(2, "Open all seven days."),
     ...over,
   });
-  fireEvent.click(await screen.findByRole("button", { name: "Menu.pdf" }));
-  const dialog = await screen.findByRole("dialog", { name: "Menu.pdf" });
-  return { ...rendered, dialog };
 }
 
-/** Presses an item of the reader's own menu. */
-async function fromMenu(dialog: HTMLElement, item: string) {
-  fireEvent.click(within(dialog).getByRole("button", { name: "More actions for Menu.pdf" }));
-  await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
-}
+describe("one source's page", () => {
+  it("shows the stored words a page at a time, under its name and the way back", async () => {
+    await openSource();
+    expect(await screen.findByText("Thali costs 180 rupees.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Menu.pdf" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "What they know" }).getAttribute("href")).toBe("/c/acme/knowledge");
+    expect(screen.getByText("Page 1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Open all seven days.")).toBeTruthy();
+    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+  });
 
-describe("the reader", () => {
-  it("shows the stored words a page at a time and says the agents don't use them yet", async () => {
-    const { dialog } = await openReader();
-    expect(await within(dialog).findByText("Thali costs 180 rupees.")).toBeTruthy();
-    expect(within(dialog).getByText("Your agents don't use this yet.")).toBeTruthy();
-    expect(within(dialog).getByText("Page 1")).toBeTruthy();
+  it("says agents have it only once the server says its words reach them", async () => {
+    const first = await openSource();
+    expect(await screen.findByText("Every agent has it now.")).toBeTruthy();
+    first.unmount();
+    await openSource(OWNER, { "/v1/kb/uploads": [{ ...MENU, read_state: null, reaches_agents: false }] });
+    expect(await screen.findByText("Not read yet")).toBeTruthy();
+    expect(screen.queryByText("Every agent has it now.")).toBeNull();
+  });
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
-    expect(await within(dialog).findByText("Open all seven days.")).toBeTruthy();
-    expect(within(dialog).getByText("2 of 2")).toBeTruthy();
+  it("says what is missing only where the server says a part was not read", async () => {
+    const first = await openSource();
+    expect(await screen.findByText("If it changes")).toBeTruthy();
+    expect(screen.queryByText("What is missing")).toBeNull();
+    first.unmount();
+    await openSource(OWNER, { "/v1/kb/uploads": [{ ...MENU, read_detail: "We read 1 of 2 pages." }] });
+    expect(await screen.findByText("What is missing")).toBeTruthy();
+    expect(screen.getByText("We read 1 of 2 pages.")).toBeTruthy();
   });
 
   it("renames through the API, the same call Pip's rename makes", async () => {
-    const { dialog, calls } = await openReader(OWNER, {
-      "PATCH /v1/kb/uploads/u1": { ...MENU, name: "Lunch menu" },
-    });
-    await fromMenu(dialog, "Rename");
-    const field = within(dialog).getByLabelText("New name");
-    fireEvent.change(field, { target: { value: "Lunch menu" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
+    const { calls } = await openSource(OWNER, { "PATCH /v1/kb/uploads/u1": { ...MENU, name: "Lunch menu" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByLabelText("New name"), { target: { value: "Lunch menu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
     await waitFor(() => {
       const patch = calls.find((c) => c.method === "PATCH" && c.path === "/v1/kb/uploads/u1");
       expect(patch?.body).toBe(JSON.stringify({ name: "Lunch menu" }));
     });
+    // The form gives the focus back to the button it came from.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rename" })));
   });
 
-  it("shows the new name on a row that was watched while it was read", async () => {
-    // The row polled itself while its PDF was read, so it holds its own copy of the row;
-    // the rename re-reads the list, and that copy must not keep the old name on screen.
+  it("shows the new name of a file that was watched while it was read", async () => {
+    // It polled itself while its PDF was read, so it holds its own copy; the rename re-reads the list,
+    // and that copy must not keep the old name on screen.
     let listed: KbUpload = { ...MENU, read_state: "reading" };
-    const { dialog } = await openReader(OWNER, {
+    await openSource(OWNER, {
       "/v1/kb/uploads": () => [listed],
       "/v1/kb/uploads/u1": MENU,
       "PATCH /v1/kb/uploads/u1": () => {
@@ -132,40 +129,106 @@ describe("the reader", () => {
         return listed;
       },
     });
-    await fromMenu(dialog, "Rename");
-    fireEvent.change(within(dialog).getByLabelText("New name"), { target: { value: "Lunch menu" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
-    expect(await screen.findByRole("button", { name: "Lunch menu" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByLabelText("New name"), { target: { value: "Lunch menu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Lunch menu" })).toBeTruthy();
   });
 
-  it("offers Read it again for a PDF and asks the API to read it", async () => {
-    const { dialog, calls } = await openReader(OWNER, {
-      "POST /v1/kb/uploads/u1/read": { ...MENU, read_state: "reading" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Read it again" }));
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === "POST" && c.path === "/v1/kb/uploads/u1/read")).toBe(true),
-    );
+  it("offers to read a PDF again and asks the API to", async () => {
+    const { calls } = await openSource(OWNER, { "POST /v1/kb/uploads/u1/read": { ...MENU, read_state: "reading" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Read again" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/kb/uploads/u1/read")).toBe(true));
   });
 
-  it("hands Remove to the row's own question", async () => {
-    const { dialog } = await openReader();
-    await fromMenu(dialog, "Remove");
+  it("keeps a file off calls, one nobody was asked about too", async () => {
+    const { calls } = await openSource(OWNER, { "PUT /v1/kb/uploads/u1/use-on-calls": { ...MENU, calls_use: "no", is_live: false } });
+    expect(await screen.findByRole("radio", { name: "Agents use it", checked: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Keep it off calls" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toBe(JSON.stringify({ use: false })));
+  });
+
+  it("asks before it removes", async () => {
+    const { calls } = await openSource();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
     expect(await screen.findByRole("dialog", { name: "Remove Menu.pdf?" })).toBeTruthy();
-    // The reader closed: one modal at a time, so the question owns focus.
-    expect(screen.queryByRole("dialog", { name: "Menu.pdf" })).toBeNull();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 
-  it("shows a reader who may not change knowledge the words and no buttons", async () => {
-    const { dialog } = await openReader(STAFF);
-    expect(await within(dialog).findByText("Thali costs 180 rupees.")).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: /^More actions/ })).toBeNull();
+  it("shows a reader who may not change knowledge the words and nothing to change them with", async () => {
+    await openSource(STAFF);
+    expect(await screen.findByText("Thali costs 180 rupees.")).toBeTruthy();
+    for (const name of ["Rename", "Remove", "Read again"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByLabelText(/The new file for/)).toBeNull();
+    expect((screen.getByRole("radio", { name: "Keep it off calls" }) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("says a source that is gone is gone, and one that could not be looked for did not load", async () => {
+    const first = await openSource(OWNER, {}, "elsewhere");
+    expect(await screen.findByText("It was removed, or a newer one took its place.")).toBeTruthy();
+    first.unmount();
+    await openSource(OWNER, { "/v1/kb/uploads": problem(503) });
+    expect(await screen.findByText("Your files and websites did not load.")).toBeTruthy();
+    expect(screen.queryByText(/It was removed/)).toBeNull();
+  });
+
+  it("lists every thing its figure counts", async () => {
+    await openSource(OWNER, {
+      "/v1/kb/uploads": [{ ...MENU, facts_count: 2 }],
+      "/v1/kb/sources/s1/preview": ["Thali.", "Lassi."].map((body, idx) => ({ idx, content: body, body, section: null, chars: 6, gloss: null, gloss_model: null })),
+    });
+    expect((await screen.findByRole("link", { name: "2 things learned" })).getAttribute("href")).toBe("#what-agents-learned");
+    fireEvent.click(screen.getByRole("button", { name: "Show: What agents learned" }));
+    expect(within(await screen.findByRole("list", { name: "What it learned" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("is accessible", async () => {
-    const { dialog } = await openReader();
-    await within(dialog).findByText("Thali costs 180 rupees.");
-    await expectNoA11yViolations(dialog, "knowledge reader");
+    const { container } = await openSource();
+    await screen.findByText("Thali costs 180 rupees.");
+    await expectNoA11yViolations(container, "one source");
+  });
+});
+
+describe("a photo beside what we read off it", () => {
+  const BOARD: KbUpload = {
+    ...MENU,
+    name: "Counter board",
+    source_kind: "image",
+    filename: "board.jpg",
+    ingest_status: "received",
+    text_provenance: "ocr",
+    review_state: "pending_approval",
+    is_live: false,
+    read_state: null,
+    page_count: null,
+  };
+  const words = [{ idx: 0, content: "Nose pads 150\nWelding 350", body: "", section: null, chars: 9, gloss: null, gloss_model: null }];
+  const open = (over: Partial<KbUpload>, photo: unknown = { picture: true }) =>
+    openSource(OWNER, {
+      "/v1/kb/uploads": [{ ...BOARD, ...over }],
+      "/v1/kb/sources/s1/preview": words,
+      "/v1/kb/uploads/u1/photo": photo,
+    });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is drawn from our own address, held in the page, and never from the file store", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:board", revokeObjectURL: () => undefined }));
+    const { calls } = await open({});
+    expect((await screen.findByRole("img", { name: "What you sent: Counter board" })).getAttribute("src")).toBe("blob:board");
+    expect(calls.some((c) => c.path.endsWith("/original"))).toBe(false);
+    expect(within(screen.getByRole("list", { name: "What we read" })).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("gives way to the file's own card where a browser cannot draw it or it does not come", async () => {
+    const first = await open({ filename: "board.heic" });
+    expect(await screen.findByText("Open it to compare the two.")).toBeTruthy();
+    expect(first.calls.some((c) => c.path.endsWith("/photo"))).toBe(false);
+    first.unmount();
+    await open({}, problem(503));
+    expect(await screen.findByText("Open it to compare the two.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open it" })).toBeTruthy();
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });
 
@@ -173,17 +236,18 @@ describe("a guide's call instructions", () => {
   const GUIDE: KbUpload = {
     ...MENU,
     source_kind: "txt",
-    reaches_agents: true,
     read_state: null,
     page_count: null,
     call_instructions: [{ section: "If he says he is busy", text: "Ask when to call back." }],
   };
 
   it("are listed apart from the facts, with where a script picks them up", async () => {
-    const { dialog } = await openReader(OWNER, { "/v1/kb/uploads": [GUIDE] });
-    expect(await within(dialog).findByText("1 call instruction. Not used as facts.")).toBeTruthy();
-    expect(within(dialog).getByText(USED_WHERE)).toBeTruthy();
-    expect(within(dialog).getByRole("link", { name: "Open Inbound" }).getAttribute("href")).toBe("/c/acme/inbound");
-    expect(within(dialog).queryByRole("button", { name: "Use in call scripts" })).toBeNull();
+    await openSource(OWNER, { "/v1/kb/uploads": [GUIDE] });
+    const list = await screen.findByRole("list", { name: "Call instructions in Menu.pdf" });
+    expect(within(list).getByText("Ask when to call back.")).toBeTruthy();
+    expect(screen.getByText(/so it is not kept as facts/)).toBeTruthy();
+    expect(screen.getByText(USED_WHERE)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Inbound" }).getAttribute("href")).toBe("/c/acme/inbound");
+    expect(screen.getByRole("link", { name: "Open Campaigns" }).getAttribute("href")).toBe("/c/acme/campaigns");
   });
 });

@@ -1,16 +1,15 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { scriptsLine } from "@/app/c/[slug]/knowledge/AgentScripts";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
-import { knowledgeTally } from "@/app/c/[slug]/knowledge/WhatItKnows";
+import { knowledgeTally, tallyParts } from "@/app/c/[slug]/knowledge/tally";
 import type { Me } from "@/lib/api/client";
-import type { KbChunk, KbUpload } from "@/lib/api/kb";
+import type { KbUpload } from "@/lib/api/kb";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
-
-everyRowOpen();
+import { SCRIPT_COUNTS } from "./rows";
 
 /**
  * THE PAGE SHOWS WHAT THE AGENTS KNOW, NOT ONLY WHAT WAS SENT (founder, 6 Nov 2026). A guide
@@ -55,34 +54,12 @@ const GUIDE: KbUpload = {
   ],
 };
 
-const CHUNKS: KbChunk[] = [
-  {
-    idx: 0,
-    content: "Installing on Android:\nOpen the Play Store and search for the app.",
-    chars: 60,
-    section: "Installing on Android",
-    body: "Open the Play Store and search for the app.",
-    gloss: null,
-    gloss_model: null,
-  },
-  {
-    idx: 1,
-    content: "Opening hours:\nWe help farmers from 9 to 6.",
-    chars: 40,
-    section: "Opening hours",
-    body: "We help farmers from 9 to 6.",
-    gloss: null,
-    gloss_model: null,
-  },
-];
-
 async function renderKnowledge(over: Routes = {}) {
   return await renderClientPage(<KnowledgePage />, {
     "/v1/me": ME,
     "/v1/kb/notes": { notes: [] },
     "/v1/kb/uploads": [GUIDE],
     "/v1/kb/uploads/u1": GUIDE,
-    "/v1/kb/sources/s1/preview": CHUNKS,
     "/v1/teach/questions": { items: [], open_count: 0 },
     ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
@@ -98,47 +75,38 @@ async function renderKnowledge(over: Routes = {}) {
   });
 }
 
-describe("what a file taught the agents", () => {
-  it("counts what was read out of it, and opens it under its own headings", async () => {
-    await renderKnowledge();
-    expect(await screen.findByText("2 things learned · 2 call instructions")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show what it learned" }));
-    const learned = await screen.findByRole("list", { name: "What it learned" });
-    expect(within(learned).getByText("Installing on Android")).toBeTruthy();
-    expect(within(learned).getByText("Open the Play Store and search for the app.")).toBeTruthy();
-    // The heading is printed once, as a heading, not again at the top of the text.
-    expect(within(learned).getAllByText(/Installing on Android/)).toHaveLength(1);
-  });
-
-  it("shows the call instructions in place, and points to where the file is picked", async () => {
-    await renderKnowledge();
-    fireEvent.click(await screen.findByRole("button", { name: "Show call instructions" }));
-    const list = screen.getByRole("list", { name: "Call instructions in Voice agent guide.md" });
-    expect(within(list).getByText("Say who you are.")).toBeTruthy();
-    const where = screen.getByText("Pick this file on an Inbound line or campaign to use them.").parentElement!;
-    expect(within(where).getByRole("link", { name: "Open Inbound" })).toBeTruthy();
-    expect(within(where).getByRole("link", { name: "Open Campaigns" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Use in call scripts" })).toBeNull();
-  });
-});
-
-describe("the count at the top", () => {
+describe("how much the agents know", () => {
   it("claims no number while a source it adds up could not be read", async () => {
     await renderKnowledge({ "/v1/kb/uploads": problem(404) });
     expect(await screen.findByText("Your files and links did not load.")).toBeTruthy();
-    expect(screen.queryByText(/things? your agents know/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "How much your agents know" })).toBeNull();
+    // Nor does it say that nothing waits.
+    expect(screen.queryByText("No file or page waits for you.")).toBeNull();
   });
 
-  it("adds up every source the agents use, and jumps to each", async () => {
+  it("adds up every source the agents use, and leads to each", async () => {
     await renderKnowledge();
     // Hours (one line), one address, one team member, and two things from the file.
-    expect(await screen.findByText("5 things your agents know")).toBeTruthy();
-    const where = screen.getByRole("list", { name: "Where it came from" });
-    expect(within(where).getByRole("link", { name: "3 from your business details" }).getAttribute("href")).toBe(
-      "#knows-business",
-    );
-    expect(within(where).getByRole("link", { name: "2 from 1 file" })).toBeTruthy();
+    const whole = await screen.findByRole("region", { name: "How much your agents know" });
+    expect(within(whole).getByText("5 things")).toBeTruthy();
+    const where = within(whole).getByRole("list", { name: "Where it came from" });
+    expect(within(where).getByRole("link", { name: "Business details 3" }).getAttribute("href")).toBe("#knows-business");
+    expect(within(where).getByRole("link", { name: "Files 2" }).getAttribute("href")).toBe("#knows-files");
+    // The same count, on the file's own card.
+    expect(screen.getByText("File, 2 things learned")).toBeTruthy();
+  });
+
+  it("is always the sum of the parts it shows", () => {
+    const link = { ...GUIDE, id: "u2", source_kind: "url", read_state: "ready", facts_count: 9 };
+    const tally = knowledgeTally({ pinned: 3, facts: 9, profile: businessProfileFixture(), files: [GUIDE, { ...GUIDE, facts_count: 29 }], links: [link], notes: 2 });
+    const parts = tallyParts(tally);
+    expect(parts.map((part) => [part.label, part.count])).toEqual([
+      ["Business details", 3],
+      ["Your own words", 14],
+      ["Files", 31],
+      ["Web pages", 1],
+    ]);
+    expect(parts.reduce((sum, part) => sum + part.count, 0)).toBe(tally.total);
   });
 
   it("counts nothing from a file the agents do not use yet", () => {
@@ -146,25 +114,40 @@ describe("the count at the top", () => {
     const tally = knowledgeTally({ pinned: 0, facts: 0, profile: undefined, files: [waiting], links: [], notes: 0 });
     expect(tally.total).toBe(0);
     expect(tally.files).toBe(0);
+    expect(tallyParts(tally)).toEqual([]);
   });
 });
 
 describe("what the business details tell every agent", () => {
-  it("lists hours, addresses and the team, not only offers and questions", async () => {
+  it("answers the callers' questions with them, and leads to where each is changed", async () => {
     await renderKnowledge();
-    expect(await screen.findByRole("heading", { name: "Your business" })).toBeTruthy();
-    expect(screen.getByText("Monday 9am to 6pm")).toBeTruthy();
-    expect(screen.getByText("1 Test Road, Hyderabad")).toBeTruthy();
-    expect(screen.getByText("Ravi")).toBeTruthy();
+    const hours = await screen.findByRole("region", { name: "When are you open?" });
+    // Once on its card, and once on a phone's row.
+    expect(within(hours).getAllByText("9am to 6pm")).toHaveLength(2);
+    expect(within(hours).getByText("Monday")).toBeTruthy();
+    expect(within(hours).getByText("Other days are not told yet")).toBeTruthy();
+    expect(within(hours).getByRole("link").getAttribute("href")).toBe("/c/acme/settings/business#answers-hours");
+    expect(within(screen.getByRole("region", { name: "Where are you?" })).getAllByText("1 Test Road, Hyderabad").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("region", { name: "Who works with you?" })).getAllByText("Ravi").length).toBeGreaterThan(0);
+    // What was never told is called that, never left to look empty.
+    expect(within(screen.getByRole("region", { name: "What do you offer?" })).getAllByText("Not told yet").length).toBeGreaterThan(0);
   });
 });
 
 describe("what one job knows alone", () => {
-  it("opens the two places scripts are written: Inbound and Campaigns", async () => {
-    await renderKnowledge();
-    const places = await screen.findByRole("list", { name: "Where scripts are written" });
-    expect(within(places).getByRole("link", { name: "Open Inbound" }).getAttribute("href")).toBe("/c/acme/inbound");
-    expect(within(places).getByRole("link", { name: "Open Campaigns" }).getAttribute("href")).toBe("/c/acme/campaigns");
+  it("counts the scripts and opens the two places they are written", async () => {
+    await renderKnowledge({ "/v1/inbound-lines": { lines: [{ id: "l1" }] }, "/v1/campaigns": [{ id: "c1", archived_at: null }, { id: "c2", archived_at: "2026-11-01T00:00:00Z" }] });
+    const card = await screen.findByRole("region", { name: "Scripts add to this" });
+    expect(await within(card).findByText("1 inbound line and 1 campaign each have their own.")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Open Inbound" }).getAttribute("href")).toBe("/c/acme/inbound");
+    expect(within(card).getByRole("link", { name: "Open Campaigns" }).getAttribute("href")).toBe("/c/acme/campaigns");
+  });
+
+  it("says no count it has not read, and none where there are none", () => {
+    expect(scriptsLine(null, 3)).toBe("Each inbound line and campaign has its own.");
+    expect(scriptsLine(0, 0)).toBe("An inbound line or a campaign brings its own.");
+    expect(scriptsLine(0, 1)).toBe("1 campaign has its own.");
+    expect(scriptsLine(0, 3)).toBe("3 campaigns each have their own.");
   });
 });
 
@@ -184,8 +167,8 @@ describe("the owner's rules among the pinned facts", () => {
     });
     const pinned = await screen.findByRole("list", { name: "Pinned facts" });
     const rows = within(pinned).getAllByRole("listitem");
-    expect(within(rows[0]).getByText("Rule")).toBeTruthy();
-    expect(within(rows[1]).queryByText("Rule")).toBeNull();
+    expect(within(rows[0]!).getByText("Rule:")).toBeTruthy();
+    expect(within(rows[1]!).queryByText("Rule:")).toBeNull();
   });
 });
 
@@ -231,7 +214,7 @@ describe("what Pip being off leaves an agent unable to find", () => {
 
   it("says nothing once Pip is on", async () => {
     await renderKnowledge({ "/v1/copilot/consent": { ...PIP_OFF, status: "accepted" } });
-    await screen.findByText("5 things your agents know");
+    await screen.findByText("5 things");
     expect(screen.queryByText(/agents also find answers by meaning/)).toBeNull();
   });
 });

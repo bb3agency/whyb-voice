@@ -6,19 +6,18 @@ import { CheckCircle2, Phone } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
 import { useFormValidation } from "@/components/formValidation";
 import { useEnterClass } from "@/components/live/arrivals";
 import {
   FIELD,
   FIELD_HINT,
-  FIELD_LABEL,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
 } from "@/components/ui";
+import { PipMark } from "@/components/illustration/pip";
 import { VoiceButton } from "@/components/voiceButton";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -41,58 +40,68 @@ import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions
 import { useVoiceWords } from "./useVoiceWords";
 import { ANSWER_ALONE, ANSWER_HOW } from "./answerHow";
 
-/** Rows before "Show all". */
-const FIRST_SHOWN = 10;
-/** And on an agent's own page, where Try it, its mistakes and its tests stand under this list. */
-const FIRST_SHOWN_BRIEF = 3;
+/** Rows before "Show all": under this list stand Try it, the agent's mistakes and its tests. */
+const FIRST_SHOWN = 3;
+
+/** How answering works, in one line. */
+export const ANSWER_ONCE = "Answer once, and every agent knows it from the next call.";
 
 /**
- * QUESTIONS TO ANSWER (D-893, PIP-AGENT-PLAN §5): one checklist of what the agents need,
- * most asked first. Each row opens to answer it in place: keep the draft Pip wrote from the
- * business's own words (named beside it), edit it, type or say an answer, or mark it "Not
+ * What both faces of the list hold: the questions, the most asked first, with one being answered kept in
+ * its place, and each one removed here leaving its line.
+ */
+export function useQuestionList({ agentId, focus, firstShown }: { agentId?: string; focus: string | null; firstShown: number }) {
+  const questions = useTeachQuestions(useClientSession(), agentId);
+  const removed = useRemovedQuestions();
+  const enter = useEnterClass(questions.data ? questions.data.items.map((q) => q.key) : null);
+  const [all, setAll] = useState(false);
+  // The most asked come first; the one a link named is shown wherever it stands.
+  const firstOnes = questions.data?.items.filter((q, at) => all || at < firstShown || q.key === focus);
+  // Answered by somebody else meanwhile, or no longer among the first, a question leaves the list;
+  // not while an answer to it is being typed here.
+  const answering = useHeldRows(firstOnes, (q) => q.key);
+  const rows = questions.data ? removed.rowsOf(answering.rows, questions.data.items) : [];
+  return {
+    questions,
+    rows,
+    removed,
+    enter,
+    hold: answering.hold,
+    all,
+    setAll,
+    focusMissing: focus !== null && !rows.some((row) => row.question.key === focus),
+  };
+}
+
+/**
+ * QUESTIONS TO ANSWER (D-893, PIP-AGENT-PLAN §5), on an agent's own page: what its callers asked that
+ * nobody knew, most asked first. Each row opens to answer it in place: keep the draft Pip wrote from
+ * the business's own words (named beside it), edit it, type or say an answer, or mark it "Not
  * something we answer". Saving makes it a fact every agent uses on its next call. A question
  * removed that way leaves a line in its place with its Undo, until the page is left.
  *
- * Every "Add prices"-style link lands here with `focus` set, so the question it named is
- * open and ready to answer rather than a blank page.
+ * Every "Add prices"-style link lands on a list with `focus` set, so the question it named is
+ * open and ready to answer rather than a blank page. The whole account's are `QuestionsPage`.
  */
 export function QuestionsToAnswer({
   agentId,
   focus = null,
-  headingLevel = 2,
-  className,
-  counted = true,
-  brief = false,
+  headingLevel = 3,
 }: {
   /** One agent's callers' questions; the account's practice and setup questions too. */
   agentId?: string;
   /** A question key to open first (from a link). */
   focus?: string | null;
   headingLevel?: 2 | 3;
-  className?: string;
-  /** False where the tab above it already carries the count. */
-  counted?: boolean;
-  /** An agent's own page: the count is the title, how it works waits behind its (i), three rows first. */
-  brief?: boolean;
 }) {
-  const session = useClientSession();
-  const questions = useTeachQuestions(session, agentId);
-  const write = useWriteAccess(session, "kb:write", "answer these");
+  const write = useWriteAccess(useClientSession(), "kb:write", "answer these");
+  const { questions, rows, removed, enter, hold, all, setAll, focusMissing } = useQuestionList({ agentId, focus, firstShown: FIRST_SHOWN });
   const title = "Questions to answer";
-  const firstShown = brief ? FIRST_SHOWN_BRIEF : FIRST_SHOWN;
-  const removed = useRemovedQuestions();
-  const enter = useEnterClass(questions.data ? questions.data.items.map((q) => q.key) : null);
-  const [all, setAll] = useState(false);
   const listId = useId();
-  // The most asked come first; the one a link named is shown wherever it stands.
-  const firstOnes = questions.data?.items.filter((q, at) => all || at < firstShown || q.key === focus);
-  // Answered by somebody else meanwhile, or no longer among the first, a question leaves the list;
-  // not while an answer to it is being typed here.
-  const answering = useHeldRows(firstOnes, (q) => q.key);
 
   if (questions.isLoading) {
     return (
-      <Section panel title={title} headingLevel={headingLevel} className={className}>
+      <Section panel title={title} headingLevel={headingLevel}>
         <Skeleton rows={3} label="Loading the questions to answer" />
       </Section>
     );
@@ -100,7 +109,7 @@ export function QuestionsToAnswer({
   // A later read that fails keeps the list, and with it an answer being typed.
   if (!questions.data) {
     return (
-      <Section panel title={title} headingLevel={headingLevel} className={className}>
+      <Section panel title={title} headingLevel={headingLevel}>
         <ProblemNotice
           what="The questions to answer did not load."
           error={questions.error ?? new Error("Nothing came back.")}
@@ -111,24 +120,12 @@ export function QuestionsToAnswer({
   }
 
   const { items, open_count } = questions.data;
-  const rows = removed.rowsOf(answering.rows, items);
-  const focusMissing = focus !== null && !rows.some((row) => row.question.key === focus);
-  const how = items.length > 0 ? "Answer once, and every agent knows it from the next call." : undefined;
   return (
     <Section
       panel
-      title={brief && open_count > 0 ? `${formatCount(open_count)} ${open_count === 1 ? "question" : "questions"} to answer` : title}
+      title={open_count > 0 ? `${formatCount(open_count)} ${open_count === 1 ? "question" : "questions"} to answer` : title}
       headingLevel={headingLevel}
-      className={className}
-      description={brief ? undefined : how}
-      info={brief && how ? <p>{how}</p> : undefined}
-      action={
-        counted && !brief && open_count > 0 ? (
-          <StatusPill tone="warn" className="tabular-nums">
-            {formatCount(open_count)} to answer
-          </StatusPill>
-        ) : undefined
-      }
+      info={items.length > 0 ? <p>{ANSWER_ONCE}</p> : undefined}
     >
       {questions.error ? (
         <div className="pb-3">
@@ -160,15 +157,15 @@ export function QuestionsToAnswer({
                 rowHeading={headingLevel === 3 ? "h4" : "h3"}
                 returned={removed.returned === question.key}
                 onRemoved={(settled) => removed.onRemoved(question, at, settled)}
-                onTyped={(on) => answering.hold(question.key, on)}
+                onTyped={(on) => hold(question.key, on)}
               />
             ),
           )}
         </ul>
       ) : null}
-      {items.length > firstShown ? (
+      {items.length > FIRST_SHOWN ? (
         <div className="-mb-2 pt-1.5 touch:-mb-3">
-          <ShowAll count={items.length} shown={firstShown} all={all} onChange={setAll} listId={listId} />
+          <ShowAll count={items.length} shown={FIRST_SHOWN} all={all} onChange={setAll} listId={listId} />
         </div>
       ) : null}
       {items.length === 0 ? (
@@ -184,7 +181,8 @@ export function QuestionsToAnswer({
   );
 }
 
-function whyLine(question: TeachQuestion): string {
+/** Why it is asked, in one line. */
+export function whyLine(question: TeachQuestion): string {
   if (question.why === "callers") {
     return question.callers === 1 ? "1 caller asked" : `${formatCount(question.callers)} callers asked`;
   }
@@ -192,15 +190,21 @@ function whyLine(question: TeachQuestion): string {
   return question.why === "practice" ? "Practice callers ask this" : "Your setup leaves this open";
 }
 
+/** What the button that opens its form says. */
+export const answerWord = (question: TeachQuestion) => (question.draft ? "Look at the draft" : "Answer");
+
 /** Where a question stood that was just said to be nobody's to answer, with the way back. */
 export function RemovedRow({
   removed: { question, dismissedAt },
   canWrite,
   onReturned,
+  className = "py-3.5 first:pt-0 last:pb-0",
 }: {
   removed: RemovedQuestion;
   canWrite: boolean;
   onReturned: (key: string) => void;
+  /** Its room in a list of rows, or a card of its own. */
+  className?: string;
 }) {
   const session = useClientSession();
   const undo = useUndoDismissQuestion(session, onReturned);
@@ -212,7 +216,7 @@ export function RemovedRow({
   useEffect(() => undoRef.current?.focus(), []);
 
   return (
-    <li className="py-3.5 first:pt-0 last:pb-0">
+    <li className={className}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p id={saidId} className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
           <span className="font-semibold text-ink">Removed from the list.</span> {question.question}
@@ -319,13 +323,13 @@ export function QuestionRow({
             className={SECONDARY_BUTTON_SM}
             aria-expanded={false}
             aria-controls={panelId}
-            aria-label={`${question.draft ? "Review answer" : "Answer"}: ${question.question}`}
+            aria-label={`${answerWord(question)}: ${question.question}`}
             onClick={() => {
               setCancelled(false);
               setOpen(true);
             }}
           >
-            {question.draft ? "Review answer" : "Answer"}
+            {answerWord(question)}
           </button>
         ) : null}
       </div>
@@ -354,7 +358,7 @@ export function QuestionRow({
   );
 }
 
-/** The answer box of one question, on its own where a card opens it (Improve). */
+/** The answer to one question, or the reason nobody needs one. */
 export function AnswerForm({
   question,
   canWrite,
@@ -368,7 +372,8 @@ export function AnswerForm({
   focusOnOpen: boolean;
   onRemoved: (settled: QuestionSettled) => void;
   onTyped?: (on: boolean) => void;
-  onClose: () => void;
+  /** Puts it away again; absent where it stands open. */
+  onClose?: () => void;
 }) {
   const session = useClientSession();
   const answer = useAnswerQuestion(session);
@@ -434,7 +439,8 @@ export function AnswerForm({
           Your answer to: {question.question}
         </label>
         {/* The label names the question, for whoever cannot see it above. */}
-        <p aria-hidden className={FIELD_LABEL}>
+        <p aria-hidden className="flex items-center gap-2 text-body font-semibold text-ink">
+          {keepsDraft ? <PipMark size={18} className="shrink-0" /> : null}
           {keepsDraft ? "Is this right?" : "What should your agents say?"}
         </p>
         <textarea
@@ -462,7 +468,7 @@ export function AnswerForm({
         </p>
         {question.draft && question.draft_source_label ? (
           <p className={FIELD_HINT}>
-            {ASSISTANT_NAME} drafted this from {question.draft_source_label}.
+            {ASSISTANT_NAME} wrote it from {question.draft_source_label}.
           </p>
         ) : question.drafting ? (
           <p role="status" className={FIELD_HINT}>
@@ -502,9 +508,11 @@ export function AnswerForm({
             <ActionButton variant="text" onClick={() => setDismissing(true)} disabled={busy}>
               Not something we answer
             </ActionButton>
-            <ActionButton variant="text" onClick={onClose} disabled={busy}>
-              Cancel
-            </ActionButton>
+            {onClose ? (
+              <ActionButton variant="text" onClick={onClose} disabled={busy}>
+                Cancel
+              </ActionButton>
+            ) : null}
           </span>
         </div>
         {answer.error ? <ProblemNotice error={answer.error} /> : null}
@@ -519,8 +527,8 @@ export function AnswerForm({
             dismissFeedback.run({ key: question.key, reason: reason.trim() || null });
           }}
         >
-          <label htmlFor={reasonId} className="block text-meta text-ink-muted">
-            Why not? (optional)
+          <label htmlFor={reasonId} className="block text-body font-semibold text-ink">
+            Why not? You can leave this empty
           </label>
           <input
             id={reasonId}

@@ -19,10 +19,10 @@
   "steps": [
     "Open [[Knowledge]] and search [[What they know]] for the wrong words.",
     "Fix the fact there: open its menu, choose [[Edit]] and press [[Save]].",
-    "If a file is old, open its menu and choose [[Remove]], then add the new one.",
+    "If a file is old, open it and press [[Replace file]], or [[Remove]].",
     "If prices or hours are wrong, open [[Business details]], correct them and press [[Save]].",
     "If the script says it, open that line or campaign, then [[Script]], and change it.",
-    "Ask again in the chat: open the agent, press [[Try it]], then [[Chat]]."
+    "Ask it again under [[Ask like a caller]], on the same page."
   ],
   "notes": [
     "The agent's page also lists mistakes found on real calls, and which are fixed. They are under [[What it knows]]."
@@ -37,8 +37,10 @@
   ],
   "sources": [
     "apps/web/src/app/c/[slug]/knowledge/KnowledgeScreen.tsx",
-    "apps/web/src/app/c/[slug]/knowledge/WhatItKnows.tsx",
-    "apps/web/src/app/c/[slug]/knowledge/UploadList.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/AskLikeCaller.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/OwnWords.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/sourceActions.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/[sourceId]/UploadPage.tsx",
     "apps/web/src/app/c/[slug]/settings/business/AnswerCard.tsx",
     "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
     "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",

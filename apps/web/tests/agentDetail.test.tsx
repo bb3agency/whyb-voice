@@ -2264,7 +2264,9 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
       "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
       "/v1/teach/questions": { items: [], open_count: 0 },
     });
-    const total = (await screen.findByText(/things? your agents know/)).textContent?.match(/(\d+)/)?.[1];
+    const shared = await screen.findByText("All your agents share them");
+    const total = shared.parentElement?.textContent?.match(/^(\d+) things?/)?.[1];
+    expect(total).toBeTruthy();
     expect(training).toBe(total);
   });
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { cloneElement } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -9,13 +9,11 @@ import type { Me } from "@/lib/api/client";
 import type { KbUpload } from "@/lib/api/kb";
 import { ClientRealmProvider } from "@/lib/api/session";
 
-import { expectNoA11yViolations } from "./a11y";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
 
 /**
- * Knowledge and its Business details as rows (D-1205): what a folded row says, that a press,
- * a link and a search open it, and that nothing which waits or failed is folded out of sight.
+ * A link followed while Knowledge is open opens what it names.
  */
 
 const ME: Me = {
@@ -73,95 +71,7 @@ function routes(over: Routes = {}): Routes {
   };
 }
 
-/** A row by its name: what its folded line says, and whether it is open. */
-async function row(name: string) {
-  const button = await screen.findByRole("button", { name });
-  const section = button.closest("section") as HTMLElement;
-  return {
-    button,
-    line: () => (section.firstElementChild?.textContent ?? "").slice(name.length),
-    open: () => button.getAttribute("aria-expanded") === "true",
-  };
-}
-
 beforeEach(() => window.localStorage.clear());
-
-describe("what the agents know, as rows", () => {
-  it("folds every kind to its name and what it holds, and says on the row what is not in use", async () => {
-    await renderClientPage(<KnowledgePage />, routes());
-    expect((await row("Your business")).line()).toBe("Hours, 1 branch");
-    expect((await row("Prices and services")).line()).toBe("Consultation");
-    // The common questions and the facts together.
-    expect((await row("Questions and answers")).line()).toBe("2 answers");
-    expect((await row("Files")).line()).toBe("Price list, Doctors and timings1 not working");
-    expect((await row("Notes")).line()).toBe("2 notes1 not accepted");
-    expect((await row("Pinned facts")).line()).toBe("None yet");
-    await waitFor(async () => expect((await row("Scripts")).line()).toBe("3 lines, 1 campaign"));
-    expect((await row("Files")).open()).toBe(false);
-    fireEvent.click((await row("Files")).button);
-    expect(screen.getByRole("button", { name: "More actions for Price list" })).toBeTruthy();
-  });
-
-  it("names what it offers in general words where the business quotes no prices", async () => {
-    const profile = businessProfileFixture();
-    await renderClientPage(<KnowledgePage />, routes({ "/v1/business-profile": { ...profile, wording: { ...profile.wording, price_label: null } } }));
-    expect(await row("What you offer")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Prices and services" })).toBeNull();
-  });
-
-  it("opens the row a link names, from the line under them and from the address", async () => {
-    await renderClientPage(<KnowledgePage />, routes());
-    fireEvent.click(await screen.findByRole("link", { name: "1 note" }));
-    expect((await row("Notes")).open()).toBe(true);
-    act(() => {
-      window.history.replaceState(null, "", "/#knows-facts");
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
-    expect((await row("Questions and answers")).open()).toBe(true);
-  });
-
-  it("opens what a search finds for as long as it lasts, and not for the next visit", async () => {
-    const first = await renderClientPage(<KnowledgePage />, routes());
-    const search = await screen.findByRole("searchbox", { name: "Search what your agents know" });
-    fireEvent.change(search, { target: { value: "kukatpally" } });
-    await waitFor(async () => expect((await row("Questions and answers")).open()).toBe(true));
-    fireEvent.change(search, { target: { value: "" } });
-    await waitFor(async () => expect((await row("Questions and answers")).open()).toBe(false));
-    fireEvent.change(search, { target: { value: "kukatpally" } });
-    await waitFor(async () => expect((await row("Questions and answers")).open()).toBe(true));
-    expect(screen.queryByRole("button", { name: "Files" })).toBeNull();
-    first.unmount();
-    await renderClientPage(<KnowledgePage />, routes());
-    expect((await row("Questions and answers")).open()).toBe(false);
-  });
-
-  it("keeps who may add things in reach, and says how it stands", async () => {
-    await renderClientPage(<KnowledgePage />, routes({ "/v1/kb/staff-curation": { staff_may_curate_knowledge: true } }));
-    await waitFor(async () => expect((await row("Who can add")).line()).toBe("Staff can add too"));
-    fireEvent.click((await row("Who can add")).button);
-    expect(await screen.findByRole("switch", { name: /Let staff add/ })).toBeTruthy();
-  });
-
-  it("draws a failed read as a notice between the rows, never inside a folded one", async () => {
-    await renderClientPage(<KnowledgePage />, routes({ "/v1/kb/uploads": problem(503) }));
-    const notice = (await screen.findByText("Your files and links did not load.")).closest("[role=alert]") as HTMLElement;
-    expect(notice.closest("[data-fold-row]")).toBeNull();
-    expect(within(notice).getByRole("button", { name: "Try again" })).toBeTruthy();
-  });
-
-  it("counts no answers while one of their two lists did not load", async () => {
-    await renderClientPage(<KnowledgePage />, routes({ "/v1/business-profile": problem(503) }));
-    await screen.findAllByText("Your business profile did not load.");
-    expect((await row("Questions and answers")).line()).toBe("Some did not load");
-  });
-
-  it("passes axe with every row open", async () => {
-    const { container } = await renderClientPage(<KnowledgePage />, routes());
-    await row("Files");
-    fireEvent.click(await screen.findByRole("button", { name: "Open all" }));
-    await expectNoA11yViolations(container, "Knowledge, every row open");
-  });
-});
 
 describe("a link followed while Knowledge is open", () => {
   async function mounted(at: string, over: Routes = {}) {
@@ -183,7 +93,7 @@ describe("a link followed while Knowledge is open", () => {
       });
     return { follow };
   }
-  const card = () => screen.queryByRole("heading", { name: "Teach your agents" });
+  const card = () => screen.queryByRole("heading", { name: "What should your agents know?" });
 
   it("opens the teaching card, and again once it was closed", async () => {
     const { follow } = await mounted("/c/acme/knowledge?tab=training", { "/v1/company-training": problem(503) });
@@ -213,15 +123,14 @@ describe("a link followed while Knowledge is open", () => {
 
   it("opens the teaching card on arrival", async () => {
     await mounted("/c/acme/knowledge?teach=1");
-    expect(await screen.findByRole("heading", { name: "Teach your agents" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "What should your agents know?" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Teach your agents" })).toBeNull();
   });
 
   it("asks before the view it leads to takes a half-written fact away, and keeps what is typed in the card", async () => {
     const { follow } = await mounted("/c/acme/knowledge?teach=1");
     fireEvent.change(await screen.findByRole("textbox", { name: "What should your agents know?" }), { target: { value: "We close at 8." } });
-    fireEvent.click((await row("Pinned facts")).button);
-    fireEvent.click(screen.getByRole("button", { name: "Pin a fact" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pin a fact" }));
     fireEvent.change(screen.getByRole("textbox", { name: "The fact" }), { target: { value: "Closed on Diwali." } });
 
     await follow("/c/acme/knowledge?tab=questions");
@@ -234,37 +143,6 @@ describe("a link followed while Knowledge is open", () => {
     expect(screen.getByRole("tab", { name: /^Questions/, selected: true })).toBeTruthy();
     expect(window.location.search).toBe("?tab=questions");
     expect(screen.getByRole("textbox", { name: "What should your agents know?" })).toHaveProperty("value", "We close at 8.");
-  });
-});
-
-describe("Training, as rows", () => {
-  it("says what each holds, and opens the row that a missing part is written in", async () => {
-    window.history.replaceState(null, "", "/?tab=training");
-    await renderClientPage(<KnowledgePage />, routes({
-      "/v1/company-training": {
-        overview: "We build villas.",
-        overview_digest: "v1",
-        overview_max: 4000,
-        training: "Be short.",
-        training_max: 6000,
-        version: 3,
-        updated_at: null,
-        proposal: null,
-        last_write: { at: "2026-12-20T06:00:00Z", reasons: [], owner_edits_kept: 0, disclosure: null, missing: ["customers"], superseded: [] },
-        owner_edited: false,
-        said_names: [{ word: "Kompally", say_as: "Kom-palli" }],
-        said_names_digest: "s1",
-        said_names_max: 30,
-      },
-    }));
-    const about = async () => (await screen.findByRole("button", { name: "About the business" })).getAttribute("aria-expanded");
-    const training = (await screen.findAllByRole("button", { name: "Training" }))[0]!;
-    expect(training.closest("section")?.firstElementChild?.textContent).toBe("TrainingVersion 31 part missing");
-    expect((await row("How to say names")).line()).toBe("Kompally");
-    expect(await about()).toBe("false");
-    fireEvent.click(training);
-    fireEvent.click(screen.getByRole("link", { name: "Write about the business" }));
-    expect(await about()).toBe("true");
   });
 });
 

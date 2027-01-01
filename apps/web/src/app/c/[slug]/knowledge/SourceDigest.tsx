@@ -1,32 +1,33 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Clock, IndianRupee, ListChecks, MapPin, MessageCircle, Phone, ShieldCheck, Tag, Users, type LucideIcon } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { TintCard } from "@/components/console/lightCards";
 import type { KbUpload } from "@/lib/api/kb";
 import { useCallsUse, type Digest, type DigestState, type DigestTopic } from "@/lib/api/knowledgeReading";
 import { useClientSession } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import type { Place } from "@/lib/places";
 
-import { asksAboutCalls } from "./uploadCopy";
+import { TINT_ROWS } from "./cards";
 
 /**
  * WHAT A SOURCE SAYS, IN SHORT (D-1349): read before its full words, which stay one tap away
  * because they are still what calls search.
  */
 
-/** In the order an owner checks them. A topic this list does not know joins the last. */
-const TOPICS: readonly { topic: DigestTopic; title: string }[] = [
-  { topic: "offer", title: "What it offers" },
-  { topic: "price", title: "Prices" },
-  { topic: "who_for", title: "Who it is for" },
-  { topic: "place", title: "Where" },
-  { topic: "hours", title: "Hours" },
-  { topic: "contact", title: "Contact" },
-  { topic: "how", title: "How it works" },
-  { topic: "rules", title: "Rules" },
-  { topic: "other", title: "Also" },
+/** In the order an owner checks them, each as the question a caller would ask. A topic this list does not know joins the last. */
+const TOPICS: readonly { topic: DigestTopic; title: string; icon: LucideIcon; place: Place }[] = [
+  { topic: "price", title: "What does it cost?", icon: IndianRupee, place: "sunrise" },
+  { topic: "offer", title: "What do you offer?", icon: Tag, place: "sea" },
+  { topic: "rules", title: "What are the rules?", icon: ShieldCheck, place: "festival" },
+  { topic: "hours", title: "When are you open?", icon: Clock, place: "evening" },
+  { topic: "place", title: "Where are you?", icon: MapPin, place: "rose" },
+  { topic: "contact", title: "How do people reach you?", icon: Phone, place: "green" },
+  { topic: "who_for", title: "Who is it for?", icon: Users, place: "evening" },
+  { topic: "how", title: "How does it work?", icon: ListChecks, place: "garden" },
+  { topic: "other", title: "What else?", icon: MessageCircle, place: "sea" },
 ];
 
 type Reads = { digest?: Digest | null; digest_state?: DigestState | null };
@@ -45,57 +46,45 @@ export function digestLine(reads: Reads, full: string): string | null {
 }
 
 export const FULL_TEXT_BELOW = "The full text is below.";
-export const PAGES_BELOW = "Its pages are below.";
+/** On its card, where neither is. */
+export const FULL_TEXT_INSIDE = "Open it to read all of it.";
 
-/** On the row itself: what it is about, or why that is not there. */
-export function DigestAbout({ of, full }: { of: Reads; full: string }) {
+/** What it is about, or why that is not there. */
+export function DigestAbout({ of, full, className = "text-body" }: { of: Reads; full: string; className?: string }) {
   const digest = shownDigest(of);
-  if (digest) return <p className="mt-1.5 max-w-prose text-body text-ink [overflow-wrap:anywhere]">{digest.about}</p>;
+  if (digest) return <p className={`max-w-prose text-ink [overflow-wrap:anywhere] ${className}`}>{digest.about}</p>;
   const line = digestLine(of, full);
   if (line === null) return null;
   return (
-    <p role={of.digest_state === "writing" ? "status" : undefined} className="mt-1.5 text-meta text-ink-muted">
+    <p role={of.digest_state === "writing" ? "status" : undefined} className="text-body text-ink-muted">
       {of.digest_state === "writing" ? <span className="text-shimmer">{line}</span> : line}
     </p>
   );
 }
 
-/** The points, each under what it is about. */
-export function DigestPoints({ digest }: { digest: Digest }) {
+/** The points, each on the card of the question it answers. */
+export function DigestCards({ digest }: { digest: Digest }) {
   const known = new Set<string>(TOPICS.map(({ topic }) => topic));
-  const groups = TOPICS.map(({ topic, title }) => ({
-    title,
-    points: digest.points.filter((point) => point.topic === topic || (topic === "other" && !known.has(point.topic))),
+  const cards = TOPICS.map((topic) => ({
+    ...topic,
+    points: digest.points.filter((point) => point.topic === topic.topic || (topic.topic === "other" && !known.has(point.topic))),
   })).filter(({ points }) => points.length > 0);
-  if (groups.length === 0) return null;
+  if (cards.length === 0) return null;
   return (
-    <dl aria-label="What it says" className="divide-y divide-line border-y border-line">
-      {groups.map(({ title, points }) => (
-        <div key={title} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
-          <dt className="text-meta font-semibold text-ink-muted sm:pt-0.5">{title}</dt>
-          {points.map((point, index) => (
-            <dd key={index} className="text-body text-ink [overflow-wrap:anywhere] sm:col-start-2">
-              {point.text}
-            </dd>
-          ))}
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** The points first, then everything it says behind one button. With no points, all of it at once. */
-export function DigestFirst({ of, children }: { of: Reads; children: ReactNode }) {
-  const digest = shownDigest(of);
-  const [all, setAll] = useState(false);
-  if (digest === null || digest.points.length === 0) return children;
-  return (
-    <div className="space-y-3">
-      <DigestPoints digest={digest} />
-      <button type="button" className={SECONDARY_BUTTON_SM} aria-expanded={all} onClick={() => setAll((open) => !open)}>
-        {all ? "Hide everything on it" : "Show everything on it"}
-      </button>
-      {all ? children : null}
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 @4xl:grid-cols-3">
+        {cards.map(({ topic, title, icon, place, points }) => (
+          <TintCard key={topic} icon={icon} place={place} title={title}>
+            <ul className={`mt-2 ${TINT_ROWS}`}>
+              {points.map((point, index) => (
+                <li key={index} className="py-2 text-body text-ink [overflow-wrap:anywhere]">
+                  {point.text}
+                </li>
+              ))}
+            </ul>
+          </TintCard>
+        ))}
+      </div>
     </div>
   );
 }
@@ -114,55 +103,32 @@ export function writtenForLine(digest: Digest | null | undefined): string {
 }
 
 /**
- * THE ONE QUESTION A FILE CAN ASK: may agents use it on calls. It stands on the row while it is
- * asked; a "no" leaves "Use it" there (`UseOnCalls`), so the answer is never a dead end.
+ * THE ONE QUESTION A FILE CAN ASK: may agents use it on calls. It stands where the file does until it is
+ * answered; a "no" leaves "Use it" there (`UseOnCalls`), so the answer is never a dead end.
  */
-export function CallsQuestion({ upload, canWrite }: { upload: KbUpload; canWrite: boolean }) {
-  const session = useClientSession();
-  const answer = useCallsUse(session);
-  // The notice goes with the answer, so the toast says what was done.
+export function CallsAnswer({ upload }: { upload: KbUpload }) {
+  const answer = useCallsUse(useClientSession());
+  // The buttons go with the answer, so the toast says what was done.
   const feedback = useActionFeedback(answer, {
-    errorDisplay: "inline",
+    errorTitle: "Your answer was not saved",
     successToast: (_upload, { use }) => (use ? "Agents can use it on calls" : "Kept off calls"),
   });
-  const status = (use: boolean) => (answer.variables?.use === use ? feedback.status : "idle");
-  const say = (use: boolean) => answer.mutate({ uploadId: upload.id, use });
-
-  if (!asksAboutCalls(upload)) return null;
+  const choice = (use: boolean, words: string) => (
+    <ActionButton
+      variant="secondary"
+      status={answer.variables?.use === use ? feedback.status : "idle"}
+      pendingLabel="Saving…"
+      successLabel="Saved"
+      disabled={answer.isPending && answer.variables.use !== use}
+      onClick={() => feedback.run({ uploadId: upload.id, use })}
+    >
+      {words}
+    </ActionButton>
+  );
   return (
-    <div role="group" aria-label={`Use ${upload.name} on calls?`} className="my-2.5 rounded-md bg-warn-soft p-3">
-      <p className="text-body text-ink">
-        {writtenForLine(upload.digest)} <span className="font-emphasis">Should agents use it on calls?</span>
-      </p>
-      {canWrite ? (
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          <ActionButton
-            variant="secondary-sm"
-            status={status(true)}
-            pendingLabel="Saving…"
-            successLabel="Saved"
-            disabled={answer.isPending && !answer.variables.use}
-            onClick={() => say(true)}
-          >
-            Yes, use it
-          </ActionButton>
-          <ActionButton
-            variant="secondary-sm"
-            status={status(false)}
-            pendingLabel="Saving…"
-            successLabel="Saved"
-            disabled={answer.isPending && answer.variables.use}
-            onClick={() => say(false)}
-          >
-            No, keep it off calls
-          </ActionButton>
-        </div>
-      ) : null}
-      {answer.error ? (
-        <div className="mt-2">
-          <ProblemNotice what="Your answer was not saved." error={answer.error} />
-        </div>
-      ) : null}
+    <div role="group" aria-label={`Use ${upload.name} on calls?`} className="flex flex-wrap gap-2">
+      {choice(true, "Yes, use it")}
+      {choice(false, "No, keep it off")}
     </div>
   );
 }
@@ -176,13 +142,13 @@ export function UseOnCalls({ upload }: { upload: KbUpload }) {
   });
   return (
     <ActionButton
-      variant="secondary-sm"
+      variant="secondary"
       status={feedback.status}
       pendingLabel="Saving…"
       successLabel="Saved"
       onClick={() => feedback.run({ uploadId: upload.id, use: true })}
     >
-      Use it
+      Use it on calls
     </ActionButton>
   );
 }

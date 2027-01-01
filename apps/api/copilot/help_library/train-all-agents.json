@@ -15,9 +15,9 @@
   "answer": "Training is what every agent learns before any script. Say what your business is and how to talk, and Pip writes it.",
   "steps": [
     "Open [[Knowledge]], then [[Training]].",
-    "Open [[About the business]] and write what you sell, who buys, and how your agents should talk.",
+    "Under [[Your business, in your words]], press [[Edit]]. Write what you sell, who buys, and how your agents should talk.",
     "Press [[Save]]. Pip updates the training from it.",
-    "To change the training yourself, open [[Training]] below it and press [[Edit training]].",
+    "To change the training yourself, press [[Edit training]] under [[What every agent is given]].",
     "Press [[Save for every agent]]."
   ],
   "notes": [

@@ -238,7 +238,7 @@ describe("tap targets", () => {
       ["app/signup/business/NameOnTheDoor.tsx", /TEXT_ACTION_SM\} -my-1\.5 touch:-my-3`/],
       ["components/interior/segmented-control.tsx", /touch:min-h-11 touch:min-w-11[\s\S]*touch:min-h-11 touch:min-w-11/],
       ["components/askUs/AskUs.tsx", /INLINE_LINK\} touch:py-4/],
-      ["app/c/[slug]/knowledge/WhatItKnows.tsx", /openFold\(entry\.anchor\)[\s\S]{0,200}touch:min-h-11/],
+      ["app/c/[slug]/knowledge/WhatItKnows.tsx", /onClick=\{onPress\}[\s\S]{0,300}touch:min-h-11/],
       ["app/c/[slug]/campaigns/CampaignScreen.tsx", /data\.agent_id\}`\)\}[^>]*touch:after:-inset-y-4/],
       ["app/c/[slug]/inbound/InboundLineScreen.tsx", /data\.agent_id\}`\)\}[^>]*touch:after:-inset-y-4/],
       ["components/authPage.tsx", /FOOT_LINK =[^;]*touch:min-w-11/],

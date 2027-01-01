@@ -206,6 +206,8 @@ export type TabsProps = {
   variant?: "underline" | "pills";
   /** `pills` only: pages of the same menu entry, as links among the tabs. `at` is how many tabs stand before them. */
   links?: { at: number; items: { href: string; label: string }[] };
+  /** Between the row and the open panel, whichever tab is open. Kept as it is while the tab changes. */
+  lead?: ReactNode;
 };
 
 /**
@@ -231,6 +233,7 @@ export function Tabs({
   listClassName = "",
   variant = "underline",
   links,
+  lead,
 }: TabsProps) {
   const { registry, hold, question } = useDraftHold();
   const tabs = useTabs({ items, value, defaultValue, onValueChange, activation, hold });
@@ -302,6 +305,7 @@ export function Tabs({
         </div>
         </div>
       </ScrollRegion>
+      {lead}
 
       {renderPanel
         ? items

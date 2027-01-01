@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { CircleCheck } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { STAYED_QUIET } from "@/components/rehearse/rehearseModel";
-import { FIELD, ProblemNotice, Skeleton } from "@/components/ui";
+import { FIELD, ProblemNotice, ScrollRegion, Skeleton } from "@/components/ui";
 import { useTestConversations } from "@/lib/api/script";
 import { useClientSession } from "@/lib/api/session";
 import { useTryChat } from "@/lib/api/teach";
@@ -16,6 +17,16 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { scriptLang } from "@/lib/languageNames";
 
 type Turn = { from: "you" | "agent"; text: string; lookedUp?: boolean };
+
+/** On a card that has its own name: the chat alone, its one action after it. */
+function OnCard({ action, children }: { action?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {children}
+      {action ? <div className="mt-2">{action}</div> : null}
+    </div>
+  );
+}
 
 /**
  * "TRY IT": a text chat with the LIVE agent, as a caller would talk to it. Nothing it says
@@ -30,6 +41,7 @@ export function TryChat({
   headingLevel = 2,
   bare = false,
   business = false,
+  asks,
 }: {
   agentId: string;
   canWrite?: boolean;
@@ -41,9 +53,15 @@ export function TryChat({
    * script. The server makes that copy for the chat, so it needs no "Get it ready" first.
    */
   business?: boolean;
+  /**
+   * Knowledge's "Ask like a caller": the chat stands on that page's own card, under these questions to
+   * press, which its caller takes from what the business has told.
+   */
+  asks?: readonly string[];
 }) {
   const session = useClientSession();
-  const Frame = bare ? TryPart : Section;
+  const onCard = asks !== undefined;
+  const Frame = onCard ? OnCard : bare ? TryPart : Section;
   const title = bare ? "Chat" : "Try it in a chat";
   const eg = useVerticalExamples();
   const send = useTryChat(session, agentId, business);
@@ -52,7 +70,7 @@ export function TryChat({
   /* The same readiness the saved tests read: the chat talks to the agent the engine holds,
      so until it has been published there is nothing to talk to, and the server says why.
      "Just the business" talks to a copy the server makes, so it does not wait for this. */
-  const readiness = useTestConversations(session, agentId);
+  const readiness = useTestConversations(session, agentId, !business);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [chat, setChat] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -62,17 +80,21 @@ export function TryChat({
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const turnsRef = useRef<HTMLOListElement>(null);
 
   // Each line and answer stands above the box and pushes it down; it is kept on the screen.
   useEffect(() => {
-    if (turns.length > 0) formRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [turns.length]);
+    if (turns.length === 0) return;
+    const box = turnsRef.current?.parentElement;
+    if (onCard) box?.scrollTo?.({ top: box.scrollHeight });
+    formRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [turns.length, onCard]);
 
-  const submit = () => {
-    const text = message.trim();
+  const submit = (ask?: string) => {
+    const text = (ask ?? message).trim();
     if (!text || sendFeedback.status === "pending") return;
     setTurns((all) => [...all, { from: "you", text }]);
-    setMessage("");
+    if (ask === undefined) setMessage("");
     // Back in the box, so the next question can be typed at once.
     inputRef.current?.focus();
     send.mutate(
@@ -121,6 +143,39 @@ export function TryChat({
     );
   }
 
+  // One that was asked is in the chat already.
+  const left = (asks ?? []).filter((ask) => !turns.some((turn) => turn.from === "you" && turn.text === ask));
+
+  const said = turns.length ? (
+    <ol ref={turnsRef} className="space-y-2" aria-live="polite">
+      {turns.map((turn, index) => (
+        <li
+          key={index}
+          className={`w-fit max-w-[88%] text-body text-ink [overflow-wrap:anywhere] ${turn.from === "you" ? "ml-auto" : ""}`}
+        >
+          <span className="sr-only">{turn.from === "you" ? "You: " : "Agent: "}</span>
+          <span
+            lang={scriptLang(turn.text)}
+            className={`block rounded-2xl px-3.5 py-2 ${turn.from === "you" ? "rounded-br-md bg-brand-soft" : "rounded-bl-md bg-surface-muted"}`}
+          >
+            {turn.text}
+          </span>
+          {turn.lookedUp ? (
+            <span className="mt-1.5 flex items-center gap-1.5 text-meta text-ink-muted">
+              <CircleCheck aria-hidden className="size-4 shrink-0 text-brand" />
+              Found it in what you taught
+            </span>
+          ) : null}
+        </li>
+      ))}
+      {sendFeedback.status === "pending" ? (
+        <li className="text-meta text-ink-muted" role="status">
+          The agent is answering…
+        </li>
+      ) : null}
+    </ol>
+  ) : null;
+
   return (
     <Frame
       headingLevel={headingLevel}
@@ -152,34 +207,35 @@ export function TryChat({
         ) : undefined
       }
     >
-      <div className="space-y-3">
-        {turns.length ? (
-          <ol className="space-y-2" aria-live="polite">
-            {turns.map((turn, index) => (
-              <li
-                key={index}
-                className={`w-fit max-w-[85%] rounded-md py-2 text-body [overflow-wrap:anywhere] ${
-                  turn.from === "you" ? "ml-auto bg-brand-soft px-3 text-ink" : "text-ink"
-                }`}
-              >
-                <span className="sr-only">{turn.from === "you" ? "You: " : "Agent: "}</span>
-                <span lang={scriptLang(turn.text)}>{turn.text}</span>
-                {turn.lookedUp ? (
-                  <span className="block text-meta text-ink-muted">Found it in what you taught</span>
-                ) : null}
+      <div className={onCard ? "flex flex-1 flex-col gap-3" : "space-y-3"}>
+        {turns.length && onCard ? (
+          // A long chat scrolls in its card.
+          <ScrollRegion label="What was said" edgeCue={false} className="max-h-72 overflow-y-auto rounded-sm">
+            {said}
+          </ScrollRegion>
+        ) : (
+          said
+        )}
+        {send.error ? <ProblemNotice error={send.error} /> : null}
+        {left.length > 0 && canWrite ? (
+          <ul aria-label="Questions to try" className="mt-auto flex flex-wrap gap-2">
+            {left.map((ask) => (
+              <li key={ask} className="min-w-0 max-w-full">
+                <button
+                  type="button"
+                  data-place="garden"
+                  onClick={() => submit(ask)}
+                  className="press inline-flex max-w-full items-center rounded-full bg-(--place-tint) px-3.5 py-1.5 text-left text-meta text-ink [overflow-wrap:anywhere] hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                >
+                  {ask}
+                </button>
               </li>
             ))}
-            {sendFeedback.status === "pending" ? (
-              <li className="text-meta text-ink-muted" role="status">
-                The agent is answering…
-              </li>
-            ) : null}
-          </ol>
+          </ul>
         ) : null}
-        {send.error ? <ProblemNotice error={send.error} /> : null}
         <form
           ref={formRef}
-          className="flex scroll-mb-24 gap-2 lg:scroll-mb-4"
+          className={`flex scroll-mb-24 gap-2 lg:scroll-mb-4 ${onCard && left.length === 0 ? "mt-auto" : ""}`}
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -196,18 +252,18 @@ export function TryChat({
             maxLength={1000}
             onChange={(event) => setMessage(event.target.value)}
             disabled={!canWrite}
-            placeholder={eg.factQuestion}
+            placeholder={onCard ? "Type a question" : eg.factQuestion}
             className={`${FIELD} mt-0`}
           />
           <ActionButton
             type="submit"
-            variant="secondary-sm"
+            variant={onCard ? "secondary" : "secondary-sm"}
             status={sendFeedback.status}
-            pendingLabel="Sending…"
-            successLabel="Sent"
+            pendingLabel={onCard ? "Asking…" : "Sending…"}
+            successLabel={onCard ? "Asked" : "Sent"}
             disabled={!canWrite || !message.trim()}
           >
-            Send
+            {onCard ? "Ask" : "Send"}
           </ActionButton>
         </form>
         {note ? <p className="text-meta text-ink-muted">{note}</p> : null}

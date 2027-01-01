@@ -942,6 +942,50 @@ async def original_download(session: AsyncSession, upload_id: UUID) -> str:
     return url
 
 
+#: The pictures every current browser can draw. A HEIC or HEIF from a phone is left out: only
+#: Safari draws it, so the screen offers the file itself instead.
+DRAWN_IMAGE_TYPES: Final[frozenset[str]] = frozenset(
+    {"image/jpeg", "image/png", "image/webp", "image/avif"}
+)
+
+
+async def uploaded_photo(session: AsyncSession, upload_id: UUID) -> tuple[bytes, str]:
+    """A photo's own bytes and their type, for the screen to stand beside the words read off it.
+
+    Through us rather than by `original_download`'s link: the page's security policy admits no
+    picture from the store's address, and is not widened for this. The type is the one WE stored
+    (`stored_content_type`), never the sender's."""
+    row = (
+        await session.execute(
+            text("SELECT original_key, content_type FROM kb_uploads WHERE id = :uid"),
+            {"uid": upload_id},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found("Knowledge upload")
+    if not row.original_key or row.content_type not in DRAWN_IMAGE_TYPES:
+        raise ProblemError.business_rule(
+            "kb_upload_not_a_picture",
+            "This cannot be shown here as a picture.",
+            remediation="Open the file you sent instead.",
+        )
+    from apps.workers.storage import StorageUnavailableError, read_kb_object
+
+    try:
+        photo = await read_kb_object(str(row.original_key))
+    except StorageUnavailableError as failure:
+        raise ProblemError(
+            kind="dependency",
+            code="kb_upload_unavailable",
+            title="That photo cannot be shown right now",
+            detail="The document store did not answer.",
+            remediation="Try again in a minute.",
+        ) from failure
+    if photo is None:
+        raise ProblemError.not_found("Photo")
+    return photo, str(row.content_type)
+
+
 async def confirm_upload(
     session: AsyncSession,
     *,
@@ -1118,6 +1162,7 @@ async def remove_uploads(
 __all__ = [
     "ANSWER_BEFORE_SQL",
     "DELETE_KB_UPLOAD_OBJECTS_JOB",
+    "DRAWN_IMAGE_TYPES",
     "INGEST_KB_SOURCE_JOB",
     "MAX_UPLOADS_PAGE",
     "MAX_UPLOAD_BYTES",
@@ -1139,4 +1184,5 @@ __all__ = [
     "remove_uploads",
     "safe_name",
     "stored_content_type",
+    "uploaded_photo",
 ]

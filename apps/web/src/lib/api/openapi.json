@@ -141790,6 +141790,43 @@
         "x-whyb-permission": "agents:read"
       }
     },
+    "/v1/kb/uploads/{upload_id}/photo": {
+      "get": {
+        "description": "Only a picture a browser can draw (JPEG, PNG, WebP or AVIF); any other upload is refused, and its file is at `/original`.",
+        "operationId": "show_photo_v1_kb_uploads__upload_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "An uploaded photo itself, to show beside the words read off it",
+        "tags": [
+          "knowledge-base"
+        ],
+        "x-whyb-permission": "agents:read"
+      }
+    },
     "/v1/kb/uploads/{upload_id}/read": {
       "post": {
         "description": "Reads the file or page into our copy again, for one we could not read or a page that changed. Poll the upload for `read_state`.",
