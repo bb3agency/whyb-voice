@@ -26,8 +26,8 @@ the provider answers again. The full history is on `/admin/ops/alerts`.
   an hour of the key working, for three days after each call.
 - `5xx`, or `none` (a timeout or transport failure) — the vendor is failing. Check their
   status page.
-- `400` / `404` — usually our configuration: a model id or Azure deployment that does not
-  exist. Search the logs for `azure_deployment_not_found`.
+- `400` / `404` — usually our configuration: a model id that does not exist, or one
+  our Google project may not call. Search the logs for `google_request_refused`.
 
 **`provider: sarvam` — check the Sarvam credit balance first.** Sarvam credits are
 prepaid and the API returns errors once they run out (sarvam.ai/api-pricing, read 10 Oct
@@ -43,7 +43,7 @@ dashboard; payments are non-refundable.
 The failing call sites log the same `status`, `error` and `provider`:
 `copilot_provider_failed`, `extraction_failed`, `query_embedding_failed`,
 `document_ocr_provider_error`, `script_assist_leg_failed` and `script_assist_leg_unreachable`
-(the script writer and the test loop, on Azure or the account's own Gemini model). No body
+(the script writer and the test loop, on our Gemini). No body
 is ever logged.
 
 ## 3. Nothing to replay

@@ -40,7 +40,6 @@ const FILES = [
   "AgentReadiness.tsx",
   "AgentLifecycle.tsx",
   "AgentIdentity.tsx",
-  "AgentModel.tsx",
   "[agentId]/AgentWorkspace.tsx",
   "[agentId]/sections/agentHeader.tsx",
   "[agentId]/sections/transferRow.tsx",

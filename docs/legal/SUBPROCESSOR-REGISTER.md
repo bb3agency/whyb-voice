@@ -41,8 +41,6 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 | Sarvam | First post-call extraction pass over the raw transcript | post-call-extraction | no | Sarvam, Saaras |
 | Sarvam | Standby for the in-app assistant, prose only, no look-up tools | language-models | no | Sarvam |
 | Cartesia | Voice synthesis for the Studio voice quality, on our own account, called by our call program | text-to-speech | no | Cartesia, Sonic |
-| Microsoft | Azure OpenAI, East US 2: the in-app assistant's default language model | language-models | no | Microsoft, Azure |
-| OpenAI | Language model a key can be installed for; serves neither the call nor the in-app assistant | language-models | no | OpenAI |
 | Google | Gemini API: the in-app assistant, agents' training and scripts, and the numbers our own search compares | language-models, knowledge-search | no | Gemini, Vertex |
 | Hostinger | Application server and PostgreSQL, and our own call program while it runs there (D-180; the production VPS, deployed 7 Oct 2026) | hosting | no | Hostinger |
 | Cloudflare | R2 object storage: recordings, exports, archived call documents, CRM bodies, backup segments | object-storage | no | Cloudflare, R2 |
@@ -228,34 +226,16 @@ category rows say the same facts without the names. Evidence classes follow hard
 - Status: configured, not enabled. The switch needs `public_lookup_disclosed`. Its public row is
   "Live information on calls" (D-1410); clients have 30 days' notice of it first.
 
-### Microsoft — Azure OpenAI (language models)
-
-- The in-app assistant (including the fallback for a client whose own model cannot serve
-  the assistant, and the daily memory distillation job). The in-call model is our Gemini, so
-  Microsoft receives no call turns.
-- Receives (D-788; D-1363, 30 Dec 2026): nothing from a client account until it has accepted the
-  agreements that let the assistant read it, nor while its owner has it turned off; otherwise UNMASKED: what a user types, files they attach (D-781),
-  and look-up results (leads and contacts with phone numbers and contact details, calls with
-  full raw transcripts and unredacted summaries, campaign and agent names, counts, knowledge).
-  Each raw-transcript read writes an audit entry. The admin console's assistant is never
-  masked and has no such switch. Public page: privacy 42, terms 31, DPA 28, sub-processors 36, all
-  MATERIAL (before them, the owner's tick: `docs/evidence/pip-consent-2026-10.md`).
-- Location: United States, East US 2, by configuration. Vertex asia-south1 until 19 Aug
-  2026; Azure South India 19-22 Aug 2026; East US 2 since 22 Aug 2026 (D-449). The endpoint
-  names no region; gates 20/20c are human attestations.
-
-### OpenAI (language models)
-
-- A key can be installed (`openai_api_key`), but nothing sends it data: the call's model is our
-  Gemini, and the in-app assistant refuses this provider because
-  nobody here has read its data-use position (`DASHBOARD_TERMS_UNREAD`). United States; no
-  Indian region to request.
-
 ### Google — Gemini API (language models)
 
 - The in-app assistant only while a recorded confirmation holds that our Google account is
-  on a no-training plan with nothing opted back in. Receives the same as Microsoft's
-  dashboard leg, unmasked while the assistant is on (D-1363); never a recording.
+  on a no-training plan with nothing opted back in. Receives (D-788; D-1363, 30 Dec 2026):
+  nothing from a client account until it has accepted the agreements that let the assistant read
+  it, nor while its owner has it turned off; otherwise UNMASKED: what a user types, files they
+  attach (D-781), and look-up results (leads and contacts with phone numbers and contact details,
+  calls with full raw transcripts and unredacted summaries, campaign and agent names, counts,
+  knowledge). Never a recording. Each raw-transcript read writes an audit entry. The admin console's
+  assistant is never masked and has no such switch.
   Location: global; the developer API names no region. Its terms say paid-service prompts
   "may be stored transiently or cached in any country in which Google or its agents maintain
   facilities".

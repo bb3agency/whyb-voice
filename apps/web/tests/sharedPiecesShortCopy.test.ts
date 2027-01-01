@@ -31,7 +31,6 @@ const SHARED = [
   "src/components/forwarding",
   "src/components/calls",
   "src/components/improvement",
-  "src/components/modelTierSetting.tsx",
   "src/components/arc/gauge.tsx",
   "src/components/callHandlingRows.tsx",
   "src/components/callHandlingVoiceRows.tsx",

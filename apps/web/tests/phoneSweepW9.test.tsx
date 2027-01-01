@@ -109,12 +109,6 @@ describe("client screens on a phone", () => {
     expect(classes(status)).not.toContain("shrink-0");
   });
 
-  it("a model card's price wraps under its name on a phone instead of halving the card", () => {
-    const source = readFileSync(join(process.cwd(), "src/components/llmModelPicker.tsx"), "utf8");
-    const row = /flex flex-wrap items-start justify-between[\s\S]*?<span className="([^"]*)">/.exec(source)?.[1] ?? "";
-    expect(row).toMatch(/flex-\[1_1_12rem\]/);
-  });
-
   it("an outcome's meaning shows on two lines and stays one line of text", () => {
     const source = readFileSync(
       join(process.cwd(), "src/components/leadFields/CallOutcomesView.tsx"),

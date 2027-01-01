@@ -59,9 +59,9 @@ describe("the per-client language-model screen", () => {
   it("says where the model is set, and what each agent runs", async () => {
     const { container } = await render();
 
-    await screen.findByText("Overflow");
+    await screen.findByText("gemini-3.5-flash-lite");
     expect(screen.getByRole("link", { name: "Open Call loop" }).getAttribute("href")).toBe("/admin/ops/call-loop?step=language_model");
-    expect(screen.getByText("Overflow").parentElement?.textContent).toContain("gemini-3.5-flash-lite");
+    expect(screen.getByText("gemini-3.5-flash-lite").parentElement?.textContent).toContain("Overflow");
     expect(container.textContent).toContain("No extra charge.");
   });
 

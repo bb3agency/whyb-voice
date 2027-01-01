@@ -1347,8 +1347,8 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
    India and must go on saying so.
 
    `RESEND_API_KEY` is the third env-only key and the ONLY credential that is (see the
-   email block below for why). Everything else — the engine's vendor key, the Sarvam stack, the
-   four `AZURE_OPENAI_*` values (D-410), the Google OAuth app and Picker settings (D-703),
+   email block below for why). Everything else — the engine's vendor key, the Sarvam stack,
+   `GEMINI_API_KEY`, the Google OAuth app and Picker settings (D-703),
    `EMAIL_PROVIDER`, Razorpay, the GST
    invoice identity, `ENGINE`, calling windows, `USD_INR_RATE`, `ALERTS_EMAIL`, all 55 of
    them — is set afterwards from `admin.whybvoice.com/ops`, live, without an SSH session
@@ -1882,8 +1882,7 @@ land at step 7, §9.7a.)
 the other 55 keys are step 10a.** After the first deploy the platform is running and its
 integrations are unconfigured —
 each refusing by name, none pretending to work. Open `admin.whybvoice.com/ops` and set
-them: engine (`pipecat` and the values §12 lists), the Sarvam extraction key, the four `AZURE_OPENAI_*` values
-(resource, key, deployment, model — D-410), `EMAIL_PROVIDER`
+them: engine (`pipecat` and the values §12 lists), the Sarvam extraction key, `GEMINI_API_KEY`, `EMAIL_PROVIDER`
 plus its credential (`RESEND_API_KEY` for `resend`, `SMTP_*` for `smtp`) and
 `ALERTS_EMAIL`, `USD_INR_RATE` (the FALLBACK rate, since D-475: vendor costs normally
 convert at the reference rate `apps/workers/fx_pull.py` pulls every five minutes, and

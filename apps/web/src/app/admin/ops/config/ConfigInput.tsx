@@ -247,7 +247,7 @@ function ChoiceInput({
           </option>
         ))}
         {withheld.length > 0 && (
-          <optgroup label="Not available to clients yet">
+          <optgroup label="Not ready to use yet">
             {withheld.map((option) => (
               <option key={option.value} value={option.value}>
                 {optionText(field, option)}

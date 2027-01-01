@@ -1202,7 +1202,7 @@ describe("the order of the page (founder, 26 Dec 2026)", () => {
     );
     await screen.findByRole("heading", { level: 2, name: "Voice" });
     await waitFor(() => expect(row("Voice").textContent).toMatch(/Studio voice, ₹6.*a minute, Telugu and Hindi/));
-    expect(row("Settings").textContent).toContain("Answers calls, 3 numbers, AI model Plus");
+    expect(row("Settings").textContent).toContain("Answers calls, 3 numbers");
   });
 
   it("marks a shut row that waits on the owner", async () => {
@@ -2582,7 +2582,6 @@ describe("progressive disclosure defaults", () => {
     [CALL_HANDLING_ANCHOR, "Settings"],
     [WHAT_IT_IS_ANCHOR, "Settings"],
     [TEAM_ALERTS_ANCHOR, "Settings"],
-    ["how-it-thinks", "Settings"],
     [TRY_PANEL_ANCHOR, "What it knows"],
     [PRACTICE_CALLERS_ANCHOR, "What it knows"],
   ])("opens the row that holds #%s and lands on it", async (anchor, title) => {
@@ -2714,15 +2713,6 @@ describe("progressive disclosure defaults", () => {
     // The same count on the row and on the line inside it.
     await waitFor(() => expect(screen.getAllByText("8 things")).toHaveLength(2));
   });
-
-  it("states the tier in force on the Model section before any option", async () => {
-    openSection("model");
-    await renderClientPage(page, routes());
-
-    await screen.findAllByText("Reception");
-    fireEvent.click(await screen.findByRole("button", { name: "Change: How well it thinks" }));
-    await waitFor(() => expect(card("What it is").textContent).toMatch(/Now: Standard/));
-  });
 });
 
 /**
@@ -2781,7 +2771,7 @@ describe("the assistant sees every part of the open rows (D-826)", () => {
     seen.holder = null;
   });
 
-  it("reads call handling, the model and what the agent is together on Settings", async () => {
+  it("reads call handling and what the agent is together on Settings", async () => {
     openSection("settings");
     await renderClientPage(
       <>
@@ -2794,7 +2784,7 @@ describe("the assistant sees every part of the open rows (D-826)", () => {
     await waitFor(() => {
       const surface = seen.holder?.read();
       const facts = surface?.facts?.map((fact) => fact.key) ?? [];
-      expect(facts).toEqual(expect.arrayContaining(["agent_id", "call_cap_s", "tier"]));
+      expect(facts).toEqual(expect.arrayContaining(["agent_id", "call_cap_s"]));
       expect(surface?.fields.map((field) => field.id)).toEqual(
         expect.arrayContaining(["agent-name", "agent-direction", "agent-language"]),
       );

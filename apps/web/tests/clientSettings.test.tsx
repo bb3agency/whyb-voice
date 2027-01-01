@@ -65,7 +65,7 @@ describe("the Settings page", () => {
     expect(row("Data requests")?.textContent).toBe("Data requests1 overdue");
     expect(row("Call notices")?.textContent).toBe("Call noticesAI notice on, recording notice off");
     expect(row("Do not call")?.textContent).toBe("Do not callNo numbers");
-    for (const silent of ["Team", "AI model", "Verify your business", "Business details"]) {
+    for (const silent of ["Team", "Verify your business", "Business details"]) {
       expect(row(silent)?.textContent, silent).toBe(silent);
       expect(row(silent)?.querySelector('[aria-label="Done"]'), silent).toBeNull();
     }

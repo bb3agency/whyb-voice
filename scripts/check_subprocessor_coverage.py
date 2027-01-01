@@ -255,7 +255,7 @@ def _engine_vendor(engine: str) -> str | None:
 VENDOR_OF.update({name: _engine_vendor(name) for name in get_args(EngineName)})
 
 SETTINGS_ANCHORS = frozenset({"sarvam", "sentry"})
-REGISTER_ANCHORS = frozenset({"Cartesia", "Microsoft", "Sarvam"})
+REGISTER_ANCHORS = frozenset({"Cartesia", "Plivo", "Sarvam"})
 PUBLIC_ANCHORS = frozenset({"language-models", "post-call-extraction", "telephony"})
 
 _FIELD = re.compile(r"^[a-z][a-z0-9_]*$")

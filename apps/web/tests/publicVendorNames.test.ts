@@ -268,6 +268,6 @@ describe("what a client reads names no language model and no model vendor", () =
       spec,
       ((response.content as SchemaNode)["application/json"] as SchemaNode).schema,
     );
-    expect(fields).toContain("UsageOut.llm_surcharge_tiers");
+    expect(fields).toContain("UsagePanelOut.llm_surcharge_tiers");
   });
 });
