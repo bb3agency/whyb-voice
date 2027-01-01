@@ -129,6 +129,7 @@ TENANT_TABLES = [
     # still to be added or put right.
     "contact_lists",
     "contact_list_rows",
+    "campaign_people_marks",
     "dlt_templates",
     "prompt_versions",
     # What the former owned runtime's agent was supposed to run, and what its worker said it

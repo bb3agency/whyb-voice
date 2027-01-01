@@ -1,0 +1,38 @@
+{
+  "_about": "What the sorted people of a campaign are told apart by where it is a fact of ours and not the campaign's own words (D-1413): how a call that reached nobody ended, why a call was not clear, and what a call read before the question was asked says. A campaign's own reasons are never here: its calls name them. Plain words, no provider names.",
+  "not_clear": "Not clear",
+  "no_reason": "No reason given",
+  "done": "done",
+  "not_reached": {
+    "no_answer": "No answer",
+    "busy": "Busy",
+    "voicemail": "Voicemail",
+    "failed": "Could not be called",
+    "gone": "Number not working",
+    "calling": "Being called now",
+    "not_called": "Not called yet",
+    "do_not_call": "On your do-not-call list"
+  },
+  "unclear": {
+    "cut": "The call was cut before an answer",
+    "hung_up": "Hung up before hearing it",
+    "someone_else": "Somebody else picked up",
+    "no_line": "No clear answer in their own words",
+    "disagrees": "Their answers did not agree",
+    "not_read": "Called before we sorted answers"
+  },
+  "said_before": {
+    "price": "Price",
+    "already_has": "Already has it",
+    "not_interested": "Does not want it",
+    "no_trust": "Not sure of the offer",
+    "other": "Another reason"
+  },
+  "refused": {
+    "do_not_call": "Asked not to be called"
+  },
+  "results": {
+    "no_answer": "No answer",
+    "call_later": "Call another day"
+  }
+}

@@ -257,6 +257,12 @@ class Campaign(PKMixin, TimestampMixin, Base):
     business_outcomes: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
     business_outcomes_draft: Mapped[str | None] = mapped_column(Text)
     business_outcomes_draft_at: Mapped[datetime | None]
+    #: Why its people answered as they did, in its own words (`campaigns/answer_reasons`, D-1413);
+    #: NULL until a call gave the first.
+    answer_reasons: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
+    #: The one suggested aim for calling its people again and the calls it was made from
+    #: (`campaigns/again_aim`, D-1413); NULL until asked for.
+    again_aim: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: Suggested changes to that list (D-889, D-1029), `agents/field_suggestions.Suggestion`
     #: dicts waiting for the owner; NULL until a pass has run. The pass's state, inputs hash
     #: and time, and the fingerprints the owner turned down, sit beside it (`agents/
@@ -556,6 +562,48 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
     list_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("contact_lists.id", ondelete="SET NULL")
     )
+
+
+class CampaignPeopleMark(PKMixin, TimestampMixin, Base):
+    """What somebody of the business did with one person of a campaign, by hand (D-1413): put them
+    in another group (`move`), or wrote down how their own call with them went (`result`). Never
+    changed but for `undone_at`; the latest that stands is the one that counts. It names nobody:
+    a note goes to `lead_notes`, and the person is the contact."""
+
+    __tablename__ = "campaign_people_marks"
+    __table_args__ = (
+        CheckConstraint(
+            "(kind = 'move' AND does IS NULL AND group_key IN "
+            "('interested', 'undecided', 'not_interested')) OR (kind = 'result' "
+            "AND group_key IS NULL AND result_key IS NOT NULL AND result_label IS NOT NULL "
+            "AND does IN ('done', 'again', 'no_reply', 'stop'))",
+            name="says_one_thing",
+        ),
+        Index("ix_campaign_people_marks_campaign", "campaign_id", "contact_id"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    campaign_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False
+    )
+    contact_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campaign_contacts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    group_key: Mapped[str | None] = mapped_column(String)
+    #: The result's key and name as they stood on the business's list that day.
+    result_key: Mapped[str | None] = mapped_column(Text)
+    result_label: Mapped[str | None] = mapped_column(Text)
+    does: Mapped[str | None] = mapped_column(String)
+    #: The day they are to be called again, in India.
+    call_on: Mapped[date | None] = mapped_column(Date)
+    #: The person's stage before and after, when this moved it: what an undo puts back.
+    stage_from: Mapped[str | None] = mapped_column(String)
+    stage_to: Mapped[str | None] = mapped_column(String)
+    by_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    undone_at: Mapped[datetime | None]
 
 
 LIST_SOURCES = ("file", "photos", "paste", "sheet", "leads")

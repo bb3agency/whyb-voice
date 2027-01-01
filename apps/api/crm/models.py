@@ -666,6 +666,10 @@ class CallExtraction(PKMixin, TimestampMixin, Base):
     #: translation of them (D-1221). What the checks of a value against the call compare, and
     #: what a message to the caller says. Erased with `data`. NULL when no value is translated.
     data_said: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    #: What the person answered the campaign that rang them (D-1413, `workers/campaign_answers`):
+    #: `{group, because, why, reason, again_on, turns}`. `why` is the model's own sentence about
+    #: them, redacted, so it is erased with `data`. NULL for a call read without the question.
+    campaign_answer: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: WHEN WE DESTROYED THIS ROW'S CONTENTS — never when the agent captured nothing
     #: (migration f2a6d81b39c4). `data = '{}'` is written both by an extraction that found
     #: nothing and by all three sweeps in `workers/retention.py` that empty one, and the
@@ -690,6 +694,12 @@ class Lead(PKMixin, TimestampMixin, Base):
         CheckConstraint(f"source IN {LEAD_SOURCES!r}", name="source_enum"),
         CheckConstraint(f"status IN {LEAD_STATUSES!r}", name="status_enum"),
         CheckConstraint(f"status_set_by IN {LEAD_STATUS_SETTERS!r}", name="status_set_by_enum"),
+        Index(
+            "ix_leads_handed",
+            "tenant_id",
+            "phone_e164",
+            postgresql_where=text("handed_at IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -717,6 +727,9 @@ class Lead(PKMixin, TimestampMixin, Base):
     call_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     is_repeat_caller: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     assigned_to: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    #: When `assigned_to` was given them to call (`crm/handing`, D-1413): no agent calls them
+    #: while somebody has them. NULL for an owner set only to say whose they are.
+    handed_at: Mapped[datetime | None]
     deleted_at: Mapped[datetime | None]
 
 
