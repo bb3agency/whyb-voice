@@ -29,7 +29,6 @@ import {
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FilterSelect } from "@/components/arc/filter-toolbar";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
@@ -61,7 +60,6 @@ import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
-import { LeadPart } from "./LeadPart";
 import { OutcomeDot } from "@/app/c/[slug]/calls/callColumns";
 import { businessOutcomeKind } from "@/lib/callReview";
 import type { Place } from "@/lib/places";
@@ -256,65 +254,6 @@ export function canAskForDraft(job: Pick<CallOutcomesJob, "starting" | "draft">)
 /** What an ending is not, said once wherever they are edited. */
 const ENDINGS_INFO =
   "Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own endings move the person to the stage you pick, never to won or lost.";
-
-const JOB_NOUN = { campaign: "Campaign", line: "Inbound line" } as const;
-
-/** Every campaign and line on What is noted, one at a time. */
-export function CallOutcomesView({
-  data,
-  canWrite,
-  save,
-  reload,
-  draft,
-  examples = examplesFor(null),
-}: EditorWrites & { data: CallOutcomes; canWrite: boolean }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const { jobs } = data;
-  const job = jobs.find((each) => each.id === selected) ?? jobs[0];
-  return (
-    <LeadPart
-      row
-      id="how-calls-end"
-      tone="results"
-      icon={PhoneOff}
-      value={
-        jobs.length === 0
-          ? "No campaigns or lines yet"
-          : jobs.length === 1
-            ? endingsInWords(jobs[0]!)
-            : `${jobs.length} campaigns and lines, each with its own`
-      }
-      title="How calls end"
-      description="How each campaign and line sorts its calls."
-      info={ENDINGS_INFO}
-    >
-      {!job ? (
-        <p className="text-body text-ink-muted">None yet. They show here once you make a campaign or a line.</p>
-      ) : (
-        <div className="space-y-4">
-          {jobs.length > 1 && (
-            <FilterSelect
-              label="Campaign or line"
-              value={job.id}
-              options={jobs.map((each) => ({ value: each.id, label: `${each.name}, ${JOB_NOUN[each.kind].toLowerCase()}` }))}
-              onChange={setSelected}
-            />
-          )}
-          <OutcomesEditor
-            key={job.id}
-            job={job}
-            max={data.max_outcomes}
-            canWrite={canWrite}
-            save={save}
-            reload={reload}
-            draft={draft}
-            examples={examples}
-          />
-        </div>
-      )}
-    </LeadPart>
-  );
-}
 
 /**
  * One campaign's or line's own endings, as a row on its page beside what it notes: the agent is

@@ -221,7 +221,7 @@ describe("the live panel of a running campaign", () => {
       }),
     );
     expect((await screen.findByRole("tab", { name: "Progress" })).getAttribute("aria-selected")).toBe("true");
-    expect(await screen.findByText("Calling hours")).toBeTruthy();
+    expect(await screen.findByText("When it calls")).toBeTruthy();
     await openTab("People");
     const people = await screen.findByRole("table", { name: "People on this campaign" });
     expect(within(people).getByText("Lakshmi")).toBeTruthy();

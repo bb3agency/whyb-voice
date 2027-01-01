@@ -22,7 +22,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
 import { AgentIdentity } from "../../AgentIdentity";
-import { CALLING_HOURS_ANCHOR } from "../../../lead-sources/callingHours";
+import { CALLING_HOURS_ANCHOR } from "../../../lead-sources/hoursAnchors";
 import { CallerScreen } from "../../panels/callerScreen";
 import { CallerContinuity } from "../../panels/callerContinuity";
 import { TeamAlertsPanel } from "../../panels/teamAlerts";

@@ -16,7 +16,7 @@ import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { withSaved } from "@/lib/withSaved";
 
-import { CALLING_PLAN_ID } from "./callingHours";
+import { CALLING_PLAN_ID } from "./hoursAnchors";
 import { HolidayDays } from "./Holidays";
 import type { CallingDraft, Plan } from "./useCallingDraft";
 

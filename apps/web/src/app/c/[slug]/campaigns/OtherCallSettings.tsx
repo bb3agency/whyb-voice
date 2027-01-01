@@ -37,7 +37,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { say } from "@/lib/words/say";
 
-import { CALLING_HOURS_ANCHOR } from "../lead-sources/callingHours";
+import { CALLING_HOURS_ANCHOR } from "../lead-sources/hoursAnchors";
 import { AtOnceHint } from "./CampaignSettings";
 import { campaignNumbers, describeRetry } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap } from "./campaignForm";

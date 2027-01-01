@@ -18,7 +18,7 @@ import { DayLine, WeekDots } from "../campaigns/CallingPictures";
 import { NOT_LOADED } from "../campaigns/FoldSection";
 import { CALLING_DAYS, daysWords, inWeekOrder, minutesOf } from "../campaigns/callingWindow";
 
-import { CALLING_HOURS_ANCHOR } from "./callingHours";
+import { CALLING_HOURS_ANCHOR } from "./hoursAnchors";
 import { HolidayDays } from "./Holidays";
 import { hhmm, type CallingDraft } from "./useCallingDraft";
 

@@ -38,7 +38,7 @@ import { AddSourceDrawer } from "./AddSourceDrawer";
 import { FieldsDrawer } from "./FieldsDrawer";
 import { HoursDrawer, HoursTile } from "./CallingHours";
 import { CallingNotices, CallingPlan } from "./CallingPlan";
-import { CALLING_HOURS_ANCHOR } from "./callingHours";
+import { CALLING_HOURS_ANCHOR } from "./hoursAnchors";
 import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";

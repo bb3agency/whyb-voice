@@ -5,7 +5,7 @@ import Link from "next/link";
 import { INLINE_LINK } from "@/components/contactUs";
 import { useClientRealm } from "@/lib/api/session";
 
-import { CALLING_HOURS_ANCHOR } from "../../lead-sources/callingHours";
+import { CALLING_HOURS_ANCHOR } from "../../lead-sources/hoursAnchors";
 
 /** Under the opening hours, in both ways of writing them: the days a business is shut besides its
  *  week are kept with its calling hours, where nobody writing "when are you open" would look. */

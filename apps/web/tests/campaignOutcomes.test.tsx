@@ -89,7 +89,7 @@ describe("a card for each question", () => {
 
   it("gives every one of many questions a colour, and no two neighbours the same", () => {
     const { container } = render(<AnswerCards questions={Array.from({ length: 15 }, (_, at) => question(`Question ${at + 1}`, { Yes: at + 1 }))} />);
-    const colours = [...container.querySelectorAll("[data-place]")].map((one) => one.getAttribute("data-place")!);
+    const colours = [...container.querySelectorAll("section[data-place]")].map((one) => one.getAttribute("data-place")!);
     expect(colours).toHaveLength(15);
     expect(colours.every((colour) => (PLACES as readonly string[]).includes(colour))).toBe(true);
     expect(colours.some((colour, at) => colour === colours[at + 1] || colour === colours[at + 2])).toBe(false);
