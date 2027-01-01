@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { istShortDay } from "@/components/arc/chart-core";
 import { formatDay } from "@/lib/api/replyTimes";
 import { callbackWhen } from "@/lib/callReview";
-import { formatDayShort, formatIST, formatISTDay, formatISTDayShort, ofAnotherYear } from "@/lib/istTime";
+import { formatDayOfAxis, formatDayShort, formatIST, formatISTDay, formatISTDayShort, ofAnotherYear } from "@/lib/istTime";
 import { dayInside } from "@/app/c/[slug]/appointments/appointmentWords";
 import { formatOccurrence } from "@/app/c/[slug]/campaigns/scheduleCopy";
 import { endWords } from "@/app/c/[slug]/campaigns/finishTime";
@@ -32,6 +32,8 @@ describe("a day says its year where that is not this one", () => {
     expect(formatDay("2026-12-31")).toContain("2026");
     expect(formatDay("2027-01-01")).not.toContain("2027");
     expect(formatDayShort("soon")).toBe("soon");
+    expect(formatDayOfAxis("2026-12-31")).toBe("31 Dec");
+    expect(formatDayOfAxis("soon")).toBe("soon");
   });
 
   it("on a chart, a call back, a booking and a repeat", () => {

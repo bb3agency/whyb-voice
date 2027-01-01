@@ -6,7 +6,7 @@ import { BarChart } from "@/components/arc/bar-chart";
 import { endOfMonth, formatDateRange, formatMonth } from "@/components/arc/ist-dates";
 import { formatCount } from "@/components/ui";
 import type { Summary, SummaryBucket, SummaryRow } from "@/lib/api/analytics";
-import { formatDayShort } from "@/lib/istTime";
+import { formatDayOfAxis, formatDayShort } from "@/lib/istTime";
 import { RESULT_FILL } from "@/lib/resultTone";
 import { say } from "@/lib/words/say";
 
@@ -14,8 +14,8 @@ import { chartError } from "./ChartRetry";
 
 /** Which stretch a column is stands in the chart's own name. */
 const BY: Record<SummaryBucket, { title: () => string; column: () => string; whole: (row: SummaryRow) => string; short: (row: SummaryRow) => string }> = {
-  day: { title: () => say("Calls each day"), column: () => say("Day"), whole: (row) => formatDayShort(row.from_date), short: (row) => formatDayShort(row.from_date) },
-  week: { title: () => say("Calls each week"), column: () => say("Week"), whole: (row) => formatDateRange(row.from_date, row.to_date), short: (row) => formatDayShort(row.from_date) },
+  day: { title: () => say("Calls each day"), column: () => say("Day"), whole: (row) => formatDayShort(row.from_date), short: (row) => formatDayOfAxis(row.from_date) },
+  week: { title: () => say("Calls each week"), column: () => say("Week"), whole: (row) => formatDateRange(row.from_date, row.to_date), short: (row) => formatDayOfAxis(row.from_date) },
   month: { title: () => say("Calls each month"), column: () => say("Month"), whole: monthWords, short: (row) => formatMonth(row.from_date).slice(0, 3) },
 };
 

@@ -67,6 +67,13 @@ export function formatDayShort(day: string): string {
   return formatISTDayShort(`${day}T12:00:00+05:30`) ?? day;
 }
 
+/** The same day with no year, whichever it is: for the names under a chart's columns, whose heading,
+ *  readout or table says the dates whole. */
+export function formatDayOfAxis(day: string): string {
+  const at = new Date(`${day}T12:00:00+05:30`);
+  return Number.isNaN(at.getTime()) ? day : IST_SHORT_DAY.format(at);
+}
+
 /**
  * The calendar day in India an instant falls on, always with the year: "27 Oct 2027". For a date
  * a year or more away, such as when credit lapses. `null` when there is no instant or it does not

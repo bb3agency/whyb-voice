@@ -22,7 +22,7 @@ import {
   type SpendWindowDays,
 } from "@/lib/api/billingHistory";
 import { say } from "@/lib/words/say";
-import { formatDayShort } from "@/lib/istTime";
+import { formatDayOfAxis, formatDayShort } from "@/lib/istTime";
 
 const WINDOWS: SpendWindowDays[] = [7, 30, 90];
 
@@ -132,6 +132,7 @@ function DailyBars({ days }: { days: SpendDay[] }) {
       description={say("Rupees spent each day")}
       labelColumn={say("Day")}
       categories={days.map((day) => formatDayShort(day.date))}
+      shortCategories={days.map((day) => formatDayOfAxis(day.date))}
       series={[
         {
           label: say("Spent"),
