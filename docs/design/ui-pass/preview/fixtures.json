@@ -3302,12 +3302,7 @@
   "engine": "bolna",
   "published": true,
   "inbound_number_count": 1,
-  "extraction_fields": [],
-  "llm_tier": null,
-  "llm_tier_effective": "standard",
-  "llm_tier_label": "Standard",
-  "llm_tier_source": "platform",
-  "llm_surcharged": false
+  "extraction_fields": []
  },
  "prepaidWallet": {
   "tenant_id": "o1",
@@ -3409,45 +3404,6 @@
    }
   ],
   "overdraft_inr": "0.00"
- },
- "clientLlmTiers": {
-  "default_llm_tier": null,
-  "effective_tier": "standard",
-  "effective_tier_label": "Standard",
-  "effective_is_available": true,
-  "in_force_surcharge_inr_per_minute": "0",
-  "upgrade_surcharge_inr_per_minute": "1.5000",
-  "tier_choosable": true,
-  "tier_note": null,
-  "available": [
-   {
-    "tier": "standard",
-    "label": "Standard",
-    "description": "Quick, natural replies for everyday calls. Our lowest-cost option.",
-    "client_surcharge_inr_per_minute": "0",
-    "is_platform_default": true,
-    "is_available": true,
-    "unavailable_reason": null
-   },
-   {
-    "tier": "plus",
-    "label": "Plus",
-    "description": "Stronger reasoning for longer calls and detailed questions.",
-    "client_surcharge_inr_per_minute": "1.5000",
-    "is_platform_default": false,
-    "is_available": true,
-    "unavailable_reason": null
-   },
-   {
-    "tier": "pro",
-    "label": "Pro",
-    "description": "Our most capable option, for the most involved conversations.",
-    "client_surcharge_inr_per_minute": "1.5000",
-    "is_platform_default": false,
-    "is_available": true,
-    "unavailable_reason": null
-   }
-  ]
  },
  "spendThisMonth": {
   "month": "2026-12",
