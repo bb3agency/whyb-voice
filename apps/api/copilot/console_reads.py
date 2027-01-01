@@ -42,7 +42,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import clock_words
+from whyb_shared.calling_window import clock_span, clock_words
 from whyb_shared.lead_fields import core_fields
 
 from apps.api.agents import roster, voice_tuning
@@ -1044,7 +1044,7 @@ async def _campaign_detail(
         lines.append(f"Repeats: {progress['recurrence']}.")
     if progress["calling_hours"]:
         hours = progress["calling_hours"]
-        lines.append(f"Calls only between {hours['start']} and {hours['end']} IST.")
+        lines.append(f"Calls only from {clock_span(hours['start'], hours['end'])} IST.")
     if progress["status"] == "running":
         if progress["holiday_today"]:
             lines.append("Calling nobody today: it is one of the business's holidays.")

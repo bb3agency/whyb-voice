@@ -537,7 +537,7 @@ async def test_pip_knows_the_business_hours_holidays_and_whom_it_skips() -> None
             )
 
     await plan(hours_start=time(14, 0), hours_end=time(18, 0))
-    assert "14:00 to 18:00 IST" in await _why(account, campaign_id)
+    assert "2:00 PM to 6:00 PM IST" in await _why(account, campaign_id)
     await plan(holidays=(date(2026, 12, 25),))
     assert "one of the business's holidays" in await _why(account, campaign_id)
     await plan()

@@ -494,7 +494,7 @@ async def test_callbacks_book_bulk_books_one_per_lead_inside_the_window() -> Non
             origin="pip",
         )
         assert plan.run_at == at.astimezone(UTC)
-        assert "11:00 IST" in plans.plan_card(plan).summary
+        assert "11:00 AM IST" in plans.plan_card(plan).summary
         await plans.approve(
             session, _actor(tenant_id, user_id), plan_id=plan.id, expected_hash=plan.plan_hash
         )

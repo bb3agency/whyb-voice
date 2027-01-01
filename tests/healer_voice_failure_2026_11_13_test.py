@@ -1244,7 +1244,7 @@ def test_the_incident_summary_is_written_from_the_ledger() -> None:
         resolved_at=opened + timedelta(hours=2),
         steps=steps,
     )
-    assert "23:00 IST" in summary and "23:01 IST" in summary
+    assert "11:00 PM IST" in summary and "11:01 PM IST" in summary
     assert "moved from engine:a" in summary and "2 h 0 min" in summary
     assert summary == healer_watch.summary_of(
         trigger_code="agent_voice_failed",

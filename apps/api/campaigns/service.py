@@ -52,7 +52,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, clock_span
 
 from apps.api.agents.lifecycle import assert_assignable, hold_agent_for_campaign_start
 from apps.api.agents.service import (
@@ -2545,7 +2545,7 @@ def calling_window_words(progress: Mapping[str, Any]) -> str:
     business = progress["business_hours"]
     hours = progress["calling_hours"] or business
     days = progress["calling_days"] or business["days"]
-    window = f"{hours['start']} to {hours['end']} IST"
+    window = f"{clock_span(hours['start'], hours['end'])} IST"
     return window if len(days) == 7 else f"{window}, {' '.join(days)}"
 
 
