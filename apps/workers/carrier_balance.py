@@ -96,7 +96,7 @@ def _judge(reading: BalanceReading) -> str:
 
 async def watch_carrier_balance(ctx: dict[str, Any]) -> str:
     del ctx
-    if not carrier("plivo").ready():
+    if not carrier().ready():
         _quiet(_LOW, _CRITICAL, _UNREAD, _UNIT)
         return "not_configured"
     now = time.time()

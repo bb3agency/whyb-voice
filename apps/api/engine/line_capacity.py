@@ -97,15 +97,11 @@ async def read_capacity(session: AsyncSession) -> Capacity:
 
 
 def carrier_setting(settings: Settings | None = None) -> int | None:
-    """Plivo's lines when calls of the acting engine can ride our Plivo account, else None: we hold
-    no source for Exotel's limit, and the fake rings nobody. A number stays on the carrier it was
-    rented from, so the account counts while we hold its keys, whichever carrier
-    new numbers are rented on."""
-    cfg = settings or get_settings()
-    on_plivo = acting_engine_name() == "pipecat" and (
-        cfg.carrier == "plivo" or bool(cfg.plivo_auth_id)
-    )
-    return cfg.plivo_max_concurrent_calls if on_plivo else None
+    """Our Plivo account's lines, or None on an engine whose calls do not ride it: the fake rings
+    nobody."""
+    if acting_engine_name() != "pipecat":
+        return None
+    return (settings or get_settings()).plivo_max_concurrent_calls
 
 
 async def note_lines_refused(*, counted: int, about_account: bool = True) -> None:

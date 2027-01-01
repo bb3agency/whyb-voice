@@ -54,12 +54,12 @@ const seconds = field({
   control: control("duration", { unit: "seconds", minimum: "60", maximum: "1200", step: "1" }),
 });
 const yesNo = field({ key: "healer_enabled", kind: "boolean", value: true, default: true, control: control("switch") });
-const carrier = field({
-  key: "carrier",
+const runsOn = field({
+  key: "voice_worker_runs_on",
   kind: "enum",
-  value: "plivo",
-  default: "plivo",
-  options: [option("plivo", "Plivo"), option("exotel", "Exotel", { hint: "Calls through our Exotel account." })],
+  value: "own_server",
+  default: "own_server",
+  options: [option("own_server", "Our own server"), option("pipecat_cloud", "Pipecat Cloud", { hint: "Needs its private key under Keys." })],
   control: control("select"),
 });
 const share = field({
@@ -113,7 +113,7 @@ describe("showing a value", () => {
     expect(displayValue(field(), "4.00")).toBe("₹4.00 per minute");
     expect(displayValue(seconds, 180)).toBe("3 minutes");
     expect(displayValue(yesNo, false)).toBe("Off");
-    expect(displayValue(carrier, "plivo")).toBe("Plivo");
+    expect(displayValue(runsOn, "own_server")).toBe("Our own server");
     expect(displayValue(share, 0.3)).toBe("30%");
     expect(displayValue(trialNumber, "+918041234567")).toBe("+91 80412 34567");
     expect(displayValue(trialNumber, null)).toBe("Not set");
@@ -192,7 +192,7 @@ describe("showing a value", () => {
   });
 
   it("names an option and marks the default, short enough for the closed box on a phone", () => {
-    expect(optionText(carrier, carrier.options[0])).toBe("Plivo (default)");
+    expect(optionText(runsOn, runsOn.options[0])).toBe("Our own server (default)");
     const model = option("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite", {
       provider: "google",
       unavailable_reason: "no key",
@@ -290,7 +290,7 @@ describe("the confirmation phrase", () => {
   it("is the value about to apply, so it changes with every change", () => {
     expect(confirmPhrase(field(), "7.25")).toBe("7.25");
     expect(confirmPhrase(yesNo, false)).toBe("Off");
-    expect(confirmPhrase(carrier, "exotel")).toBe("Exotel");
+    expect(confirmPhrase(runsOn, "pipecat_cloud")).toBe("Pipecat Cloud");
     expect(confirmPhrase(trialNumber, null)).toBe("Not set");
   });
 });

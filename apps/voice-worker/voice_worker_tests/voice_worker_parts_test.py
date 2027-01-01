@@ -64,11 +64,10 @@ def test_anything_else_is_no_claim(body: object) -> None:
     assert read_claim(body) == ("", "")
 
 
-@pytest.mark.parametrize("carrier", ["plivo", "exotel"])
-def test_a_call_on_pipecat_cloud_says_so(carrier: Literal["plivo", "exotel"]) -> None:
+def test_a_call_on_pipecat_cloud_says_so() -> None:
     """It hands over the socket without the carrier's request. Hosting is charged by this word."""
-    stream = CarrierStream(carrier=carrier, stream_id="s1", call_id="c1")
-    assert open_request(stream, None, {}).place == "pipecat_cloud"
+    stream = CarrierStream(stream_id="s1", call_id="c1")
+    assert open_request(stream, None).place == "pipecat_cloud"
 
 
 # -- our API ------------------------------------------------------------------------------------

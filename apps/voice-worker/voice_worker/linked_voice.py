@@ -1,4 +1,4 @@
-"""A Gnani or a Koyal voice, with a Sarvam voice ready behind it.
+"""A Koyal voice, with a Sarvam voice ready behind it.
 
 ONE SERVICE AND TWO SOCKETS, rather than Pipecat's `ServiceSwitcher` as a Cartesia voice has
 (`providers.stand_in_behind`). The switcher moves the call between two services and leaves what
@@ -10,9 +10,9 @@ is said once, in its place, and an interruption, the transcript and the conversa
 ONE CHANGE OF VOICE AT THE MOST. A call that has moved to the stand-in stays there, and goes back
 only if the stand-in fails too: an agent that changes its voice twice sounds like two people.
 
-`run_tts` yields the sound itself, where Pipecat's WebSocket voices send the text and return.
-Gnani takes one request at a time, so there is nothing to gain from sending ahead, and it makes
-the interruption simple: Pipecat cancels the frame in hand, which ends `VoiceLink.say`, which
+`run_tts` yields the sound itself, where Pipecat's WebSocket voices send the text and return. A
+stand-in that takes one request at a time gains nothing from text sent ahead, and it makes the
+interruption simple: Pipecat cancels the frame in hand, which ends `VoiceLink.say`, which
 leaves the request behind (`VoiceLink._leave`).
 """
 
@@ -42,7 +42,6 @@ from voice_worker.ledger import STAND_IN_VOICE, CallLedger, left_to_say
 from voice_worker.providers import _Accounted, _without_lead_in
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
 from voice_worker.voice_links import (
-    GnaniLink,
     KoyalLink,
     SarvamLink,
     VoiceLink,
@@ -76,7 +75,7 @@ class LinkedVoice(_Accounted, TTSService):
         self,
         ledger: CallLedger,
         *,
-        own: GnaniLink | KoyalLink,
+        own: KoyalLink,
         stand_in: SarvamLink | None,
         languages: tuple[str, list[str]],
         first_sound_s: float,

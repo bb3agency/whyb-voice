@@ -14,20 +14,17 @@ from whyb_shared.loop_places import shared_build
 
 from voice_worker_tests.conftest import OPENING, PROMPT, Stand, report_of, said_by
 from voice_worker_tests.doubles import Reply, was_sent
-from voice_worker_tests.fake_carrier import claim_query, short_claim
+from voice_worker_tests.fake_carrier import claim_query
 
 
-@pytest.mark.parametrize(
-    ("carrier", "voice"),
-    [("plivo", "sarvam"), ("plivo", "cartesia"), ("exotel", "sarvam"), ("exotel", "cartesia")],
-)
-async def test_a_call_from_hello_to_its_report(stand: Stand, carrier: str, voice: str) -> None:
+@pytest.mark.parametrize("voice", ["sarvam", "cartesia"])
+async def test_a_call_from_hello_to_its_report(stand: Stand, voice: str) -> None:
     key, call = stand.call(
         Reply(["We are open ", "from nine to six. ", "Anything else?"]),
         words=("when are you open",),
         voice=voice,
     )
-    phone = await stand.phone(key, carrier)  # type: ignore[arg-type]
+    phone = await stand.phone(key)
     await phone.until_agent_stops()
     phone.say(1.0)
     await phone.until_agent_stops()
@@ -46,9 +43,7 @@ async def test_a_call_from_hello_to_its_report(stand: Stand, carrier: str, voice
     assert report["interruptions"] == 0
 
     opened = call.opened[0]
-    assert opened["carrier"] == carrier
-    if carrier == "exotel":
-        assert opened["from_number"] == "+919876543210"
+    assert opened["carrier"] == "plivo"
 
     # The model saw the opening as said, and only the conversation.
     asked = call.asked[0]
@@ -69,8 +64,7 @@ async def test_a_call_from_hello_to_its_report(stand: Stand, carrier: str, voice
         "all of the caller's audio goes to the hearing and is counted"
     )
 
-    # Both carriers' smallest message, and nothing smaller.
-    assert phone.chunk_sizes == ({320} if carrier == "plivo" else {3200})
+    assert phone.chunk_sizes == {320}
 
     # The recording holds both sides, the caller on the left, in step with the call.
     assert report["recorded"] is True
@@ -103,7 +97,7 @@ def loudest(samples: tuple[int, ...], side: int, turn: dict) -> int:  # type: ig
 async def test_two_calls_at_once_do_not_meet(stand: Stand) -> None:
     one, first = stand.call("Reply to the first.", words=("first caller",))
     two, second = stand.call("Reply to the second.", words=("second caller",))
-    phones = await asyncio.gather(stand.phone(one), stand.phone(two, "exotel"))
+    phones = await asyncio.gather(stand.phone(one), stand.phone(two))
     await asyncio.gather(*(p.until_agent_stops() for p in phones))
     for phone in phones:
         phone.say(0.8)
@@ -115,18 +109,6 @@ async def test_two_calls_at_once_do_not_meet(stand: Stand) -> None:
         "Reply to the first.",
         "Reply to the second.",
     ]
-
-
-@pytest.mark.parametrize("stripped", [True, False])
-async def test_an_exotel_call_is_known_from_its_first_message(stand: Stand, stripped: bool) -> None:
-    """Exotel may take the parameters off the address and give them back in `start`."""
-    key, call = stand.call()
-    query = "" if stripped else "c=somebody-elses.signed"
-    phone = await stand.phone(key, "exotel", query=query, parameters=short_claim(key))
-    await phone.until_agent_speaks()
-    await phone.hang_up()
-    await report_of(call)
-    assert (call.opened[0]["claim"], call.opened[0]["signature"]) == (key, "signed")
 
 
 async def test_plivos_signature_goes_to_our_api_with_the_address_it_signed(stand: Stand) -> None:
@@ -149,27 +131,14 @@ async def test_plivos_signature_goes_to_our_api_with_the_address_it_signed(stand
     }
 
 
-@pytest.mark.parametrize("carrier", ["plivo", "exotel"])
-async def test_a_call_on_our_own_server_says_so_and_which_build_took_it(
-    stand: Stand, carrier: str
-) -> None:
-    """Hosting is charged by this word, on either phone company."""
+async def test_a_call_on_our_own_server_says_so_and_which_build_took_it(stand: Stand) -> None:
+    """Hosting is charged by this word."""
     key, call = stand.call()
-    parameters = short_claim(key) if carrier == "exotel" else None
-    phone = await stand.phone(key, carrier, parameters=parameters)  # type: ignore[arg-type]
+    phone = await stand.phone(key)
     await phone.until_agent_speaks()
     await phone.hang_up()
     await report_of(call)
     assert (call.opened[0]["place"], call.opened[0]["build"]) == ("own_server", shared_build())
-
-
-async def test_an_exotel_stream_carries_no_plivo_signature(stand: Stand) -> None:
-    key, call = stand.call()
-    phone = await stand.phone(key, "exotel", query="", parameters=short_claim(key))
-    await phone.until_agent_speaks()
-    await phone.hang_up()
-    await report_of(call)
-    assert call.opened[0]["carrier_signature"] is None
 
 
 async def test_what_a_newer_api_adds_costs_no_call(stand: Stand) -> None:

@@ -12,7 +12,7 @@ opening is spoken live as it always was. The loop checks the words again
 (`voice_worker.opening.made_ahead`).
 
 An opening with a value of the call in it (a name) is never made ahead. Nor is a stopped agent's,
-which is said to nobody for long, nor a Gnani voice's, whose connections are few.
+which is said to nobody for long.
 """
 
 from __future__ import annotations

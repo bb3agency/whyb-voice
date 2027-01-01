@@ -56,8 +56,6 @@ says a waiting line if that takes long.
 5. A person who picked up for less than 20 seconds (setting) on an urgent call may have been a voicemail, so
    the team is told then too.
 
-On Exotel one person is rung, not several.
-
 ## When the call ends
 
 The copy sends the recording and what was said, then stays awake about 5 minutes for another call.

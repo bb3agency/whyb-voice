@@ -92,7 +92,7 @@ OrphanKind = Literal["closed_here", "unrecorded", "foreign"]
 
 
 def _plivo() -> PlivoCarrier | None:
-    line = carrier("plivo")
+    line = carrier()
     return line if isinstance(line, PlivoCarrier) and line.ready() else None
 
 

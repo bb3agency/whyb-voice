@@ -174,7 +174,7 @@ def test_every_tls_vhost_logs_with_the_redacted_format() -> None:
 
 
 def test_an_address_that_holds_our_callback_secret_is_not_in_the_error_log() -> None:
-    from apps.api.reliability.call_claims import CARRIERS, callback_address
+    from apps.api.reliability.call_claims import callback_address
 
     block = VHOSTS[VHOSTS.index("server_name hooks.") :].split("\nserver {")[0]
     quiet = [
@@ -182,15 +182,14 @@ def test_an_address_that_holds_our_callback_secret_is_not_in_the_error_log() -> 
         for pattern, body in re.findall(r"location ~ (\S+) \{(.*?)\n    \}", block, re.S)
         if "error_log /var/log/nginx/error.log crit;" in body
     ]
-    held = [callback_address("https://hooks.test", name, "status") for name in CARRIERS]
-    for address in held:
-        path = address.removeprefix("https://hooks.test").partition("?")[0]
-        assert "callback_key=" in address and any(q.search(path) for q in quiet), path
+    address = callback_address("https://hooks.test", "plivo", "hangup")
+    path = address.removeprefix("https://hooks.test").partition("?")[0]
+    assert "callback_key=" in address and any(q.search(path) for q in quiet), path
 
 
 def test_a_calls_address_reaches_neither_log() -> None:
     """It holds the call's signed claim, which the query redaction does not know."""
     voice = (INFRA / "voice.conf.template").read_text(encoding="utf-8")
-    stream = re.split(r"^    \}$", voice[voice.index("location ~ ^/ws/") :], flags=re.M)[0]
+    stream = re.split(r"^    \}$", voice[voice.index("location = /ws/plivo {") :], flags=re.M)[0]
     assert "access_log off;" in stream
     assert "error_log /var/log/nginx/error.log crit;" in stream

@@ -2,10 +2,9 @@
 
     python serve.py          listens on PORT (default 8080)
 
-`/ws/plivo` and `/ws/exotel` take carriers' audio streams, on the same paths Pipecat Cloud's
-gateway serves, so the address our API hands a carrier differs only in its host. `/healthz`
-says whether it takes calls and whether our API takes this loop's secret, and answers 503 once the
-process is stopping. How many calls are on it says only to whoever holds that secret.
+`/ws/plivo` takes the carrier's audio streams. `/healthz` says whether it takes calls and whether
+our API takes this loop's secret, and answers 503 once the process is stopping. How many calls are
+on it says only to whoever holds that secret.
 
 STOPPING. The first SIGTERM refuses new calls and lets the ones on finish, for up to
 `DRAIN_SECONDS`; calls still on then are left to the next process where the phone company can
@@ -256,7 +255,6 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
             board.settling -= 1
 
     app.add_api_websocket_route("/ws/plivo", take)
-    app.add_api_websocket_route("/ws/exotel", take)
     return app
 
 

@@ -61,7 +61,7 @@ from apps.api.engine.carrier_refusals import (
     PAPERS_OTHER_ACCOUNT,
 )
 from apps.api.engine.carriers import on_our_plivo, rent_currency
-from apps.api.engine.number_papers import papers_account
+from apps.api.engine.number_papers import PAPERS_ACCOUNT
 from apps.api.engine.number_shapes import (
     AvailableCity,
     AvailableEngineNumber,
@@ -123,8 +123,7 @@ async def client_application(
     session: AsyncSession, tenant_id: UUID, *, on: EngineName
 ) -> ClientApplication:
     """The client's own application on `on`'s account as recorded, in the caller's session."""
-    account = papers_account()
-    recorded = await read_application(session, tenant_id=tenant_id, account=account)
+    recorded = await read_application(session, tenant_id=tenant_id, account=PAPERS_ACCOUNT)
     if recorded is None:
         return ClientApplication(status="none")
     if recorded.status == "rejected" and recorded.filed_by == "itself" and recorded.ref is None:
@@ -302,7 +301,7 @@ async def buy_for_client(
     asked_before = resumed and await _buy_sent(tenant_id, purchase_id)
     async with tenant_session(tenant_id) as session:
         # Whatever its state now: a number bought while it was accepted is still in there.
-        filed = await read_application(session, tenant_id=tenant_id, account=papers_account())
+        filed = await read_application(session, tenant_id=tenant_id, account=PAPERS_ACCOUNT)
     own_account = filed.account_ref if filed is not None else None
     with acting_on(on):
         held = await _held(on, e164, account_ref=own_account)

@@ -331,11 +331,11 @@ async def test_nobody_is_rung_when_the_sound_has_no_address(
     assert refused.value.code == "carrier_dial_precondition_failed" and carrier.dials == []
 
 
-async def test_only_plivo_numbers_can_play_a_message(
+async def test_a_message_is_played_only_where_the_phone_company_can_ask_for_it(
     our_engine: None, place: Place, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert PipecatEngine().plays_messages()
-    monkeypatch.setattr(get_settings(), "carrier", "exotel")
+    monkeypatch.setattr(get_settings(), "webhook_base_url", "")
     assert not PipecatEngine().plays_messages()
 
 

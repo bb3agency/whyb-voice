@@ -36,7 +36,7 @@ from apps.workers import koyal_upkeep, pipeline
 from arq import Retry
 from sqlalchemy import select, text
 from tests.call_fixtures import operator
-from tests.gnani_calls_test import _a_report
+from tests.company_voice_support import call_report
 from tests.hosted_voice_fakes import CatalogueRows
 from tests.koyal_voices_test import (
     ACCOUNT,
@@ -109,7 +109,7 @@ async def _koyal_call(characters: int) -> tuple[uuid.UUID, uuid.UUID]:
     from apps.api.engine.pipecat import _voices_apart
 
     tenant_id, call_id, ref = await _call_on("pipecat", "studio")
-    report = _a_report(spend=CallSpend(spoken_characters=characters, stand_in_characters=70))
+    report = call_report(spend=CallSpend(spoken_characters=characters, stand_in_characters=70))
     apart = _voices_apart({"spokenBy": "plivo", "spokenModel": "koyal-v1"}, report)
     snapshot = _snapshot("pipecat", ref, call_id, 65).model_copy(
         update={

@@ -1,16 +1,16 @@
 """The speech our own keys buy (D-1097).
 
 Every agent hears through Sarvam, thinks with our Gemini and speaks on one of two rungs: Clear is
-Sarvam's Bulbul, and Gnani's Timbre and Plivo's Koyal too while an operator has them switched on;
-Studio is Cartesia. This module holds how a voice is named in our catalogue, the values a dial
-fills into the prompt, and which of the two voice keys is installed.
+Sarvam's Bulbul, and Plivo's Koyal too while an operator has it switched on; Studio is Cartesia.
+This module holds how a voice is named in our catalogue, the values a dial fills into the prompt,
+and which of the two voice keys is installed.
 
 A Clear voice's catalogue id carries its Bulbul generation (`sarvam-v4-kavitha_te_conversation`)
 because a v3 voice fails on v4 Flash and the reverse (Bolna's docs, `sarvam-voice.md`, read 2 Dec
 2026; our copy is `bolna-findings/snapshots/2026-12-02/` at commit 904a6d7c1), so the model is a
-fact about the voice and not a second choice that could disagree with it. A Gnani voice's names
-its model for the same reason (`gnani-v3-lakshmi`). A Koyal voice's carries its one language and
-its gender (`koyal-te-m-<Plivo's id>`), which a call has to know without asking for Plivo's list.
+fact about the voice and not a second choice that could disagree with it. A Koyal voice's carries
+its one language and its gender (`koyal-te-m-<Plivo's id>`), which a call has to know without asking
+for Plivo's list.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
-from whyb_shared import gnani_speech, koyal_speech, spoken_lines
+from whyb_shared import koyal_speech, spoken_lines, voice_lines
 from whyb_shared.engine import (
     DETAILS_VARIABLE,
     EARLIER_CALLS_VARIABLE,
@@ -67,13 +67,20 @@ from apps.api.engine.forwarding_probe import (
 #: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.
 CLEAR_PROVIDER: Final = "sarvam"
 STUDIO_PROVIDER: Final = "cartesia"
-#: The other companies whose voices are Clear (`clear_companies`).
-GNANI_PROVIDER: Final = gnani_speech.PROVIDER
+#: The other company whose voices are Clear (`clear_companies`).
 KOYAL_PROVIDER: Final = koyal_speech.PROVIDER
 
 _CLEAR_MODELS: Final[dict[str, str]] = {"v4": "bulbul:v4-flash", "v3": "bulbul:v3"}
 _CLEAR_ID: Final = re.compile(r"^sarvam-(v3|v4)-([a-z0-9_-]{1,80})$")
-_GNANI_ID: Final = re.compile(r"^gnani-(v3|v25)-([a-z]{1,40})$")
+#: A voice of Gnani, which D-1409 removed. An agent, or an old version of one that somebody
+#: restores, can still name one.
+_REMOVED_ID: Final = re.compile(r"^gnani-(?:v3|v25)-([a-z]{1,40})$")
+#: Those of its voices that were men's, so that whoever speaks for one is of the same gender.
+_REMOVED_MEN: Final = (
+    "arko avinash deepak devansh dhruva girish harshad hemraj ishaan jalaj kavin mahendra "
+    "manjunath nitin omkar prakash pranav rahulmehta rajeev rakesh riyaan roopesh santosh shlok "
+    "shubham veera vikramdasu vikrant vinod yashraj zayan"
+)
 _KOYAL_ID: Final = re.compile(r"^koyal-([a-z]{2,3})-([fm])-([A-Za-z0-9_-]{1,80})$")
 _KOYAL_GENDERS: Final[dict[str, str]] = {"f": "female", "m": "male"}
 
@@ -107,23 +114,21 @@ def clear_voice_of(voice_id: str | None) -> SpokenVoice | None:
     return SpokenVoice(CLEAR_PROVIDER, _CLEAR_MODELS[matched.group(1)], matched.group(2))
 
 
-def gnani_voice_id(model: str, voice: str) -> str | None:
-    """Our id for a Gnani voice; None for a model we do not sell."""
-    for generation, name in gnani_speech.MODELS.items():
-        if name == model:
-            return f"{GNANI_PROVIDER}-{generation}-{voice.lower()}"
-    return None
-
-
-def gnani_voice_of(voice_id: str | None) -> SpokenVoice | None:
-    """The Gnani voice one of our ids names; None for an id that is not one."""
-    matched = _GNANI_ID.match(voice_id or "")
+def removed_voice_gender(voice_id: str | None) -> str | None:
+    """The gender of a voice whose company we removed; None for an id that is not of one."""
+    matched = _REMOVED_ID.match(voice_id or "")
     if matched is None:
         return None
-    # Gnani names every voice with one capitalised word.
-    return SpokenVoice(
-        GNANI_PROVIDER, gnani_speech.MODELS[matched.group(1)], matched.group(2).capitalize()
-    )
+    return "male" if matched.group(1) in _REMOVED_MEN.split() else "female"
+
+
+def in_place_of_removed(voice_id: str | None) -> SpokenVoice | None:
+    """The Sarvam voice of the same gender that speaks for a voice whose company we removed, so an
+    agent that still names one goes on opening its calls."""
+    gender = removed_voice_gender(voice_id)
+    if gender is None:
+        return None
+    return SpokenVoice(CLEAR_PROVIDER, *voice_lines.stand_in_voice(gender))
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,8 +171,8 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
         )
     voice = (
         clear_voice_of(cfg.engine_voice_id)
-        or gnani_voice_of(cfg.engine_voice_id)
         or koyal_voice_of(cfg.engine_voice_id)
+        or in_place_of_removed(cfg.engine_voice_id)
     )
     if voice is None:
         raise ProblemError(
@@ -187,7 +192,7 @@ def ran_on(provider: str | None) -> CallBilling | None:
         return CallBilling(keys="llm_voice")
     if provider == CLEAR_PROVIDER:
         return CallBilling(keys="llm", voice_plan="studio")
-    if provider in (GNANI_PROVIDER, KOYAL_PROVIDER):
+    if provider == KOYAL_PROVIDER:
         # Clear to the client. To us it is paid by the character, as Cartesia is, while the
         # attested Clear minute holds Sarvam's voice.
         return CallBilling(keys="llm", voice_plan="studio", voice_apart=True)
@@ -266,8 +271,7 @@ def own_key_state() -> OwnVoiceKeyState:
 
 def missing_own_keys() -> tuple[str, ...]:
     """The settings a call on our own keys cannot run without, by field name. Never
-    Gnani's or Koyal's: without them such a voice's calls speak in its Sarvam stand-in
-    (`clear_companies`)."""
+    Koyal's: without them such a voice's calls speak in its Sarvam stand-in (`clear_companies`)."""
     cfg = get_settings()
     wanted = ("sarvam_voice_api_key", "gemini_api_key")
     return tuple(name for name in wanted if not (getattr(cfg, name) or "").strip())
@@ -367,7 +371,6 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
 __all__ = [
     "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
-    "GNANI_PROVIDER",
     "KOYAL_PROVIDER",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
@@ -376,9 +379,8 @@ __all__ = [
     "call_variables",
     "clear_voice_id",
     "clear_voice_of",
-    "gnani_voice_id",
-    "gnani_voice_of",
     "in_call_model",
+    "in_place_of_removed",
     "koyal_parts",
     "koyal_voice_id",
     "koyal_voice_of",
@@ -387,6 +389,7 @@ __all__ = [
     "own_key_state",
     "preview_line",
     "ran_on",
+    "removed_voice_gender",
     "second_model",
     "spoken_voice",
     "takes_emotion",

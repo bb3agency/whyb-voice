@@ -1,11 +1,11 @@
 """Keys the caller presses on the phone, as an answer the model reads.
 
-Both carriers send a key as its own message (`pipecat/serializers/plivo.py:254-263`,
-`exotel.py:173-181`), which reaches the pipeline as an `InputDTMFFrame`. Pipecat's
-`DTMFAggregator` (`api-reference/server/utilities/dtmf-aggregator.md`) gathers the keys of one
-entry into a transcription. Here it is reported as the hearing reports spoken words, with the start
-and end of speech around it, so the turn begins and ends on the entry: our turn rules otherwise wait
-for a pause the hearing never reports.
+Plivo sends a key as its own message (`pipecat/serializers/plivo.py:254-263`), which reaches the
+pipeline as an `InputDTMFFrame`. Pipecat's `DTMFAggregator`
+(`api-reference/server/utilities/dtmf-aggregator.md`) gathers the keys of one entry into a
+transcription. Here it is reported as the hearing reports spoken words, with the start and end of
+speech around it, so the turn begins and ends on the entry: our turn rules otherwise wait for a
+pause the hearing never reports.
 
 The keys are what a caller types for a PIN, an account or a phone number, so they are counted and
 never logged (hard rule 6): they go only where spoken words go, into the conversation and the call's

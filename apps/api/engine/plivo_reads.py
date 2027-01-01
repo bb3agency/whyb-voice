@@ -91,7 +91,7 @@ class LineLookup:
 
 
 def _plivo() -> PlivoCarrier:
-    held = carrier("plivo")
+    held = carrier()
     assert isinstance(held, PlivoCarrier)
     return held
 

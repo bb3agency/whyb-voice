@@ -34,12 +34,11 @@ from apps.api.compliance.processor_erasure import quotable_ref
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from apps.api.engine.carriers import PlivoCarrier, install_carrier, number_handle
+from apps.api.engine.carriers import PlivoCarrier, install_carrier
 from apps.api.engine.number_papers import (
     PlivoPapers,
     install_number_papers,
     number_papers,
-    papers_account,
 )
 from apps.api.main import app
 from apps.workers import new_numbers as jobs
@@ -115,7 +114,6 @@ def plivo(monkeypatch: pytest.MonkeyPatch) -> Any:
     there = PlivoWithSubaccounts()
     monkeypatch.setattr(get_settings(), "plivo_auth_id", PLIVO_AUTH)
     monkeypatch.setattr(get_settings(), "plivo_auth_token", "token")
-    monkeypatch.setattr(get_settings(), "carrier", "plivo")
     install_carrier(PlivoCarrier(there.client()))
     yield there
     install_carrier(None)
@@ -342,7 +340,7 @@ async def test_the_whole_way_from_no_papers_to_one_new_number(
         await _verify(account)
         assert await jobs.notify_new_number({}, payload) == "superseded"
         row = await _on_board(ops, account)
-        assert (row["step"], row["turn"], row["sends"]) == ("send", "operator", True)
+        assert (row["step"], row["turn"]) == ("send", "operator")
         detail = (await ops.get(f"{BOARD}/{account.tenant_id}")).json()
         assert detail["legal_name"] == NAME
         assert [(w["certificate"], w["on_file"]) for w in detail["wanted"]] == [
@@ -488,7 +486,7 @@ async def test_a_rejection_asks_the_client_for_the_paper_and_corrects_the_same_a
 
     monkeypatch.setattr(jobs, "alert", alarm)
     # Where papers file themselves the client is asked at once; here an operator asks.
-    monkeypatch.setattr(new_number_papers, "files_itself", lambda _account: False)
+    monkeypatch.setattr(new_number_papers, "files_itself", lambda: False)
     async with _http(await _headers()) as ops, _http(await _owner(account)) as owner:
         await _send(ops, account)
         plivo.decide("rejected", "Plivo needs your registration certificate")
@@ -700,13 +698,13 @@ async def test_a_number_another_carrier_holds_does_not_stop_the_papers_being_acc
     plivo: PlivoAccount,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A client's number stays on the carrier that rents it when the carrier setting changes.
-    Plivo cannot link Exotel's number, and refusing over it left the application unaccepted here
-    for good, so the client could never be given a number on Plivo."""
+    """A record can still name a carrier we removed. Plivo cannot link its number, and refusing over
+    it left the application unaccepted here for good, so the client could never be given a number on
+    Plivo."""
     await _asked(account)
     await _verify(account)
     elsewhere = _e164()
-    handle = number_handle("exotel", f"SID{uuid.uuid4().hex[:8]}")
+    handle = f"pipecat:exotel:SID{uuid.uuid4().hex[:8]}"
 
     async def listed() -> list[ProvisionedNumber]:
         return [ProvisionedNumber(e164=elsewhere, provider="exotel", engine_number_ref=handle)]
@@ -1089,42 +1087,6 @@ async def test_the_whatsapp_message_waits_for_the_approved_template(
     assert "+91" not in "".join(sent[0].variables)
 
 
-# --- where the documents go ---------------------------------------------------------------------
-
-
-async def test_documents_go_where_the_number_is_rented(monkeypatch: pytest.MonkeyPatch) -> None:
-    for carrier in ("plivo", "exotel"):
-        monkeypatch.setattr(get_settings(), "carrier", carrier)
-        assert papers_account() == carrier
-    # No request of Exotel's takes a client's documents, so a person files and records.
-    assert number_papers("exotel") is None
-
-
-async def test_exotel_is_recorded_by_hand_and_then_a_number_is_given(
-    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(get_settings(), "carrier", "exotel")
-    await _asked(account)
-    await _verify(account)
-    async with _http(await _headers()) as ops:
-        row = await _on_board(ops, account)
-        assert (row["step"], row["sends"], row["account_label"]) == ("send", False, "Exotel")
-        refused = await _send(ops, account)
-        assert refused.json()["type"].endswith("number_papers_by_hand")
-        recorded = await ops.put(
-            f"{BOARD}/{account.tenant_id}/application",
-            json={"engine": "pipecat", "status": "accepted"},
-        )
-        assert recorded.json()["step"] == "number"
-    async with tenant_session(account.tenant_id) as session:
-        assert (
-            await new_number_papers.application_for(
-                session, tenant_id=account.tenant_id, engine="pipecat"
-            )
-            is None
-        )
-
-
 async def test_an_id_a_person_typed_is_quoted_only_when_it_is_one() -> None:
     install_number_papers(None)
     assert quotable_ref(str(uuid.uuid4()))
@@ -1186,7 +1148,7 @@ async def test_a_suspension_is_lifted_by_an_operator_and_never_by_the_daily_read
 async def test_plivo_links_a_number_only_under_an_accepted_application(
     plivo: PlivoAccount,
 ) -> None:
-    desk = number_papers("plivo")
+    desk = number_papers()
     assert isinstance(desk, PlivoPapers)
     with pytest.raises(ProblemError) as refused:
         await desk.link("+918047110001", str(uuid.uuid4()))

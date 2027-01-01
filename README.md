@@ -11,8 +11,8 @@ The operating manual for coding agents is [CLAUDE.md](CLAUDE.md) (and
 ```
 apps/web            Next.js 15 (App Router) + TS — admin.whybvoice.com + app.whybvoice.com
 apps/api            FastAPI modular monolith
-apps/voice-runtime  FastAPI — the phone carriers' callbacks. LATENCY-CRITICAL.
-apps/voice-worker   Our own call loop (`ENGINE=pipecat`), on Plivo or Exotel.
+apps/voice-runtime  FastAPI — the phone carrier's callbacks. LATENCY-CRITICAL.
+apps/voice-worker   Our own call loop (`ENGINE=pipecat`), on Plivo.
 apps/workers        ARQ workers — post-call pipeline, recordings,
                     embeddings, campaigns, number rental
 packages/shared     Pydantic models, VoiceEngine protocol, normalized events

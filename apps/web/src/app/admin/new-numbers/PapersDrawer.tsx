@@ -137,12 +137,10 @@ function Papers({
 
       <section aria-labelledby="papers-what" className="space-y-3">
         <h3 id="papers-what" className="text-body font-semibold text-ink">
-          {client.sends ? `What ${to} gets` : `What to give ${to}`}
+          What {to} gets
         </h3>
         <dl className="divide-y divide-line border-y border-line">
           <Value label="Business" value={detail.legal_name} />
-          {detail.gstin && <Value label="GST number" value={detail.gstin} />}
-          {detail.owner_name && <Value label="Owner" value={detail.owner_name} />}
         </dl>
         <Files tenantId={client.tenant_id} papers={detail.papers} />
         {open && missing.length > 0 && (
@@ -152,7 +150,7 @@ function Papers({
         )}
       </section>
 
-      {open && client.sends && (
+      {open && (
         <FormEnd error={send.error}>
           <ActionButton
             className="max-sm:w-full max-sm:justify-center"
@@ -179,18 +177,9 @@ function Papers({
         />
       )}
 
-      {client.sends ? (
-        <Disclosure title={`I filed it at ${to} myself`}>
-          <RecordForm client={client} engine={engine} write={write} onClose={onClose} />
-        </Disclosure>
-      ) : (
-        <section aria-labelledby="papers-record" className="space-y-3">
-          <h3 id="papers-record" className="text-body font-semibold text-ink">
-            What {to} said
-          </h3>
-          <RecordForm client={client} engine={engine} write={write} onClose={onClose} />
-        </section>
-      )}
+      <Disclosure title={`I filed it at ${to} myself`}>
+        <RecordForm client={client} engine={engine} write={write} onClose={onClose} />
+      </Disclosure>
     </div>
   );
 }
@@ -411,8 +400,8 @@ function RecordForm({
       feedback.status !== "success",
   );
   const to = client.account_label ?? "the phone company";
-  // A number is rented under this id where the account takes applications by request.
-  const needed = client.sends && status === "accepted";
+  // A number is rented under this id.
+  const needed = status === "accepted";
   return (
     <form
       noValidate
@@ -474,7 +463,7 @@ function RecordForm({
       <FormEnd error={record.error}>
       <ActionButton
         type="submit"
-        variant={client.sends ? "secondary" : undefined}
+        variant="secondary"
         status={feedback.status}
         pendingLabel="Saving…"
         successLabel="Saved"

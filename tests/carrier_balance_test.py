@@ -102,7 +102,7 @@ def confirm(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
 @pytest.fixture
 def plivo() -> Iterator[Callable[[Any], None]]:
     """Plivo answering what the test says."""
-    before = dict(carriers._CARRIERS)
+    before = list(carriers._HELD)
 
     def answers(body: Any) -> None:
         def answer(request: httpx.Request) -> httpx.Response:
@@ -115,8 +115,7 @@ def plivo() -> Iterator[Callable[[Any], None]]:
         carriers.install_carrier(_over_plivo(answer))
 
     yield answers
-    carriers._CARRIERS.clear()
-    carriers._CARRIERS.update(before)
+    carriers._HELD[:] = before
 
 
 @pytest_asyncio.fixture
@@ -135,15 +134,13 @@ async def fresh_balance() -> AsyncIterator[None]:
 
 def test_the_hangup_notice_carries_plivos_charge_where_it_states_one() -> None:
     over = {"CallUUID": "c1", "CallStatus": "completed", "Duration": "75", "AnswerTime": "x"}
-    charged = read_event("plivo", {**over, "TotalCost": "0.57000", "BillDuration": "90"})
+    charged = read_event({**over, "TotalCost": "0.57000", "BillDuration": "90"})
     assert charged is not None and charged.charged == CarrierCharge(
         amount=VendorAmount(Decimal("0.57000"), None), billed_s=90, source="callback"
     )
     for unreadable in ("", "abc", "-1", "NaN"):
-        stated = read_event("plivo", {**over, "TotalCost": unreadable})
+        stated = read_event({**over, "TotalCost": unreadable})
         assert stated is not None and stated.charged is None
-    exotel = read_event("exotel", {"CallSid": "e1", "Status": "completed", "TotalCost": "1"})
-    assert exotel is not None and exotel.charged is None
 
 
 async def test_the_call_record_carries_plivos_charge_and_rate() -> None:
@@ -288,14 +285,13 @@ async def test_nothing_is_read_without_plivo_keys(
 ) -> None:
     monkeypatch.setattr(get_settings(), "plivo_auth_id", None)
     monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
-    before = dict(carriers._CARRIERS)
+    before = list(carriers._HELD)
     carriers.install_carrier(None)
     try:
         with alert_scope() as raised:
             assert await carrier_balance.watch_carrier_balance({}) == "not_configured"
     finally:
-        carriers._CARRIERS.clear()
-        carriers._CARRIERS.update(before)
+        carriers._HELD[:] = before
     assert raised == [] and await kept.kept_balance() is None
 
 
@@ -670,15 +666,15 @@ async def test_an_unanswered_call_or_another_carriers_is_not_asked_about(
 ) -> None:
     held = await _a_call()
     await voice_calls.apply_event(held.tenant_id, held.call_id, _ended(held, seconds=0))
-    exotel = await _a_call("exotel")
+    old = await _a_call("exotel")
     event = CarrierEvent(
         carrier="exotel",
-        carrier_call_id=exotel.carrier_call_id,
+        carrier_call_id=old.carrier_call_id,
         status="completed",
         terminal=True,
         duration_s=40,
     )
-    await voice_calls.apply_event(exotel.tenant_id, exotel.call_id, event)
+    await voice_calls.apply_event(old.tenant_id, old.call_id, event)
     assert queued == [] and await get_redis().hlen(ledger) == 0
 
 
@@ -724,10 +720,9 @@ class _Says(PlivoCarrier):
 
 @pytest.fixture
 def says() -> Iterator[Callable[..., None]]:
-    before = dict(carriers._CARRIERS)
+    before = list(carriers._HELD)
     yield lambda said, streams=None: carriers.install_carrier(_Says(said, streams))
-    carriers._CARRIERS.clear()
-    carriers._CARRIERS.update(before)
+    carriers._HELD[:] = before
 
 
 def _payload(held: Held) -> dict[str, Any]:
@@ -1030,12 +1025,11 @@ async def test_a_call_to_a_clients_number_is_charged_as_read_from_its_sub_accoun
             acted.append(subaccount)
             return _Says(_ended(held, charge=record), _usd("0"))
 
-    before = dict(carriers._CARRIERS)
+    before = list(carriers._HELD)
     carriers.install_carrier(_Main(None, None))
     try:
         assert await carrier_charges.read_carrier_charge({"job_try": 1}, _payload(held)) == "noted"
     finally:
-        carriers._CARRIERS.clear()
-        carriers._CARRIERS.update(before)
+        carriers._HELD[:] = before
     assert acted == [sub]
     assert (await _row(held)).facts().charged is not None

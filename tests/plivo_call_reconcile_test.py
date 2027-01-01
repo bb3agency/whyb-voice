@@ -171,14 +171,13 @@ async def plivo(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Plivo]:
     client = httpx.AsyncClient(
         transport=httpx.MockTransport(stand_in.answer), base_url="https://plivo.test"
     )
-    before = dict(carriers._CARRIERS)
+    before = list(carriers._HELD)
     carriers.install_carrier(PlivoCarrier(client))
     redis = get_redis()
     for key in [k async for k in redis.scan_iter("whyb:plivo:*")]:
         await redis.delete(key)
     yield stand_in
-    carriers._CARRIERS.clear()
-    carriers._CARRIERS.update(before)
+    carriers._HELD[:] = before
     await client.aclose()
 
 
@@ -283,7 +282,7 @@ async def test_a_live_list_is_paged_once_through_and_stops_when_offset_is_ignore
     plivo: Plivo,
 ) -> None:
     plivo.live = [f"c-{n}" for n in range(45)]
-    line = carriers.carrier("plivo")
+    line = carriers.carrier()
     assert isinstance(line, PlivoCarrier)
     assert await plivo_calls.listed_call_ids(line, "live") == (
         [_named(i) for i in plivo.live],
@@ -316,7 +315,7 @@ async def test_a_queue_that_gives_its_first_page_again_does_not_prove_nobody_was
     for n in range(20):
         plivo.queued_call(f"q-{n}", NOWHERE_A, NOWHERE_B)
     plivo.queued_call("q-ours", shop.number, PERSON)
-    line = carriers.carrier("plivo")
+    line = carriers.carrier()
     assert isinstance(line, PlivoCarrier)
 
     async def ask() -> plivo_calls.FoundDial | None:
@@ -336,7 +335,7 @@ async def test_a_queue_that_gives_its_first_page_again_does_not_prove_nobody_was
 async def test_one_call_is_read_in_our_words_and_none_once_gone(plivo: Plivo) -> None:
     plivo.live_call("c-1", STAFF, PERSON, direction="inbound")
     plivo.queued_call("q-1", STAFF, PERSON, request_uuid="r-1", direction="outbound")
-    line = carriers.carrier("plivo")
+    line = carriers.carrier()
     assert isinstance(line, PlivoCarrier)
     live = await plivo_calls.live_call(line, "c-1")
     assert live == plivo_calls.LiveCall("c-1", "inbound", STAFF, PERSON)
@@ -366,7 +365,7 @@ async def test_records_are_asked_for_a_wider_span_and_read_with_their_own_offset
         for n in range(21)
     ]
     plivo.records[-1] = {"call_uuid": "bare", "end_time": "2026-12-10 10:01:00", "call_duration": 3}
-    line = carriers.carrier("plivo")
+    line = carriers.carrier()
     assert isinstance(line, PlivoCarrier)
     start = datetime(2026, 12, 10, tzinfo=IST)
     first, following = await plivo_calls.call_records(
@@ -887,7 +886,7 @@ async def test_a_dial_past_the_first_page_is_found_where_offset_is_ignored(
     plivo.records = [_record(f"c-{n}", NOWHERE_A, NOWHERE_B) for n in range(25)]
     began = now.astimezone(IST).isoformat(sep=" ")
     plivo.records.append(_record("c-ours", shop.number, PERSON, initiation_time=began))
-    line = carriers.carrier("plivo")
+    line = carriers.carrier()
     assert isinstance(line, PlivoCarrier)
 
     async def ask() -> plivo_calls.FoundDial | None:

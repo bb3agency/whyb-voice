@@ -439,8 +439,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_stream_failed": "attention",
     "voice_recording_lost": "attention",
     # Callers heard every word, in the stand-in's voice (`worker/voice_places`).
-    "gnani_places_short": "attention",
-    "gnani_voice_stood_in": "attention",
     "koyal_places_short": "attention",
     "koyal_voice_stood_in": "attention",
     # Sarvam heard every word (`worker/voice_places`).
@@ -546,7 +544,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_dial_setup_refused": "page",
     # Our own loop's calls (D-1097).
     "carrier_not_configured": "page",
-    "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
     # D-1121. Production with no engine chosen: every call is refused until one is.
     "engine_not_chosen": "page",

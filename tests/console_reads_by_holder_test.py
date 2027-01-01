@@ -50,7 +50,6 @@ def _statements() -> Iterator[list[str]]:
         "/v1/admin/calling-number-filings",
         "/v1/admin/qa-samples",
         "/v1/ops/vendor-deletions",
-        "/v1/ops/voices/gnani-voices",
         "/v1/ops/voices/koyal-voices",
         "/v1/ops/voices/mayna-hearing",
     ],

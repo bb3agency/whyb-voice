@@ -184,14 +184,6 @@ function FromAccount({
           See its documents
         </Link>
       </p>
-      {account.answering_blocked && (
-        <NoticeBox tone="warn" title="Incoming calls are not ready">
-          {account.answering_blocked}{" "}
-          <Link href={configHref({ setting: "exotel_flow_id" })} className="underline underline-offset-4">
-            Open Exotel&apos;s settings
-          </Link>
-        </NoticeBox>
-      )}
       <label className="block">
         <span className={FIELD_LABEL}>Use it for</span>
         <select

@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 import pytest
 from apps.api.agents import models as voice_dials
-from apps.api.engine import cartesia_voices, gnani_voices, koyal_voices, sarvam_voices
+from apps.api.engine import cartesia_voices, koyal_voices, sarvam_voices
 from apps.api.ops import secret_probes
 from whyb_shared.config import Settings
 
@@ -48,8 +48,6 @@ PROVIDERS = _values(LOOP / "voice_worker" / "providers.py")
         ("sarvam_speech_http_url", sarvam_voices.BASE_URL),
         ("cartesia_speech_url", cartesia_voices.BASE_URL),
         ("cartesia_speech_http_url", cartesia_voices.BASE_URL),
-        ("gnani_speech_url", gnani_voices.BASE_URL),
-        ("gnani_speech_http_url", gnani_voices.BASE_URL),
         ("koyal_speech_url", koyal_voices.BASE_URL),
         ("koyal_speech_http_url", koyal_voices.BASE_URL),
     ],

@@ -42,8 +42,6 @@ from apps.api.engine.carrier_refusals import NUMBER_TIED_TO_ACCOUNT, account_ref
 from apps.api.engine.carriers import rent_currency
 from apps.api.engine.hosted_platform import (
     engine_platform_label,
-    incoming_calls_blocked,
-    number_buying_place,
 )
 from apps.api.engine.number_shapes import digits
 from apps.api.ops.trial_number import recorded_number_digits
@@ -68,8 +66,6 @@ class NumberAccount:
     in_use: bool
     #: Why a new number cannot be bought from this screen, and what to do; None: it can.
     buying_blocked: str | None
-    #: Why an incoming call would reach nobody yet; None: it would be answered.
-    answering_blocked: str | None
     #: What its rents are stated in, for operators only; None: nobody has confirmed it. Not the
     #: client's price, which is always our own, in rupees.
     rent_currency: Currency | None
@@ -80,14 +76,12 @@ def clients_buy_on() -> EngineName | None:
     account sells numbers through its API and we may buy them. None where an operator gets each
     number instead. Reads no vendor."""
     name = acting_engine_name()
-    if name not in ENGINE_NUMBER_PROVIDER or number_buying_place(name) is not None:
+    if name not in ENGINE_NUMBER_PROVIDER:
         return None
     return name if number_purchase_available() else None
 
 
 def _buying_blocked(engine: EngineName) -> str | None:
-    if (place := number_buying_place(engine)) is not None:
-        return place
     with acting_on(engine):
         capability = number_provisioning_capability()
     if capability.available:
@@ -105,7 +99,6 @@ def number_accounts() -> list[NumberAccount]:
             label=engine_platform_label(engine),
             in_use=engine.name == selected,
             buying_blocked=_buying_blocked(cast("EngineName", engine.name)),
-            answering_blocked=incoming_calls_blocked(engine.name),
             rent_currency=rent_currency(engine.name),
         )
         for engine in engines_holding_credentials()

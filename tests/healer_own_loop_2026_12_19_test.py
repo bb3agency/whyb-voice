@@ -600,8 +600,8 @@ class _Companies:
         rung = (
             "clear"
             if voice_id.startswith("sarvam-")
-            else "gnani"
-            if voice_id.startswith("gnani-")
+            else "koyal"
+            if voice_id.startswith("koyal-")
             else "studio"
         )
         self.asked.append(rung)
@@ -749,7 +749,7 @@ async def test_a_refused_key_that_also_hears_callers_is_handed_over_not_switched
 
 
 @pytest.mark.parametrize("allowed", [True, False])
-async def test_a_failed_gnani_voice_is_moved_off_the_company_callers_heard(
+async def test_a_failed_koyal_voice_is_moved_off_the_company_callers_heard(
     two_voices: tuple[Place, str, str, _Companies],
     shelf: CatalogueRows,
     loop: httpx.AsyncClient,
@@ -757,29 +757,30 @@ async def test_a_failed_gnani_voice_is_moved_off_the_company_callers_heard(
     paged: list[str],
     allowed: bool,
 ) -> None:
-    """A refused Gnani key is put right by a Sarvam voice, which costs the client nothing more than
-    a Studio one would, because Sarvam still hears. An account that may not use Gnani was hearing
-    Sarvam's stand-in, so it is Sarvam that failed and Gnani is sent none of its words."""
+    """A refused speech account is put right by a Sarvam voice, which costs the client nothing more
+    than a Studio one would, because Sarvam still hears. An account that may not use Koyal was
+    hearing Sarvam's stand-in, so it is Sarvam that failed and Plivo is sent none of its words."""
     live, clear, studio, companies = two_voices
-    gnani = await shelf.add("engine", vendor_id="gnani-v3-lakshmi", accent="te")
+    koyal = await shelf.add("engine", vendor_id="koyal-te-f-healerTest", accent="te")
     async with admin_session() as session:
         await session.execute(
-            text("UPDATE platform_voice_catalog SET provider = 'gnani' WHERE voice_id = :v"),
-            {"v": gnani},
+            text("UPDATE platform_voice_catalog SET provider = 'plivo' WHERE voice_id = :v"),
+            {"v": koyal},
         )
     async with tenant_session(live.tenant) as session:
         await session.execute(
             text("UPDATE agents SET engine_voice_id = :v WHERE id = :a"),
-            {"v": gnani, "a": live.agent},
+            {"v": koyal, "a": live.agent},
         )
         agent = await voices.agent_voice(session, live.agent)
     assert agent is not None
-    monkeypatch.setattr(get_settings(), "gnani_api_key", "gn-test")
-    companies.down["gnani"] = EngineRejectedError(status=401)
+    monkeypatch.setattr(get_settings(), "plivo_speech_auth_id", "SAtest")
+    monkeypatch.setattr(get_settings(), "plivo_speech_auth_token", "speech-token")
+    companies.down["koyal"] = EngineRejectedError(status=401)
     if allowed:
-        monkeypatch.setattr(get_settings(), "gnani_test_tenant_ids", str(live.tenant))
-    probe = await voices.probe_voice(gnani, agent)
-    assert probe.account_refused is allowed and not voices.hears_callers(gnani)
+        monkeypatch.setattr(get_settings(), "koyal_test_tenant_ids", str(live.tenant))
+    probe = await voices.probe_voice(koyal, agent)
+    assert probe.account_refused is allowed and not voices.hears_callers(koyal)
     await record_call_problem(
         live.tenant, live.agent, engine_call_id="pipecat:g", kind="voice_failed", at=None
     )
@@ -788,7 +789,7 @@ async def test_a_failed_gnani_voice_is_moved_off_the_company_callers_heard(
     async with tenant_session(live.tenant) as session:
         moved = await voices.agent_voice(session, live.agent)
     assert moved is not None and moved.voice_id == (clear if allowed else studio)
-    assert ("gnani" in companies.asked) is allowed
+    assert ("koyal" in companies.asked) is allowed
     heard = (await rings(loop, live.e164))["speaking"]["provider"]
     assert heard == ("sarvam" if allowed else "cartesia")
 

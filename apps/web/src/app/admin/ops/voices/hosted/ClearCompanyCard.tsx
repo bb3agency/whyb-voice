@@ -46,21 +46,6 @@ type Facts = {
 };
 
 const FACTS: Record<ClearCompanyKey, Facts> = {
-  gnani: {
-    name: "Gnani",
-    account: {
-      label: "Save our Gnani key",
-      detail: "In the platform keys, then test it there.",
-      href: configHref({ credential: "gnani_api_key" }),
-      go: "Open keys",
-    },
-    gst: "Add the GST on their bill",
-    toldDetail: "Our data agreement promises notice before a new company is used.",
-    reader: "Gnani",
-    switchKey: "gnani_voices_enabled",
-    toldKey: "gnani_disclosed",
-    testKey: "gnani_test_tenant_ids",
-  },
   koyal: {
     name: "Koyal",
     account: {
@@ -223,7 +208,7 @@ function AgentsToChange({ name, agents }: { name: string; agents: ClearCompany["
   );
 }
 
-/** Gnani's or Koyal's voices on the Clear level: the switch, and what is still missing before it. */
+/** A company's voices on the Clear level beside Sarvam's: the switch, and what is still missing before it. */
 export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey; onAdd: () => void }) {
   const facts = FACTS[company];
   const title = `${facts.name} voices`;

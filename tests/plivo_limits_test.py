@@ -52,7 +52,6 @@ WAY: dict[str, Any] = {
     "caller_id": OURS,
     "ref": f"pipecat:{uuid.uuid4()}:{uuid.uuid4()}",
     "time_limit_s": 60,
-    "movable": False,
 }
 #: Plivo's own sentences (`voice/api/calls`, India errors), with a number in each.
 NOT_RENTED = (
@@ -141,7 +140,7 @@ def test_a_reader_ignores_a_body_without_a_sentence() -> None:
 def test_a_dial_dropped_for_full_lines_is_told_apart_by_its_cause(
     fields: dict[str, str], full: bool
 ) -> None:
-    event = read_event("plivo", {"CallUUID": "c-1", "CallStatus": "completed", **fields})
+    event = read_event({"CallUUID": "c-1", "CallStatus": "completed", **fields})
     assert event is not None and (event.status == "failed" or not full)
     assert lines_were_full("plivo", event.cause) is full
     assert not lines_were_full("exotel", "Concurrency Limit Breached")
@@ -158,7 +157,6 @@ async def test_a_queued_dial_dropped_for_full_lines_is_reported_not_placed(
     row = await records.read_call(handle)
     assert row.carrier_call_id is not None
     event = read_event(
-        "plivo",
         {"CallUUID": row.carrier_call_id, "CallStatus": "completed", "HangupCauseCode": "5030"},
     )
     assert event is not None
@@ -177,7 +175,6 @@ async def test_a_call_that_failed_for_another_cause_is_not_called_lines_full(
     tenant_id, call_id = records.parse_call_ref(handle)
     row = await records.read_call(handle)
     event = read_event(
-        "plivo",
         {
             "CallUUID": row.carrier_call_id,
             "CallStatus": "completed",
@@ -264,8 +261,6 @@ async def test_dials_are_spaced_to_the_accounts_calls_a_second(
     # One start every half second; Redis's clock moves a little between the three.
     assert 0.4 < waits[1] <= 0.5 and 0.9 < waits[2] <= 1.0
     assert slept == waits[1:]
-    # Another carrier keeps its own schedule.
-    assert await dial_pace.take_dial_slot("exotel", 2) == 0
 
 
 async def test_a_dial_whose_turn_is_too_far_off_is_refused_as_a_throttle(

@@ -1,5 +1,5 @@
-"""The phone companies behind our own call loop (D-1097): what we send them, what they ask us
-while somebody waits on the line, and what they tell us afterwards."""
+"""The phone company behind our own call loop (D-1097): what we send it, what it asks us while
+somebody waits on the line, and what it tells us afterwards."""
 
 from __future__ import annotations
 
@@ -23,14 +23,13 @@ from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.engine.carriers import ExotelCarrier, PlivoCarrier, read_event
+from apps.api.engine.carriers import PlivoCarrier, read_event
 from apps.api.reliability import loop_reading
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
     hand_over_address,
     plus,
     read_claim,
-    waiting_transfer_key,
 )
 from apps.api.reliability.engine_intake_keys import engine_callback_secret, open_delivery
 from apps.api.reliability.held_callers import HeldCaller
@@ -47,20 +46,13 @@ from whyb_shared.events import CallStatus
 
 OURS, CALLER, STAFF = "+918040000001", "+919876500011", "+919876500099"
 REF = f"pipecat:{uuid.uuid4()}:{uuid.uuid4()}"
-EXOTEL = {
-    "exotel_account_sid": "whyb1",
-    "exotel_api_key": "key",
-    "exotel_api_token": "token",
-    "exotel_api_host": "api.in.exotel.com",
-    "exotel_flow_id": "926",
-}
 
 
 @pytest.fixture(autouse=True)
 async def _deployment(monkeypatch: pytest.MonkeyPatch) -> None:
     # A reading another file left says the loop is down, and then nobody is given a stream.
     await get_redis().delete(loop_reading.KEY)
-    for name, value in {**LOOP_SETTINGS, **EXOTEL}.items():
+    for name, value in LOOP_SETTINGS.items():
         monkeypatch.setattr(get_settings(), name, value)
     monkeypatch.setattr(carrier_routes, "plivo_tokens", plivo_holds_the_test_token)
 
@@ -82,8 +74,6 @@ def _always(status: int, body: Any = None) -> Answer:
 
 def _claim_in(address: str) -> Any:
     query = parse_qs(urlsplit(address).query)
-    if "/ws/exotel?" in address:
-        return read_claim(*query["c"][0].split("."))
     held = json.loads(base64.urlsafe_b64decode(query["body"][0]))
     return read_claim(held["c"], held["s"])
 
@@ -95,7 +85,7 @@ async def test_a_plivo_dial_names_the_call_and_keeps_every_number_out_of_the_add
     sent: list[httpx.Request] = []
     plivo = PlivoCarrier(_client(_always(201, {"request_uuid": "r-1"}), sent))
     way: dict[str, Any] = {"to": CALLER, "caller_id": OURS, "ref": REF, "time_limit_s": 660}
-    assert await plivo.dial(**way, movable=True) == "r-1"
+    assert await plivo.dial(**way) == "r-1"
     asked = json.loads(sent[0].content)
     assert (asked["from"], asked["to"], asked["time_limit"]) == (OURS[1:], CALLER[1:], 660)
     for address in (asked["answer_url"], asked["hangup_url"]):
@@ -104,39 +94,10 @@ async def test_a_plivo_dial_names_the_call_and_keeps_every_number_out_of_the_add
         assert CALLER[3:] not in address and OURS[3:] not in address
 
 
-async def test_an_exotel_dial_goes_straight_to_the_loop_with_the_call_signed() -> None:
-    sent: list[httpx.Request] = []
-    exotel = ExotelCarrier(_client(_always(200, {"Call": {"Sid": "ex-1"}}), sent))
-    way: dict[str, Any] = {"to": CALLER, "caller_id": OURS, "ref": REF, "time_limit_s": 660}
-    assert await exotel.dial(**way, movable=False) == "ex-1"
-    asked = parse_qs(sent[0].content.decode())
-    claim = _claim_in(asked["StreamUrl"][0])
-    assert claim.engine_call_id == REF and claim.fresh()
-    assert asked["StreamUrl"][0].startswith("wss://loop.example.test/ws/exotel?")
-    assert "/exotel/status?" in asked["StatusCallback"][0]
-
-
-async def test_an_exotel_call_that_may_be_put_through_is_placed_through_the_flow(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Exotel refuses the event list on one, and takes no stream address with it."""
-    monkeypatch.setattr(get_settings(), "exotel_flow_id", "4242")
-    sent: list[httpx.Request] = []
-    exotel = ExotelCarrier(_client(_always(200, {"Call": {"Sid": "ex-1"}}), sent))
-    way: dict[str, Any] = {"to": CALLER, "caller_id": OURS, "ref": REF, "time_limit_s": 660}
-    assert await exotel.dial(**way, movable=True) == "ex-1"
-    asked = parse_qs(sent[0].content.decode())
-    assert asked["Url"][0].endswith("/exoml/start_voice/4242")
-    assert asked["TimeOut"] == [str(get_settings().own_loop_ring_seconds)]
-    assert not {"StreamUrl", "StreamType", "StatusCallbackEvents[]"} & set(asked)
-    assert "/exotel/status?" in asked["StatusCallback"][0]
-
-
-@pytest.mark.parametrize("carrier", [PlivoCarrier, ExotelCarrier])
-async def test_a_dial_accepted_without_a_name_is_not_called_placed(carrier: Any) -> None:
+async def test_a_dial_accepted_without_a_name_is_not_called_placed() -> None:
     with pytest.raises(ProblemError) as unusable:
-        await carrier(_client(_always(200, {}), [])).dial(
-            to=CALLER, caller_id=OURS, ref=REF, time_limit_s=60, movable=False
+        await PlivoCarrier(_client(_always(200, {}), [])).dial(
+            to=CALLER, caller_id=OURS, ref=REF, time_limit_s=60
         )
     assert unusable.value.code == "engine_bad_response"
 
@@ -223,21 +184,6 @@ async def test_plivo_says_how_a_finished_call_went_and_whether_one_is_live() -> 
     assert await PlivoCarrier(_client(_always(404), [])).call("c-1") is None
 
 
-async def test_exotel_says_how_a_call_went_and_its_bare_times_are_nobodys_instant() -> None:
-    row = {
-        "Call": {
-            "Sid": "ex-1",
-            "Status": "completed",
-            "EndTime": "2026-12-02 10:01:15",
-            "Duration": "80",
-            "Details": {"ConversationDuration": "0", "Legs": [{"Leg": {"OnCallDuration": 61}}]},
-        }
-    }
-    over = await ExotelCarrier(_client(_always(200, row), [])).call("ex-1")
-    assert over is not None and over.terminal and over.duration_s == 61 and over.ended_at is None
-    assert await ExotelCarrier(_client(_always(404), [])).call("ex-1") is None
-
-
 async def test_plivo_numbers_are_listed_whole_and_pointed_at_one_application() -> None:
     sent: list[httpx.Request] = []
     made = {"app_name": "calevate-calls", "app_id": "77", "answer_url": "https://old"}
@@ -262,18 +208,10 @@ async def test_plivo_numbers_are_listed_whole_and_pointed_at_one_application() -
     assert "/plivo/answer?" in changed[0]["answer_url"] and changed[1] == {"app_id": "77"}
 
 
-async def test_a_number_is_searched_bought_and_let_go_on_either_carrier() -> None:
+async def test_a_number_is_searched_bought_and_let_go() -> None:
     found = {"objects": [{"number": OURS[1:], "voice_enabled": True, "city": "Hyderabad"}]}
     (one,) = await PlivoCarrier(_client(_always(200, found), [])).search(NumberSearch())
     assert (one.e164, one.region) == (OURS, "Hyderabad")
-    listed = {"data": [{"sid": "n-1", "phone_number": OURS, "region": "AP"}]}
-    exotel = ExotelCarrier(_client(_always(200, listed), []))
-    assert [n.e164 for n in await exotel.search(NumberSearch())] == [OURS]
-    assert [n.engine_number_ref for n in await exotel.numbers()] == ["n-1"]
-    bought = await ExotelCarrier(
-        _client(_always(200, {"sid": "n-1", "phone_number": OURS}), [])
-    ).buy(NumberSpec(e164=OURS))
-    assert bought.engine_number_ref == "n-1"
     sent: list[httpx.Request] = []
     made = {"objects": [], "app_id": "77"}
     plivo = PlivoCarrier(_client(_always(200, made), sent))
@@ -282,22 +220,7 @@ async def test_a_number_is_searched_bought_and_let_go_on_either_carrier() -> Non
     assert unnamed.value.code == "number_application_not_accepted" and not sent
     await plivo.buy(NumberSpec(e164=OURS, application_ref="app-1"))
     assert json.loads(sent[-1].content) == {"app_id": "77", "compliance_application_id": "app-1"}
-    for carrier in (PlivoCarrier, ExotelCarrier):
-        await carrier(_client(_always(404), [])).release(OURS, "n-1")
-
-
-async def test_exotel_points_a_number_at_the_flow_and_says_when_there_is_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sent: list[httpx.Request] = []
-    exotel = ExotelCarrier(_client(_always(200), sent))
-    await exotel.answer_here(OURS, "n-1", on=True)
-    assert parse_qs(sent[0].content.decode())["VoiceUrl"][0].endswith("/926")
-    monkeypatch.setattr(get_settings(), "exotel_flow_id", "")
-    with pytest.raises(ProblemError) as missing:
-        await exotel.answer_here(OURS, "n-1", on=True)
-    assert missing.value.code == "carrier_not_configured"
-    await exotel.answer_here(OURS, "n-1", on=False)
+    await PlivoCarrier(_client(_always(404), [])).release(OURS, "n-1")
 
 
 @pytest.mark.parametrize(
@@ -319,14 +242,13 @@ async def test_exotel_points_a_number_at_the_flow_and_says_when_there_is_none(
 def test_plivos_words_for_an_unanswered_call_are_read_from_its_cause(
     fields: dict[str, str], status: CallStatus
 ) -> None:
-    event = read_event("plivo", {"CallUUID": "c-1", **fields})
+    event = read_event({"CallUUID": "c-1", **fields})
     assert event is not None and event.status == status
 
 
 def test_a_callback_naming_no_call_or_no_status_we_know_is_not_an_event() -> None:
-    assert read_event("plivo", {"CallStatus": "completed"}) is None
-    assert read_event("plivo", {"CallUUID": "c", "CallStatus": "dancing"}) is None
-    assert read_event("exotel", {"CallSid": "c"}) is None
+    assert read_event({"CallStatus": "completed"}) is None
+    assert read_event({"CallUUID": "c", "CallStatus": "dancing"}) is None
 
 
 # --- what they ask and tell us ------------------------------------------------------------------
@@ -383,7 +305,7 @@ async def test_a_caller_from_abroad_keeps_their_own_number(hooks: httpx.AsyncCli
     form = {"CallUUID": f"c-{uuid.uuid4()}", "From": abroad, "To": OURS[1:]}
     came_in = _stream((await hooks.post(_at("plivo/answer"), data=form)).text)
     assert plus(came_in.from_number) == abroad
-    event = read_event("plivo", {**form, "CallStatus": "completed", "Duration": "9"})
+    event = read_event({**form, "CallStatus": "completed", "Duration": "9"})
     assert event is not None and event.from_number == abroad
     for indian in ("9876543210", "09876543210", "919876543210", "+91 98765 43210"):
         assert plus(indian) == "+919876543210"
@@ -395,7 +317,6 @@ async def test_a_call_with_nowhere_to_go_hears_busy_and_we_hear_about_it(
     monkeypatch.setattr(get_settings(), "voice_worker_stream_url", "")
     answer = await hooks.post(_at("plivo/answer"), data={"CallUUID": "c-1"})
     assert answer.status_code == 200 and '<Hangup reason="busy"/>' in answer.text
-    assert (await hooks.post(_at("exotel/answer"), json={"CallSid": "e"})).status_code >= 500
 
 
 async def test_an_answer_that_names_no_call_hangs_up(hooks: httpx.AsyncClient) -> None:
@@ -407,10 +328,10 @@ async def test_a_body_too_large_or_broken_is_never_read_as_a_call(
     hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
 ) -> None:
     huge = b"x" * (webhook_routes.WEBHOOK_ACK.max_body_bytes + 1)
-    assert (await hooks.post(_at("exotel/status"), content=huge)).status_code == 413
-    broken = {"content-type": "multipart/form-data"}  # no boundary, so nothing can be split
-    answer = await hooks.post(_at("exotel/status"), content=b"--a", headers=broken)
-    assert answer.status_code == 200
+    assert (await hooks.post(_at("plivo/hangup"), content=huge)).status_code == 413
+    broken = {"content-type": "application/json"}
+    answer = await hooks.post(_at("plivo/hangup"), content=b"[1", headers=broken)
+    assert answer.status_code == 202
     assert queued == []
 
 
@@ -427,16 +348,12 @@ async def test_without_a_usable_key_of_ours_nobody_is_answered_and_we_hear_about
     assert raised == ["webhook_intake_unavailable"] and queued == []
 
 
-async def test_the_answer_to_exotel_is_an_address(hooks: httpx.AsyncClient) -> None:
-    asked = {"CallSid": "ex-9", "CallFrom": "09876500011", "CallTo": OURS}
-    answer = await hooks.get(_at("exotel/answer", **asked))
-    claim = _claim_in(answer.json()["url"])
-    assert (claim.carrier_call_id, claim.from_number) == ("ex-9", "09876500011")
-    assert claim.engine_call_id is None
-    ours = await hooks.get(_at("exotel/answer", **asked, Direction="outbound-dial"))
-    claim = _claim_in(ours.json()["url"])
-    assert (claim.carrier_call_id, claim.engine_call_id, claim.from_number) == ("ex-9", "", "")
-    assert (await hooks.get(_at("exotel/answer"))).status_code == 422
+async def test_a_call_of_ours_whose_address_does_not_say_which_is_not_answered_as_a_callers(
+    hooks: httpx.AsyncClient,
+) -> None:
+    form = {"CallUUID": "c-9", "From": OURS[1:], "To": CALLER[1:], "Direction": "outbound"}
+    claim = _stream((await hooks.post(_at("plivo/answer"), data=form)).text)
+    assert (claim.carrier_call_id, claim.engine_call_id, claim.from_number) == ("c-9", "", "")
 
 
 @pytest.mark.parametrize(
@@ -447,9 +364,6 @@ async def test_the_answer_to_exotel_is_an_address(hooks: httpx.AsyncClient) -> N
         "plivo/hangup",
         "plivo/hand-over-result",
         "plivo/hand-over-after",
-        "exotel/answer",
-        "exotel/hand-over-result",
-        "exotel/status",
     ],
 )
 @pytest.mark.parametrize("key", ["", "wrong"])
@@ -459,7 +373,7 @@ async def test_nobody_without_our_key_is_answered(
     with alert_scope() as raised:
         answer = await hooks.post(
             f"{CARRIER_PATH}/{path}?callback_key={key}",
-            data={"CallUUID": "c", "CallSid": "c", "CallStatus": "completed"},
+            data={"CallUUID": "c", "CallStatus": "completed"},
         )
     assert answer.status_code == 401 and queued == []
     assert raised == ["webhook_source_rejected"]
@@ -628,42 +542,6 @@ async def test_a_note_after_the_document_is_not_measured_as_an_ack(
     assert acks == ["pipecat"]
 
 
-async def test_exotel_is_told_who_to_ring_only_while_a_caller_is_being_put_through(
-    hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
-) -> None:
-    call = uuid.uuid4().hex
-    asked = _at("exotel/hand-over", CallSid=call)
-    assert (await hooks.get(asked)).json() == {"destination": {"numbers": []}}
-    await ExotelCarrier().hand_over(call, ref=REF, to=[STAFF], caller_id=OURS, number=1)
-    assert STAFF[3:] not in str(await get_redis().get(waiting_transfer_key(call)))
-    said = (await hooks.get(asked)).json()
-    assert said["destination"] == {"numbers": [STAFF]} and said["outgoing_phone_number"] == OURS
-    assert (await hooks.get(_at("exotel/hand-over", CallSid=uuid.uuid4().hex))).json() == {
-        "destination": {"numbers": []}
-    }
-    assert (await hooks.get(f"{CARRIER_PATH}/exotel/hand-over?CallSid={call}")).status_code == 401
-
-    told = said["dial_passthru_event_url"].split("example.test")[-1]
-    began = await hooks.get(f"{told}&CallSid={call}&DialCallStatus=in-progress")
-    assert began.status_code == 200 and queued == []
-    await hooks.get(f"{told}&CallSid={call}&DialCallStatus=completed&DialCallDuration=40")
-    assert (queued[0]["kind"], queued[0]["ref"]) == ("person", REF)
-
-
-async def test_exotel_is_told_to_ring_nobody_when_we_cannot_tell_who(
-    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    nobody = {"destination": {"numbers": []}}
-    assert (await hooks.get(_at("exotel/hand-over"))).json() == nobody
-
-    def down() -> Any:
-        raise RedisConnectionError("down")
-
-    monkeypatch.setattr(carrier_routes, "get_redis", down)
-    unread = await hooks.get(_at("exotel/hand-over", CallSid="e-1"))
-    assert (unread.status_code, unread.json()) == (200, nobody)
-
-
 async def test_a_caller_who_cannot_come_back_to_the_agent_is_hung_up_and_we_hear_about_it(
     hooks: httpx.AsyncClient, queued: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -676,31 +554,6 @@ async def test_a_caller_who_cannot_come_back_to_the_agent_is_hung_up_and_we_hear
     )
     assert back.status_code == 200 and "<Hangup/>" in back.text and "<Stream" not in back.text
     assert raised == ["voice_call_not_answerable"] and queued[-1]["kind"] == "person"
-
-
-def test_exotels_own_account_of_a_transferred_call_has_both_legs() -> None:
-    event = read_event(
-        "exotel",
-        {
-            "CallSid": "e",
-            "Status": "completed",
-            "ConversationDuration": 60,
-            "Legs": [
-                {"OnCallDuration": 100, "Status": "completed"},
-                {"OnCallDuration": 60, "Status": "completed"},
-            ],
-        },
-    )
-    assert event is not None
-    assert (event.duration_s, event.person_status, event.person_s) == (100, "completed", 60)
-    record = {
-        "CallSid": "e",
-        "Status": "completed",
-        "Leg2Status": "no-answer",
-        "Legs": [{"Leg": {"Id": 1, "OnCallDuration": 21}}, {"Leg": {"Id": 2}}],
-    }
-    asked = read_event("exotel", record)
-    assert asked is not None and asked.person_status == "no-answer"
 
 
 def _fields_of(job: dict[str, Any]) -> dict[str, Any]:
@@ -722,29 +575,6 @@ async def test_a_callback_is_queued_once_with_its_body_sealed(
     assert CALLER[3:] not in json.dumps({k: v for k, v in job.items() if k != "delivery"})
     assert CALLER[3:] not in json.dumps(job["delivery"], default=str)
     assert _fields_of(job) == form
-
-
-@pytest.mark.parametrize("shape", ["json", "form", "multipart"])
-async def test_exotels_callback_is_read_in_each_form_it_comes_in(
-    hooks: httpx.AsyncClient, queued: list[dict[str, Any]], shape: str
-) -> None:
-    call = f"ex-{uuid.uuid4()}"
-    legs = [{"OnCallDuration": "41", "Status": "completed"}]
-    flat = {
-        "CallSid": call,
-        "Status": "completed",
-        "Legs[0][OnCallDuration]": "41",
-        "Legs[0][Status]": "completed",
-    }
-    sent: dict[str, Any] = {
-        "json": {"json": {"CallSid": call, "Status": "completed", "Legs": legs}},
-        "form": {"data": flat},
-        "multipart": {"files": {name: (None, value) for name, value in flat.items()}},
-    }[shape]
-    answer = await hooks.post(_at("exotel/status", ref=REF), **sent)
-    assert answer.status_code == 200, answer.text
-    event = read_event("exotel", _fields_of(queued[0]))
-    assert event is not None and (event.status, event.duration_s) == ("completed", 41)
 
 
 async def test_the_persons_result_is_its_own_event(
@@ -816,7 +646,7 @@ async def test_a_phone_or_a_past_call_that_cannot_be_read_is_nothing_to_act_on(
     monkeypatch.setattr(carrier_routes, "phone_for", _fails(RuntimeError("down")))
     monkeypatch.setattr(carrier_routes, "loop_has_had", _fails(RuntimeError("down")))
     assert await carrier_routes._phone_instead({"From": CALLER[1:], "To": OURS[1:]}) is None
-    assert await carrier_routes._was_ours("c-1") is False
+    assert await carrier_routes._had("c-1") is None
 
 
 async def test_a_phoned_business_that_cannot_be_noted_is_alarmed(
@@ -889,47 +719,3 @@ async def test_a_caller_nobody_picked_up_for_while_our_loop_takes_nobody_hears_t
     after = str(dial.get("action")).split("example.test")[-1]
     back = await hooks.post(after, data={"DialALegUUID": "c-1", "DialStatus": "busy"})
     assert back.text == carrier_routes._SORRY
-
-
-async def test_exotel_notes_a_caller_our_loop_cannot_take_and_still_gives_the_address(
-    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    noted: list[tuple[str, str]] = []
-
-    async def full() -> tuple[str, str]:
-        return "full", "own_server"
-
-    async def note(call_id: str, why: str) -> None:
-        noted.append((call_id, why))
-
-    monkeypatch.setattr(carrier_routes, "_loop_stands", full)
-    monkeypatch.setattr(carrier_routes, "note_untaken", note)
-    asked = {"CallSid": "ex-7", "CallFrom": "09876500011", "CallTo": OURS}
-    answer = await hooks.get(_at("exotel/answer", **asked))
-    assert _claim_in(answer.json()["url"]).carrier_call_id == "ex-7"
-    assert noted == [("ex-7", "loop_full")]
-
-
-def _exotel_numbers(count: int, *, pages: bool, size: int = 50) -> Answer:
-    """The list as its page shows it: `page`, `page_size`, `incoming_phone_numbers`."""
-    rows = [{"sid": f"s{n}", "phone_number": f"+9180{n:08d}"} for n in range(count)]
-
-    def answer(request: httpx.Request) -> httpx.Response:
-        page = int(request.url.params.get("page", 0)) if pages else 0
-        shown = rows[page * size : (page + 1) * size]
-        body = {"page": page, "page_size": size, "incoming_phone_numbers": shown}
-        return httpx.Response(200, json=body)
-
-    return answer
-
-
-async def test_exotels_numbers_are_read_past_the_first_page_or_not_called_all() -> None:
-    """Numbers left on a page nobody read would be reported as gone from the account."""
-    for count in (3, 50, 120):
-        held = await ExotelCarrier(_client(_exotel_numbers(count, pages=True), [])).numbers()
-        assert len(held) == count
-    with pytest.raises(ProblemError) as cut:
-        await ExotelCarrier(_client(_exotel_numbers(120, pages=False), [])).numbers()
-    assert cut.value.code == "engine_bad_response"
-    with pytest.raises(ProblemError):
-        await ExotelCarrier(_client(_always(200, {"error": "try later"}), [])).numbers()

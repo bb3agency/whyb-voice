@@ -9,7 +9,7 @@ import random
 import socket
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -30,7 +30,6 @@ OPENING = "Hello, this is the shop. How can I help you today?"
 _VOICES = {
     "sarvam": ("bulbul:v4-flash", "kavitha_te_conversation"),
     "cartesia": ("sonic-3.6", "voice-1"),
-    "gnani": ("timbre-v3.0", "Lakshmi"),
     "plivo": ("koyal-v1", "voice-te-man"),
 }
 
@@ -63,8 +62,6 @@ def worker_settings(doubles: str, **over: Any) -> WorkerSettings:
         "sarvam_speech_http_url": f"{doubles}/sarvam-speech-http",
         "cartesia_speech_url": f"{ws}/cartesia-speech",
         "cartesia_speech_http_url": f"{doubles}/cartesia-speech-http",
-        "gnani_speech_url": f"{ws}/gnani-speech",
-        "gnani_speech_http_url": f"{doubles}/gnani-speech-http",
         "koyal_speech_url": f"{ws}/koyal-speech/{{auth_id}}",
         "koyal_speech_http_url": f"{doubles}/koyal-speech-http/{{auth_id}}",
         "mayna_hearing_url": f"{ws}/mayna/{{auth_id}}",
@@ -99,7 +96,7 @@ def session_for(key: str, doubles: str, **over: Any) -> dict[str, Any]:
             "speed": 1.1,
         },
         "keys": {
-            **dict.fromkeys(("sarvam", "google", "cartesia", "gnani", "plivo_id"), f"key-{key}"),
+            **dict.fromkeys(("sarvam", "google", "cartesia", "plivo_id"), f"key-{key}"),
             "plivo_token": f"token-key-{key}",
         },
         "manners": {
@@ -146,18 +143,14 @@ class Stand:
     async def phone(
         self,
         key: str,
-        carrier: Literal["plivo", "exotel"] = "plivo",
         query: str | None = None,
-        parameters: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
         waited_s: float = 0.0,
     ) -> FakePhone:
         phone = FakePhone(
             self.address,
             key,
-            carrier=carrier,
             query=query,
-            parameters=parameters,
             headers=headers,
             waited_s=waited_s,
         )

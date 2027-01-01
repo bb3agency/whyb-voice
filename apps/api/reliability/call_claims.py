@@ -45,17 +45,10 @@ from apps.api.reliability.engine_intake_keys import (
 RING_ALL: Final = "all"
 #: Where carriers reach voice-runtime, under `Settings.webhook_base_url`.
 CARRIER_PATH: Final = "/hooks/v1/carrier"
-CARRIERS: Final[tuple[CarrierName, ...]] = ("plivo", "exotel")
 
 #: How long after it was written a claim may open a call for the first time: the longest ring
 #: plus the time a carrier takes to connect the audio. A call already open ignores this.
 CLAIM_FRESH_S: Final = 300
-#: What Exotel carries of an address's parameters, all of them together
-#: (`own-loop-findings/2026-12-02/exotel/agentstream_stream-voicebot-applet.md`, "Custom
-#: Parameters": three at most, 256 characters in all). Plivo states no such limit.
-EXOTEL_QUERY_MAX: Final = 256
-#: Exotel's own rate when an address names none (the same page, "Sample Rate").
-_DEFAULT_RATE: Final = 8000
 #: The most JSON a WebSocket session's `body` may carry, before base64 (`own-loop-findings/
 #: 2026-12-11/pipecat-docs/pipecat-cloud/guides/generic-websocket.md:118`).
 BODY_MAX: Final = 4096
@@ -77,7 +70,7 @@ class CallClaim:
 
     written_at: int
     #: Our id of a call we placed; None for one that came in, and empty for one we placed whose
-    #: carrier could only say so (`unnamed_claim`).
+    #: address did not say which (`unnamed_claim`).
     engine_call_id: str | None
     #: The phone company's id, empty when it had not named the call yet.
     carrier_call_id: str = ""
@@ -99,14 +92,14 @@ class CallClaim:
 
 # --- packing ----------------------------------------------------------------------------------
 #
-# A claim is bytes, not text: written as text it and its signature came to about 290 characters
-# of an address that may hold 256. Kind, time, the ids at their own size, then the numbers.
+# A claim is bytes, not text, so that the address it is in stays short: kind, time, the ids at their
+# own size, then the numbers.
 
 
 def _numbers_mask(key: Kek, head: bytes, nonce: bytes) -> Cipher[modes.CTR]:
     """The cipher over a claim's two phone numbers. It hides and does not authenticate: the
-    claim's signature covers every byte of it and is checked first (encrypt, then MAC), and a
-    second tag would cost 22 of the characters there are."""
+    claim's signature covers every byte of it and is checked first (encrypt, then MAC), so a
+    second tag would only make it longer."""
     secret = hmac.new(key.material, b"calevate/call-claim-numbers/v2", hashlib.sha256).digest()
     start = hmac.new(secret, head + nonce, hashlib.sha256).digest()[:16]
     return Cipher(algorithms.AES(secret), modes.CTR(start))
@@ -116,8 +109,8 @@ _ABSENT, _HEX, _UUID, _OURS, _TEXT = range(5)
 
 
 def _pack_id(value: str) -> bytes:
-    """An id at its own size: our own call's is two UUIDs, Plivo's one, Exotel's 32 hex digits.
-    Anything else travels as it is written."""
+    """An id at its own size: our own call's is two UUIDs, Plivo's one, and 32 hex digits are 16
+    bytes. Anything else travels as it is written."""
     if not value:
         return bytes([_ABSENT])
     for shape, packed in ((_OURS, _packed_ref(value)), (_UUID, _packed_uuid(value))):
@@ -186,8 +179,8 @@ def placed_claim(engine_call_id: str, *, carrier_call_id: str = "") -> str:
 
 
 def unnamed_claim(carrier_call_id: str) -> str:
-    """A call we placed, at an address that cannot carry our id: the one a flow asks for, which is
-    the same for every call in it. It is found by the carrier's own id."""
+    """A call we placed, answered at an address that does not say which. It is found by the
+    carrier's own id."""
     return _claim(_PLACED, "", carrier_call_id)
 
 
@@ -253,8 +246,8 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
 
 
 def plus(number: object) -> str:
-    """Both carriers print an Indian number without its `+`, Exotel also with a leading 0. One that
-    has its `+` is whole: `+6581234567` is ten digits too, and no Indian mobile."""
+    """A carrier prints an Indian number without its `+`, and some with a leading 0. One that has
+    its `+` is whole: `+6581234567` is ten digits too, and no Indian mobile."""
     stated = str(number or "").strip()
     digits = "".join(ch for ch in stated if ch.isdigit())
     if not digits:
@@ -268,26 +261,20 @@ def plus(number: object) -> str:
 
 def stream_address(
     cfg: Settings,
-    carrier: CarrierName,
     *,
     claim: str,
-    sample_rate: int | None = None,
     place: LoopPlace | None = None,
 ) -> str:
     """The `wss://` address this one call's audio goes to, with our signed claim on it, at `place`
     or, with none named, where the console says the loop runs.
 
-    * Our own server: `/ws/{carrier}` on its own name, the claim in `body` (Plivo) or `c`.
-    * Pipecat Cloud, Plivo: the generic endpoint, `/ws/generic/{agent}.{organization}?body=`
+    * Our own server: `/ws/plivo` on its own name, the claim in `body`.
+    * Pipecat Cloud: the generic endpoint, `/ws/generic/{agent}.{organization}?body=`
       (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud/guides/generic-websocket.md:
       37-43`). It relays Plivo's messages to the loop untouched, so the loop reads Plivo's
       `start` and frames the audio itself (`voice_worker/carrier.py`), and it documents
       `?body=` as standard base64 JSON, URL-encoded, handed to the loop decoded as `args.body`,
       at most 4 KB of JSON (`:64`, `:118`). The `/ws/plivo` endpoint documents no `body`.
-    * Pipecat Cloud, Exotel: `/ws/exotel?serviceHost=` as its guide gives it
-      (`.../guides/telephony/exotel-websocket.md:105`). That guide warns query parameters
-      "may be stripped" (`:136-138`) and says every message reaches the bot, custom parameters
-      included (`:30`), which is where the loop looks for `c` first.
 
     Base64 is the standard alphabet on both servers: the loop decodes with `urlsafe_b64decode`,
     which reads `+` and `/` too."""
@@ -313,21 +300,11 @@ def stream_address(
             "a call's audio would reach nothing.",
             remediation="Save the call service's hosted name on the engine's set-up page.",
         )
-    query: dict[str, str] = {}
-    if carrier == "exotel":
-        query["c"] = f"{claim}.{signature}"
-        if on_cloud:
-            query["serviceHost"] = cfg.voice_worker_service_host
-        path = "/ws/exotel"
-    else:
-        held = json.dumps({"c": claim, "s": signature}, separators=(",", ":")).encode()
-        if len(held) > BODY_MAX:
-            raise ValueError("a call claim outgrew the stream body")
-        query["body"] = base64.b64encode(held).decode()
-        path = f"/ws/generic/{cfg.voice_worker_service_host}" if on_cloud else "/ws/plivo"
-    if sample_rate is not None and sample_rate != _DEFAULT_RATE:
-        query["sample-rate"] = str(sample_rate)
-    return f"{base}{path}?{urlencode(query)}"
+    held = json.dumps({"c": claim, "s": signature}, separators=(",", ":")).encode()
+    if len(held) > BODY_MAX:
+        raise ValueError("a call claim outgrew the stream body")
+    path = f"/ws/generic/{cfg.voice_worker_service_host}" if on_cloud else "/ws/plivo"
+    return f"{base}{path}?{urlencode({'body': base64.b64encode(held).decode()})}"
 
 
 def hand_over_address(
@@ -360,12 +337,6 @@ def hand_over_query(ref: str, *, to: Sequence[str], caller_id: str) -> dict[str,
     return named
 
 
-def waiting_transfer_key(carrier_call_id: str) -> str:
-    """Where a transfer waits for a carrier that asks who to ring only once our loop has left the
-    call (`engine/carriers.ExotelCarrier.hand_over`)."""
-    return f"voice:transfer:{carrier_call_id}"
-
-
 def played_message_key(ref: str) -> str:
     """Where the address of the sound a call of ours plays waits for the phone company to ask for
     it (D-1335). Not in the call's own address: a signed link to the sound is longer than one may
@@ -391,10 +362,8 @@ def callback_address(
 
 __all__ = [
     "BODY_MAX",
-    "CARRIERS",
     "CARRIER_PATH",
     "CLAIM_FRESH_S",
-    "EXOTEL_QUERY_MAX",
     "RING_ALL",
     "CallClaim",
     "again_claim",
@@ -411,5 +380,4 @@ __all__ = [
     "read_claim",
     "stream_address",
     "unnamed_claim",
-    "waiting_transfer_key",
 ]

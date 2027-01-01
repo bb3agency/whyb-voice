@@ -68,8 +68,6 @@ class Check:
     panel: CheckPanel | None = None
     #: The model a `model_price` panel prices.
     model: str | None = None
-    #: The phone carrier needs our answer address pasted into its own console.
-    gives_address: bool = False
     #: Worth doing and never in the way: the engine runs calls without it.
     optional: bool = False
 
@@ -85,23 +83,15 @@ class EngineReadiness:
         return all(check.ok or check.optional for check in self.checks)
 
 
-_CARRIER_FIELDS: Final[dict[str, tuple[str, ...]]] = {
-    "plivo": ("plivo_auth_id", "plivo_auth_token"),
-    "exotel": ("exotel_account_sid", "exotel_api_key", "exotel_api_token", "exotel_flow_id"),
-}
+_CARRIER_FIELDS: Final = ("plivo_auth_id", "plivo_auth_token")
 #: Settings an operator reads by a plain name on this screen.
 _FIELD_WORDS: Final[dict[str, str]] = {
     "sarvam_voice_api_key": "the Sarvam key",
     "gemini_api_key": "the Gemini key",
     "cartesia_api_key": "the Cartesia key",
-    "gnani_api_key": "the Gnani key",
     "plivo_speech_auth_token": "the Plivo speech token",
     "plivo_auth_id": "the Plivo account id",
     "plivo_auth_token": "the Plivo token",
-    "exotel_account_sid": "the Exotel account id",
-    "exotel_api_key": "the Exotel key",
-    "exotel_api_token": "the Exotel token",
-    "exotel_flow_id": "the Exotel answering flow",
     "voice_worker_stream_url": "the call loop's address",
     "voice_worker_api_token": "the call loop's shared secret",
     "voice_worker_service_host": "the call loop's Pipecat Cloud name",
@@ -130,42 +120,6 @@ def _named(fields: Sequence[str]) -> str | None:
     if len(words) == 1:
         return f"Missing {words[0]}."
     return f"Missing {', '.join(words[:-1])} and {words[-1]}."
-
-
-#: What each carrier's step is made of. The carrier itself is chosen first.
-_CARRIER_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
-    "plivo": (
-        ("plivo_auth_token",),
-        (
-            "carrier",
-            "plivo_auth_id",
-            "plivo_balance_currency",
-            "plivo_charge_currency",
-            "plivo_rent_currency",
-            "plivo_inr_per_usd",
-            "plivo_tax_pct",
-            "plivo_balance_warning",
-            "plivo_balance_critical",
-            "carrier_charge_tolerance_pct",
-        ),
-    ),
-    "exotel": (
-        ("exotel_api_key", "exotel_api_token"),
-        (
-            "carrier",
-            "exotel_account_sid",
-            "exotel_api_host",
-            "exotel_flow_id",
-            "exotel_flow_transfers",
-        ),
-    ),
-}
-
-
-def gives_address(cfg: Settings, engine: EngineName) -> bool:
-    """Must an operator paste our answer address into the carrier's console? Plivo is told it
-    through its API; Exotel's answering flow is made by hand (`runbooks/carriers.md`)."""
-    return engine == "pipecat" and cfg.carrier == "exotel"
 
 
 def _model_check(cfg: Settings) -> Check:
@@ -227,17 +181,25 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
     checks: list[Check] = []
 
     if engine == "pipecat":
-        carrier = _unset(cfg, _CARRIER_FIELDS[cfg.carrier])
-        keys_of, settings_of = _CARRIER_STEP[cfg.carrier]
+        carrier = _unset(cfg, _CARRIER_FIELDS)
         checks.append(
             Check(
                 "carrier",
                 "Phone carrier",
                 ok=not carrier,
                 missing=_named(carrier),
-                credentials=keys_of,
-                settings=settings_of,
-                gives_address=gives_address(cfg, engine),
+                credentials=("plivo_auth_token",),
+                settings=(
+                    "plivo_auth_id",
+                    "plivo_balance_currency",
+                    "plivo_charge_currency",
+                    "plivo_rent_currency",
+                    "plivo_inr_per_usd",
+                    "plivo_tax_pct",
+                    "plivo_balance_warning",
+                    "plivo_balance_critical",
+                    "carrier_charge_tolerance_pct",
+                ),
             )
         )
         stream = _unset(cfg, loop_fields(cfg))
@@ -287,8 +249,8 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                     "sarvam_voice_api_key",
                     "gemini_api_key",
                     "cartesia_api_key",
-                    # Optional, so never named as missing: only our own loop speaks with these.
-                    *(("gnani_api_key", "plivo_speech_auth_token") if engine == "pipecat" else ()),
+                    # Optional, so never named as missing: only our own loop speaks with it.
+                    *(("plivo_speech_auth_token",) if engine == "pipecat" else ()),
                 ),
             )
         )
@@ -372,6 +334,5 @@ __all__ = [
     "CheckCode",
     "CheckPanel",
     "EngineReadiness",
-    "gives_address",
     "readiness",
 ]

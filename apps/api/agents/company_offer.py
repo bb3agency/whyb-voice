@@ -1,4 +1,4 @@
-"""What is still to do before clients can be given Gnani's or Koyal's voices or be heard by Mayna,
+"""What is still to do before clients can be given Koyal's voices or be heard by Mayna,
 and the gate of each switch (`engine/clear_companies.SpeechCompany`).
 
 Five things come first for a voice, and saving it on is refused

@@ -267,7 +267,7 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
 ## 3. Inbound Call Lifecycle
 
 The call runs on our own call loop (`ENGINE=pipecat`,
-`apps/voice-worker`, on Plivo, or Exotel where Plivo cannot serve a client; D-1125, D-1408), on our
+`apps/voice-worker`, on Plivo; D-1125, D-1408, D-1409), on our
 own keys: Sarvam hears
 (Plivo's Mayna once switched on, D-1173), our Gemini
 answers, and the voice is Sarvam's (Clear) or Cartesia's (Studio). The number is attached to
@@ -833,9 +833,8 @@ ported per client wish.
 ## 10. Number Provisioning & DLT Roles (reference)
 
 **No physical SIMs.** A client's numbers are virtual numbers recorded in `phone_numbers`. A
-number is on our Plivo or Exotel account, each number staying on its own carrier
-(D-1112); Plivo takes the client's papers by request, sent by themselves (D-1134), and Exotel's
-are recorded by hand (`campaigns/new_number_papers.py`). On Plivo a paying client's papers are filed for its own
+number is on our Plivo account, which takes the client's papers by request, sent by themselves
+(D-1134, `campaigns/new_number_papers.py`). A paying client's papers are filed for its own
 sub-account and its numbers bought into it with our main credentials, so one client's papers
 never back another's number (D-1126); a free trial's test calls ring from our shared number on
 the main account. Where the client cannot buy on its own screen, an operator

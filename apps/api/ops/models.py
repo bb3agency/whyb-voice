@@ -1112,6 +1112,7 @@ class PlatformVoiceComparisonRound(PKMixin, Base):
         BigInteger, server_default=text("0"), nullable=False
     )
     sarvam_chars: Mapped[int] = mapped_column(BigInteger, server_default=text("0"), nullable=False)
+    #: LEGACY, no longer written (D-1409): what a round before it sent Gnani.
     gnani_chars: Mapped[int] = mapped_column(BigInteger, server_default=text("0"), nullable=False)
 
     __table_args__ = (

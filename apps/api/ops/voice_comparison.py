@@ -1,14 +1,14 @@
-"""A blind listening comparison of our Cartesia, Sarvam and Gnani own-key voices (D-946).
+"""A blind listening comparison of our Cartesia and Sarvam own-key voices (D-946).
 
 Admin only, and no client is touched: no agent, rung, price or client account changes. The
-founder hears the same Telugu sentences on up to three voices of two or three providers, rates each
+founder hears the same Telugu sentences on up to three voices of each provider, rates each
 side of a pair without knowing which provider spoke it, and only then sees which was which.
 
 WHERE EACH PROVIDER SPEAKS. On the engines that run on our own keys (`OWN_KEY_ENGINES`) every
-provider is ours: a Clear voice is Sarvam's on our Sarvam key, or on our own call loop Gnani's on
-our Gnani key, and a Studio voice Cartesia's on our Cartesia key, and the engine speaks a preview of
-each through the provider itself (`HostsVoices.preview_own_key_voice`). So a round needs no set-up
-beyond the keys.
+provider is ours: a Clear voice is Sarvam's on our Sarvam key and a Studio voice Cartesia's on our
+Cartesia key, and the engine speaks a preview of each through the provider itself
+(`HostsVoices.preview_own_key_voice`). So a round needs no set-up beyond the keys. A round from
+before D-1409 can hold voices of Gnani: it reads as it did, and none can be chosen for a new one.
 
 BLINDING. A trial names its two voices by index into the round's `voices`; the round view the
 page renders before the round is finished carries the sentence, the scores and the trial id,
@@ -58,18 +58,19 @@ from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.engine.catalogue import HostsVoices
-from apps.api.engine.own_stack import CLEAR_PROVIDER, GNANI_PROVIDER
+from apps.api.engine.own_stack import CLEAR_PROVIDER
 from apps.api.ops.models import PlatformVoiceComparisonRound, PlatformVoiceComparisonTrial
 
 log = get_logger(__name__)
 
+#: Every provider a round can hold; `gnani` is of rounds from before D-1409.
 Provider = Literal["cartesia", "sarvam", "gnani"]
 Side = Literal["a", "b"]
 Preference = Literal["a", "b", "none"]
 
 SARVAM_PROVIDER: Final = CLEAR_PROVIDER
 CARTESIA_PROVIDER: Final = STUDIO_VOICE_PROVIDER
-GNANI: Final = GNANI_PROVIDER
+GNANI: Final = "gnani"
 
 MAX_VOICES_PER_PROVIDER: Final = 3
 MAX_SENTENCES: Final = 20
@@ -82,11 +83,9 @@ MAX_ROUNDS_LISTED: Final = 50
 #: Stored under the voice-preview prefix, so the store's existing read and lifecycle apply.
 _CLIP_NAMESPACE: Final = "voice-comparison"
 _PROVIDERS: Final[tuple[Provider, ...]] = ("cartesia", "sarvam", "gnani")
-_COMPANY: Final[Mapping[str, str]] = {
-    "cartesia": "Cartesia",
-    "sarvam": "Sarvam",
-    "gnani": "Gnani",
-}
+#: Those a new round may be made of.
+_CANDIDATES: Final[tuple[Provider, ...]] = ("cartesia", "sarvam")
+_COMPANY: Final[Mapping[str, str]] = {"cartesia": "Cartesia", "sarvam": "Sarvam"}
 _RANDOM: Final = secrets.SystemRandom()
 
 
@@ -99,8 +98,6 @@ class LabState:
     sarvam_ready: bool
     #: Our Cartesia key is stored, so Studio voices can be spoken.
     cartesia_ready: bool
-    #: Our Gnani key is stored, so Gnani's Clear voices can be.
-    gnani_ready: bool
 
 
 def lab_state() -> LabState:
@@ -108,7 +105,6 @@ def lab_state() -> LabState:
     return LabState(
         sarvam_ready=bool((settings.sarvam_voice_api_key or "").strip()),
         cartesia_ready=bool((settings.cartesia_api_key or "").strip()),
-        gnani_ready=bool((settings.gnani_api_key or "").strip()),
     )
 
 
@@ -125,27 +121,19 @@ class CandidateVoice:
 
 
 async def sarvam_voices(session: AsyncSession) -> list[CandidateVoice]:
-    return await _clear_voices(session, "sarvam")
-
-
-async def gnani_voices(session: AsyncSession) -> list[CandidateVoice]:
-    return await _clear_voices(session, "gnani")
-
-
-async def _clear_voices(session: AsyncSession, provider: Provider) -> list[CandidateVoice]:
-    """Every Clear voice of `provider` the last sync listed, added or not: a round is how an
-    operator hears which to add."""
+    """Every Clear voice of Sarvam's the last sync listed, added or not: a round is how an operator
+    hears which to add."""
     rows = await list_hosted_voices(session, scope="all")
     return [
         CandidateVoice(
-            provider=provider,
+            provider="sarvam",
             vendor_id=row.vendor_id,
             label=row.vendor_label,
             language=row.accent,
             gender=row.gender,
         )
         for row in rows
-        if row.provider == provider and row.withdrawn_at is None
+        if row.provider == SARVAM_PROVIDER and row.withdrawn_at is None
     ]
 
 
@@ -296,7 +284,7 @@ async def create_round(
 ) -> PlatformVoiceComparisonRound:
     """`chosen` is the voices of each provider, by its ids; a provider left out has none."""
     lines = clean_sentences(sentences)
-    counts = [len(chosen.get(provider, ())) for provider in _PROVIDERS]
+    counts = [len(chosen.get(provider, ())) for provider in _CANDIDATES]
     if sum(count > 0 for count in counts) < 2:
         raise _invalid(
             "voice_comparison_one_provider",
@@ -312,12 +300,8 @@ async def create_round(
             "voices or sentences.",
         )
     state = lab_state()
-    ready = {
-        "cartesia": state.cartesia_ready,
-        "sarvam": state.sarvam_ready,
-        "gnani": state.gnani_ready,
-    }
-    silent = [_COMPANY[p] for p in _PROVIDERS if chosen.get(p) and not ready[p]]
+    ready = {"cartesia": state.cartesia_ready, "sarvam": state.sarvam_ready}
+    silent = [_COMPANY[p] for p in _CANDIDATES if chosen.get(p) and not ready[p]]
     if silent:
         # Its clips would never play, and a round is finished only once every pair is rated.
         raise _invalid(
@@ -325,10 +309,10 @@ async def create_round(
             "A chosen company cannot speak yet",
             f"Our {' and '.join(silent)} key is not saved, so those voices cannot be heard.",
         )
-    listed = {"cartesia": cartesia_voices, "sarvam": sarvam_voices, "gnani": gnani_voices}
+    listed = {"cartesia": cartesia_voices, "sarvam": sarvam_voices}
     voices = [
         {"provider": v.provider, "vendor_id": v.vendor_id, "label": v.label, "made_ms": []}
-        for provider in _PROVIDERS
+        for provider in _CANDIDATES
         if chosen.get(provider)
         for v in _pick(chosen[provider], await listed[provider](session), provider)
     ]
@@ -517,6 +501,12 @@ async def trial_audio(
     cached = await read_voice_preview(key)
     if cached is not None and (kind := sniff_preview_type(cached)) is not None:
         return Clip(data=cached, content_type=kind)
+    if provider not in _CANDIDATES:
+        raise ProblemError.business_rule(
+            "voice_comparison_company_removed",
+            "This pair has a voice of a company we no longer use, so it cannot be heard.",
+            remediation="Start a new round.",
+        )
     began = time.monotonic()
     audio = await engine.preview_own_key_voice(
         voice_id=vendor_id, text=text, language=round_.language
@@ -536,7 +526,6 @@ async def trial_audio(
     column = {
         SARVAM_PROVIDER: rounds.sarvam_chars,
         CARTESIA_PROVIDER: rounds.cartesia_chars,
-        GNANI: rounds.gnani_chars,
     }[provider]
     # One statement, so two clips spoken at once both count. A round from before the times were
     # kept has no list to add to, and stays without.
@@ -739,7 +728,6 @@ __all__ = [
     "default_sentences",
     "export_csv",
     "finish_round",
-    "gnani_voices",
     "lab_state",
     "list_rounds",
     "plan_trials",

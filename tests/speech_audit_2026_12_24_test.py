@@ -16,16 +16,16 @@ from apps.api.engine.voice_parts import CallPart
 from apps.api.healer import voice as healer_voice
 from apps.api.worker import voice_service
 from sqlalchemy import text
-from tests.gnani_calls_test import ALL_VOICES, _a_report, _no_places_taken, _open, _told
-from tests.gnani_voices_test import WOMAN, rows, switched_on
+from tests.company_voice_support import EVERY_VOICE, call_report, opened, told
 from tests.hosted_voice_fakes import CatalogueRows
+from tests.koyal_voices_test import MAN, _no_places_taken, account, rows, switched_on
 from tests.own_call_loop_test import Place, carrier, loop, make_place
 from tests.own_loop_fakes import FakeCarrier
 from whyb_shared import voice_lines
 from whyb_shared.voice_session import CallSpend, OpenSession
 
 #: Fixtures of other files, used here by name.
-__all__ = ["_no_places_taken", "carrier", "loop", "rows", "switched_on"]
+__all__ = ["_no_places_taken", "account", "carrier", "loop", "rows", "switched_on"]
 
 pytestmark = pytest.mark.rls
 
@@ -39,47 +39,47 @@ async def _speaks_in_its_own(place: Place, facts: records.CallFacts) -> bool:
         ref = "pipecat:back"
         time_limit_s = 60
 
-    request = OpenSession.model_construct(voices=ALL_VOICES)
+    request = OpenSession.model_construct(voices=EVERY_VOICE)
     return await voice_service._own_voice(Row(), facts, agent, request)  # type: ignore[arg-type]
 
 
 async def test_a_caller_connected_again_goes_on_hearing_the_stand_in(
     carrier: FakeCarrier, switched_on: None
 ) -> None:
-    place = await make_place(engine_voice_id=WOMAN)
-    began = records.CallFacts(spoken_by="gnani", speaking="gnani")
+    place = await make_place(engine_voice_id=MAN)
+    began = records.CallFacts(spoken_by="plivo", speaking="plivo")
 
     def back(**more: Any) -> records.CallFacts:
-        part = CallPart(report=_a_report(**more), began_ms=0, seconds=9, dropped=True)
+        part = CallPart(report=call_report(**more), began_ms=0, seconds=9, dropped=True)
         return began.model_copy(update={"parts": [part]})
 
     assert await _speaks_in_its_own(place, back())
     assert not await _speaks_in_its_own(place, back(stand_in_why="lost")), "one change a call"
 
 
-async def test_what_sarvam_said_on_such_a_part_is_not_costed_as_gnanis(
+async def test_what_sarvam_said_on_such_a_part_is_not_costed_as_the_companys(
     carrier: FakeCarrier, loop: httpx.AsyncClient, switched_on: None
 ) -> None:
-    place = await make_place(engine_voice_id=WOMAN)
-    ref = (await _open(loop, place))["engine_call_id"]
+    place = await make_place(engine_voice_id=MAN)
+    ref = (await opened(loop, place))["engine_call_id"]
     row = await records.read_call(ref)
-    assert row.facts().speaking == "gnani"
+    assert row.facts().speaking == "plivo"
     async with tenant_session(place.tenant) as session:
         part = CallPart(
-            report=_a_report(
+            report=call_report(
                 stand_in_why="lost", spend=CallSpend(spoken_characters=30, stand_in_characters=5)
             ),
             began_ms=0,
             seconds=9,
             dropped=True,
-            spoke="gnani",
+            spoke="plivo",
         )
         back = row.facts().model_copy(update={"parts": [part], "speaking": "sarvam"})
         await records.save_facts(session, back, row.id)
-    await _told(loop, ref, part=1)
+    await told(loop, ref, part=1)
     call = await PipecatEngine().get_execution(ref)
     assert {used.provider: used.characters for used in call.backup_usage} == {
-        "gnani": 30,
+        "plivo": 30,
         "sarvam": 85,
     }
 
@@ -96,7 +96,7 @@ async def test_a_studio_voices_stand_in_is_of_its_gender(
     voice = await rows.add("byok")
     await _tag(voice, gender)
     place = await make_place(engine_voice_id=None, engine_byok_voice_id=voice.removeprefix("byok:"))
-    speaking = (await _open(loop, place))["speaking"]
+    speaking = (await opened(loop, place))["speaking"]
     model, speaker = voice_lines.stand_in_voice(gender)
     assert speaking["provider"] == "cartesia"
     # Nobody has measured it here, so it plays as it comes (D-1242).

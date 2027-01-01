@@ -294,7 +294,7 @@ function Numbers({ client }: { client: ClientJourney }) {
   return (
     <span className="text-meta tabular-nums text-ink-muted">
       {`${client.new_numbers.length > 1 ? "Numbers" : "Number"} ${held}`}
-      {client.sends && !client.in_own_name && ", not in its own name yet"}
+      {!client.in_own_name && ", not in its own name yet"}
     </span>
   );
 }
@@ -329,7 +329,7 @@ function Next({
     return (
       <div className={ACTIONS}>
         {papers}
-        {client.sends && <Check client={client} write={write} />}
+        <Check client={client} write={write} />
       </div>
     );
   }
@@ -352,17 +352,17 @@ function Next({
         <button
           type="button"
           className={OURS}
-          aria-label={named(client.step === "fix" ? "Put it right" : client.sends ? "Send documents" : "File documents")}
+          aria-label={named(client.step === "fix" ? "Put it right" : "Send documents")}
           onClick={onOpen}
         >
-          {client.step === "fix" ? "Put it right" : client.sends ? "Send documents" : "File documents"}
+          {client.step === "fix" ? "Put it right" : "Send documents"}
         </button>
       );
     case "approval":
       return (
         <div className={ACTIONS}>
           {papers}
-          {client.sends && <Check client={client} write={write} />}
+          <Check client={client} write={write} />
         </div>
       );
     case "number":

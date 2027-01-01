@@ -1,19 +1,13 @@
 """A client's business documents at the company a phone number is rented from (D-1117).
 
-An Indian number is rented in the name of the business that uses it, and the company renting it
-out checks that business first. Each account of ours takes the documents its own way:
-
-* **Plivo**: one request files the application with its files, and its state is read back
-  (`own-loop-findings/2026-12-03/plivo/numbers_compliance.md`, "Create a Compliance Application").
-  Which files it wants is asked each time (`Requirements`), because its pages disagree: the API
-  page lists a registration certificate AND a GST certificate, the guide for our kind of account
-  (`https://www.plivo.com/docs/numbers/india-kyc-platform-partners.md`, read 19 Dec 2026) "any
-  one" of a GST certificate, a Certificate of Incorporation or a Udyam certificate. So what we
-  hold of the list is sent, and Plivo decides.
-* **Exotel**: no request does it. Exotel checks the
-  ACCOUNT's own company and keeps its numbers in its own name (`own-loop-findings/2026-12-03/
-  exotel/kyc-verification.md`, `ownership-of-landline-exophones.md`). A person does what is
-  needed there and records the outcome.
+An Indian number is rented in the name of the business that uses it, and Plivo, which rents it out,
+checks that business first. One request files the application with its files, and its state is read
+back (`own-loop-findings/2026-12-03/plivo/numbers_compliance.md`, "Create a Compliance
+Application"). Which files it wants is asked each time (`Requirements`), because its pages disagree:
+the API page lists a registration certificate AND a GST certificate, the guide for our kind of
+account (`https://www.plivo.com/docs/numbers/india-kyc-platform-partners.md`, read 19 Dec 2026) "any
+one" of a GST certificate, a Certificate of Incorporation or a Udyam certificate. So what we hold of
+the list is sent, and Plivo decides.
 
 Vendor shapes stay here. Files are read from our encrypted store by the caller, live in memory for
 the one request, and are never logged.
@@ -35,8 +29,10 @@ from apps.api.engine.plivo_subaccounts import subaccount_of
 from apps.api.engine.vendor_http import EngineRejectedError, listed_rows, one_record
 from apps.api.reliability.call_claims import callback_address
 
-#: Whose desk a client's documents go to.
-PapersAccount = Literal["plivo", "exotel"]
+#: Whose desk a client's documents go to: the account its new number is rented on. A row filed at
+#: another one, from before D-1408 and D-1409, is kept and never read here.
+PapersAccount = Literal["plivo"]
+PAPERS_ACCOUNT: Final[PapersAccount] = "plivo"
 #: `none`: never sent. `sending`: handed over, and the answer has not been read yet.
 PapersStatus = Literal[
     "none", "sending", "submitted", "accepted", "rejected", "suspended", "expired", "unknown"
@@ -50,11 +46,7 @@ CERTIFICATES: Final[dict[CertificateKind, frozenset[str]]] = {
 
 ACCOUNT_NAMES: Final[dict[PapersAccount, str]] = {
     "plivo": "Plivo",
-    "exotel": "Exotel",
 }
-
-#: The accounts that take documents by request; a person files them with the others.
-TAKES_PAPERS: Final[frozenset[PapersAccount]] = frozenset({"plivo"})
 
 #: Landline numbers (022, 080, ...): the ones for a business's own service and transactional
 #: calls. 140 is for promotional calls and 160 for banks (`numbers_rent-india-numbers.md`,
@@ -71,11 +63,6 @@ _STATUSES: Final[dict[str, PapersStatus]] = {
 _NOTE_MAX: Final = 1000
 
 
-def papers_account() -> PapersAccount:
-    """Where a client's documents go: the carrier account its new number is rented on."""
-    return get_settings().carrier
-
-
 @dataclass(frozen=True, slots=True)
 class Paper:
     """One certificate of the business, decrypted for this request only."""
@@ -90,8 +77,6 @@ class Paper:
 @dataclass(frozen=True, slots=True)
 class BusinessPapers:
     legal_name: str
-    owner_name: str
-    gstin: str | None
     papers: tuple[Paper, ...]
 
 
@@ -123,8 +108,7 @@ class NumberPapers(Protocol):
     async def wanted(self) -> Sequence[WantedPaper]: ...
 
     # `account_ref` on each: the business's own sub-account at the account (D-1126), which its
-    # application is filed for and read from; None for the account itself. An account without
-    # sub-accounts ignores it.
+    # application is filed for and read from; None for the account itself.
 
     async def find(
         self, business: BusinessPapers, *, marker: str, account_ref: str | None = None
@@ -444,34 +428,30 @@ class PlivoPapers:
         return True
 
 
-_INSTALLED: dict[PapersAccount, NumberPapers] = {}
+_INSTALLED: list[NumberPapers] = []
 
 
-def number_papers(account: PapersAccount) -> NumberPapers | None:
-    """The desk that takes documents by request; None where a person files them."""
-    if account in _INSTALLED:
-        return _INSTALLED[account]
-    if account == "plivo":
-        from apps.api.engine.carriers import PlivoCarrier, carrier
+def number_papers() -> NumberPapers:
+    """The desk that takes a client's documents."""
+    if _INSTALLED:
+        return _INSTALLED[0]
+    from apps.api.engine.carriers import PlivoCarrier, carrier
 
-        plivo = carrier("plivo")
-        assert isinstance(plivo, PlivoCarrier)
-        return PlivoPapers(plivo.request, plivo.move_into)
-    return None
+    plivo = carrier()
+    assert isinstance(plivo, PlivoCarrier)
+    return PlivoPapers(plivo.request, plivo.move_into)
 
 
 def install_number_papers(desk: NumberPapers | None) -> None:
     """Test seam: a desk over a stand-in, or none."""
-    _INSTALLED.clear()
-    if desk is not None:
-        _INSTALLED[desk.account] = desk
+    _INSTALLED[:] = [] if desk is None else [desk]
 
 
 __all__ = [
     "ACCOUNT_NAMES",
     "CERTIFICATES",
+    "PAPERS_ACCOUNT",
     "PLIVO_NUMBER_TYPE",
-    "TAKES_PAPERS",
     "BusinessPapers",
     "CertificateKind",
     "NumberPapers",
@@ -484,5 +464,4 @@ __all__ = [
     "application_not_accepted",
     "install_number_papers",
     "number_papers",
-    "papers_account",
 ]

@@ -8,7 +8,6 @@ import type {
 export const COMPARISON_SETUP: ComparisonSetup = {
   sarvam_ready: true,
   cartesia_ready: true,
-  gnani_ready: true,
   steps: [],
 };
 
@@ -24,7 +23,6 @@ export const COMPARISON_VOICES: ComparisonVoices = {
   sarvam: [
     { vendor_id: "anushka", label: "Anushka", language: "te-IN", gender: null },
   ],
-  gnani: [{ vendor_id: "gnani-v3-lakshmi", label: "Lakshmi", language: null, gender: "female" }],
 };
 
 export const COMPARISON_ROUND_ID = "0192f0aa-0000-7000-8000-00000000a001";

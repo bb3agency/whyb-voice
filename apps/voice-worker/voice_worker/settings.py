@@ -13,7 +13,7 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from whyb_shared import mayna_hearing
 
-#: Both carriers stream telephone audio at this rate, and so do we to every provider: a
+#: Telephone audio comes at this rate, and so do we to every provider: a
 #: conversion in between would cost delay and sound for nothing.
 SAMPLE_RATE: Final = 8000
 #: Bytes in a second of one side of the call, as 16-bit samples.
@@ -45,8 +45,6 @@ class WorkerSettings(BaseSettings):
     sarvam_speech_http_url: str = "https://api.sarvam.ai/text-to-speech"
     cartesia_speech_url: str = "wss://api.cartesia.ai/tts/websocket"
     cartesia_speech_http_url: str = "https://api.cartesia.ai/tts/bytes"
-    gnani_speech_url: str = "wss://api.vachana.ai/api/v1/tts"
-    gnani_speech_http_url: str = "https://api.vachana.ai/api/v1/tts/inference"
     #: `{auth_id}` is the account the session brings.
     koyal_speech_url: str = "wss://api.plivo.com/v1/Account/{auth_id}/TTS/Realtime/"
     koyal_speech_http_url: str = "https://api.plivo.com/v1/Account/{auth_id}/TTS/"

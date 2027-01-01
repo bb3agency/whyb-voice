@@ -22,7 +22,7 @@ import { StudioVoicesCard } from "./StudioVoicesCard";
 /** One company's voices (or, for Mayna, its hearing) as the row counts them. */
 type Standing = { name: string; state: "on" | "testing" | "off" | "reading" | "failed"; wrong?: string };
 
-/** "Gnani, Koyal and Mayna". */
+/** "Koyal and Mayna". */
 const joinWords = (words: readonly string[]) =>
   [words.slice(0, -1).join(", "), words.at(-1)].filter(Boolean).join(" and ");
 
@@ -78,7 +78,6 @@ export function ReadyRow({
   refreshing: FeedbackStatus;
 }) {
   const studio = useStudioVoices(true);
-  const gnani = useClearCompany("gnani");
   const koyal = useClearCompany("koyal");
   const mayna = useMaynaHearing();
   const all: Standing[] = [
@@ -89,7 +88,6 @@ export function ReadyRow({
     ...(added.voices.some((voice) => voice.company === "Sarvam" && voice.offered)
       ? [{ name: "Sarvam", state: "on" } as const]
       : []),
-    standing("Gnani", gnani, otherVoice),
     standing("Koyal", koyal, otherVoice),
     standing("Mayna", mayna, (data) =>
       data.resting && (data.enabled || data.test_accounts.length > 0) ? "Mayna is failing" : undefined,
@@ -113,7 +111,6 @@ export function ReadyRow({
       <RowBody>
         <PanelSections>
           <StudioVoicesCard onRefresh={onRefresh} refreshing={refreshing} />
-          <ClearCompanyCard company="gnani" onAdd={onAdd} />
           <ClearCompanyCard company="koyal" onAdd={onAdd} />
           <MaynaHearingCard />
         </PanelSections>

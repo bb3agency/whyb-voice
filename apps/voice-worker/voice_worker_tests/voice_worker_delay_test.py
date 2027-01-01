@@ -120,12 +120,12 @@ async def _with_opening(
     return await stand.phone(key), call
 
 
-@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "gnani"])
+@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "plivo"])
 async def test_the_opening_is_played_as_it_was_made(stand: Stand, voice: str) -> None:
     phone, call = await _with_opening(
         stand, "We close at six.", words=("when do you close",), voice=voice
     )
-    call.speech_open_wait_s = call.studio_open_wait_s = call.gnani_open_wait_s = 1.0
+    call.speech_open_wait_s = call.studio_open_wait_s = call.koyal_open_wait_s = 1.0
     await phone.until_agent_stops()
     assert call.spoken == [], "no voice is asked for it"
     assert phone.heard_seconds == pytest.approx(3.0, abs=0.1)
@@ -137,7 +137,7 @@ async def test_the_opening_is_played_as_it_was_made(stand: Stand, voice: str) ->
     assert report["first_word"]["made_ahead"] is True
     assert report["first_word"]["first_sound_ms"] < 800, "before the voice's socket was open"
     assert was_sent(call.asked[0]) == [("model", OPENING), ("user", "when do you close")]
-    if voice != "gnani":
+    if voice != "plivo":
         assert report["spend"]["spoken_characters"] == sum(map(len, call.spoken))
     assert OPENING not in " ".join(call.spoken)
     assert report["recorded"] is True and len(call.recording) > 0

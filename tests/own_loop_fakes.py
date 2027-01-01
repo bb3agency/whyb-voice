@@ -24,7 +24,6 @@ from whyb_shared.plivo_signature import signature as plivo_signature
 from whyb_shared.voice_session import CallReport, CallSpend, ReportedTurn, TurnTiming
 
 LOOP_SETTINGS: dict[str, Any] = {
-    "carrier": "plivo",
     "plivo_auth_id": "MATEST",
     "plivo_auth_token": "t" * 40,
     "sarvam_voice_api_key": "sk_sarvam_test",
@@ -108,7 +107,6 @@ class FakeCarrier(carriers.PlivoCarrier):
         caller_id: str,
         ref: str,
         time_limit_s: int,
-        movable: bool,
         answer: carriers.AnswerDocument = "answer",
     ) -> str:
         if self.refuse is not None:
@@ -198,15 +196,14 @@ def configured(carrier: carriers.Carrier, **more: Any) -> Iterator[None]:
     """This deployment, for the length of the block: settings and phone company both."""
     cfg = get_settings().model_copy(update={**LOOP_SETTINGS, **more})
     token = settings_module._pinned.set(cfg)
-    before = dict(carriers._CARRIERS)
+    before = list(carriers._HELD)
     carriers.install_carrier(carrier)
     asked, pipecat.loop_reading = pipecat.loop_reading, loop_says("takes_calls")
     try:
         yield
     finally:
         pipecat.loop_reading = asked
-        carriers._CARRIERS.clear()
-        carriers._CARRIERS.update(before)
+        carriers._HELD[:] = before
         settings_module._pinned.reset(token)
 
 

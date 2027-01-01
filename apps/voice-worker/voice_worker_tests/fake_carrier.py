@@ -8,7 +8,7 @@ import json
 import time
 from collections import deque
 from contextlib import suppress
-from typing import Any, Literal
+from typing import Any
 from urllib.parse import urlencode
 
 import websockets
@@ -28,42 +28,27 @@ def claim_query(claim: str, signature: str = "signed") -> str:
     return urlencode({"body": base64.urlsafe_b64encode(raw).decode()})
 
 
-def short_claim(claim: str, signature: str = "signed") -> dict[str, str]:
-    """The one parameter an Exotel address carries instead (the same function)."""
-    return {"c": f"{claim}.{signature}"}
-
-
 class FakePhone:
-    """Streams 20 ms of sound at a time, silence included, as both carriers do."""
+    """Streams 20 ms of sound at a time, silence included, as Plivo does."""
 
     def __init__(
         self,
         base: str,
         key: str,
         *,
-        carrier: Literal["plivo", "exotel"] = "plivo",
         query: str | None = None,
-        parameters: dict[str, str] | None = None,
         url: str | None = None,
         call_id: str | None = None,
-        caller: str = "+919876543210",
-        called: str = "+918047491899",
         headers: dict[str, str] | None = None,
         waited_s: float = 0.0,
     ) -> None:
         #: How long the caller was on a line nobody had taken yet, talking until the last second and
         #: a half of it. The phone company kept all of it.
         self.waited_s = waited_s
-        if query is None:
-            query = claim_query(key) if carrier == "plivo" else urlencode(short_claim(key))
         #: A whole address our API wrote, or one made here for a double of it.
-        self.url = url or f"{base}/ws/{carrier}?{query}"
-        self.call_id = call_id or f"{carrier}-{key}"
-        self.caller, self.called = caller, called
-        #: What Exotel gives back in its first message.
-        self.parameters = parameters or {}
+        self.url = url or f"{base}/ws/plivo?{claim_query(key) if query is None else query}"
+        self.call_id = call_id or f"plivo-{key}"
         self.key = key
-        self.carrier = carrier
         #: What the carrier sends with its request to open the socket (Plivo's signature).
         self.headers = headers or {}
         self.closed = asyncio.Event()
@@ -87,8 +72,6 @@ class FakePhone:
             self.url, max_size=None, additional_headers=self.headers
         )
         self.connected_at = time.monotonic()
-        if self.carrier == "exotel":
-            await self._socket.send(json.dumps({"event": "connected"}))
         await self._socket.send(json.dumps(self._start()))
         pieces = round(self.waited_s / 0.02)
         for left in range(pieces, 0, -1):
@@ -100,55 +83,36 @@ class FakePhone:
         ]
 
     def _start(self) -> dict[str, Any]:
-        if self.carrier == "plivo":
-            start = {
-                "callId": self.call_id,
-                "streamId": f"stream-{self.key}",
-                "accountId": "MA",
-                "tracks": ["inbound"],
-                "mediaFormat": {"encoding": "audio/x-mulaw", "sampleRate": RATE},
-            }
-            return {"event": "start", "sequenceNumber": 1, "start": start, "extra_headers": ""}
         start = {
-            "stream_sid": f"stream-{self.key}",
-            "call_sid": self.call_id,
-            "account_sid": "AC",
-            "from": self.caller,
-            "to": self.called,
-            "custom_parameters": self.parameters,
-            "media_format": {"encoding": "audio/x-raw", "sample_rate": str(RATE)},
+            "callId": self.call_id,
+            "streamId": f"stream-{self.key}",
+            "accountId": "MA",
+            "tracks": ["inbound"],
+            "mediaFormat": {"encoding": "audio/x-mulaw", "sampleRate": RATE},
         }
-        return {"event": "start", "stream_sid": f"stream-{self.key}", "start": start}
+        return {"event": "start", "sequenceNumber": 1, "start": start, "extra_headers": ""}
 
     def _media(self, pcm: bytes, *, ago_s: float = 0.0) -> str:
-        if self.carrier == "plivo":
-            payload = base64.b64encode(g711.pcm_to_ulaw(pcm)).decode()
-            media = {"track": "inbound", "chunk": 1, "payload": payload}
-            media["timestamp"] = str(round((time.time() - ago_s) * 1000))
-            return json.dumps({"event": "media", "streamId": f"stream-{self.key}", "media": media})
-        payload = base64.b64encode(pcm).decode()
-        return json.dumps(
-            {"event": "media", "stream_sid": f"stream-{self.key}", "media": {"payload": payload}}
-        )
+        payload = base64.b64encode(g711.pcm_to_ulaw(pcm)).decode()
+        media = {"track": "inbound", "chunk": 1, "payload": payload}
+        media["timestamp"] = str(round((time.time() - ago_s) * 1000))
+        return json.dumps({"event": "media", "streamId": f"stream-{self.key}", "media": media})
 
     async def _stream(self) -> None:
-        # 20 ms from Plivo, 100 ms from Exotel.
-        per_message = 1 if self.carrier == "plivo" else 5
         due = time.monotonic()
         with suppress(websockets.ConnectionClosed):
             while True:
-                frames = [
-                    self._speech.popleft() if self._speech else _SILENCE for _ in range(per_message)
-                ]
-                await self._socket.send(self._media(b"".join(frames)))
-                due += 0.02 * per_message
+                await self._socket.send(
+                    self._media(self._speech.popleft() if self._speech else _SILENCE)
+                )
+                due += 0.02
                 await asyncio.sleep(max(0.0, due - time.monotonic()))
 
     async def _listen(self) -> None:
         with suppress(websockets.ConnectionClosed):
             async for raw in self._socket:
                 message = json.loads(raw)
-                if message["event"] in ("clearAudio", "clear"):
+                if message["event"] == "clearAudio":
                     self.clears.append(len(self.received))
                     continue
                 if message["event"] == "checkpoint":
@@ -157,9 +121,7 @@ class FakePhone:
                         played = {"event": "playedStream", "name": message["name"]}
                         await self._socket.send(json.dumps(played | {"streamId": "s"}))
                     continue
-                sound = base64.b64decode(message["media"]["payload"])
-                if self.carrier == "plivo":
-                    sound = g711.ulaw_to_pcm(sound)
+                sound = g711.ulaw_to_pcm(base64.b64decode(message["media"]["payload"]))
                 self.chunk_sizes.add(len(sound))
                 self.received.extend(sound)
                 self.last_sound_at = time.monotonic()
@@ -201,16 +163,11 @@ class FakePhone:
         raise AssertionError("the agent never spoke")
 
     async def press(self, keys: str) -> None:
-        """Keys on the phone's keypad, one message each, as both carriers send them."""
-        stream = "streamId" if self.carrier == "plivo" else "stream_sid"
+        """Keys on the phone's keypad, one message each, as Plivo sends them."""
         for key in keys:
-            message = {"event": "dtmf", stream: f"stream-{self.key}", "dtmf": {"digit": key}}
+            message = {"event": "dtmf", "streamId": f"stream-{self.key}", "dtmf": {"digit": key}}
             await self._socket.send(json.dumps(message))
             await asyncio.sleep(0.15)
-
-    async def stop_message(self) -> None:
-        """Exotel's word that the call is over, with the socket left open."""
-        await self._socket.send(json.dumps({"event": "stop", "stop": {"reason": "callended"}}))
 
     def stop_streaming(self) -> None:
         self._tasks[0].cancel()

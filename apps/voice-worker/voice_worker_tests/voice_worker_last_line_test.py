@@ -15,7 +15,7 @@ LONG = (
 )
 
 
-@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "gnani", "plivo"])
+@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "plivo"])
 async def test_talking_over_the_sentence_before_it_does_not_lose_the_last_line(
     stand: Stand, voice: str
 ) -> None:

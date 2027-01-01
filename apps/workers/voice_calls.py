@@ -32,7 +32,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.events import CallStatus
-from whyb_shared.voice_session import CarrierName
 
 from apps.api.agents import handoff_attempts
 from apps.api.campaigns import played_message
@@ -143,7 +142,6 @@ async def settle_carrier_event(ctx: dict[str, Any], payload: dict[str, Any]) -> 
 
 
 async def _apply_callback(payload: Mapping[str, Any]) -> str:
-    name = cast("CarrierName", payload["carrier"])
     fields = _opened(payload)
     ref = str(payload.get("ref") or "")
     if payload["kind"] == "person":
@@ -157,8 +155,8 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
     if payload["kind"] == "machine":
         return await _apply_machine(ref, fields)
     if payload["kind"] == "relayed":
-        return await _apply_relayed(name, fields)
-    event = read_event(name, fields)
+        return await _apply_relayed(fields)
+    event = read_event(fields)
     if event is None:
         return "unreadable"
     if event.terminal:
@@ -206,15 +204,10 @@ async def _apply_machine(ref: str, fields: Mapping[str, Any]) -> str:
                 return "too_late"
             facts = facts.model_copy(update={"machine": True})
             await records.save_facts(session, facts, call_id)
-    line = await line_of_number(carrier(row.carrier), facts.ours)
+    line = await line_of_number(carrier(), facts.ours)
     stopped = await line.hang_up(str(fields.get("CallUUID") or row.carrier_call_id or ""))
     log.info("played_message_machine", extra={"call_id": str(call_id), "stopped": stopped})
     return "stopped"
-
-
-#: What Exotel says of a person's leg when the caller is gone with it: they talked, and nothing
-#: follows in our flow, or the caller hung up on the ringing. After the rest they come back.
-_EXOTEL_OVER: Final = frozenset({"completed", "canceled"})
 
 
 def _all_in(row: CallRow) -> bool:
@@ -321,23 +314,9 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
             status, talked = _one_phone(fields)
             joined = False
             await _note_person(session, call_id, status, talked)
-        rung = row.handed_over_at is not None or facts.phoned_at is not None
         if facts.phoned_at is not None:
             heard = 0 if status in records.PERSON_UNREACHED else talked
             await records.save_facts(session, facts.model_copy(update={"phone_s": heard}), call_id)
-        if row.carrier == "exotel" and (
-            status in _EXOTEL_OVER or status in records.PERSON_UNREACHED
-        ):
-            # Its flow tells us of no other end of the business's own phone.
-            await session.execute(_RELAYED_OVER_SQL, {"ccid": row.carrier_call_id})
-        if row.carrier == "exotel" and status in _EXOTEL_OVER and rung:
-            await session.execute(
-                text(
-                    "UPDATE voice_calls SET carrier_over_at = COALESCE(carrier_over_at, now()) "
-                    "WHERE id = :id"
-                ),
-                {"id": call_id},
-            )
         if row.settled_at is None:
             await close_if_whole(session, call_id)
         elif row.handed_over_at is not None and row.hand_over_status is None and status is not None:
@@ -350,8 +329,8 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
 
 
 def _one_phone(fields: Mapping[str, Any]) -> tuple[str | None, int | None]:
-    """(the word for it, how long they talked) of the business's own phone, rung in our loop's place
-    on Exotel, and of a caller put through before `CallFacts.trying` was kept."""
+    """(the word for it, how long they talked) of a caller put through before `CallFacts.trying` was
+    kept."""
     known = HandOverTry(people=[RungPerson(to="")]).heard({**fields, "turn": 0})
     return known.status, known.talked_s
 
@@ -393,12 +372,12 @@ async def _apply_phoned(ref: str, fields: Mapping[str, Any]) -> str:
             at = datetime.fromtimestamp(int(stated), UTC)
             await records.save_facts(session, facts.model_copy(update={"phoned_at": at}), row.id)
         if row.carrier_over_at is None and row.carrier_call_id is not None:
-            await _write_relayed(session, tenant_id, row.carrier, row.carrier_call_id, legs=1)
+            await _write_relayed(session, tenant_id, row.carrier_call_id, legs=1)
     return "phoned"
 
 
 async def _write_relayed(
-    session: AsyncSession, tenant_id: UUID, name: str, carrier_call_id: str, *, legs: int
+    session: AsyncSession, tenant_id: UUID, carrier_call_id: str, *, legs: int
 ) -> None:
     await session.execute(
         text(
@@ -408,7 +387,7 @@ async def _write_relayed(
         {
             "id": uuid7(),
             "tid": tenant_id,
-            "carrier": name,
+            "carrier": carrier().name,
             "ccid": carrier_call_id,
             "legs": legs,
         },
@@ -434,7 +413,7 @@ async def _tenant_of_number(e164: str) -> tuple[UUID, UUID] | None:
     return None if found is None else (UUID(str(found[0])), UUID(str(found[1])))
 
 
-async def _apply_relayed(name: str, fields: Mapping[str, Any]) -> str:
+async def _apply_relayed(fields: Mapping[str, Any]) -> str:
     """The business's own phone is taking a caller no call of ours is on (`relayed_calls`). Word
     that comes after the call has ended writes nothing."""
     carrier_call_id = str(fields.get("CallUUID") or "")
@@ -444,7 +423,7 @@ async def _apply_relayed(name: str, fields: Mapping[str, Any]) -> str:
     if await records.find_call(carrier_call_id) is not None:
         return "relayed:over"
     async with tenant_session(held[0]) as session:
-        await _write_relayed(session, held[0], name, carrier_call_id, legs=2)
+        await _write_relayed(session, held[0], carrier_call_id, legs=2)
     return "relayed"
 
 
@@ -563,8 +542,6 @@ async def _apply(session: AsyncSession, row: CallRow | None, event: CarrierEvent
         if row.carrier_s is None and event.duration_s and row.facts().phone_was_rung:
             await queue_ingest(session, row)
         return "already_settled"
-    if row.handed_over_at is not None and (event.person_status or event.person_s):
-        await _note_person_of_the_call(session, row, event)
     if row.opened_at is None:
         if await _phone_awaited(session, row, event):
             return "awaiting_phone"
@@ -576,18 +553,6 @@ async def _apply(session: AsyncSession, row: CallRow | None, event: CarrierEvent
         return "closed_after_hand_over"
     # The loop's report, or word of the person, is on its way, or the sweep takes over.
     return "awaiting_report" if row.reported_at is None else "awaiting_person"
-
-
-async def _note_person_of_the_call(
-    session: AsyncSession, row: CallRow, event: CarrierEvent
-) -> None:
-    """Exotel's word that a call is over says what became of the person as well."""
-    facts = row.facts()
-    if facts.trying is None:
-        await _note_person(session, row.id, event.person_status or None, event.person_s)
-        return
-    told = {"DialCallStatus": event.person_status, "DialCallDuration": event.person_s}
-    await _follow(session, row, facts, facts.trying.heard(told))
 
 
 async def _progress(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
@@ -915,7 +880,7 @@ async def _look_for(row: CallRow, now: datetime) -> CarrierEvent | str:
     answer to the dial was lost and its own lists hold one, or why the dial is given up.
     `NEVER_PLACED` is proof nobody was rung, so it spends none of the person's tries."""
     given_up = "never_heard_of"
-    line = carrier(row.carrier)
+    line = carrier()
     if (
         row.direction != "outbound"
         or row.carrier_call_id is not None
@@ -949,7 +914,7 @@ async def _account_of(row: CallRow) -> Carrier:
     and ended as that. One that does not answer raises, and the next sweep asks again: our main
     account holds no such call, and one nobody holds is closed without its minutes. Ours is asked
     only for a number that is no longer rented."""
-    line = carrier(row.carrier)
+    line = carrier()
     try:
         return await line_of_number(line, row.facts().ours, strict=True)
     except EngineRejectedError as exc:

@@ -92,13 +92,13 @@ class HandOverTry(BaseModel):
         turn = min(_count(fields.get("turn")) or 0, len(self.people) - 1)
         legs, endings, named = dict(self.legs), dict(self.endings), self.named
         action = str(fields.get("DialAction") or "").lower()
-        ending = str(fields.get("DialStatus") or fields.get("DialCallStatus") or "").lower()
+        ending = str(fields.get("DialStatus") or "").lower()
         phone = str(fields.get("DialBLegUUID") or "")
         if ending:
             endings[turn] = ending
             if ending == "completed" and phone:
                 named = phone
-        stated = _count(fields.get("DialBLegDuration") or fields.get("DialCallDuration"))
+        stated = _count(fields.get("DialBLegDuration"))
         if action or (stated is not None and ending not in PERSON_UNREACHED):
             key = phone or f"turn-{turn}"
             leg = legs.get(key) or PersonLeg(turn=turn)

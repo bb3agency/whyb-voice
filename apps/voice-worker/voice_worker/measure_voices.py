@@ -1,6 +1,6 @@
-"""A Gnani voice timed beside the Sarvam one that stands in for it, from where the loop runs.
+"""A Koyal voice timed beside the Sarvam one that stands in for it, from where the loop runs.
 
-Part of the delay measure (`measure.py`) when the voice measured is Gnani's. It uses the loop's own
+Part of the delay measure (`measure.py`) when the voice measured is Koyal's. It uses the loop's own
 sockets (`voice_links.py`) outside any call, so each figure is the provider and the network alone:
 
 * connect: a new socket, from nothing to ready for text.
@@ -37,8 +37,7 @@ class CallerLine(Protocol):
 
 
 TRIES: Final = 5
-#: The smaller Gnani plans allow one request a second, and whether a socket counts as one is not
-#: documented.
+#: Between one timed socket and the next.
 _BETWEEN_SOCKETS_S: Final = 1.1
 _PATIENCE_S: Final = 10.0
 

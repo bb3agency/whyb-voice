@@ -183,9 +183,9 @@ server `.env` still holding one is caught, and its console rows were deleted or 
 migration d4e8b1c6a2f9.
 
 **The engine.** `engine` is `pipecat`, our own call loop, or `fake` in tests (TRD §5.0). Its settings:
-`carrier`, `pipecat_max_concurrent_calls` and the `own_loop_*` settings below. It runs on our
+`pipecat_max_concurrent_calls` and the `own_loop_*` settings below. It runs on our
 keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio),
-`gnani_api_key` (more Clear voices, D-1141), `plivo_speech_auth_id` with
+`plivo_speech_auth_id` with
 `plivo_speech_auth_token` (Koyal's Clear voices, on a Plivo sub-account that only speaks;
 a main account's id is refused, D-1151) and our
 Google key, with the models `own_stack_stt_model`, `own_stack_clear_tts_model` and
@@ -258,13 +258,12 @@ it is, and drops it from other agents' extra languages at their next publish.
 `staged_language_test_tenant_ids` (comma-separated tenant ids, default empty) names our own test
 accounts, which are offered each staged language whose sentences are reviewed, for the test call
 OPERATIONS §2 L-1 to L-4 require. Never a paying client's account.
-`gnani_test_tenant_ids` (comma-separated tenant ids, picked by name on the Gnani card of the Voices page,
-default empty) names the accounts that may choose and speak with Gnani's voices before
-`gnani_voices_enabled` is on for every client. Naming one is refused until the key, the price, both
+`koyal_test_tenant_ids` (comma-separated tenant ids, picked by name on the Koyal card of the Voices page,
+default empty) names the accounts that may choose and speak with Plivo's Koyal voices before
+`koyal_voices_enabled` is on for every client. Naming one is refused until the account, the price, both
 minutes and one voice are in; clients having been told is not asked, so only our own accounts or ones
-that agreed belong there (D-1141). `koyal_test_tenant_ids`, `koyal_voices_enabled`,
-`koyal_disclosed`, `koyal_connection_limit` (50) and `koyal_connections_spare` (5) are the same five
-for Plivo's Koyal voices (D-1151). `koyal_usage_tolerance_pct` (default 10) is how far, in percent, the
+that agreed belong there (D-1141, D-1151). `koyal_disclosed`, `koyal_connection_limit` (50) and
+`koyal_connections_spare` (5) are the rest of them. `koyal_usage_tolerance_pct` (default 10) is how far, in percent, the
 characters Plivo billed in a day may sit from the ones we recorded before an operator is told (D-1174).
 `mayna_hearing_test_tenant_ids`, `mayna_hearing_enabled`,
 `mayna_hearing_disclosed`, `mayna_connection_limit` (50), `mayna_connections_spare` (5), `mayna_failures_to_rest` (3),

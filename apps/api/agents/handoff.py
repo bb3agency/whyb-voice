@@ -11,12 +11,11 @@ fall back to a call-back, and never transfer outside business hours.
   caller at once, with no words first and no key to press (founder, D-1380: "just picking up the
   call is enough"). What the call is about reaches them on WhatsApp while their phone rings
   (`handoff_messages`).
-* **Failover down the list during the call is on Plivo alone.** There
-  `ordinary_takers` is rung one after another without the caller going back to the agent between
-  them, and `urgent_takers` all at once. On Exotel one person is rung. A caller nobody picked up
-  for comes back to the agent, which may put them through again (`hand_over_tries`), and a
-  handover that reaches nobody becomes a call-back in the queue that already exists
-  (`callbacks/service.py`).
+* **Failover down the list happens during the call.** `ordinary_takers` is rung one after another
+  without the caller going back to the agent between them, and `urgent_takers` all at once. A caller
+  nobody picked up for comes back to the agent, which may put them through again
+  (`hand_over_tries`), and a handover that reaches nobody becomes a call-back in the queue that
+  already exists (`callbacks/service.py`).
 
 **DECISION 4 IS ENFORCED BY ABSENCE, WHICH IS THE ONLY PLACE IT CAN BE ENFORCED.** "Do not
 transfer after 9pm" written into a prompt is a request to a model. The roster is read when a call

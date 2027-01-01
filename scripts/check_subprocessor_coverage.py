@@ -113,14 +113,11 @@ VENDOR_OF: dict[str, str | None] = {
     # The Sarvam key calls hear and speak on where our keys run them (D-1097); also held in the
     # admin voice-comparison workspace (D-946).
     "sarvam_voice": "Sarvam",
-    # The phone carriers our own call loop dials and answers on (D-1097).
+    # The phone carrier our own call loop dials and answers on (D-1097).
     "plivo": "Plivo",
-    "exotel": "Exotel",
     # Our Cartesia key, the Studio voice (D-688).
     "cartesia": "Cartesia",
     "cartesia_admin": "Cartesia",
-    # Our Gnani key, some Clear voices on our own call loop (D-1141).
-    "gnani": "Gnani",
     # Public facts an agent looks up on a call (D-1164).
     "brave_search": "Brave",
     "open_meteo": "Open-Meteo",
@@ -232,6 +229,16 @@ REGISTER_ONLY: dict[str, str] = {
         "The backup voice engine D-1408 removed; no code reaches it. The register and the public "
         "page are legal text, changed only with the founder's words, so the row stays until that "
         "change is made, then the row and this entry go together."
+    ),
+    "Exotel": (
+        "The second phone carrier, never switched on, which D-1409 removed; no code reaches it. "
+        "The register is legal text, changed only with the founder's words, so the row stays until "
+        "that change is made, then the row and this entry go together."
+    ),
+    "Gnani": (
+        "An extra company for Clear voices, never switched on, which D-1409 removed; no code "
+        "reaches it. The register is legal text, changed only with the founder's words, so the row "
+        "stays until that change is made, then the row and this entry go together."
     ),
     "Interakt": (
         "The alternative Solution Provider beside AiSensy, on the same client-supplied "
