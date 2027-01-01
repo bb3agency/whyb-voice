@@ -20,6 +20,7 @@ import {
   formatIST,
   formatPhone,
   type NoticeTone,
+  SECONDARY_BUTTON_SM,
 } from "@/components/ui";
 import {
   useContactResults,
@@ -185,10 +186,11 @@ export function ContactResults({
         <span className="max-sm:sr-only">Open the call</span>
       </Link>
     ) : null;
+  const fixed = (row: ContactResult) => row.outcome === "calling" || row.outcome === "do_not_call";
   const action = (row: ContactResult, who: string) => (
     <span className="inline-flex items-center justify-end gap-1">
       {openCall(row, who)}
-      {row.outcome === "calling" || row.outcome === "do_not_call" ? null : (
+      {fixed(row) ? null : (
         <button
           type="button"
           className={`press ${QUIET_ICON_BUTTON}`}
@@ -331,9 +333,16 @@ export function ContactResults({
                       <tr key={row.id}>
                         <td colSpan={5} className="py-3">
                           <div className="mb-3">
+                            <p className="mb-1.5 text-body font-emphasis text-ink [overflow-wrap:anywhere]">{who}</p>
                             <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
                           </div>
-                          <EditPersonRow campaignId={campaignId} person={row} onClose={() => setEditing(null)} />
+                          {canWrite && !fixed(row) ? (
+                            <EditPersonRow campaignId={campaignId} person={row} onClose={() => setEditing(null)} />
+                          ) : (
+                            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(null)}>
+                              Close
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -352,11 +361,14 @@ export function ContactResults({
                         </label>
                       </td>
                       <th scope="row" className={`${CELL} text-left font-normal`}>
-                        <p
-                          className={`text-body font-emphasis [overflow-wrap:anywhere] ${row.included === false ? "text-ink-muted" : "text-ink"}`}
+                        <button
+                          type="button"
+                          aria-label={`What happened with ${who}`}
+                          className={`text-left text-body font-emphasis underline-offset-2 [overflow-wrap:anywhere] hover:underline ${row.included === false ? "text-ink-muted" : "text-ink"}`}
+                          onClick={() => setEditing(row.id)}
                         >
                           {who}
-                        </p>
+                        </button>
                         {named ? (
                           <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted @4xl:hidden">{formatPhone(row.phone_e164)}</p>
                         ) : null}
@@ -406,13 +418,13 @@ function PickPage({ picked, here, onChange }: { picked: number; here: number; on
   );
 }
 
-/** What happened to one person in a word; the tries and the rest open with the row's pencil. */
+/** What happened to one person in a word; the tries and the rest open with a press on the name. */
 function PersonState({ row, plays }: { row: ContactResult; plays: boolean }) {
   return row.included === false && row.attempts === 0 ? (
     <StatusPill dot={STATE_DOT.draft}>Not included</StatusPill>
   ) : (
     <StatusPill tone={OUTCOME_TONE[row.outcome]} dot={row.outcome === "not_called" ? STATE_DOT.draft : undefined}>
-      {personOutcomeWords(row.outcome, plays)}
+      {row.number_gone ? "Number not working" : personOutcomeWords(row.outcome, plays)}
     </StatusPill>
   );
 }

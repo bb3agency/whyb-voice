@@ -216,7 +216,7 @@ async def _suggest(
             prompt,
             asked_in(instruction_for(group), language, "each opening"),
             parse=lambda raw: parse(raw, sources=prompt, people=len(people)),
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {"name": "again_aim", "strict": True, "schema": _SCHEMA},
             },

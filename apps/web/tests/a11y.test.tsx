@@ -20,7 +20,7 @@ import {
   contactsPath,
   dltRegistrationRoute,
   progressFixture,
-  resultsFixture,
+  resultsFixture, sortedFixture,
   notesFixture,
   scriptVersionsFixture,
   settingsFixture,
@@ -3369,6 +3369,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/agents": [AGENT],
       ...dltRegistrationRoute(),
       [`/v1/campaigns/${CAMPAIGN.id}/results`]: resultsFixture({ contacts: 1, tried: 1, pickup_rate: 1 }),
+      [`/v1/campaigns/${CAMPAIGN.id}/sorted`]: sortedFixture({ called: 1 }),
       [contactsPath(CAMPAIGN.id)]: contactsFixture({
         total: 1,
         counts: { ...contactsFixture().counts, connected: 1 },

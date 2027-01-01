@@ -983,7 +983,9 @@ async def test_the_worker_keeps_the_aim_and_joins_reasons_that_say_the_same(
                 "same": [["t_ask", "t_must_ask_family"]],
             }
         )
-        return JsonAnswer(value=value, capability=AssistCapability(available=True))
+        return JsonAnswer(
+            value=value, capability=AssistCapability(available=True), model="gemini-2.5-flash-lite"
+        )
 
     class _Leg:
         serves_dashboard = True

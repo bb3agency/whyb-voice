@@ -1,7 +1,7 @@
 """what a campaign's people answered, and what the owner does with them
 
 Revision ID: b4d1f7a2c913
-Revises: d1412a7c3e58
+Revises: f3a8d1c6b7e2
 Create Date: 2027-01-01
 
 D-1413. `call_extractions.campaign_answer` is what the person of a campaign call answered, read in
@@ -22,7 +22,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "b4d1f7a2c913"
-down_revision: str | Sequence[str] | None = "d1412a7c3e58"
+down_revision: str | Sequence[str] | None = "f3a8d1c6b7e2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

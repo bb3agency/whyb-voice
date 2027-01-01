@@ -36,6 +36,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { placeOf } from "@/lib/places";
 import { useClientRealm } from "@/lib/api/session";
+import { useSortedPeople } from "@/lib/api/sortedPeople";
 import { useOwnWords } from "@/lib/api/ownWords";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
@@ -47,7 +48,6 @@ import { CampaignNotes } from "./CampaignNotes";
 import { campaignRun, nextTryWords } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
 import { CampaignReceipt } from "./CampaignReceipt";
-import { useSortedPeople } from "@/lib/api/sortedPeople";
 import { CampaignResults, PlayedFigures, ResultFigures } from "./CampaignResults";
 import { CampaignSettings } from "./CampaignSettings";
 import { CampaignStateNotice } from "./CampaignStateNotice";
@@ -210,7 +210,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const live = status === "running" || status === "paused";
   const own = useOwnWords();
   const results = useCampaignResults(session, campaignId, live, launched);
-  const sorted = useSortedPeople(session, campaignId);
+  // The Interested and Undecided tabs count them; a message played to people asks nobody anything.
+  const sorted = useSortedPeople(session, campaignId, launched && !plays);
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
   const questions = useCampaignQuestions(session, campaignId, launched && !plays);
   const list = { href: href(`/c/${slug}/campaigns`), label: "All campaigns" };

@@ -41,8 +41,9 @@ const base = (campaignId: string) => `/v1/campaigns/${campaignId}`;
 const key = (session: Session, campaignId: string) => ["campaign", session.orgSlug, campaignId, "sorted"] as const;
 const post = (body: object = {}) => ({ method: "POST" as const, body });
 
-export function useSortedPeople(session: Session, campaignId: string) {
+export function useSortedPeople(session: Session, campaignId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: key(session, campaignId),
     queryFn: () => apiRequest<SortedPeople>(session, `${base(campaignId)}/sorted`),
   });
