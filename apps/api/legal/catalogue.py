@@ -1063,9 +1063,9 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "34",
                 True,
-                "D-1410: clause 6.1 says that the AI model is ours to choose and is included, and the "
-                "definition of the engine no longer names a backup platform. MATERIAL: the clause "
-                "said that a client could choose a model and what that could cost.",
+                "D-1410: clause 6.1 says that the AI model is ours to choose and is included, and "
+                "the definition of the engine no longer names a backup platform. MATERIAL: the "
+                "clause said that a client could choose a model and what that could cost.",
                 notified_on=date(2027, 1, 1),
                 summary=_FEWER_COMPANIES,
             ),
@@ -1468,9 +1468,9 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "31",
                 True,
                 "D-1410: clause 2 no longer lists the choice of a model among the client's "
-                "instructions; the warranty about the language model is about one provider our code "
-                "declares; nothing is said of a backup voice platform. MATERIAL: what is warranted "
-                "is worded differently.",
+                "instructions; the warranty about the language model is about one provider our "
+                "code declares; nothing is said of a backup voice platform. MATERIAL: what is "
+                "warranted is worded differently.",
                 notified_on=date(2027, 1, 1),
                 summary=_FEWER_COMPANIES,
             ),
@@ -1875,10 +1875,10 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "42",
                 True,
-                "D-1410: one language-model provider, one phone carrier, no backup platform and no "
-                "separate knowledge store; the search on a client's calls and leads is described; "
-                "two companies for live information on calls are listed, not enabled. MATERIAL: new "
-                "companies are named for the first time.",
+                "D-1410: one language-model provider, one phone carrier, no backup platform and "
+                "no separate knowledge store; the search on a client's calls and leads is "
+                "described; two companies for live information on calls are listed, not enabled. "
+                "MATERIAL: new companies are named for the first time.",
                 notified_on=date(2027, 1, 1),
                 summary=_FEWER_COMPANIES,
             ),
