@@ -178,7 +178,8 @@ describe("the monthly platform fee panel", () => {
   it("offers no retainer terms on the agreement form", async () => {
     await render();
     fireEvent.click(await screen.findByRole("button", { name: /Agree new terms/ }));
-    await screen.findByLabelText(/AI model surcharge/);
+    await screen.findByLabelText(/Most campaign calls at once/);
+    expect(screen.queryByLabelText(/AI model surcharge/)).toBeNull();
     expect(screen.queryByLabelText(/Setup fee/)).toBeNull();
     expect(screen.queryByLabelText(/Monthly retainer/)).toBeNull();
     expect(screen.queryByLabelText(/Included minutes/)).toBeNull();
