@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import AttentionPage from "@/app/c/[slug]/attention/page";
 import CallsPage from "@/app/c/[slug]/calls/page";
 import { callKindWord } from "@/app/c/[slug]/campaigns/campaignStatus";
-import { rowName } from "@/app/c/[slug]/lead-sources/SourcesList";
+import { rowName } from "@/app/c/[slug]/lead-sources/SourceCards";
 import type { CallSummary, Me } from "@/lib/api/client";
 import { endingLabel, outcomeLabel, sentimentWord } from "@/lib/callReview";
 import { CATEGORY_LABEL } from "@/lib/callMoments";

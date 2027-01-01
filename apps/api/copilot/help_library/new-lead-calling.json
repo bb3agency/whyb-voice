@@ -16,9 +16,9 @@
   ],
   "answer": "New {people} are called by a Follow-up, inside your calling hours. The person's own page says why a call was stopped.",
   "steps": [
-    "Your hours were closed. Open [[{People}]], [[Sources and hours]], then [[How new {people} are called]] to see your hours and what happens after them.",
+    "Your hours were closed. Open [[{People}]], [[Sources and hours]], then look at [[When we call them]]. What happens after them is under [[How new {people} are called]].",
     "They are on hold. Look under [[Waiting for you]] on the same screen.",
-    "Calling is switched off. The source then says [[People arrive but nobody calls them]]. Press [[Switch on calling]] beside it.",
+    "Calling is switched off. The source then says [[{People} arrive but nobody calls them]]. Press [[Switch on calling]] under it.",
     "The form did not ask for permission to call, or the person said no.",
     "You are out of credit, still on a free trial, or your business is not verified.",
     "The number is on a do-not-call list or is outside India.",
@@ -36,8 +36,9 @@
     "connect-a-lead-source"
   ],
   "sources": [
+    "apps/web/src/app/c/[slug]/lead-sources/CallingHours.tsx",
     "apps/web/src/app/c/[slug]/lead-sources/CallingPlan.tsx",
-    "apps/web/src/app/c/[slug]/lead-sources/SourcesList.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/SourceCards.tsx",
     "apps/web/src/app/c/[slug]/lead-sources/HeldLeads.tsx",
     "apps/web/src/app/c/[slug]/lead-sources/LeadSourcesScreen.tsx",
     "apps/web/src/app/c/[slug]/leads/[leadId]/LeadTimeline.tsx",

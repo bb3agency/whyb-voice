@@ -130,7 +130,7 @@ export function MetaRecovery({
                 <li>
                   <StatusPill tone="stop">{`${formatCount(result.refused)} refused`}</StatusPill>{" "}
                   <button type="button" className={TEXT_ACTION} onClick={onDeliveries}>
-                    See Recent deliveries
+                    See Just arrived
                   </button>
                 </li>
               )}

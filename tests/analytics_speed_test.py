@@ -450,6 +450,40 @@ async def test_quality_weeks_count_verdicts_gaps_and_mistakes_per_ist_week() -> 
     assert [(g.agent_id, g.open_questions) for g in out.gap_agents] == [(acct.agent_id, 1)]
 
 
+async def test_quality_weeks_say_whether_a_call_read_had_a_goal_to_reach() -> None:
+    """No verdict has two causes: no campaign of these calls has a goal, or one has and no call said
+    yes or no to it. The card must not call the second "no goal set"."""
+    tenant_id, _slug, _token = await _make_tenant()
+    at = _base()
+    plain, with_goal = uuid7(), uuid7()
+    async with tenant_session(tenant_id) as session:
+        acct = await _Account(session, tenant_id).setup()
+        for campaign_id, goal in ((plain, None), (with_goal, "Book a visit")):
+            await session.execute(
+                text(
+                    "INSERT INTO campaigns (id, tenant_id, agent_id, name, status, classification, "
+                    "goal, created_at, updated_at) VALUES (:id, :t, :a, :n, 'draft', 'service', "
+                    ":g, now(), now())"
+                ),
+                {
+                    "id": campaign_id,
+                    "t": tenant_id,
+                    "a": acct.agent_id,
+                    "n": f"Campaign {campaign_id}",
+                    "g": goal,
+                },
+            )
+        assert (await today.quality_weeks(session, weeks=2)).goal_set is False
+        await acct.call(None, at=at, summary_state="ready")
+        await acct.call(None, at=at, summary_state="ready", campaign_id=plain)
+        assert (await today.quality_weeks(session, weeks=2)).goal_set is False
+        await acct.call(None, at=at, summary_state="ready", goal="unclear", campaign_id=with_goal)
+        out = await today.quality_weeks(session, weeks=2)
+
+    assert out.goal_set is True
+    assert sum(w.judged for w in out.weeks) == 0
+
+
 async def test_the_speed_read_is_served_by_indexes() -> None:
     """With sequential scans priced out, no table the read walks per lead is scanned whole:
     the runs by tenant, and the calls, events and holds by lead."""

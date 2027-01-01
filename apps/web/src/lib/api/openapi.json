@@ -34709,6 +34709,10 @@
             "title": "Bin S",
             "type": "integer"
           },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
           "group_by": {
             "enum": [
               "agent",
@@ -34725,9 +34729,31 @@
             "title": "Groups",
             "type": "array"
           },
+          "median_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median S"
+          },
           "other_calls": {
             "title": "Other Calls",
             "type": "integer"
+          },
+          "p90_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90 S"
           },
           "window": {
             "$ref": "#/components/schemas/RangeOut"
@@ -34739,7 +34765,10 @@
           "bin_s",
           "bin_edges_s",
           "groups",
-          "other_calls"
+          "other_calls",
+          "calls",
+          "median_s",
+          "p90_s"
         ],
         "title": "DurationsOut",
         "type": "object"
@@ -50582,6 +50611,10 @@
             "title": "Name",
             "type": "string"
           },
+          "plays_message": {
+            "title": "Plays Message",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -50601,7 +50634,8 @@
           "agent_name",
           "fields",
           "digest",
-          "untouched"
+          "untouched",
+          "plays_message"
         ],
         "title": "LeadFieldsJobOut",
         "type": "object"
@@ -62738,6 +62772,36 @@
         "title": "PeopleRemovedOut",
         "type": "object"
       },
+      "PerformanceEndingOut": {
+        "additionalProperties": false,
+        "description": "The calls that ended one way. Every call is in exactly one of these: they add up to\n`funnel.calls`, and the `answered` ones to `funnel.connected`.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "pickup": {
+            "enum": [
+              "answered",
+              "not_answered",
+              "running"
+            ],
+            "title": "Pickup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "pickup",
+          "calls"
+        ],
+        "title": "PerformanceEndingOut",
+        "type": "object"
+      },
       "PerformanceFunnelOut": {
         "additionalProperties": false,
         "description": "Calls \u2192 connected conversations \u2192 LEADS that moved past `new` (crm/performance.py\nstates each definition; `qualified` is lead-level on purpose).",
@@ -62806,6 +62870,13 @@
             "title": "Days",
             "type": "integer"
           },
+          "endings": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceEndingOut"
+            },
+            "title": "Endings",
+            "type": "array"
+          },
           "funnel": {
             "$ref": "#/components/schemas/PerformanceFunnelOut"
           },
@@ -62845,6 +62916,7 @@
           "outbound",
           "avg_duration_s",
           "outcomes",
+          "endings",
           "business_outcomes",
           "busiest_hours_ist"
         ],
@@ -71176,6 +71248,10 @@
             "title": "Gap Agents",
             "type": "array"
           },
+          "goal_set": {
+            "title": "Goal Set",
+            "type": "boolean"
+          },
           "weeks": {
             "items": {
               "$ref": "#/components/schemas/QualityWeekOut"
@@ -71186,6 +71262,7 @@
         },
         "required": [
           "weeks",
+          "goal_set",
           "gap_agents"
         ],
         "title": "QualityWeeksOut",

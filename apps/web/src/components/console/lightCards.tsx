@@ -22,8 +22,18 @@ export function LightBand({ light, className = "", children }: { light: LightNam
   );
 }
 
-export function LightTile({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`flex min-w-0 flex-col rounded-[0.9375rem] bg-surface px-4 py-3.5 sm:px-4.5 sm:py-4 ${className}`}>{children}</div>;
+export function LightTile({ id, className = "", children }: { id?: string; className?: string; children: ReactNode }) {
+  return <div id={id} className={`flex min-w-0 scroll-mt-24 flex-col rounded-[0.9375rem] bg-surface px-4 py-3.5 sm:px-4.5 sm:py-4 ${className}`}>{children}</div>;
+}
+
+/** What a tile says in one look, and the line under it. */
+export function TileFigure({ under, children }: { under?: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <p className="mt-3 text-figure text-ink tabular-nums [overflow-wrap:anywhere]">{children}</p>
+      {under ? <p className="text-body text-ink-muted">{under}</p> : null}
+    </>
+  );
 }
 
 /** A card's mark and its name, in its place's colour. */
@@ -39,7 +49,7 @@ export function CardName({
   place: Place;
   /** On a card of the same tint, where the mark's own ground is white. */
   tinted?: boolean;
-  heading?: "h3" | "h4";
+  heading?: "h2" | "h3" | "h4";
   info?: ReactNode;
   children: ReactNode;
 }) {
@@ -54,29 +64,46 @@ export function CardName({
   );
 }
 
-/** A card of its place's tint, under its own name. */
+/** A card of its place's tint, under its own name; `plain` is the white one, for a wide picture that
+ *  has colours of its own. */
 export function TintCard({
   icon,
   place,
   title,
   heading = "h3",
+  info,
   end,
+  endUnder = false,
+  plain = false,
+  className = "",
   children,
 }: {
   icon: LucideIcon;
   place: Place;
   title: string;
   heading?: "h3" | "h4";
-  /** At the end of its name's line. */
+  /** An (i) after its name. */
+  info?: ReactNode;
+  /** At the end of its name's line, or under it where the line has no room for both. */
   end?: ReactNode;
+  /** The name is never broken to make room: for a switch, which then stands under it on a phone. */
+  endUnder?: boolean;
+  plain?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} data-place={place} className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5">
-      <div className="flex items-center justify-between gap-3">
-        <CardName icon={icon} place={place} tinted heading={heading}>
-          {title}
-        </CardName>
+    <section
+      aria-label={title}
+      data-place={place}
+      className={`flex min-w-0 flex-col rounded-[1.125rem] p-4 sm:p-4.5 ${plain ? "border border-line bg-surface" : "bg-(--place-tint)"} ${className}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+        <div className={`min-w-0 ${endUnder ? "flex-auto" : "flex-1 basis-28"}`}>
+          <CardName icon={icon} place={place} tinted={!plain} heading={heading} info={info}>
+            {title}
+          </CardName>
+        </div>
         {end}
       </div>
       {children}

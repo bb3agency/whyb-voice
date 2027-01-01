@@ -88,6 +88,38 @@ async def test_voicemail_and_no_answer_are_dials_not_conversations() -> None:
     assert result["outcomes"]["no_answer"] == 1, "un-tagged calls report their status honestly"
 
 
+async def test_every_call_has_one_ending_and_they_add_up_to_the_calls_and_the_answered() -> None:
+    """A tag does not say whether somebody picked up: a call-back can be booked on a missed call,
+    and a call can carry "missed" from before its real end was heard."""
+    tenant_id, agent_id = await _tenant()
+    await _call(tenant_id, agent_id, status="completed", duration_s=90, outcome="call_back_booked")
+    await _call(tenant_id, agent_id, status="completed", duration_s=40, outcome="missed")
+    await _call(tenant_id, agent_id, status="completed", duration_s=40, direction="inbound")
+    await _call(tenant_id, agent_id, status="no_answer", outcome="call_back_booked")
+    await _call(tenant_id, agent_id, status="voicemail", duration_s=30, outcome="missed")
+    await _call(tenant_id, agent_id, status="in_progress")
+    await _call(tenant_id, agent_id, status="in_progress", duration_s=12)
+
+    async with tenant_session(tenant_id) as session:
+        result = await performance(session)
+
+    found = {(e["key"], e["pickup"]): e["calls"] for e in result["endings"]}
+    assert found == {
+        ("call_back_booked", "answered"): 1,
+        ("missed", "answered"): 1,
+        ("completed", "answered"): 1,
+        ("in_progress", "answered"): 1,
+        ("call_back_booked", "not_answered"): 1,
+        ("missed", "not_answered"): 1,
+        ("in_progress", "running"): 1,
+    }
+    assert sum(found.values()) == result["funnel"]["calls"] == 7
+    answered = sum(n for (_, pickup), n in found.items() if pickup == "answered")
+    assert answered == result["funnel"]["connected"] == 4
+    assert result["outcomes"]["call_back_booked"] == 2, "an ending is one key, whoever picked up"
+    assert (result["inbound"], result["outbound"]) == (1, 6)
+
+
 async def _lead(
     tenant_id: uuid.UUID, agent_id: uuid.UUID, phone: str, status: str = "interested"
 ) -> uuid.UUID:

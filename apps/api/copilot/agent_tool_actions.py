@@ -1088,7 +1088,7 @@ LEAD_SUGGESTION_ANSWER: Final = ActionTool(
     permission="org:manage",
     object_type="campaign",
     audit_action="lead_suggestions.answered",
-    where="on What is noted, or the job's own notes",
+    where="in the campaign's or line's own notes",
     schema=action_schema(
         "lead_suggestion_answer",
         "Propose accepting or turning down one suggested change to what a campaign or line "
