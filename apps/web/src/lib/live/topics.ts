@@ -660,6 +660,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 
 /** Families nothing announces, and why. */
 export const STATIC_FAMILIES: Record<string, string> = {
+  "kb-upload-photo": "the bytes of one upload, which never change: a new photo is a new upload with an id of its own",
   "waiting-invitations":
     "a person's own invitations, read before they are in any account, so no account is in scope to announce one",
   "whatsapp-profile":

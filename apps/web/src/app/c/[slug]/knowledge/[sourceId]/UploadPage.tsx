@@ -427,7 +427,7 @@ function CheckWords({ upload, canWrite, onThrown, onOpen }: { upload: KbUpload; 
   const discard = useDeleteUpload(session, { wasInUse: false });
   const discardFeedback = useActionFeedback(discard, {
     errorDisplay: "inline",
-    successToast: `Discarded what we read from ${upload.name}`,
+    successToast: `Threw away what we read from ${upload.name}`,
   });
   const [asking, setAsking] = useState(false);
   const photo = upload.source_kind === "image";
