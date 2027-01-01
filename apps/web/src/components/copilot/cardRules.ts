@@ -31,6 +31,7 @@ export const CONSEQUENTIAL: Record<string, boolean> = {
   follow_up_publish: true,
   follow_up_resume: true,
   follow_up_turn_off: true,
+  follow_up_stop_person: true,
 };
 
 /**

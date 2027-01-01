@@ -142,6 +142,7 @@ from apps.api.copilot.console_actions import CONSOLE_ACTIONS
 from apps.api.copilot.coverage_actions import COVERAGE_ACTIONS, JOB_ALERT_ACTIONS
 from apps.api.copilot.fact_actions import FACT_ACTIONS
 from apps.api.copilot.follow_up_actions import FOLLOW_UP_ACTIONS
+from apps.api.copilot.follow_up_people_actions import FOLLOW_UP_PEOPLE_ACTIONS
 from apps.api.copilot.knowledge_actions import KNOWLEDGE_ACTIONS
 from apps.api.copilot.lead_actions import LEAD_ACTIONS
 from apps.api.copilot.pin_actions import PIN_ACTIONS
@@ -1019,6 +1020,8 @@ WRITE_TOOLS: Final[tuple[ActionTool, ...]] = (
     *APPOINTMENT_ACTIONS,
     # D-1413: a campaign's people after its calls.
     *CAMPAIGN_PEOPLE_ACTIONS,
+    # D-1418: one person's plan (`follow_up_people_actions.py`).
+    *FOLLOW_UP_PEOPLE_ACTIONS,
 )
 
 _BY_NAME: Final[dict[str, WriteTool]] = {tool.name: tool for tool in WRITE_TOOLS}

@@ -405,6 +405,10 @@ tool array grows by an entry line, not by whole schemas:
   summaries.
 * `follow_up_publish`, `follow_up_pause`, `follow_up_resume`, `follow_up_turn_off` (confirm).
 * `follow_up_start` (a plan over leads, like the bulk route).
+* `follow_up_stop_person`, `follow_up_change_next`, `follow_up_call_now` (confirm, D-1418): the three
+  buttons of one person's page, through `follow_ups/plan.py` (`copilot/follow_up_people_actions.py`).
+  A card about what is next carries its token, so one that changed meanwhile is refused. None has an
+  Undo.
 
 Pip never invents an agent, a template or a teammate: the tool descriptions point at the reads
 that list them, and the server refuses an unknown id.

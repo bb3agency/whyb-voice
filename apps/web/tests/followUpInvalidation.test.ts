@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
 import { refreshAfterConfirm } from "@/lib/api/copilot";
+import { PERSON_KEYS } from "@/lib/api/followUpPeople";
 import { followUpKeys } from "@/lib/api/followUps";
 
 /**
@@ -31,6 +32,10 @@ describe("Pip's Follow-up actions refresh the screens they change", () => {
     "follow_up_turn_off",
   ])("%s", (tool) => {
     expect(invalidated(tool)).toEqual([[...followUpKeys.all("acme")], ["lead-calling", "acme"]]);
+  });
+
+  it.each(["follow_up_stop_person", "follow_up_change_next", "follow_up_call_now"])("%s refreshes what the person's own page does", (tool) => {
+    expect(invalidated(tool)).toEqual(PERSON_KEYS.map((key) => [...key, "acme"]));
   });
 
   it("follow_up_start refreshes the Follow-ups and the leads", () => {

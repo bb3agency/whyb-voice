@@ -4,7 +4,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
-import { resultWords, stepLines } from "@/app/c/[slug]/follow-ups/followUpCopy";
+import { eventWords, resultWords, stepLines } from "@/app/c/[slug]/follow-ups/followUpCopy";
 import type { BulkSelection } from "@/app/c/[slug]/leads/BulkActionBar";
 import {
   StartFollowUp,
@@ -256,7 +256,9 @@ describe("the step tree", () => {
     expect(resultWords("not_sent:whatsapp_http_400")).toBe("Not sent");
     expect(resultWords("failed:http_500")).toBe("Did not work");
     expect(resultWords("skipped:lead_assignee_unknown")).toBe("Skipped");
-    expect(resultWords("refused:engine_rejected")).toBe("Call not allowed");
+    expect(resultWords("refused:engine_rejected")).toBe("The phone system did not place it");
+    expect(resultWords("refused:a_rule_of_tomorrow")).toBe("Call not allowed");
+    expect(resultWords("status:hot")).toBe("Moved to Goal reached");
     expect(resultWords("do_not_call")).toBe("On do-not-call");
     expect(resultWords("replied")).toBe("They replied on WhatsApp");
     expect(resultWords("lead_won")).toBe("Marked won");
@@ -277,9 +279,13 @@ describe("the step tree", () => {
     expect(resultWords("not_sent:no_address")).toBe("Not sent: nobody to tell");
     expect(resultWords("not_sent:no_lead")).toBe("Not sent: nobody saved yet");
     expect(resultWords("skipped:no_lead")).toBe("Skipped: nobody saved yet");
-    // A refusal names a compliance rule; the owner reads that the call was not allowed.
-    expect(resultWords("blocked:no_consent_record")).toBe("Call not allowed");
-    expect(resultWords("blocked:trial_ended")).toBe("Call not allowed");
+    expect(resultWords("blocked:no_consent_record")).toBe("No permission to call on file");
+    expect(resultWords("blocked:trial_ended")).toBe("Your free trial has ended");
+    expect(resultWords("their_time")).toBe("Waiting for the time they named");
+    expect(resultWords("goal")).toBe("Reached the goal");
+    expect(eventWords({ kind: "start", result: "form_back" })).toBe("Started: back from a campaign");
+    // A date starts one with the key of the business's own field, which nobody reads as a result.
+    expect(eventWords({ kind: "start", result: "visit_date" })).toBe("Started: a date of theirs came");
   });
 });
 

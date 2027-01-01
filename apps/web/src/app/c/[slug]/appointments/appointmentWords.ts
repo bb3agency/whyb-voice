@@ -123,7 +123,8 @@ export function noCallWords(reason: NoCall | null): string | null {
 }
 
 const NO_CALL: Readonly<Record<string, string>> = {
-  get off() { return say("Reminders are off"); },
+  // Off for every booking, or stopped for this one person: the code is the same.
+  get off() { return say("No reminder goes out"); },
   get too_late() { return say("Too close to the time to remind them"); },
   get just_told() { return say("They had only just booked, so no reminder"); },
   get no_number() { return say("No phone number, so it cannot be called"); },
@@ -277,6 +278,11 @@ function stepWords(step: AppointmentStep, sameCall: readonly AppointmentStep[], 
       return { title: named(say("Held")), line: closedThatDay(), tone: "warn" };
     case "kept":
       return { title: named(say("Kept on that day")), line: by, tone: "ok" };
+    case "stopped":
+      return { title: named(say("Calls and messages stopped")), line: by, tone: "neutral" };
+    case "new_number":
+      return { title: named(say("New phone number")), line: by, tone: "neutral" };
+    case "edited":
     default:
       return { title: named(say("Changed")), line: by, tone: "neutral" };
   }
