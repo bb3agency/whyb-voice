@@ -450,3 +450,122 @@ the screen's own function; turning off and publishing have none. `follow_up_star
 * DNC additions and opt-outs; lead won/lost; tenant and lead erasure (`retention`).
 * Registries: tenant tables, `APPEND_ONLY_TABLES` (versions, events), `QUIET_TABLES` or live
   topics, `BOUNDED_LISTS`, the RLS tests, OpenAPI, the coverage ratchet surfaces.
+
+## People first (D-1418)
+
+The page opens with people, then with the rules that run by themselves. One person is one phone
+number (`phone_e164`), with one plan and one next thing, whatever started it. This adds no engine:
+runs still move in `runner.drive`, every call still goes through `scheduled_callbacks`, the call-back
+tick, `check_dispatch` and `dispatch_call`, and every message through `send_lead_whatsapp`.
+
+### What each truth means here
+
+| # | Truth | In our tables | Was there | Built for this |
+| - | - | - | - | - |
+| 1 | One next thing | What is planned is read from `scheduled_callbacks`, `follow_up_runs`, `appointments` and the next tries of `campaign_contacts`, each as the time it will really go: opening hours, a time they named and the quiet time moved it, and what would be refused is left out | nothing read them together | `follow_ups/upcoming` |
+| 2 | Their words win | A waiting call back they asked for (`callbacks.service.ASKED_SQL`) holds every other automatic call and message of Follow-ups and campaigns. What a booking sends still goes | `runner._promised_call`, for the call a run itself placed; D-1382 for bookings | `follow_ups/standing.hold_until`, asked before each call and message, and again at the dial |
+| 3 | Stop everywhere | A booking, a no, asking for a person and being given to a colleague end every run of that number; each run also asks again before a wait, a call or a message | do-not-call (`stop_for_phones`), won and lost (`stop_for_won_lost`), a reply (`stop_for_reply`) | `runner.stop_everywhere`, `standing.why_leave_alone` |
+| 4 | Quiet time | `follow_up_quiet_hours` (console, 3) after a call they picked up or a message that went, whichever Follow-up, campaign or booking it was of | `person_daily_call_cap`, for rings only | `standing.hold_until` |
+| 5 | Still deciding | The ready-made `still_deciding`: `call_ended` with `answers: ["undecided"]`, messages on console days, then the team is told | nothing | `follow_ups/deciding`, `standing.undecided` |
+| 6 | Buttons | A client's own message may have two reply buttons, by place: the first asks for a call, the second says not now | buttons of a booking's messages (D-1400) | `follow_ups/replies`; making such a message (`template_edit.FOLLOW_UP_REPLIES`) |
+| 7 | After the visit | Appointments' own `late` and `after`. Somebody who did not come is already offered another time, by call or WhatsApp (APPOINTMENTS.md sections 3 and 8), so nothing was added | all of it | the card reads and switches `appointment_settings` |
+| 8 | Try it | `upcoming.walk` over the published or draft steps for one person | nothing | `GET /v1/follow-ups/{id}/try` |
+| 9 | Numbers agree | Every count is the length of the same list, made in one read | nothing | `follow_ups/people` |
+| 10 | Old ones stay | Runs keep their version; each existing Follow-up is in one situation or under `others`; the migration changes no row | versions | `follow_ups/situations` |
+
+**Rules that need saying**
+
+* A no is the call's own refusal (`crm/outcomes.said_no_sql`) or a campaign's answer `not_interested`.
+  Asking for a person is the refusal `wants_person` or a hand-over on the call. Of the calls since a
+  run began, the latest that says anything speaks. A Follow-up its owner made for calls with a named
+  result is not ended by the very call that started it.
+* The run that heard it goes on to its own `decide`, `assign`, `set_status` and `tell_team`, and ends
+  at the next wait, call or message.
+* A booking also calls off a call back asked for on an EARLIER call: they have arranged something
+  since. One asked for on the call they booked on stays. A plain no does not call off a call back they
+  asked for; do-not-call does.
+* `stop_on_won_lost` and `stop_on_reply` stay the owner's choices. Booking, a no, asking for a person,
+  a colleague and do-not-call are not choices.
+* Quiet time does not hold: the first call to somebody new or to a missed caller (they came to us), a
+  call they asked for, what a booking sends, and the one message that follows a run's own call. A ring
+  nobody answered is no contact, so the tries an hour apart (D-1401) stay. Calls a person pressed for
+  are not automatic and do not count.
+* Two things due at one minute: a message takes the person's lock and writes `contacting` before it
+  leaves, so the other sees it and waits.
+* Undecided, for a call: it was a conversation, with no booking, goal, no, request for a person or call
+  back on it, and a campaign's answer is `undecided`; for a call of no campaign, its outcome is one the
+  business lets move somebody to `interested` and no further, or they put it off (`busy_now`). Never
+  the outcome's name. Somebody who has not agreed to WhatsApp is not started.
+* An enquiry allows calls for seven days (TCCCPR 2026 cl. 2(bb)(ii), `INQUIRY_CONSENT_WINDOW_DAYS`): on
+  day 8 the gate refuses `consent_expired`, and such a call is never shown as next. "Call me" records a
+  consent for that one call and lapses with it.
+* A call back they asked for that nobody picks up is tried again `asked_call_retries` times,
+  `asked_call_retry_minutes` apart inside the account's hours (console: 2, 120), and stands down once
+  they have talked. A call a person scheduled is still made once.
+
+### HTTP
+
+Reads `leads:read`; writes `leads:dispatch`, and the two cards that are Appointments' also need
+`org:manage`, as its own settings do. `apps/api/follow_ups/people_schemas.py` has the exact shapes.
+Times are instants; the page shows India time. Today is the India day.
+
+| method | path | |
+| - | - | - |
+| GET | `/v1/follow-ups/people` | `view` (`next`, `needs_you`, `waiting`, `finished`), `when` (`today`, `later`; `next` only), `situation`, `follow_up_id`, `how` (`finished` only), `cursor`, `limit` 1 to 100 (50) → `{counts, first_today, first_later, items, next_cursor}` |
+| GET | `/v1/follow-ups/people/{lead_id}` | `{person, next, held, said, happened, after}` |
+| POST | `/v1/follow-ups/people/{lead_id}/next` | `{token, at?, by?: "call"}` → the same plan |
+| POST | `/v1/follow-ups/people/{lead_id}/call-now` | `{token?}` with `Idempotency-Key` → `{status: "moved" \| "queued" \| "blocked", reason, call_id}` |
+| POST | `/v1/follow-ups/people/{lead_id}/stop` | → `{follow_ups, calls, bookings}`, how many of each stopped |
+| POST | `/v1/follow-ups/people/{lead_id}/handled` | takes them off Needs you → the plan |
+| GET | `/v1/follow-ups/situations` | `{items: [six], others: [...]}` |
+| PUT | `/v1/follow-ups/situations/{key}` | `{on?, tries?, retry_minutes?, wait_minutes?, messages?}` → the situation |
+| GET | `/v1/follow-ups/{id}/try` | `lead_id` → `{person, starts, steps}`; writes nothing |
+| GET | `/v1/follow-ups/{id}/now` | `{in_it, here: [{step_id, people}], ended: {booked, said_no, no_answer, other}, days}` |
+
+**People.** A person is in exactly one view. `needs_you`: a call that needs the owner and is not
+marked handled, a booking only the owner can settle, a WhatsApp they wrote, or Still deciding that
+came to its end. `next`: anything automatic that will go out. `waiting`: nothing will go out until
+something else happens (`for`: `colleague`, `visit`, `date`, `paused`, `release`). `finished`: the last
+Follow-up of theirs ended in the last 30 days. `today` + `later` is the length of `next`;
+`today_calls` + `today_messages` is `today`. `why` is `{kind, at, words}`: a code, its time, and the
+person's redacted words or the call's own note where there are any. The page writes the sentence.
+
+**Next.** `{source, by, purpose, at, agent_name, message, follow_up, situation, can, token}`. `token`
+changes when the thing does; a stale one is 409 `next_changed`. `can.time` and `can.call_instead` say
+which changes this one takes. A booking's reminder is changed in Appointments, by moving the booking.
+
+**After.** What follows a call, from the steps and settings in force, as `{when, does: [{does, by, at,
+minutes, days}]}` with `when` one of `books`, `undecided`, `no_answer`, `wants_person`, `says_no`. A
+line whose rule is off says so with `does: "nothing"`.
+
+**Situations.** `new`, `asked`, `missed`, `booked`, `after`, `deciding`. `state` is `on`, `off`,
+`paused`, `needs` (on or wanted, and something is missing: `needs` lists it) or `not_offered` (the
+console has it off: leave the card out). `steps` is the card's own line; `people` is the length of
+`people?situation=<key>` over `next` and `waiting`. `asked` has no switch: a call back somebody asked
+for is always made, so `can_switch` is false. `booked` and `after` name `managed_in: appointments`.
+
+**Refusals**: 404 for a person or Follow-up not in reach; 409 `next_changed`, `nothing_next`; 422
+`next_time_fixed`, `callback_time_not_allowed`, `situation_no_switch`, `situation_choice_invalid`,
+`follow_up_invalid`; business rules `whatsapp_not_connected`, `situation_needs_message`,
+`feature_switched_off`.
+
+### Where the pictures and the truth differ
+
+| In the pictures | What is so | Words instead |
+| - | - | - |
+| A person who needs the owner stands on top of Next, and "See all 49" counts without them | One person, one view | Show Needs you first as its own short list; "See all" is `today + later` |
+| "They asked for something" has a switch | A promised call is always made | "Always on" |
+| "a call at 5pm, the price list now" | Sending something on a call is an action of that agent, and there may be none | Say the message only when `steps` has one |
+| "Called back in 5 minutes", then a message "if no" | The ready-made one has one call and no message | The steps the card returns |
+| "twice more that day" | Tries stop at closing time and go on the next open day | "twice more, an hour apart" |
+| "Read at 11:20am" | We drop read reports from WhatsApp | "Sent" |
+| "3BHK in Kompally, up to 80 lakh, this year" | Those are the business's own details of the person | The person's details from `GET /v1/leads/{id}` |
+| "Confirmed on WhatsApp at once with the map" | The address is written; there is no map, and it may be off | "with the address" when `address` is true |
+| "Tried again at 7pm and the next day at 11am" | Right once asked-for calls are tried again; the times are worked out | The times in `after` |
+| "Something new in 3 days" | We cannot know that it is new | "A message after 3 days" |
+| "Only when you have added something new" | Each message goes to a person once, which we do know | "Nobody gets the same message twice" |
+| "On WhatsApp, in their language" | A message goes in the language it was approved in | The language of the message |
+| "Everything stops the moment they book, pay or say no" | We do not see payments | "book, say no or ask for you" |
+| "It stops when they" as four switches | Only Reply is a choice | Three facts and one switch |
+| "never answered" | Nobody who got messages was asked to answer | "ended with no answer" |
+| "On since you joined" | Kept only as when it was last published | "On" |
