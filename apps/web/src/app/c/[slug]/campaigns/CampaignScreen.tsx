@@ -59,7 +59,6 @@ import {
   LAUNCHED_TABS,
   SCRIPT_SECTION,
   campaignTabFor,
-  groupSection,
   linkedCampaignTab,
   markSections,
   messageTabs,
@@ -99,7 +98,6 @@ const CampaignDays = dynamic(() => import("./CampaignTimeline").then((m) => m.Ca
 });
 const CampaignCalls = dynamic(() => import("./CampaignCalls").then((m) => m.CampaignCalls), { loading: panelLoading });
 const PeopleOfGroup = dynamic(() => import("./SortedPeople").then((m) => m.PeopleOfGroup), { loading: panelLoading });
-const LeftGroups = dynamic(() => import("./SortedPeople").then((m) => m.LeftGroups));
 const AfterTheCalls = dynamic(() => import("./SortedPeople").then((m) => m.AfterTheCalls));
 const CampaignLeads = dynamic(() => import("./CampaignLeads").then((m) => m.CampaignLeads), { loading: panelLoading });
 const CampaignQuestions = dynamic(() => import("./CampaignQuestions").then((m) => m.CampaignQuestions), {
@@ -458,7 +456,6 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           total={data.total}
           plays={plays}
         />
-        {launched && !plays ? <LeftGroups slug={slug} campaignId={campaignId} /> : null}
       </FoldGroup>
     ),
     settings: () => (
@@ -525,14 +522,11 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     ) : (
       <FoldGroup rows>
         <AfterTheCalls
+          slug={slug}
           campaignId={campaignId}
           onOpen={(next) => {
             if (next === "interested") selectTab("leads");
             else if (next === "undecided") selectTab("undecided");
-            else {
-              selectTab("people");
-              window.requestAnimationFrame(() => window.requestAnimationFrame(() => markSections([groupSection(next)], "focus")));
-            }
           }}
         />
         <AfterCutShort slug={slug} campaignId={campaignId}>
