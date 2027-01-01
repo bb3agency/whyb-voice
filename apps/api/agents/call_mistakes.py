@@ -341,6 +341,8 @@ class LookupFigures:
     looked_up_max: int | None
     #: The first needed reply, when it certainly had no lookup (the call made none).
     first_missed: int | None
+    #: Some reply of the call looked something up.
+    searched: bool = False
 
 
 def lookup_figures(
@@ -367,7 +369,7 @@ def lookup_figures(
     low = max(0, looked - (total - len(needed)))
     high = min(looked, len(needed))
     missed = needed[0] if needed and looked == 0 else None
-    return LookupFigures(len(needed), low, high, missed)
+    return LookupFigures(len(needed), low, high, missed, searched=knowledge_turns > 0)
 
 
 def lookup_mistakes(figures: LookupFigures) -> dict[str, int]:
@@ -681,6 +683,11 @@ def without_told_again(turns: Sequence[SpokenTurn]) -> Sequence[SpokenTurn]:
 _ALL_LANGUAGES: Final = tuple(row.bcp47 for row in built_languages())
 
 
+#: The kinds judged against what the agent was given. What a search found is in the reply and not in
+#: that, so a reply that quotes it would be called made up.
+AGAINST_WHAT_IT_KNEW: Final = frozenset({"invented_label", "unbacked_claim", "guessed_place"})
+
+
 def mistakes_in(
     turns: Sequence[SpokenTurn],
     *,
@@ -688,6 +695,7 @@ def mistakes_in(
     unheard: Iterable[int] = (),
     prior_contact: bool | None = None,
     context: CallContext | None = None,
+    searched: bool = False,
 ) -> dict[str, int]:
     """Each lesson kind this call shows, with the agent turn it first appears on.
 
@@ -696,7 +704,9 @@ def mistakes_in(
     `prior_contact` is whether the business had this person on file before the call
     (`workers/pipeline._prior_contact`); None leaves `false_history` unjudged. `context` is
     what the call ran on (`call_context`); without it, where a button is said is judged only
-    when it contradicts itself, and no step is known to wait for the caller."""
+    when it contradicts itself, and no step is known to wait for the caller. `searched` is whether
+    the call looked the business's information up at all: which reply did is not recorded, so
+    `AGAINST_WHAT_IT_KNEW` is then judged on none of them."""
     context = context or CallContext()
     turns = without_told_again(turns)
     opening, replies, cut_first, trailing = _replies(turns, frozenset(unheard))
@@ -740,6 +750,8 @@ def mistakes_in(
     )
     if pressed:
         found["asked_too_often"] = lines[pressed[0].at].idx
+    if searched:
+        return {kind: at for kind, at in found.items() if kind not in AGAINST_WHAT_IT_KNEW}
     return found
 
 
@@ -1098,6 +1110,8 @@ class AgentMistake:
     fix_holder_name: str | None = None
     #: The draft still waits there for the owner to keep or discard.
     fix_waiting: bool = False
+    #: `owner_question`: the question to answer (`teach/questions`).
+    question_key: str | None = None
 
 
 async def _fix_holder(
@@ -1236,6 +1250,7 @@ async def agent_mistakes(
                 fix_holder=holder,
                 fix_holder_name=holder_name,
                 fix_waiting=waiting,
+                question_key=asked.get(kind) if state == "owner_question" else None,
             )
         )
     return sorted(out, key=lambda m: (_AGENT_ORDER[m.state], -m.calls, m.kind))

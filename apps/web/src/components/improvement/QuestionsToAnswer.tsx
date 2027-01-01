@@ -354,7 +354,8 @@ export function QuestionRow({
   );
 }
 
-function AnswerForm({
+/** The answer box of one question, on its own where a card opens it (Improve). */
+export function AnswerForm({
   question,
   canWrite,
   focusOnOpen,

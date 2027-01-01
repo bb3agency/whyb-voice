@@ -2765,6 +2765,12 @@
        "was": "Mistakes shown before Show all"
       },
       {
+       "key": "improve_needs_you_shown",
+       "label": "Cards under Needs you",
+       "description": "How many things that need the owner a client sees at first on Improve.",
+       "details": "The ones that touch the most people soonest come first. The rest are behind \"more\", and the count on the tab is all of them."
+      },
+      {
        "key": "call_mistake_fix_max_attempts",
        "label": "Tries at fixing the script",
        "description": "How many times Pip may rewrite the lines that cause one mistake.",

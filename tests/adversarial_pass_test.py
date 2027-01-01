@@ -1890,6 +1890,15 @@ _NOT_AN_OBJECT_REFERENCE: dict[str, str] = {
         "gaps and the question reopened are the caller's own, under their tenant's RLS, so a "
         "neighbour's instant reopens nothing (`teach_questions_test`)."
     ),
+    "GET /v1/improve/fixes/{kind}": (
+        "`kind` is a mistake kind (`call_mistakes.LESSONS`), the same words in every account; the "
+        "scripts, calls and rules behind it are read under the caller's RLS "
+        "(`improve_page_2027_01_01_test.test_another_account_reads_and_puts_back_none_of_it`)."
+    ),
+    "POST /v1/improve/fixes/{kind}/put-back": (
+        "`kind` is a mistake kind, as above; the place in the body is swept by "
+        "`body_reference_matrix_test`."
+    ),
     "POST /v1/copilot/runs/{run_id}/stop": (
         "a run id names an answer in flight, not a row; the route answers 202 with the same "
         "body to every caller and stops only a run whose recorded owner is the caller "

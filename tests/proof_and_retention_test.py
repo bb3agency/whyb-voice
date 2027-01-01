@@ -81,14 +81,6 @@ _ASKED = {
 }
 
 
-def test_a_goal_is_an_outcome_the_agents_own_list_makes_hot() -> None:
-    # The starting set names no trade, so nothing in it is anybody's goal.
-    assert not proof.reaches_goal(None, "wants_to_buy")
-    assert proof.reaches_goal([_INSTALLED, _ASKED], "app_installed")
-    assert not proof.reaches_goal([_INSTALLED, _ASKED], "asked_price")
-    assert not proof.reaches_goal([_INSTALLED], None)
-
-
 def test_goal_labels_are_the_owners_hot_outcome_names_each_once() -> None:
     assert proof.goal_labels([None, [_ASKED]]) == []
     shouted = {**_INSTALLED, "key": "installed_2", "label": "APP  installed successfully"}

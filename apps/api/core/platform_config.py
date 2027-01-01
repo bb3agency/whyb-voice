@@ -608,6 +608,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "call_mistake_enough_calls": AppliesRule(LIVE),
     # Read through `get_settings()` on every call page and mistakes list.
     "call_mistakes_shown": AppliesRule(LIVE),
+    # Read through `get_settings()` on every read of Improve's "Needs you".
+    "improve_needs_you_shown": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),
     # D-1086: each read through `get_settings()` where it is used, on every request or run.
     "script_outline_repair_rounds": AppliesRule(LIVE),

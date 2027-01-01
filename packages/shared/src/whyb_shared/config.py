@@ -1897,6 +1897,9 @@ class Settings(BaseSettings):
     # Mistakes a client's call page and an agent's "Mistakes on real calls" list show before
     # "Show all": the ones most worth the owner's attention (`call_mistakes.call_rank`).
     call_mistakes_shown: int = Field(default=3, ge=1, le=10)
+    # Cards under "Needs you" on a client's Improve page before "more": the ones that touch the most
+    # people soonest (`campaigns/improve_needs`).
+    improve_needs_you_shown: int = Field(default=3, ge=1, le=10)
     # Checked calls without a mistake, on the voice engine in use, before it counts as gone:
     # what every state on the Call mistakes board is worked out from.
     call_mistake_enough_calls: int = Field(default=20, ge=1, le=1000)

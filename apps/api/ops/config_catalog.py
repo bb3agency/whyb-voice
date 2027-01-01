@@ -478,6 +478,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_platform_daily_inr": ControlHint(unit="per day", help="0 to 1,00,000."),
     "call_mistake_enough_calls": ControlHint(unit="calls", help="1 to 1,000."),
     "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
+    "improve_needs_you_shown": ControlHint(unit="cards", help="1 to 10."),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),
     "copilot_number_check_retries": ControlHint(unit="times", help="0 to 3."),

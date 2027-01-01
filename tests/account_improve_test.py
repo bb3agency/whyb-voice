@@ -139,10 +139,11 @@ async def test_a_number_whose_answer_rate_falls_sharply_is_flagged() -> None:
 
     found = {n.e164: n for n in (await _read(tenant_id)).numbers.numbers}
     ours = found[OUR_NUMBER]
-    assert ours.baseline_rate == 0.5 and ours.recent_rate == round(3 / 33, 4)
-    assert ours.dropped is True
+    assert (ours.baseline_answered, ours.baseline_placed) == (40, 80)
+    assert (ours.recent_answered, ours.recent_placed) == (3, 33)
+    assert ours.judged and ours.dropped is True
     assert sum(w.placed for w in ours.weeks) == 113
-    assert found[quiet].recent_rate is None and found[quiet].dropped is False
+    assert found[quiet].judged is False and found[quiet].dropped is False
 
 
 async def test_a_steady_number_is_not_flagged() -> None:
@@ -157,6 +158,24 @@ async def test_a_steady_number_is_not_flagged() -> None:
     await _calls(tenant_id, agent_id, 16, campaign_id=campaign_id, outcome="missed")
     (ours,) = (await _read(tenant_id)).numbers.numbers
     assert ours.dropped is False
+
+
+async def test_a_week_luck_gives_is_no_drop() -> None:
+    """FAILS IF: a number one in ten people ever picks up is called labelled as spam for a week in
+    which one in thirty did: a third of such weeks are like it with nothing wrong."""
+    tenant_id, agent_id = await _tenant()
+    campaign_id = await _campaign(tenant_id, agent_id)
+    earlier = datetime.now(UTC) - timedelta(days=14)
+    for outcome, before, lately in (("answered", 6, 1), ("missed", 54, 29)):
+        await _calls(
+            tenant_id, agent_id, before, campaign_id=campaign_id, outcome=outcome, started=earlier
+        )
+        await _calls(tenant_id, agent_id, lately, campaign_id=campaign_id, outcome=outcome)
+    (ours,) = (await _read(tenant_id)).numbers.numbers
+    assert ours.recent_answered * ours.baseline_placed < 0.6 * (
+        ours.baseline_answered * ours.recent_placed
+    )
+    assert ours.judged and ours.dropped is False
 
 
 # --- 3 and 8. Compare, best, what is different, cost per goal ------------------------------
@@ -177,9 +196,9 @@ async def test_the_best_campaign_is_named_with_what_is_measurably_different() ->
 
     compare = (await _read(tenant_id)).compare
     assert compare.best_id == best and compare.best_state == "named"
-    assert (compare.best_chance or 0) >= (compare.best_chance_needed or 1)
     rows = {h.id: h for h in compare.holders}
-    assert rows[best].goal_rate == 0.5 and rows[other].goal_rate == round(4 / 24, 4)
+    assert (rows[best].goals, rows[best].answered) == (12, 24)
+    assert (rows[other].goals, rows[other].answered) == (4, 24)
     kinds = {d.kind: d for d in compare.differences}
     assert set(kinds) == {"opening_length"}, "the step counts are equal, so not a difference"
     assert kinds["opening_length"].best == "8 words"
@@ -272,14 +291,12 @@ async def test_a_lead_too_small_to_trust_names_no_best() -> None:
     compare = (await _read(tenant_id)).compare
     assert compare.best_id is None and compare.best_state == "too_close"
     assert compare.differences == []
-    assert compare.best_chance is not None and compare.best_chance_needed == 0.975
-    assert compare.best_chance < compare.best_chance_needed
 
 
-# --- 4. Mistakes across holders ------------------------------------------------------------
+# --- 4. Mistakes nobody has repaired yet -----------------------------------------------------
 
 
-async def test_a_mistake_on_two_holders_is_a_pattern_and_on_one_is_not() -> None:
+async def test_a_mistake_is_counted_once_with_the_places_it_shows() -> None:
     tenant_id, agent_id = await _tenant()
     campaign_id = await _campaign(tenant_id, agent_id)
     line_id = await _line(tenant_id, agent_id)
@@ -291,9 +308,12 @@ async def test_a_mistake_on_two_holders_is_a_pattern_and_on_one_is_not() -> None
     await _mistake(tenant_id, agent_id, on_line, "said_again", now)
     await _mistake(tenant_id, agent_id, only_here, "asked_again", now)
 
-    (pattern,) = (await _read(tenant_id)).patterns.patterns
-    assert pattern.kind == "said_again" and pattern.holders == 2 and pattern.calls == 2
-    assert [a.id for a in pattern.agents] == [agent_id]
+    found = (await _read(tenant_id)).mistakes.items
+    assert [(m.kind, m.holders, m.calls) for m in found] == [
+        ("said_again", 2, 2),
+        ("asked_again", 1, 1),
+    ]
+    assert [a.id for a in found[0].agents] == [agent_id]
 
 
 async def test_our_own_forwarding_checks_are_nobodys_calls() -> None:
@@ -323,10 +343,10 @@ async def test_our_own_forwarding_checks_are_nobodys_calls() -> None:
     assert (line.placed, line.answered) == (3, 3)
 
 
-# --- 6, 7, 9. Follow-ups, contact list, Pip's fixes ----------------------------------------
+# --- 5 and 6. Contact list, and what Pip changed with no mistake behind it --------------------
 
 
-async def test_follow_ups_contacts_and_fixes_are_counted() -> None:
+async def test_contacts_and_changes_are_counted() -> None:
     tenant_id, agent_id = await _tenant()
     first = await _campaign(tenant_id, agent_id)
     second = await _campaign(tenant_id, agent_id)
@@ -377,11 +397,11 @@ async def test_follow_ups_contacts_and_fixes_are_counted() -> None:
         )
 
     page = await _read(tenant_id)
-    assert (page.follow_ups.hot_leads, page.follow_ups.callbacks_due) == (1, 1)
     assert (page.contacts.on_dnc, page.contacts.unreachable) == (1, 1)
-    assert page.contacts.called_too_often == 1
-    (fix,) = page.fixes
-    assert (fix.kind, fix.holder_id) == ("pip_repair", first)
+    assert page.contacts.called_too_often == 1 and page.contacts.on_lists == 2
+    (change,) = page.changes
+    assert (change.kind, change.holder_id) == ("pip_repair", first)
+    assert page.fixes == []
 
 
 async def test_a_call_that_never_rang_is_not_counted_as_calling_someone() -> None:
@@ -436,14 +456,15 @@ async def test_another_account_reads_none_of_it() -> None:
             {"id": uuid7(), "t": tenant_id},
         )
     mine = await _read(tenant_id)
-    assert mine.numbers.numbers and mine.compare.holders and mine.patterns.patterns
+    assert mine.numbers.numbers and mine.compare.holders and mine.mistakes.items
 
     stranger, _ = await _tenant()
     theirs = await _read(stranger)
     assert theirs.numbers.numbers == [] and theirs.compare.holders == []
-    assert theirs.patterns.patterns == [] and theirs.fixes == []
+    assert theirs.mistakes.items == [] and theirs.fixes == [] and theirs.changes == []
+    assert theirs.mistakes.checked is False
     assert theirs.compare.total_spend_inr == Decimal("0.00")
-    assert (theirs.follow_ups.hot_leads, theirs.contacts.called_too_often) == (0, 0)
+    assert theirs.contacts.called_too_often == 0
     async with tenant_session(stranger) as session:
         assert await weekly_summary.list_summaries(session, limit=5) == []
         rows = (await session.execute(text("SELECT count(*) FROM weekly_summaries"))).scalar()

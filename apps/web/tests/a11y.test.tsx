@@ -29,7 +29,7 @@ import {
 } from "./campaignFixtures";
 import { ADMIN_FORWARDING, CODES, READY_TO_FORWARD, SETTLED_TEST, WITH_LINE } from "./fixtures/forwarding";
 import { JOURNEYS, newNumber } from "./fixtures/newNumbers";
-import { CALLER_QUESTION, FULL_ACCOUNT_IMPROVE, WEEKLY_SUMMARY } from "./fixtures/accountImprove";
+import { CALLER_QUESTION, FULL_ACCOUNT_IMPROVE, NEEDS_YOU, WEEKLY_SUMMARY } from "./fixtures/accountImprove";
 import { FULL_DIAGNOSIS, GIVE_TIME_ON } from "./fixtures/diagnosis";
 import { BOOKINGS_SETTINGS, booking, dayOf } from "./fixtures/appointments";
 import { istDateStamp } from "@/lib/istTime";
@@ -3239,14 +3239,15 @@ const CLIENT_SCREENS: Screen[] = [
     routes: { "/v1/me": ME },
   },
   {
-    // Every section drawn: a number that dropped, the best campaign and what works, a shared
-    // mistake, a caller's question, spend, counts and Pip's fixes, with the week's paragraph.
+    // Every section drawn: a card of each kind that needs the owner, Pip's fixes, the best campaign
+    // and a chip for everything that was checked.
     file: "c/[slug]/improve/page.tsx",
     realm: "client",
     element: () => <ImprovePage params={slug} />,
     routes: {
       "/v1/me": ME,
       "/v1/improve": FULL_ACCOUNT_IMPROVE,
+      "/v1/improve/needs-you": { ...NEEDS_YOU, shown: 6 },
       "/v1/improve/weekly-summaries?limit=2": [WEEKLY_SUMMARY],
       "/v1/teach/questions": { items: [CALLER_QUESTION], open_count: 1 },
     },

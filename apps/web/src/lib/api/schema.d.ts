@@ -13170,10 +13170,67 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What would make results better across every campaign and line
-         * @description Answer rate per calling number, the campaigns and lines compared, mistakes on two or more of them, follow-up counts, contact list health and Pip's recent fixes. Spend and cost per goal are null for a role without `billing:read`.
+         * What Pip fixed, what works best and what was checked, across every campaign and line
+         * @description Each mistake Pip repaired with the calls that showed it before and since, what else it changed, the mistakes still being worked on, the campaigns and lines compared, the calls picked up per calling number, and contact list health. Spend and cost per goal are null for a role without `billing:read`.
          */
         get: operations["get_account_improve_v1_improve_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/improve/fixes/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One mistake Pip repaired: where, what changed there, and the calls that showed it */
+        get: operations["get_fix_v1_improve_fixes__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/improve/fixes/{kind}/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put back what one of Pip's fixes changed in one place, and nothing else
+         * @description Only the lines changed for this mistake go back; every later change to the script stays. For a fix that gave the agent a rule, the rule is taken out. An Inbound line's script and an agent's rule need `org:manage`.
+         */
+        post: operations["put_fix_back_v1_improve_fixes__kind__put_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/improve/needs-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What waits for the owner, each with one thing to do
+         * @description People ready and waiting, call-backs due, a question callers asked that nobody has answered, a mistake only the owner can settle, and a calling number fewer people pick up, each only while it is true now and only when the reader's role may act on it.
+         */
+        get: operations["get_needs_you_v1_improve_needs_you_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20189,13 +20246,14 @@ export interface components {
         };
         /** AccountImproveOut */
         AccountImproveOut: {
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
             compare: components["schemas"]["CompareOut"];
             contacts: components["schemas"]["ContactsOut"];
             /** Fixes */
-            fixes: components["schemas"]["PipFixOut"][];
-            follow_ups: components["schemas"]["FollowUpsOut"];
+            fixes: components["schemas"]["FixOut"][];
+            mistakes: components["schemas"]["MistakesOut"];
             numbers: components["schemas"]["NumbersOut"];
-            patterns: components["schemas"]["PatternsOut"];
             /** Window Days */
             window_days: number;
         };
@@ -27246,6 +27304,36 @@ export interface components {
             /** Oldest Checked At */
             oldest_checked_at: string | null;
         };
+        /**
+         * ChangeOut
+         * @description Something Pip changed with no mistake behind it, once per place.
+         */
+        ChangeOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Detail */
+            detail: string | null;
+            /**
+             * Holder Id
+             * Format: uuid
+             */
+            holder_id: string;
+            /**
+             * Holder Kind
+             * @enum {string}
+             */
+            holder_kind: "campaign" | "inbound_line";
+            /** Holder Name */
+            holder_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pip_repair" | "pip_outcomes" | "pip_notices" | "best_hours" | "opening_winner";
+        };
         /** ChargeOut */
         ChargeOut: {
             /** Amount Inr */
@@ -28314,10 +28402,6 @@ export interface components {
         };
         /** CompareOut */
         CompareOut: {
-            /** Best Chance */
-            best_chance: number | null;
-            /** Best Chance Needed */
-            best_chance_needed: number | null;
             /** Best Id */
             best_id: string | null;
             /**
@@ -28333,8 +28417,6 @@ export interface components {
             holders: components["schemas"]["HolderRowOut"][];
             /** Min Answered */
             min_answered: number;
-            /** Min Judged */
-            min_judged: number;
             /** Total Cost Per Goal Inr */
             total_cost_per_goal_inr: string | null;
             /** Total Goals */
@@ -28858,6 +28940,8 @@ export interface components {
             called_too_often: number;
             /** On Dnc */
             on_dnc: number;
+            /** On Lists */
+            on_lists: number;
             /** Too Often Days */
             too_often_days: number;
             /** Unreachable */
@@ -30149,6 +30233,13 @@ export interface components {
              * Format: date
              */
             to_date: string;
+        };
+        /** CountOut */
+        CountOut: {
+            /** Of */
+            of: number;
+            /** Shown */
+            shown: number;
         };
         /** CountsOut */
         CountsOut: {
@@ -33497,6 +33588,31 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** FixCallOut */
+        FixCallOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Since Fix */
+            since_fix: boolean;
+        };
+        /** FixDetailOut */
+        FixDetailOut: {
+            /** Calls */
+            calls: components["schemas"]["FixCallOut"][];
+            fix: components["schemas"]["FixOut"];
+            /** Places */
+            places: components["schemas"]["FixPlaceOut"][];
+        };
         /**
          * FixHolderOut
          * @description Where a fix's draft waits: an Inbound line or a campaign, by id and name.
@@ -33514,6 +33630,83 @@ export interface components {
             kind: "inbound_line" | "campaign";
             /** Name */
             name: string;
+        };
+        /** FixLineOut */
+        FixLineOut: {
+            /** After */
+            after: string | null;
+            /** Before */
+            before: string | null;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "added" | "removed" | "changed" | "same";
+            /** Where */
+            where: string;
+        };
+        /**
+         * FixOut
+         * @description One mistake Pip repaired, however many writes and places it took.
+         */
+        FixOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            before: components["schemas"]["CountOut"];
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            since: components["schemas"]["CountOut"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "watching" | "fixed" | "back";
+            /** Title */
+            title: string;
+            /** Turn */
+            turn: ("owner" | "pip" | "calls" | "team" | "owner_chose") | null;
+        };
+        /** FixPlaceOut */
+        FixPlaceOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "campaign" | "inbound_line" | "agent";
+            /** Lines */
+            lines: components["schemas"]["FixLineOut"][];
+            /** May Put Back */
+            may_put_back: boolean;
+            /** Name */
+            name: string;
+            put_back: components["schemas"]["FixPutBackOut"] | null;
+            /** Rule */
+            rule: string | null;
+        };
+        /** FixPutBackOut */
+        FixPutBackOut: {
+            /** Also */
+            also: string[];
+            /**
+             * Expects
+             * Format: uuid
+             */
+            expects: string;
         };
         /** FlagStateOut */
         FlagStateOut: {
@@ -34092,13 +34285,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-        };
-        /** FollowUpsOut */
-        FollowUpsOut: {
-            /** Callbacks Due */
-            callbacks_due: number;
-            /** Hot Leads */
-            hot_leads: number;
         };
         /**
          * ForJobIn
@@ -35270,36 +35456,38 @@ export interface components {
         };
         /** HolderRowOut */
         HolderRowOut: {
-            /** Answer Rate */
-            answer_rate: number | null;
             /** Answered */
             answered: number;
             /** Cost Per Goal Inr */
             cost_per_goal_inr: string | null;
-            /** Drop Off Share */
-            drop_off_share: number | null;
-            /** Early Rate */
-            early_rate: number | null;
-            /** Goal Rate */
-            goal_rate: number | null;
             /** Goals */
             goals: number;
+            /** Hung Up Early */
+            hung_up_early: number;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Judged */
+            judged: number;
             /**
              * Kind
              * @enum {string}
              */
             kind: "campaign" | "inbound_line";
+            /** Measured */
+            measured: boolean;
             /** Name */
             name: string;
+            /** Picked Up */
+            picked_up: number;
             /** Placed */
             placed: number;
             /** Spend Inr */
             spend_inr: string | null;
+            /** Stopped Early */
+            stopped_early: number;
         };
         /** HostedVoiceAgentOut */
         HostedVoiceAgentOut: {
@@ -39466,6 +39654,16 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** MistakeAgentOut */
+        MistakeAgentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * MistakeExampleOut
          * @description A call that showed the mistake, to open as its client.
@@ -39501,25 +39699,19 @@ export interface components {
             /** Kind */
             kind: string;
         };
-        /** MistakePatternOut */
-        MistakePatternOut: {
-            /** Agents */
-            agents: components["schemas"]["PatternAgentOut"][];
-            /** Calls */
-            calls: number;
-            /** Holders */
-            holders: number;
-            /** Kind */
-            kind: string;
-            /** Label */
-            label: string;
-        };
         /** MistakeUndoOut */
         MistakeUndoOut: {
             /** Kind */
             kind: string;
             /** Version */
             version: number;
+        };
+        /** MistakesOut */
+        MistakesOut: {
+            /** Checked */
+            checked: boolean;
+            /** Items */
+            items: components["schemas"]["OpenMistakeOut"][];
         };
         /** MobileNumberIn */
         MobileNumberIn: {
@@ -39703,6 +39895,76 @@ export interface components {
             scrubbed_at: string | null;
             /** Suppressed Count */
             suppressed_count: number | null;
+        };
+        /** NeedHolderOut */
+        NeedHolderOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "campaign" | "inbound_line";
+            /** Name */
+            name: string;
+        };
+        /** NeedNumberOut */
+        NeedNumberOut: {
+            /** Baseline Answered */
+            baseline_answered: number;
+            /** Baseline Placed */
+            baseline_placed: number;
+            /** E164 */
+            e164: string;
+            /** Recent Answered */
+            recent_answered: number;
+            /** Recent Placed */
+            recent_placed: number;
+        };
+        /**
+         * NeedOut
+         * @description One thing that waits for the owner; only what its `kind` has is not null.
+         */
+        NeedOut: {
+            holder: components["schemas"]["NeedHolderOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ready" | "callbacks" | "question" | "draft" | "pip_off" | "number";
+            /** Mistake */
+            mistake: string | null;
+            /** Mistakes */
+            mistakes: number;
+            /** Names */
+            names: string[];
+            /** Next At */
+            next_at: string | null;
+            /** Now */
+            now: boolean;
+            number: components["schemas"]["NeedNumberOut"] | null;
+            /** People */
+            people: number;
+            question: components["schemas"]["NeedQuestionOut"] | null;
+            /** Stage */
+            stage: string | null;
+        };
+        /** NeedQuestionOut */
+        NeedQuestionOut: {
+            /** Key */
+            key: string;
+            /** Question */
+            question: string;
+        };
+        /** NeedsYouOut */
+        NeedsYouOut: {
+            /** Cards */
+            cards: components["schemas"]["NeedOut"][];
+            /** Shown */
+            shown: number;
         };
         /** NewInboundLineIn */
         NewInboundLineIn: {
@@ -40062,18 +40324,20 @@ export interface components {
         };
         /** NumberHealthOut */
         NumberHealthOut: {
+            /** Baseline Answered */
+            baseline_answered: number;
             /** Baseline Placed */
             baseline_placed: number;
-            /** Baseline Rate */
-            baseline_rate: number | null;
             /** Dropped */
             dropped: boolean;
             /** E164 */
             e164: string;
+            /** Judged */
+            judged: boolean;
+            /** Recent Answered */
+            recent_answered: number;
             /** Recent Placed */
             recent_placed: number;
-            /** Recent Rate */
-            recent_rate: number | null;
             /** Weeks */
             weeks: components["schemas"]["NumberWeekOut"][];
         };
@@ -40206,8 +40470,6 @@ export interface components {
         };
         /** NumbersOut */
         NumbersOut: {
-            /** Drop Ratio */
-            drop_ratio: number;
             /** Min Baseline Placed */
             min_baseline_placed: number;
             /** Min Recent Placed */
@@ -40393,6 +40655,24 @@ export interface components {
             then: string;
             /** Title */
             title: string;
+        };
+        /** OpenMistakeOut */
+        OpenMistakeOut: {
+            /** Agents */
+            agents: components["schemas"]["MistakeAgentOut"][];
+            /** Calls */
+            calls: number;
+            /** Holders */
+            holders: number;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Turn
+             * @enum {string}
+             */
+            turn: "owner" | "pip" | "calls" | "team" | "owner_chose";
         };
         /** OpenTeachingOut */
         OpenTeachingOut: {
@@ -41260,23 +41540,6 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** PatternAgentOut */
-        PatternAgentOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-        };
-        /** PatternsOut */
-        PatternsOut: {
-            /** Min Holders */
-            min_holders: number;
-            /** Patterns */
-            patterns: components["schemas"]["MistakePatternOut"][];
-        };
         /** PaymentAlarmOut */
         PaymentAlarmOut: {
             /** Code */
@@ -41712,33 +41975,6 @@ export interface components {
         PinnedOrderIn: {
             /** Ids */
             ids: string[];
-        };
-        /** PipFixOut */
-        PipFixOut: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Detail */
-            detail: string | null;
-            /**
-             * Holder Id
-             * Format: uuid
-             */
-            holder_id: string;
-            /**
-             * Holder Kind
-             * @enum {string}
-             */
-            holder_kind: "campaign" | "inbound_line";
-            /** Holder Name */
-            holder_name: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "pip_repair" | "pip_outcomes" | "pip_notices" | "best_hours" | "opening_winner";
         };
         /** PipecatCloudAccountOut */
         PipecatCloudAccountOut: {
@@ -44051,10 +44287,18 @@ export interface components {
             /** Queued */
             queued: boolean;
         };
-        /** PutBackIn */
-        PutBackIn: {
-            /** Contact Ids */
-            contact_ids: string[];
+        /** PutBackDoneOut */
+        PutBackDoneOut: {
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "campaign" | "inbound_line" | "agent";
+            /**
+             * Place Id
+             * Format: uuid
+             */
+            place_id: string;
         };
         /**
          * QaQueueClient
@@ -53549,6 +53793,8 @@ export interface components {
             best_name?: string | null;
             /** Calls */
             calls?: number | null;
+            /** Cut Short */
+            cut_short?: number | null;
             /** Drop Off Step */
             drop_off_step?: string | null;
             /** Fixes */
@@ -53595,6 +53841,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Week */
+            last_week: boolean;
             /** Paragraph */
             paragraph: string;
             /**
@@ -54349,10 +54597,33 @@ export interface components {
             /** Said */
             said: string;
         };
+        /** PutBackIn */
+        apps__api__campaigns__account_improve_routes__PutBackIn: {
+            /**
+             * Expects
+             * Format: uuid
+             */
+            expects: string;
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "campaign" | "inbound_line" | "agent";
+            /**
+             * Place Id
+             * Format: uuid
+             */
+            place_id: string;
+        };
         /** SwitchIn */
         apps__api__campaigns__improve_routes__SwitchIn: {
             /** On */
             on: boolean;
+        };
+        /** PutBackIn */
+        apps__api__campaigns__routes__PutBackIn: {
+            /** Contact Ids */
+            contact_ids: string[];
         };
         /**
          * KycRecordOut
@@ -71906,7 +72177,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PutBackIn"];
+                "application/json": components["schemas"]["apps__api__campaigns__routes__PutBackIn"];
             };
         };
         responses: {
@@ -79087,6 +79358,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountImproveOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_fix_v1_improve_fixes__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixDetailOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_fix_back_v1_improve_fixes__kind__put_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["apps__api__campaigns__account_improve_routes__PutBackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PutBackDoneOut"];
+                };
+            };
+            /** @description It changed since, or cannot be put back on its own */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_needs_you_v1_improve_needs_you_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeedsYouOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

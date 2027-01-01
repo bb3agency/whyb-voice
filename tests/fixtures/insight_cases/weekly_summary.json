@@ -20,7 +20,8 @@
     "best_goals": 9,
     "cut_short": 0,
     "people_word": "customers",
-    "goal_name": "Booked"
+    "goal_name": "Booked",
+    "goals_by": "goal_reached"
   },
   "cases": [
     {

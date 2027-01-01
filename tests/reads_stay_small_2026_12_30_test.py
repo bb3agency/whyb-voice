@@ -16,7 +16,7 @@ from apps.api.admin import health
 from apps.api.agents.mistake_fixes import Holder
 from apps.api.analytics import service as analytics
 from apps.api.analytics.service import resolve_window
-from apps.api.campaigns import account_improve, cut_short, diagnose
+from apps.api.campaigns import account_improve, cut_short, diagnose, improve_fixes
 from apps.api.db.session import (
     admin_session,
     get_engine,
@@ -242,6 +242,33 @@ WINDOWED: Final[
     "a campaign's early hang-ups": (
         31,
         lambda b: lambda s: diagnose.early_hang_ups(s, Holder("campaign", b.campaign)),
+    ),
+    "how the calling numbers do": (
+        8 * 7,
+        lambda b: lambda s: account_improve.number_health(s, now=NOW),
+    ),
+    "the campaigns and lines compared": (
+        30,
+        lambda b: lambda s: account_improve.compare_holders(s, include_spend=False, now=NOW),
+    ),
+    "the calls before and since a fix": (
+        30 + 5,
+        lambda b: (
+            lambda s: improve_fixes._counts(
+                s,
+                [
+                    improve_fixes.Repair(
+                        kind="too_long",
+                        place="agent",
+                        place_id=b.agent,
+                        name="Asha",
+                        agent_id=b.agent,
+                        at=NOW - 5 * DAY,
+                        heard_from=NOW - 5 * DAY,
+                    )
+                ],
+            )
+        ),
     ),
     "whether a forwarded number is normally rung": (
         60,

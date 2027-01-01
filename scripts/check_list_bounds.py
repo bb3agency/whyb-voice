@@ -666,11 +666,25 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/inbound-lines/{line_id}/diagnosis": _HOLDER_DIAGNOSIS,
     "GET /v1/improve": BoundedByConstruction(
         by=(
-            "every list LIMITed in `campaigns/account_improve`: numbers `MAX_NUMBERS` (ten), "
-            "each with at most `NUMBER_WEEKS` + 1 (nine) IST weeks; holders `MAX_HOLDERS` "
-            "(thirty) and "
-            "differences one per `DifferenceKind` (three); patterns `TOP_PATTERNS` (five), "
-            "each naming at most `MAX_PATTERN_AGENTS` (five) agents; fixes `MAX_FIXES` (twenty)."
+            "numbers `account_improve.MAX_NUMBERS` (ten), each with at most `NUMBER_WEEKS` + 1 "
+            "(nine) IST weeks; holders `MAX_HOLDERS` (thirty) and differences one per "
+            "`DifferenceKind` (three); mistakes and fixes one per kind of `call_mistakes.LESSONS`, "
+            "each mistake naming at most `MAX_AGENTS` (ten) agents; changes LIMITed by "
+            "`improve_fixes.MAX_PLACES` (thirty) writes, and two per campaign of as many."
+        )
+    ),
+    "GET /v1/improve/needs-you": BoundedByConstruction(
+        by=(
+            "one card each for the people ready, the call-backs due and Pip being off; questions "
+            "at most `teach/questions.MAX_QUESTIONS` (fifty); drafts one per holder among the "
+            "mistakes of `account_improve.MAX_AGENTS` (ten) agents; numbers `MAX_NUMBERS` (ten); "
+            "a card names at most `improve_needs.NAMES_SHOWN` (three) people."
+        )
+    ),
+    "GET /v1/improve/fixes/{kind}": BoundedByConstruction(
+        by=(
+            "places at most `improve_fixes.MAX_PLACES` (thirty) holders and as many agents, each "
+            "with the changed lines of one `CallScript`; calls LIMITed by `MAX_CALLS` (fifty)."
         )
     ),
     "GET /v1/inbound-lines/{line_id}/calls": BoundedByConstruction(

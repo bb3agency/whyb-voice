@@ -187,7 +187,7 @@ describe("live topics → query families", () => {
       ["wallet", ["call", "calls", "calls-log", "admin/tenant", "admin/tenants", "admin/client-health"]],
       ["leads", ["admin/tenant", "admin/tenants", "cost-per-result", "performance", "account-improve"]],
       ["callbacks", ["account-improve"]],
-      ["knowledge_gaps", ["analytics"]],
+      ["knowledge_gaps", ["analytics", "account-improve"]],
       ["agents", ["admin/tenant", "admin/tenants", "admin/client-health"]],
       ["campaigns", ["admin/client-health"]],
       ["integrations", ["admin/client-health"]],

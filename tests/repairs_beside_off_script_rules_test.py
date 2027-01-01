@@ -183,7 +183,7 @@ async def test_the_question_is_found_in_a_turn_the_transcript_split(
     async with tenant_session(place.tenant) as session:
         asked = await repair_cases.asked_questions(session, {"unbacked_claim": [(call_id, 4)]})
         other = await repair_cases.asked_questions(session, {"unbacked_claim": [(uuid7(), 4)]})
-    assert asked == {"unbacked_claim"} and other == set()
+    assert set(asked) == {"unbacked_claim"} and other == {}
 
 
 @pytest.mark.rls

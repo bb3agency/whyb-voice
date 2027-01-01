@@ -2,34 +2,24 @@
 
 import { use } from "react";
 
-import { CompareCard } from "@/components/improve/account/CompareCard";
-import { ContactHealthCard } from "@/components/improve/account/ContactHealthCard";
-import { CostPerResultCard } from "@/components/improve/account/CostPerResultCard";
-import { FollowUpsCard } from "@/components/improve/account/FollowUpsCard";
-import { KnowledgeGapsCard } from "@/components/improve/account/KnowledgeGapsCard";
-import { MistakePatternsCard } from "@/components/improve/account/MistakePatternsCard";
-import { NumberHealthCard } from "@/components/improve/account/NumberHealthCard";
-import { PipFixesCard } from "@/components/improve/account/PipFixesCard";
-import { WeeklySummaryCard } from "@/components/improve/account/WeeklySummaryCard";
-import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { ProblemNotice, RestrictionNote } from "@/components/ui";
-import { useAccountImprove } from "@/lib/api/accountImprove";
+import { Checked } from "@/components/improve/account/Checked";
+import { NeedsYou } from "@/components/improve/account/NeedsYou";
+import { PipFixed } from "@/components/improve/account/PipFixed";
+import { Quiet } from "@/components/improve/account/shared";
+import { WorksBest } from "@/components/improve/account/WorksBest";
+import { Panel } from "@/components/console/panel";
+import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { useAccountImprove, type AccountImprove } from "@/lib/api/accountImprove";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { HOME } from "../_ui/copy";
-import { EVEN_ROWS } from "@/components/console/rowValue";
-import { FoldGroup } from "../campaigns/FoldSection";
 
 /**
- * `/c/{slug}/improve` (founder, 24 Nov 2026): what would make results better across every
- * campaign and line, or belongs to the account. Needs attention is the other half: what is
- * broken or blocked. Each row says its answer, shows the pattern once opened and links down to the
- * campaign or line whose own Improve holds the control; nothing here copies one.
- *
- * The people waiting on the owner and the week lead. Then what to fix comes before what is only worth
- * knowing: a number fewer people answer, questions to teach, mistakes many scripts share.
+ * `/c/{slug}/improve` (D-1417): what needs the owner first, then what Pip fixed for them, what works
+ * best when the calls say so, and small chips for what was checked. Needs attention is the other
+ * half: what is broken or blocked.
  */
 export default function ImprovePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -43,50 +33,40 @@ export default function ImprovePage({ params }: { params: Promise<{ slug: string
       </Panel>
     );
   }
-  return <ImproveCards slug={slug} />;
+  return <Improve slug={slug} />;
 }
 
-function ImproveCards({ slug }: { slug: string }) {
+function Improve({ slug }: { slug: string }) {
   const { session } = useClientRealm();
-  const figures = useAccountImprove(session);
-  // Seven of the parts draw one read, so when it fails it is said once, in their place.
-  const shared = figures.data !== undefined || figures.isLoading;
+  const page = useAccountImprove(session);
   return (
-    <PageStack>
-      {shared ? null : (
-        <Panel>
-          <ProblemNotice
-            what="Your campaign figures did not load."
-            error={figures.error ?? new Error(HOME.offline)}
-            onRetry={() => void figures.refetch()}
-          />
-        </Panel>
-      )}
-      {/* What waits on the owner stays in sight, beside the week it is about. */}
-      {shared ? (
-        <PageColumns side={<FollowUpsCard slug={slug} />} sideFirst>
-          <WeeklySummaryCard />
-        </PageColumns>
+    <div className="space-y-7">
+      <NeedsYou slug={slug} />
+      {page.isLoading ? (
+        <Skeleton rows={4} label="Reading what was fixed and what works" />
+      ) : !page.data ? (
+        <ProblemNotice what="Your fixes and figures did not load." error={page.error ?? new Error(HOME.offline)} onRetry={() => void page.refetch()} />
+      ) : nothingYet(page.data) ? (
+        <Quiet>What {ASSISTANT_NAME} fixes and what works best show here after your first calls.</Quiet>
       ) : (
-        <WeeklySummaryCard />
+        <>
+          <PipFixed slug={slug} fixes={page.data.fixes} changes={page.data.changes} />
+          <WorksBest slug={slug} compare={page.data.compare} />
+          <Checked slug={slug} data={page.data} />
+        </>
       )}
-      <div className="sm:pt-1">
-        {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12">What to fix, and what works</p>
-        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
-          {shared ? <NumberHealthCard slug={slug} /> : null}
-          <KnowledgeGapsCard slug={slug} />
-          {shared ? (
-            <>
-              <MistakePatternsCard slug={slug} />
-              <CompareCard slug={slug} />
-              <CostPerResultCard />
-              <ContactHealthCard slug={slug} />
-              <PipFixesCard slug={slug} />
-            </>
-          ) : null}
-        </FoldGroup>
-      </div>
-    </PageStack>
+    </div>
+  );
+}
+
+/** A new account: no call placed or taken, nothing changed and nobody on a list. */
+function nothingYet({ compare, numbers, fixes, changes, mistakes, contacts }: AccountImprove): boolean {
+  return (
+    compare.holders.length === 0 &&
+    numbers.numbers.length === 0 &&
+    fixes.length === 0 &&
+    changes.length === 0 &&
+    !mistakes.checked &&
+    contacts.on_lists === 0
   );
 }

@@ -2,16 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import ImprovePage from "@/app/c/[slug]/improve/page";
-import { CompareCard } from "@/components/improve/account/CompareCard";
-import { ContactHealthCard } from "@/components/improve/account/ContactHealthCard";
-import { CostPerResultCard } from "@/components/improve/account/CostPerResultCard";
-import { FollowUpsCard } from "@/components/improve/account/FollowUpsCard";
-import { KnowledgeGapsCard } from "@/components/improve/account/KnowledgeGapsCard";
-import { MistakePatternsCard } from "@/components/improve/account/MistakePatternsCard";
-import { NumberHealthCard } from "@/components/improve/account/NumberHealthCard";
-import { PipFixesCard, fixesSaid } from "@/components/improve/account/PipFixesCard";
-import { WeeklySummaryCard } from "@/components/improve/account/WeeklySummaryCard";
-import type { AccountImprove } from "@/lib/api/accountImprove";
+import { namesWords } from "@/components/improve/account/shared";
+import type { AccountImprove, NeedsYou } from "@/lib/api/accountImprove";
 import type { Me } from "@/lib/api/client";
 import { clientNavigation } from "@/lib/clientNav";
 
@@ -19,39 +11,58 @@ import { expectNoA11yViolations } from "./a11y";
 import {
   CALLER_QUESTION,
   EMPTY_ACCOUNT_IMPROVE,
+  FIX_DETAIL,
   FULL_ACCOUNT_IMPROVE,
+  NEEDS_YOU,
   WEEKLY_SUMMARY,
 } from "./fixtures/accountImprove";
 import { FIXTURE_CAMPAIGN_ID, campaignPage, detailRoutes, progressFixture } from "./campaignFixtures";
-import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
-import { everyRowOpen } from "./rows";
+import { problem, renderClientPage, stillLoading, type ApiCall, type Routes } from "./harness";
 
 /**
- * The account Improve page (founder, 24-25 Nov 2026): each card's empty, too-few and data
- * states, its one-press action where it has one, and the page under axe.
+ * The account's Improve page (D-1417): what needs the owner, what Pip fixed with the calls before and
+ * since, what works best only when the calls say so, and what was checked.
  */
 
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "leads:read", "leads:dispatch", "calls:place", "kb:write", "billing:read", "calls:read"],
+  permissions: ["agents:read", "leads:read", "leads:dispatch", "calls:place", "kb:write", "billing:read", "calls:read", "org:manage"],
   realm: "client",
   role: "owner",
   user_id: "user_1",
   organization: null,
 };
 
-everyRowOpen();
-
 const IMPROVE = "/v1/improve";
-const LATEST = "/v1/improve/weekly-summaries?limit=2";
+const NEEDS = "/v1/improve/needs-you";
+const WEEKS = "/v1/improve/weekly-summaries?limit=2";
+const QUESTIONS = "/v1/teach/questions";
+const FIX = "/v1/improve/fixes/moved_on_unconfirmed";
 
-function account(over: Partial<AccountImprove> = {}): AccountImprove {
-  return { ...EMPTY_ACCOUNT_IMPROVE, ...over };
+const nobody: NeedsYou = { cards: [], shown: 3 };
+const only = (...kinds: NeedsYou["cards"][number]["kind"][]): NeedsYou => ({
+  shown: 3,
+  cards: NEEDS_YOU.cards.filter((card) => kinds.includes(card.kind)),
+});
+
+function page(over: Partial<AccountImprove> = {}, extra: Routes = {}) {
+  return renderClientPage(<ImprovePage params={Promise.resolve({ slug: "acme" })} />, {
+    "/v1/me": OWNER,
+    [IMPROVE]: { ...EMPTY_ACCOUNT_IMPROVE, ...over },
+    [NEEDS]: nobody,
+    [WEEKS]: [],
+    [QUESTIONS]: { items: [], open_count: 0 },
+    ...extra,
+  });
 }
 
-async function render(ui: React.ReactElement, data: AccountImprove, extra: Routes = {}) {
-  return await renderClientPage(ui, { "/v1/me": OWNER, [IMPROVE]: data, ...extra });
+const sent = (calls: ApiCall[]): unknown => JSON.parse(String(calls.find((call) => call.method === "POST")?.body ?? "null"));
+const needsYou = async () => within(await screen.findByRole("region", { name: "Needs you" }));
+const chip = (name: RegExp) => screen.findByRole("button", { name });
+async function opened(name: RegExp) {
+  fireEvent.click(await chip(name));
+  return within(await screen.findByRole("dialog"));
 }
 
 describe("the sidebar", () => {
@@ -62,419 +73,353 @@ describe("the sidebar", () => {
   });
 });
 
-describe("Number health", () => {
-  it("says no calls yet", async () => {
-    await render(<NumberHealthCard slug="acme" />, account());
-    expect(await screen.findByText("No calls placed from your numbers yet.")).toBeTruthy();
+describe("Needs you", () => {
+  it("says nothing needs them, in one line", async () => {
+    await page();
+    expect(await screen.findByText("Nothing needs you now.")).toBeTruthy();
   });
 
-  it("says too few calls to judge", async () => {
-    const few = { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [FULL_ACCOUNT_IMPROVE.numbers.numbers[1]!] };
-    await render(<NumberHealthCard slug="acme" />, account({ numbers: few }));
-    expect(await screen.findByText(/Too few calls to judge yet: each number needs 30 calls/)).toBeTruthy();
-    expect(screen.queryByText("May be labelled spam")).toBeNull();
+  it("shows the first few cards, and the rest behind how many more there are", async () => {
+    await page({}, { [NEEDS]: NEEDS_YOU });
+    const needs = await needsYou();
+    expect((await needs.findAllByRole("heading", { level: 3 })).map((h) => h.textContent)).toEqual([
+      "3 leads are ready",
+      "6 callers asked one thing",
+      "2 call-backs promised",
+    ]);
+    fireEvent.click(needs.getByRole("button", { name: "3 more" }));
+    expect(needs.getAllByRole("heading", { level: 3 })).toHaveLength(6);
   });
 
-  it("does not call a number with no weeks before to compare steady", async () => {
-    // A new number: a full last week, too few calls before it. Nothing to have dropped
-    // against, so it is too few to judge, never "no number has dropped".
-    const fresh = { ...FULL_ACCOUNT_IMPROVE.numbers.numbers[0]!, baseline_placed: 10, baseline_rate: null, dropped: false };
-    await render(<NumberHealthCard slug="acme" />, account({ numbers: { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [fresh] } }));
-    expect(
-      await screen.findByText(/Too few calls to judge yet: each number needs 30 calls in its last week and 60 in the four weeks before/),
-    ).toBeTruthy();
-    expect(screen.queryByText("No number has dropped against its own weeks before.")).toBeNull();
+  it("gives each card the one button that does what it says", async () => {
+    await page({}, { [NEEDS]: { ...NEEDS_YOU, shown: 6 } });
+    const needs = await needsYou();
+    expect((await needs.findByRole("link", { name: /^Call them/ })).getAttribute("href")).toBe("/c/acme/leads?status=hot&waiting=true");
+    expect(needs.getByText("Ramesh, Lakshmi and Kiran")).toBeTruthy();
+    expect(needs.getByRole("link", { name: /^See them/ }).getAttribute("href")).toBe("/c/acme/callbacks");
+    expect(needs.getByText(/^Next one at /)).toBeTruthy();
+    expect(needs.getByRole("link", { name: "Check it: Renewals" }).getAttribute("href")).toBe("/c/acme/campaigns/camp-other?tab=script");
+    expect(needs.getByRole("button", { name: "Turn on Pip" })).toBeTruthy();
+    expect(needs.getByText("+91 80000 00001: 10 of 100 last week, 150 of 300 before")).toBeTruthy();
+    expect(needs.getByRole("link", { name: /^Open your numbers/ }).getAttribute("href")).toBe("/c/acme/phone-number");
   });
 
-  it("counts a number's one call last week as one call", async () => {
-    const quiet = { ...FULL_ACCOUNT_IMPROVE.numbers.numbers[0]!, recent_placed: 1, recent_rate: null, dropped: false };
-    await render(<NumberHealthCard slug="acme" />, account({ numbers: { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [quiet] } }));
-    expect(await screen.findByText("1 call last week")).toBeTruthy();
+  it("offers to see them, not to call them, to a role that places no calls", async () => {
+    const viewer = { ...OWNER, permissions: ["leads:read"] };
+    await page({}, { "/v1/me": viewer, [NEEDS]: only("ready") });
+    expect((await needsYou()).queryByRole("link", { name: /^Call them/ })).toBeNull();
+    expect(await screen.findByRole("link", { name: /^See them/ })).toBeTruthy();
   });
 
-  it("leaves a week with no calls out of the line, which is not a week nobody answered", async () => {
-    const base = FULL_ACCOUNT_IMPROVE.numbers.numbers[0]!;
-    const gap = { ...base, weeks: base.weeks.map((week, at) => (at === 1 ? { ...week, placed: 0, answered: 0 } : at === 3 ? { ...week, placed: 100, answered: 40 } : week)) };
-    await render(<NumberHealthCard slug="acme" />, account({ numbers: { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [gap] } }));
-    const line = await screen.findByRole("img", { name: /by week: from 50% to 40%/ });
-    expect(line.querySelector("path")?.getAttribute("d")?.match(/[ML]/g)).toHaveLength(3);
+  it("calls a stage the business named by its own name, never a goal reached", async () => {
+    const [ready] = NEEDS_YOU.cards;
+    await page({}, { [NEEDS]: { shown: 3, cards: [{ ...ready!, people: 1, stage: "App installed", names: ["Ramesh"] }] } });
+    expect(await screen.findByRole("heading", { name: "1 lead: App installed" })).toBeTruthy();
+    expect(screen.queryByText(/reached the goal/)).toBeNull();
   });
 
-  it("flags the number that dropped and links to the phone numbers", async () => {
-    const { container } = await render(<NumberHealthCard slug="acme" />, account({ numbers: FULL_ACCOUNT_IMPROVE.numbers }));
-    const rows = within(await screen.findByRole("list", { name: "Your calling numbers" })).getAllByRole("listitem");
-    expect(rows[0]!.textContent).toContain("Last week 10%");
-    expect(rows[0]!.textContent).toContain("before 50%");
-    expect(within(rows[0]!).getByText("May be labelled spam")).toBeTruthy();
-    expect(screen.getByText("One number is being answered far less than before.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Phone numbers" }).getAttribute("href")).toBe("/c/acme/phone-number");
-    await expectNoA11yViolations(container, "NumberHealthCard");
+  it("says a promised call-back is late once its time has passed", async () => {
+    const late = NEEDS_YOU.cards.find((card) => card.kind === "callbacks")!;
+    await page({}, { [NEEDS]: { shown: 3, cards: [{ ...late, people: 1, now: true }] } });
+    expect(await screen.findByText(/^Due since /)).toBeTruthy();
+  });
+
+  it("answers the question right there, and closes once it is saved", async () => {
+    let open = [CALLER_QUESTION];
+    const { calls } = await page(
+      {},
+      {
+        [NEEDS]: only("question"),
+        [QUESTIONS]: () => ({ items: open, open_count: open.length }),
+        "POST /v1/teach/questions/delivery/answer": () => {
+          open = [];
+          return { key: "delivery", facts_added: 1, dismissed_at: null };
+        },
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Answer: Do you deliver to Guntur?" }));
+    const box = within(await screen.findByRole("dialog", { name: "Answer once for everyone" }));
+    fireEvent.change(await box.findByRole("textbox"), { target: { value: "Yes, within two days." } });
+    fireEvent.click(box.getByRole("button", { name: "Save answer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent(calls)).toEqual({ answer: "Yes, within two days." });
+  });
+
+  it("says its own read failed, and the rest of the page stands", async () => {
+    await page(FULL_ACCOUNT_IMPROVE, { [NEEDS]: problem(500, { title: "Something went wrong" }) });
+    expect((await screen.findByRole("alert")).textContent).toContain("What needs you did not load.");
+    expect(await screen.findByRole("region", { name: "Pip fixed these for you" })).toBeTruthy();
   });
 });
 
-describe("Your week", () => {
-  it("says when the first summary comes", async () => {
-    await render(<WeeklySummaryCard />, account(), { [LATEST]: [] });
-    expect(await screen.findByText("The first one comes the Monday after a week with calls.")).toBeTruthy();
+describe("the names on a card", () => {
+  it("names the ones it has and counts the rest", () => {
+    expect(namesWords(["Ramesh"], 1)).toBe("Ramesh");
+    expect(namesWords(["Ramesh", "Lakshmi"], 2)).toBe("Ramesh and Lakshmi");
+    expect(namesWords(["Ramesh", "Lakshmi"], 6)).toBe("Ramesh, Lakshmi and 4 more");
+  });
+});
+
+describe("Pip fixed these for you", () => {
+  const fixes = async () => within(await screen.findByRole("region", { name: "Pip fixed these for you" }));
+
+  it("says each in counted calls, and ticks only the one that held", async () => {
+    await page(FULL_ACCOUNT_IMPROVE);
+    const cards = (await fixes()).getAllByRole("listitem").map((card) => card.textContent);
+    expect(cards).toHaveLength(3);
+    expect(cards[0]).toContain("12 of 30");
+    expect(cards[0]).toContain("0 of 18");
+    expect(cards[1]).toContain("1 of 18");
+    expect(cards[1]).toContain("Heard again. Pip is working on it.");
+    expect(cards[2]).toContain("No calls yet to check it on");
+    expect(cards.join("")).not.toContain("%");
   });
 
-  it("shows the latest paragraph with its figures, and past weeks on request", async () => {
-    const earlier = { ...WEEKLY_SUMMARY, id: "sum-0", week_start: "2026-11-09", paragraph: "A quieter week." };
-    const { container } = await render(<WeeklySummaryCard />, account(), {
-      [LATEST]: [WEEKLY_SUMMARY, earlier],
-      "/v1/improve/weekly-summaries?limit=26": [WEEKLY_SUMMARY, earlier],
+  it("keeps what Pip changed with no mistake behind it, each opening where it is put back", async () => {
+    await page(FULL_ACCOUNT_IMPROVE);
+    const section = await fixes();
+    fireEvent.click(section.getByRole("button", { name: "See all 5" }));
+    expect(section.getByText("10am to 1pm")).toBeTruthy();
+    expect(section.getByRole("link", { name: /Set the best calling hours/ }).getAttribute("href")).toBe("/c/acme/campaigns/camp-best?tab=improve");
+    expect(section.getByRole("link", { name: /Added the call notices/ }).getAttribute("href")).toBe("/c/acme/inbound/line-1#line-script");
+  });
+
+  it("is not there when Pip changed nothing", async () => {
+    await page({ compare: FULL_ACCOUNT_IMPROVE.compare });
+    expect(await screen.findByRole("region", { name: "What works best" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Pip fixed these for you" })).toBeNull();
+  });
+
+  async function openFix(detail = FIX_DETAIL, extra: Routes = {}) {
+    const view = await page(FULL_ACCOUNT_IMPROVE, { [FIX]: detail, ...extra });
+    fireEvent.click(await screen.findByRole("button", { name: "Open: Moved on too fast" }));
+    return { ...view, sheet: within(await screen.findByRole("dialog", { name: "Moved on too fast" })) };
+  }
+
+  it("opens on what it used to say, what it says now, where, and its calls", async () => {
+    const { sheet } = await openFix();
+    expect((await sheet.findByText("Great. Now open the app and sign in.")).tagName).toBe("DEL");
+    expect(sheet.getByText("Take your time. Tell me once the icon is on your screen.")).toBeTruthy();
+    expect(sheet.getByText("January health camp, Step 2 · Sign in")).toBeTruthy();
+    fireEvent.click(sheet.getByRole("button", { name: "Hear the 2 calls" }));
+    expect(sheet.getByRole("link", { name: /Ramesh/ }).getAttribute("href")).toBe("/c/acme/calls/call-1");
+    expect(sheet.getByRole("link", { name: /A caller/ })).toBeTruthy();
+  });
+
+  it("puts back only that fix, and says which others go with it", async () => {
+    const [place] = FIX_DETAIL.places;
+    const shared = { ...FIX_DETAIL, places: [{ ...place!, put_back: { expects: "version-9", also: ["Used hard words"] } }] };
+    const { sheet, calls } = await openFix(shared, {
+      [`POST ${FIX}/put-back`]: { place: "campaign", place_id: "camp-best" },
     });
-    expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
-    // The whole percentage the paragraph quotes, with the outgoing calls it is out of.
-    expect(screen.getByText("50% of 80")).toBeTruthy();
-    // The rate is of outgoing calls placed (`weekly_summary.week_figures`), while Calls counts
-    // incoming too: unlabelled, it read as the share of all the week's calls answered.
-    expect(screen.getByText("Outgoing answered")).toBeTruthy();
-    expect(screen.queryByText("Answered")).toBeNull();
-    await expectNoA11yViolations(container, "WeeklySummaryCard");
-    fireEvent.click(screen.getByRole("button", { name: "Past weeks" }));
-    const past = await screen.findByRole("list", { name: "Past weeks" });
-    expect(within(past).getByText("A quieter week.")).toBeTruthy();
+    fireEvent.click(await sheet.findByRole("button", { name: "Put it back" }));
+    const ask = within(await screen.findByRole("dialog", { name: "Put it back in January health camp?" }));
+    expect(ask.getByText(/Everything changed since stays/)).toBeTruthy();
+    expect(ask.getByText("This goes back too: Used hard words.")).toBeTruthy();
+    fireEvent.click(ask.getByRole("button", { name: "Put it back" }));
+    await waitFor(() => expect(sent(calls)).toEqual({ place: "campaign", place_id: "camp-best", expects: "version-9" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("offers the earlier versions where it cannot be put back on its own, and no lines it does not know", async () => {
+    const [place] = FIX_DETAIL.places;
+    const { sheet } = await openFix({ ...FIX_DETAIL, places: [{ ...place!, lines: [], put_back: null }] });
+    expect((await sheet.findByRole("link", { name: "Open its earlier versions" })).getAttribute("href")).toBe("/c/acme/campaigns/camp-best?tab=script");
+    expect(sheet.queryByText("It used to say")).toBeNull();
+    expect(sheet.queryByRole("button", { name: "Put it back" })).toBeNull();
+  });
+
+  it("offers no put-back to a role that may not", async () => {
+    const [place] = FIX_DETAIL.places;
+    const { sheet } = await openFix({ ...FIX_DETAIL, places: [{ ...place!, may_put_back: false }] });
+    expect(await sheet.findByText("It used to say")).toBeTruthy();
+    expect(sheet.queryByRole("button", { name: "Put it back" })).toBeNull();
   });
 });
 
-describe("Past weeks", () => {
-  it("is not offered while there is only this week", async () => {
-    await render(<WeeklySummaryCard />, account(), { [LATEST]: [WEEKLY_SUMMARY] });
-    expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Past weeks" })).toBeNull();
-  });
-});
-
-describe("Compare campaigns", () => {
-  it("says no campaign has calls yet", async () => {
-    await render(<CompareCard slug="acme" />, account());
-    expect(await screen.findByText("No campaign or line has calls in the last 30 days.")).toBeTruthy();
+describe("What works best", () => {
+  it("names the best in counts and carries its opening line over", async () => {
+    await page(FULL_ACCOUNT_IMPROVE);
+    const best = within(await screen.findByRole("region", { name: "What works best" }));
+    expect(best.getByText("20 of 40 calls reached the goal. Renewals: 3 of 30. ₹10 each.")).toBeTruthy();
+    fireEvent.click(best.getByRole("button", { name: "Use its opening line" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "What January health camp does differently" }));
+    expect(sheet.getByText("10am to 1pm")).toBeTruthy();
+    expect(sheet.getByRole("button", { name: "Use its opening line" })).toBeTruthy();
+    expect(sheet.getByRole("link", { name: "Change the calling hours on Renewals" })).toBeTruthy();
   });
 
-  it("says too few calls to name a best one", async () => {
-    const compare = {
-      ...FULL_ACCOUNT_IMPROVE.compare,
-      best_id: null,
-      best_state: "too_few" as const,
-      differences: [],
-    };
-    await render(<CompareCard slug="acme" />, account({ compare }));
-    expect(await screen.findByText(/Too few calls to name a best one yet/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Use what works/ })).toBeNull();
+  it("names none while the calls do not say which", async () => {
+    await page({ ...FULL_ACCOUNT_IMPROVE, compare: { ...FULL_ACCOUNT_IMPROVE.compare, best_id: null, best_state: "too_few", differences: [] } });
+    const sheet = await opened(/^Best campaign, waiting for more calls/);
+    expect(screen.queryByRole("region", { name: "What works best" })).toBeNull();
+    expect(sheet.getByText("The best one is named once two have 20 answered calls each.")).toBeTruthy();
   });
 
-  it("names no best when the goal rates are too close to call", async () => {
-    const compare = {
-      ...FULL_ACCOUNT_IMPROVE.compare,
-      best_id: null,
-      best_state: "too_close" as const,
-      best_chance: 0.71,
-      differences: [],
-    };
-    await render(<CompareCard slug="acme" />, account({ compare }));
-    expect(await screen.findByText(/None stands out yet/)).toBeTruthy();
-    expect(screen.queryByText(/Too few calls/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Use what works/ })).toBeNull();
-  });
-
-  it("shows a difference and a fix the server has learned since the page was loaded", async () => {
-    // What an open page meets after a release: words this build has no name for.
-    const compare: typeof FULL_ACCOUNT_IMPROVE.compare = JSON.parse(
-      JSON.stringify(FULL_ACCOUNT_IMPROVE.compare).replace('"opening_length"', '"first_question"'),
-    );
-    await render(<CompareCard slug="acme" />, account({ compare }));
-    expect(await screen.findByText("First question:")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Use what works: first question/ })).toBeTruthy();
-  });
-
-  it("names the best, links each row down to its Improve, and asks Pip for what works", async () => {
-    const { calls, container } = await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
-      "POST /v1/campaigns/camp-other/script/proposal": stillLoading(),
-    });
-    const table = await screen.findByRole("table");
-    expect(within(table).getByRole("link", { name: "Rytu Khata installs" }).getAttribute("href")).toBe(
-      "/c/acme/campaigns/camp-best?tab=improve",
-    );
-    expect(within(table).getByRole("link", { name: "Front desk" }).getAttribute("href")).toBe(
-      "/c/acme/inbound/line-1#line-improve",
-    );
-    expect(screen.getByText(/reaching its goal on 50% of/)).toBeTruthy();
-    expect(screen.getByText(/8 words; the others 30 words/)).toBeTruthy();
-    expect(screen.getByText(/10am to 1pm; the others all day/)).toBeTruthy();
-    expect(within(table).getByRole("columnheader", { name: "Hung up in 20 s" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Change the calling hours on Renewals" })).toBeTruthy();
-    await expectNoA11yViolations(container, "CompareCard");
-
-    fireEvent.click(screen.getByRole("button", { name: "Use what works: opening line" }));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Use what works: opening line" }).getAttribute("aria-busy")).toBe("true"),
-    );
-    const sent = calls.find((c) => c.method === "POST" && c.path === "/v1/campaigns/camp-other/script/proposal");
-    expect(String(JSON.parse(sent?.body ?? "{}").instruction)).toContain("about 8 words");
-  });
-
-  it("sends a line's draft to the line's own route", async () => {
-    const { calls } = await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
-      "POST /v1/inbound-lines/line-1/proposal": stillLoading(),
-    });
-    fireEvent.change(await screen.findByLabelText("Use what works on"), { target: { value: "line-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use what works: opening line" }));
-    await waitFor(() => expect(calls.some((c) => c.path === "/v1/inbound-lines/line-1/proposal")).toBe(true));
-    expect(screen.queryByRole("link", { name: /Change the calling hours/ })).toBeNull();
-  });
-
-  it("links to the page the draft is reviewed on, which is not this one", async () => {
-    await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
-      "POST /v1/inbound-lines/line-1/proposal": {},
-      "POST /v1/campaigns/camp-other/script/proposal": {},
-      "/v1/campaigns/camp-other/workspace": { proposal: { id: "d1", status: "ready" } },
-      "/v1/inbound-lines/line-1": { proposal: { id: "d2", status: "ready" } },
-    });
-    const use = (await screen.findByRole("button", { name: "Use what works: opening line" })) as HTMLButtonElement;
-    await waitFor(() => expect(use.disabled).toBe(false));
-    fireEvent.click(use);
-    const review = async () => (await screen.findByRole("link", { name: "Review it in Script" })).getAttribute("href");
-    expect(await review()).toBe("/c/acme/campaigns/camp-other?tab=script");
-    fireEvent.change(screen.getByLabelText("Use what works on"), { target: { value: "line-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use what works: opening line" }));
-    expect(await review()).toBe("/c/acme/inbound/line-1#line-script");
-  });
-});
-
-describe("a draft Pip is still writing", () => {
-  it("cannot be asked for a second time", async () => {
-    await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
-      "POST /v1/campaigns/camp-other/script/proposal": {},
-      "/v1/campaigns/camp-other/workspace": { proposal: { id: "d1", status: "drafting" } },
-    });
-    const name = "Use what works: opening line";
-    const use = await screen.findByRole("button", { name });
-    await waitFor(() => expect((use as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(use);
-    expect(await screen.findByText(/Pip is writing it/)).toBeTruthy();
-    expect((screen.getByText(/Pip is writing it/).parentElement?.querySelector("button") as HTMLButtonElement).disabled).toBe(true);
-  });
-});
-
-describe("a draft Pip could not write", () => {
-  const press = async (workspace: unknown) => {
-    await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
-      "POST /v1/campaigns/camp-other/script/proposal": {},
-      "/v1/campaigns/camp-other/workspace": workspace,
-    });
-    const use = (await screen.findByRole("button", { name: "Use what works: opening line" })) as HTMLButtonElement;
-    await waitFor(() => expect(use.disabled).toBe(false));
-    fireEvent.click(use);
-    return use;
-  };
-
-  it("says so, offers nothing to review and can be asked again", async () => {
-    const use = await press({ proposal: { id: "d1", status: "failed" } });
-    expect(await screen.findByText(/Pip could not write it/)).toBeTruthy();
-    expect(screen.queryByText(/Pip is done/)).toBeNull();
-    expect(screen.queryByRole("link", { name: "Review it in Script" })).toBeNull();
-    expect(use.disabled).toBe(false);
-  });
-
-  it("claims nothing when the script cannot be read, and still leads there", async () => {
-    await press(problem(503));
-    expect(await screen.findByRole("link", { name: "Review it in Script" })).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText(/Pip is writing it/)).toBeNull());
-    expect(screen.queryByText(/Pip is done/)).toBeNull();
-  });
-});
-
-describe("Shared mistakes", () => {
-  it("needs two campaigns or lines with calls", async () => {
-    await render(<MistakePatternsCard slug="acme" />, account());
-    expect(await screen.findByText("This needs calls on two or more campaigns or lines.")).toBeTruthy();
-  });
-
-  it("says none repeat", async () => {
-    await render(<MistakePatternsCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }));
-    expect(await screen.findByText(/No mistake shows on more than one campaign or line/)).toBeTruthy();
-  });
-
-  it("flags a shared mistake as the agent's or training's and links to both", async () => {
-    const { container } = await render(
-      <MistakePatternsCard slug="acme" />,
-      account({ compare: FULL_ACCOUNT_IMPROVE.compare, patterns: FULL_ACCOUNT_IMPROVE.patterns }),
-    );
-    const row = within(await screen.findByRole("list", { name: "Shared mistakes" })).getByRole("listitem");
-    expect(row.textContent).toContain("7 calls on 3 campaigns and lines");
-    expect(row.textContent).toContain("Likely the agent or company training, not one script.");
-    expect(within(row).getByRole("link", { name: /Asha's settings/ }).getAttribute("href")).toBe("/c/acme/agents/agent-1");
-    expect(within(row).getByRole("link", { name: /Company training/ }).getAttribute("href")).toBe(
-      "/c/acme/knowledge?tab=training",
-    );
-    await expectNoA11yViolations(container, "MistakePatternsCard");
-  });
-});
-
-describe("Open questions", () => {
-  it("says every question had an answer", async () => {
-    await render(<KnowledgeGapsCard slug="acme" />, account(), { "/v1/teach/questions": { items: [], open_count: 0 } });
-    expect(await screen.findByText("Your agents had an answer for everything callers asked.")).toBeTruthy();
-  });
-
-  it("lists callers' questions across agents and opens the teach flow on one", async () => {
-    const setup = { ...CALLER_QUESTION, key: "hours", question: "When are you open?", why: "setup" as const, callers: 0 };
-    const { container } = await render(<KnowledgeGapsCard slug="acme" />, account(), {
-      "/v1/teach/questions": { items: [CALLER_QUESTION, setup], open_count: 2 },
-    });
-    const rows = within(await screen.findByRole("list", { name: "Open questions" })).getAllByRole("listitem");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.textContent).toContain("Asked on 6 calls to 2 agents");
-    expect(within(rows[0]!).getByRole("link", { name: /Teach an answer/ }).getAttribute("href")).toBe(
-      "/c/acme/knowledge?question=delivery",
-    );
-    expect(screen.getByRole("link", { name: "Knowledge" })).toBeTruthy();
-    await expectNoA11yViolations(container, "KnowledgeGapsCard");
-  });
-});
-
-describe("Counts that open other pages", () => {
-  it("says no one is waiting, and the lists look clean", async () => {
-    await render(
-      <>
-        <FollowUpsCard slug="acme" />
-        <ContactHealthCard slug="acme" />
-      </>,
-      account(),
-    );
-    expect(await screen.findByText("Nobody has reached the goal, and no call-back is promised.")).toBeTruthy();
-    expect(screen.getByText("Your contact lists look clean.")).toBeTruthy();
-  });
-
-  it("offers no way to a list with nobody on it", async () => {
-    await render(<FollowUpsCard slug="acme" />, account({ follow_ups: { ...FULL_ACCOUNT_IMPROVE.follow_ups, hot_leads: 0, callbacks_due: 2 } }));
-    const list = within(await screen.findByRole("list", { name: "People waiting on you" }));
-    expect(list.getByText("0 reached the goal")).toBeTruthy();
-    expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/c/acme/callbacks"]);
-  });
-
-  it("counts people waiting and contact problems, linking to the filtered pages", async () => {
-    const { container } = await render(
-      <>
-        <FollowUpsCard slug="acme" />
-        <ContactHealthCard slug="acme" />
-      </>,
-      account({ follow_ups: FULL_ACCOUNT_IMPROVE.follow_ups, contacts: FULL_ACCOUNT_IMPROVE.contacts }),
-    );
-    const waiting = within(await screen.findByRole("list", { name: "People waiting on you" })).getAllByRole("link");
-    expect(waiting[0]!.getAttribute("href")).toBe("/c/acme/leads?status=hot&waiting=true");
-    expect(waiting[0]!.textContent).toContain("4");
-    expect(waiting[1]!.getAttribute("href")).toBe("/c/acme/callbacks");
-    expect(screen.getByText("Called by two or more campaigns in 7 days.")).toBeTruthy();
-    // No press that would do nothing: there is no setting to leave people out yet.
-    expect(screen.queryByRole("button", { name: /Leave them out/ })).toBeNull();
-    await expectNoA11yViolations(container, "FollowUpsCard+ContactHealthCard");
-  });
-});
-
-describe("Cost per result", () => {
-  it("is refused, not dashed, for a role without billing", async () => {
+  it("leaves rupees out for a role that may not see money", async () => {
     const compare = {
       ...FULL_ACCOUNT_IMPROVE.compare,
       total_spend_inr: null,
       total_cost_per_goal_inr: null,
       holders: FULL_ACCOUNT_IMPROVE.compare.holders.map((h) => ({ ...h, spend_inr: null, cost_per_goal_inr: null })),
     };
-    await render(<CostPerResultCard />, account({ compare }));
-    expect(await screen.findByText("Only people who can see billing see what results cost.")).toBeTruthy();
-  });
-
-  it("says nothing was spent", async () => {
-    await render(<CostPerResultCard />, account());
-    expect(await screen.findByText("Nothing spent on calls in the last 30 days.")).toBeTruthy();
-  });
-
-  it("ranks the cheapest goal first, in rupees under the display rule", async () => {
-    const { container } = await render(<CostPerResultCard />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }));
-    const rows = within(await screen.findByRole("list", { name: "Cost per result" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringContaining("Rytu Khata installs"),
-      expect.stringContaining("Renewals"),
-      expect.stringContaining("no goal yet"),
-    ]);
-    expect(rows[0]!.textContent).toContain("₹10");
-    // The display rule rounds rupees for reading (`numberDisplay.formatINR`).
-    expect(screen.getByText("₹17")).toBeTruthy();
-    await expectNoA11yViolations(container, "CostPerResultCard");
+    const { container } = await page({ ...FULL_ACCOUNT_IMPROVE, compare });
+    expect(await screen.findByText("20 of 40 calls reached the goal. Renewals: 3 of 30.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Cost per result/ })).toBeNull();
+    expect(container.textContent).not.toContain("₹");
   });
 });
 
-describe("Pip's fixes", () => {
-  it("says nothing changed on its own", async () => {
-    await render(<PipFixesCard slug="acme" />, account());
-    expect(await screen.findByText("No changes made on their own in the last 30 days.")).toBeTruthy();
+describe("what was checked", () => {
+  const clean: Partial<AccountImprove> = {
+    numbers: { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [{ ...FULL_ACCOUNT_IMPROVE.numbers.numbers[0]!, recent_answered: 50, dropped: false }] },
+    mistakes: { checked: true, items: [] },
+    contacts: { ...EMPTY_ACCOUNT_IMPROVE.contacts, on_lists: 40 },
+  };
+
+  it("ticks only what was checked and is fine", async () => {
+    await page(clean, { [WEEKS]: [WEEKLY_SUMMARY] });
+    const fine = within(await screen.findByRole("region", { name: "Checked and fine" }));
+    await waitFor(() => expect(fine.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "1 number, fine",
+      "Contact lists, fine",
+      "Last week, fine",
+      "Mistakes, fine",
+      "Questions, fine",
+    ]));
   });
 
-  it("does not call the newest twenty all of them", () => {
-    expect([0, 3, 20].map((fixes) => fixesSaid(fixes, 30))).toEqual([
-      "None needed lately",
-      "3 in the last 30 days",
-      "20 or more in the last 30 days",
+  it("says what is waiting or found beside them, and is then not called fine", async () => {
+    await page(FULL_ACCOUNT_IMPROVE, { [WEEKS]: [WEEKLY_SUMMARY], [QUESTIONS]: { items: [CALLER_QUESTION], open_count: 1 } });
+    const checked = within(await screen.findByRole("region", { name: "Also checked" }));
+    await waitFor(() => expect(checked.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "2 numbers, something to read",
+      "Contact lists, something to read",
+      "Last week, fine",
+      "1 mistake, something to read",
+      "1 question, something to read",
+      "All campaigns and lines",
+      "Cost per result",
+    ]));
+  });
+
+  it("is not fine while a number has too few calls to compare", async () => {
+    const [, few] = FULL_ACCOUNT_IMPROVE.numbers.numbers;
+    await page({ numbers: { ...FULL_ACCOUNT_IMPROVE.numbers, numbers: [few!] } });
+    const sheet = await opened(/^1 number, waiting for more calls/);
+    expect(sheet.getByText("Last week 5 of 12, the four weeks before 16 of 40")).toBeTruthy();
+    expect(sheet.getByText("Compared after 30 calls in a week and 60 in the four before")).toBeTruthy();
+  });
+
+  it("says nothing of questions and mistakes while no call was read", async () => {
+    await page({ contacts: clean.contacts! });
+    expect(await chip(/^Contact lists, fine/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Questions|Mistakes)/ })).toBeNull();
+  });
+
+  it("keeps the mistakes being worked on, with who has each", async () => {
+    await page(FULL_ACCOUNT_IMPROVE);
+    const sheet = await opened(/^1 mistake/);
+    expect(sheet.getByText("7 calls on 3 campaigns and lines. Pip is working on it.")).toBeTruthy();
+    expect(sheet.getByRole("link", { name: /Asha's settings/ }).getAttribute("href")).toBe("/c/acme/agents/agent-1");
+    expect(sheet.getByRole("link", { name: /Company training/ }).getAttribute("href")).toBe("/c/acme/knowledge?tab=training");
+  });
+
+  it("keeps every campaign's and line's own counts, and leaves out what has none", async () => {
+    await page(FULL_ACCOUNT_IMPROVE);
+    const sheet = await opened(/^All campaigns and lines/);
+    const [best, , desk] = within(sheet.getByRole("list")).getAllByRole("listitem");
+    for (const count of ["40 of 80", "20 of 40", "12 of 40", "4 of 40"]) expect(best!.textContent).toContain(count);
+    expect(desk!.textContent).toContain("Reached the goal0 of 25");
+    expect(desk!.textContent).not.toMatch(/Picked up|steps still to come|—/);
+    expect(within(best!).getByRole("link").getAttribute("href")).toBe("/c/acme/campaigns/camp-best?tab=improve");
+  });
+
+  it("keeps what each result cost, cheapest first", async () => {
+    await page(FULL_ACCOUNT_IMPROVE);
+    const sheet = await opened(/^Cost per result/);
+    const rows = within(sheet.getByRole("list", { name: "Cost per result" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "January health camp₹10 each for 20",
+      "Renewals₹50 each for 3",
+      "Front desk₹40 spent, no goal yet",
     ]);
   });
-  it("lists each change with a link to its holder's versions", async () => {
-    const { container } = await render(<PipFixesCard slug="acme" />, account({ fixes: FULL_ACCOUNT_IMPROVE.fixes }));
-    const rows = within(await screen.findByRole("list", { name: "Pip's fixes" })).getAllByRole("listitem");
-    expect(rows[0]!.textContent).toContain("Repaired lines the script checks found");
-    expect(rows[1]!.textContent).toContain("Set the calling hours to 10am to 1pm");
-    expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe("/c/acme/campaigns/camp-other?tab=script");
-    expect(within(rows[2]!).getByRole("link").getAttribute("href")).toBe("/c/acme/inbound/line-1#line-script");
-    // Narrowed hours are a setting, not a script version: they are put back on the campaign's
-    // Improve tab, so the row opens that rather than Versions, where they are not.
-    const hours = within(rows[1]!).getByRole("link");
-    expect(hours.textContent).toBe("Calling hours");
-    expect(hours.getAttribute("href")).toBe("/c/acme/campaigns/camp-best?tab=improve");
-    await expectNoA11yViolations(container, "PipFixesCard");
+
+  it("keeps the contact lists' counts out of everybody on them", async () => {
+    await page(FULL_ACCOUNT_IMPROVE);
+    const sheet = await opened(/^Contact lists/);
+    for (const count of ["3 of 120", "5 of 120", "2 of 120"]) expect(sheet.getByText(count)).toBeTruthy();
+  });
+});
+
+describe("the weekly note", () => {
+  const earlier = { ...WEEKLY_SUMMARY, id: "sum-0", week_start: "2026-11-09", paragraph: "A quieter week.", last_week: false };
+
+  it("is last week's, with the past ones behind a button", async () => {
+    await page({ compare: FULL_ACCOUNT_IMPROVE.compare }, {
+      [WEEKS]: [WEEKLY_SUMMARY, earlier],
+      "/v1/improve/weekly-summaries?limit=26": [WEEKLY_SUMMARY, earlier],
+    });
+    const sheet = await opened(/^Last week, fine/);
+    expect(sheet.getByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
+    fireEvent.click(sheet.getByRole("button", { name: "Past weeks" }));
+    expect(within(await sheet.findByRole("list", { name: "Past weeks" })).getByText("A quieter week.")).toBeTruthy();
+  });
+
+  it("is never called last week when the newest one is older", async () => {
+    await page({ compare: FULL_ACCOUNT_IMPROVE.compare }, { [WEEKS]: [earlier] });
+    expect(await chip(/^Past weeks/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Last week/ })).toBeNull();
   });
 });
 
 describe("the page", () => {
-  it("draws every section from one read and passes axe", async () => {
-    const { calls, container } = await renderClientPage(<ImprovePage params={Promise.resolve({ slug: "acme" })} />, {
-      "/v1/me": OWNER,
-      [IMPROVE]: FULL_ACCOUNT_IMPROVE,
-      [LATEST]: [WEEKLY_SUMMARY],
-      "/v1/teach/questions": { items: [CALLER_QUESTION], open_count: 1 },
+  it("passes axe with every section, and with a fix open", async () => {
+    const { calls, container } = await page(FULL_ACCOUNT_IMPROVE, {
+      [NEEDS]: NEEDS_YOU,
+      [WEEKS]: [WEEKLY_SUMMARY],
+      [QUESTIONS]: { items: [CALLER_QUESTION], open_count: 1 },
+      [FIX]: FIX_DETAIL,
     });
-    expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
-    for (const title of [
-      "Compare campaigns",
-      "Number health",
-      "Shared mistakes",
-      "Open questions",
-      "Cost per result",
-      "People waiting on you",
-      "Contact lists",
-      "Pip's fixes",
-    ]) {
-      expect(await screen.findByRole("heading", { level: 2, name: title })).toBeTruthy();
-    }
-    expect(calls.filter((c) => c.method === "GET" && c.path === IMPROVE)).toHaveLength(1);
+    expect(await chip(/^Last week/)).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Needs you",
+      "Pip fixed these for you",
+      "What works best",
+      "Also checked",
+    ]);
+    expect(calls.filter((call) => call.path === IMPROVE)).toHaveLength(1);
     await expectNoA11yViolations(container, "ImprovePage");
+    fireEvent.click(screen.getByRole("button", { name: "Open: Moved on too fast" }));
+    expect(await screen.findByText("It used to say")).toBeTruthy();
+    await expectNoA11yViolations(document.body, "ImprovePage, a fix open");
   });
-});
 
-describe("the page when the shared read fails", () => {
-  it("says it once, keeps the cards with reads of their own, and offers Try again", async () => {
-    await renderClientPage(<ImprovePage params={Promise.resolve({ slug: "acme" })} />, {
-      "/v1/me": OWNER,
-      [IMPROVE]: problem(500, { title: "Something went wrong" }),
-      [LATEST]: [WEEKLY_SUMMARY],
-      "/v1/teach/questions": { items: [CALLER_QUESTION], open_count: 1 },
-    });
-    expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
+  it("says when it starts for an account with no calls", async () => {
+    await page();
+    expect(await screen.findByText("What Pip fixes and what works best show here after your first calls.")).toBeTruthy();
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+  });
+
+  it("says it is reading, never that there is nothing", async () => {
+    await page({}, { [IMPROVE]: stillLoading(), [NEEDS]: stillLoading() });
+    expect(await screen.findByText("Looking for what needs you")).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you now.")).toBeNull();
+  });
+
+  it("says the shared read failed once, keeps what needs them, and offers Try again", async () => {
+    await page({}, { [IMPROVE]: problem(500, { title: "Something went wrong" }), [NEEDS]: only("ready") });
     const alerts = await screen.findAllByRole("alert");
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]!.textContent).toContain("Your campaign figures did not load.");
+    expect(alerts[0]!.textContent).toContain("Your fixes and figures did not load.");
     expect(within(alerts[0]!).getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Compare campaigns" })).toBeNull();
-    expect(await screen.findByRole("heading", { name: "Open questions" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "3 leads are ready" })).toBeTruthy();
+  });
+
+  it("is refused to a role that may not read how campaigns do", async () => {
+    await page({}, { "/v1/me": { ...OWNER, permissions: [] } });
+    expect(await screen.findByText("Your role cannot see how your campaigns are doing.")).toBeTruthy();
   });
 });
 

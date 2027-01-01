@@ -6,6 +6,8 @@
     "How do I get better results?",
     "What should I fix in my campaigns?",
     "What is the Improve screen?",
+    "What did Pip fix by itself?",
+    "How do I put back something Pip changed?",
     "Why do fewer people answer my calls?",
     "Which campaign works best?"
   ],
@@ -15,18 +17,16 @@
     "tips",
     "weekly summary"
   ],
-  "answer": "Improve shows what to fix and what works, across all your campaigns and lines. Open Performance, then Improve.",
+  "answer": "Improve shows what needs you, what Pip fixed by itself, and what works best, across all your campaigns and lines. Open Performance, then Improve.",
   "steps": [
-    "[[People waiting on you]]: {people} who reached the goal, and call-backs you promised.",
-    "[[Your week]]: a short summary, written every Monday about the week before.",
-    "[[Number health]]: whether people pick up your number less often than before.",
-    "[[Open questions]]: what callers asked and no agent could answer. Answer once for all of them.",
-    "[[Shared mistakes]]: a mistake seen on more than one campaign or line.",
-    "[[Compare campaigns]] and [[Cost per result]]: which one works best, and what each result cost.",
-    "[[Contact lists]]: people who cannot be reached or are called too often."
+    "[[Needs you]]: {people} who are ready, call-backs you promised, and a question callers asked. Each has one button. The number on the Improve tab counts these.",
+    "Under it, what Pip fixed: each mistake once, with how many calls had it before and since. Press one to see what changed and to hear the calls.",
+    "[[Put it back]], inside a fix, takes back that fix only. Your later changes stay.",
+    "[[What works best]] shows only when one campaign or line is clearly ahead. [[Use its opening line]] asks Pip to write it for another one.",
+    "[[Checked and fine]]: small buttons for your numbers, contact lists, last week's note and more. Press one to read it."
   ],
   "notes": [
-    "What Pip changed by itself is listed here too. You can put each change back.",
+    "A tick means it was checked and is fine. An hourglass means it needs more calls.",
     "Only people who can see billing see what results cost."
   ],
   "screen": "/c/{slug}/improve",
@@ -39,15 +39,11 @@
   ],
   "sources": [
     "apps/web/src/app/c/[slug]/improve/page.tsx",
-    "apps/web/src/components/improve/account/FollowUpsCard.tsx",
-    "apps/web/src/components/improve/account/WeeklySummaryCard.tsx",
-    "apps/web/src/components/improve/account/NumberHealthCard.tsx",
-    "apps/web/src/components/improve/account/KnowledgeGapsCard.tsx",
-    "apps/web/src/components/improve/account/MistakePatternsCard.tsx",
-    "apps/web/src/components/improve/account/CompareCard.tsx",
-    "apps/web/src/components/improve/account/CostPerResultCard.tsx",
-    "apps/web/src/components/improve/account/ContactHealthCard.tsx",
-    "apps/web/src/components/improve/account/PipFixesCard.tsx",
+    "apps/web/src/components/improve/account/NeedsYou.tsx",
+    "apps/web/src/components/improve/account/PipFixed.tsx",
+    "apps/web/src/components/improve/account/FixDrawer.tsx",
+    "apps/web/src/components/improve/account/WorksBest.tsx",
+    "apps/web/src/components/improve/account/Checked.tsx",
     "apps/web/src/lib/clientNav.ts"
   ]
 }

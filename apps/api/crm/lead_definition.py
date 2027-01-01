@@ -49,8 +49,9 @@ from apps.api.crm.schemas import LeadStatus
 LEAD_BAND: Final[tuple[LeadStatus, ...]] = ("interested", "hot", "won")
 
 #: The statuses of a lead that reached the business's goal: `hot` is set when a call ends on
-#: an outcome the business marked as its goal (D-836, `analytics/proof.reaches_goal`) or by a
-#: person, and `won` lies past it. Every "reached a goal" count reads this.
+#: an outcome the business marked as its goal (D-836), by a booking or by a person, and `won` lies
+#: past it. Every count of PEOPLE at the goal reads this; a count of CALLS that reached it reads
+#: `crm/goal_reached`, and the two are never given one name.
 GOAL_BAND: Final[tuple[LeadStatus, ...]] = ("hot", "won")
 
 #: What an owner reads for the `hot` stage. `hot` is the platform's internal key and a sales
