@@ -32,9 +32,8 @@ import { ActionRow } from "../agents/actions/ActionRow";
 import { IntegrationForm } from "../agents/actions/IntegrationForm";
 import { JOB_ICONS } from "../agents/actions/icons";
 import {
-  JOBS,
   REPEATABLE_JOBS,
-  RETIRED_JOBS,
+  offeredJobs,
   jobLine,
   jobLogo,
   jobTitle,
@@ -115,12 +114,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
 
   const rows = asIntegrations(setups.data ?? []);
   const kinds = new Set(setups.data?.map((s) => s.kind));
-  const catalogue = JOBS.filter(
-    (job) =>
-      !RETIRED_JOBS.includes(job.id) &&
-      // A business judged not to take bookings is not offered the booking job.
-      (job.id !== "booking" || caps.takesBookings !== false),
-  );
+  const catalogue = offeredJobs(caps.takesBookings);
   const openedRow = rows.find((parts) => parts.some((p) => p.id === opened?.id));
   const takenNames = setups.data?.map((s) => s.name) ?? [];
   const add = (look: string) => (
