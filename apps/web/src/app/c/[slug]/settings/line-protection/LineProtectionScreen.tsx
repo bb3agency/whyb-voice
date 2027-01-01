@@ -10,7 +10,7 @@ import { EditableSetting, RowEditor, useRowChange, useRowEditor } from "@/compon
 import { OpenUnder, RowOpener, SentenceList, SentenceRow } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentName } from "@/components/console/agentMark";
-import { DatePick, useDateChoice } from "@/components/console/dateChoice";
+import { DatePick, dateFields, fillDates, useDateChoice, type DateChoice } from "@/components/console/dateChoice";
 import { PageStack, Panel } from "@/components/console/panel";
 import {
   FIELD,
@@ -37,6 +37,7 @@ import {
   type LineIncident,
 } from "@/lib/api/healer";
 import { isIndianMobile } from "@/lib/phoneNumber";
+import { useCopilotSurface } from "@/lib/copilot/registry";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -59,6 +60,26 @@ export function LineProtectionScreen() {
   // One that still asks for a press, or has people to ring back, stays in view though it is over.
   const settled = (item: LineIncident) => item.state !== "open" && !item.can_restore && item.call_backs.length === 0;
   const over = items?.filter(settled);
+  const above = new Set(items?.filter((item) => !settled(item)).map((item) => item.id));
+  const pastDates = useDateChoice(`line-protection:${session.orgSlug}`, USUAL_DAYS);
+
+  useCopilotSurface({
+    route: "/c/{slug}/settings/line-protection",
+    title: "If a line fails",
+    realm: "client",
+    saves: "view",
+    fields: dateFields("line-problems", pastDates),
+    facts: [
+      {
+        key: "open",
+        label: "Line problems still open",
+        value: incidents.data ? String(incidents.data.open) : incidents.error ? "could not be read" : "still loading",
+      },
+      { key: "past_dates", label: "Dates the past problems cover (IST)", value: pastDates.words },
+    ],
+    apply: (items) => fillDates("line-problems", pastDates, items),
+  });
+
   return (
     <PageStack>
       <Panel className="empty:hidden">
@@ -75,7 +96,7 @@ export function LineProtectionScreen() {
       <SentenceList>
         <BackupPhone session={session} allowed={write.allowed} />
         <Suggestions session={session} slug={slug} href={href} allowed={write.allowed} />
-        <Past session={session} settled={settled} />
+        <Past session={session} dates={pastDates} above={above} />
       </SentenceList>
     </PageStack>
   );
@@ -412,13 +433,15 @@ function Story({ item, part = true }: { item: LineIncident; part?: boolean }) {
   );
 }
 
-/** The problems that are over, behind one row, for the dates somebody asks about. */
-function Past({ session, settled }: { session: Realm["session"]; settled: (item: LineIncident) => boolean }) {
-  const dates = useDateChoice(`line-protection:${session.orgSlug}`, USUAL_DAYS);
+/** The problems that are over, behind one row, for the dates somebody asks about. `above` are the
+ *  ones the page already shows over it: older ones with people to ring back are listed only here. */
+function Past({ session, dates, above }: { session: Realm["session"]; dates: DateChoice; above: ReadonlySet<string> }) {
   const past = usePastLineIncidents(session, dates);
-  const items = past.data?.items.filter(settled) ?? [];
+  const items = past.data?.items.filter((item) => item.state !== "open" && !above.has(item.id)) ?? [];
   const [open, setOpen] = useState(false);
-  const count = `${formatCount(items.length)} ${items.length === 1 ? "problem" : "problems"} fixed`;
+  const count = past.data
+    ? `${formatCount(items.length)}${past.data.complete ? "" : "+"} ${items.length === 1 ? "problem" : "problems"} fixed`
+    : "Problems fixed";
   return (
     <SentenceRow
       icon={Check}
@@ -427,7 +450,7 @@ function Past({ session, settled }: { session: Realm["session"]; settled: (item:
       end={<RowOpener label="Show" about={count} open={open} onPress={() => setOpen(!open)} />}
     >
       <b className="font-semibold">{count}</b>{" "}
-      <span className="text-ink-muted">{dates.picked ? "in these dates" : `in the last ${USUAL_DAYS} days`}</span>
+      <span className="text-ink-muted">{dates.picked ? "in these dates" : `in the last ${dates.usualDays} days`}</span>
       <OpenUnder open={open}>
         <div className="mb-4 flex">
           <DatePick choice={dates} />

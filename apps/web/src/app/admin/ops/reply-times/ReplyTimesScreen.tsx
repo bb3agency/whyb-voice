@@ -1,7 +1,6 @@
 "use client";
 
-import { DatePick, lastDays, useDateChoice } from "@/components/console/dateChoice";
-import { todayIST } from "@/components/arc/ist-dates";
+import { DatePick, dateFields, fillDates, useDateChoice } from "@/components/console/dateChoice";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
@@ -11,14 +10,11 @@ import {
   DEFAULT_WINDOW_DAYS,
   ANSWER_NOTE,
   RECOGNISER_NOTE,
-  WINDOW_CHOICES,
   formatMs,
   formatSeconds,
   useReplyTimes,
-  windowLabel,
 } from "@/lib/api/replyTimes";
 import { useCopilotSurface } from "@/lib/copilot/registry";
-import { asText } from "@/lib/copilot/types";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
 
@@ -34,7 +30,6 @@ import { ReplyTimesReport } from "./ReplyTimesReport";
 export function ReplyTimesScreen() {
   // Found again on the way back from a client or a call the report opened.
   const dates = useDateChoice("ops.reply-times:dates", DEFAULT_WINDOW_DAYS);
-  const days = dates.days;
   const access = useAdminAccess("ops:manage", "read the voice response-time report");
   const report = useReplyTimes(dates, useMayRead(access));
   const data = report.data;
@@ -44,23 +39,12 @@ export function ReplyTimesScreen() {
     title: "Response time",
     realm: "admin",
     saves: "view",
-    fields: [
-      {
-        id: "reply-window-days",
-        label: "Window (days)",
-        type: "select",
-        value: String(days),
-        options: WINDOW_CHOICES.map((choice) => ({
-          value: String(choice),
-          label: `Last ${windowLabel(choice)}`,
-        })),
-      },
-    ],
+    fields: dateFields("reply-times", dates),
     facts: access.refused
       ? [{ key: "report", label: "The report", value: "withheld — this admin account may not read it" }]
       : data
         ? [
-            { key: "window_days", label: "Window shown (days)", value: String(data.window_days) },
+            { key: "period", label: "Dates the figures cover (IST)", value: dates.words },
             {
               key: "measures",
               label: "What the waits measure",
@@ -149,12 +133,7 @@ export function ReplyTimesScreen() {
               value: report.error ? "could not be read" : "still loading",
             },
           ],
-    apply: (items) => {
-      const window = items.find((item) => item.field_id === "reply-window-days");
-      if (window === undefined) return;
-      const chosen = Number(asText(window.value));
-      if (WINDOW_CHOICES.includes(chosen)) dates.choose(lastDays(todayIST(), chosen));
-    },
+    apply: (items) => fillDates("reply-times", dates, items),
   });
 
   return (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Target } from "lucide-react";
 
 import { Metric, MetricRow } from "@/components/console/metric";
-import { DatePick, useDateChoice } from "@/components/console/dateChoice";
+import { DatePick, type DateChoice } from "@/components/console/dateChoice";
 import { ProblemNotice, Skeleton, formatCount, formatINR, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useCostPerResult, type CostWindow } from "@/lib/api/proof";
@@ -16,30 +16,28 @@ import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
 import { say } from "@/lib/words/say";
 
-/** What the row opens on. */
-const USUAL_DAYS = 30;
-
 /**
  * WHAT EACH RESULT COST (D-944): rupees per answered call, per lead and per goal reached,
- * over the dates chosen (the last 30 IST days until the owner picks). A lead is a person who showed interest, not everyone
- * called, as an ad platform counts cost per lead. The goal is named by the owner's own call
- * outcomes (`goal_labels`); this screen never names it for them, and with none set it
- * links to where they are chosen. The server divides and rounds; a figure with nothing to
- * divide by says so instead of showing ₹0. Owner-only like every spend figure.
+ * over the dates chosen. A lead is a person who showed interest, not everyone called, as an ad
+ * platform counts cost per lead. The goal is named by the owner's own call outcomes
+ * (`goal_labels`); this screen never names it for them, and with none set it links to where they are
+ * chosen. The server divides and rounds; a figure with nothing to divide by says so instead of
+ * showing ₹0. Owner-only like every spend figure.
  */
 export function CostPerResult({
   session,
   allowed,
+  dates,
   goalsHref,
 }: {
   session: Session;
   allowed: boolean | null;
+  dates: DateChoice;
   /** The screen where the owner chooses which call results count as the goal. */
   goalsHref: string;
 }) {
   const stageLabel = useStageLabel();
   const words = leadWords(useOwnWords());
-  const dates = useDateChoice(`cost-per-result:${session.orgSlug}`, USUAL_DAYS);
   const cost = useCostPerResult(session, { enabled: allowed === true, days: dates.days, to: dates.to });
   if (allowed !== true) return null;
 

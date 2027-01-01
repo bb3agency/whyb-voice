@@ -10,6 +10,7 @@ import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 import { noReply, renderClientPage, stillLoading } from "./harness";
 import { everyRowOpen } from "./rows";
+import { askedFor } from "./fixtures/dates";
 
 everyRowOpen();
 
@@ -97,7 +98,7 @@ describe("what is shown once is never lost", () => {
     const make = held();
     await renderClientPage(<LeadSourcesPage />, {
       "/v1/me": OWNER,
-      "/v1/analytics/speed-to-lead?period=7d": stillLoading(),
+      [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: stillLoading(),
       "/v1/lead-sources/activity": { items: [] },
       "/v1/lead-sources": { items: [] },
       "POST /v1/lead-sources": make.route,

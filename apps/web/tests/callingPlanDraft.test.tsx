@@ -8,6 +8,7 @@ import { LEAD_CALLING_DEFAULT, LEAD_CALLING_ROUTES } from "./fixtures/leadCallin
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading } from "./harness";
 import { openRows } from "./listTools";
+import { askedFor } from "./fixtures/dates";
 
 const OWNER = {
   user_id: "u1",
@@ -28,7 +29,7 @@ describe("the calling plan being changed", () => {
       <LeadSourcesPage />,
       {
         "/v1/me": OWNER,
-        "/v1/analytics/speed-to-lead?period=7d": stillLoading(),
+        [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: stillLoading(),
         "/v1/lead-sources/activity": { items: [] },
         "/v1/lead-sources": { items: [] },
         "/v1/agents": [],
@@ -61,7 +62,7 @@ describe("the calling plan being changed", () => {
       <LeadSourcesPage />,
       {
         "/v1/me": OWNER,
-        "/v1/analytics/speed-to-lead?period=7d": stillLoading(),
+        [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: stillLoading(),
         "/v1/lead-sources/activity": { items: [] },
         "/v1/lead-sources": { items: [] },
         "/v1/agents": [],

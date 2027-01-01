@@ -511,8 +511,7 @@ export function PerformanceScreen() {
 
           <CallGroupsTable range={window} />
 
-          {/* These two keep to their own weeks, whatever the dates above, so they stand last: the platform
-              times calls per week (D-944). */}
+          {/* Call quality keeps to its own weeks, whatever the dates above, so it stands last. */}
           <ReplySpeed session={session} days={days} to={range.end} />
           <QualityWeeks />
         </FoldGroup>

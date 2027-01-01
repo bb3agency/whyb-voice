@@ -1,7 +1,7 @@
 """The fleet's three scans take the end of the dates too (D-1412)
 
 Revision ID: d1412a7c3e58
-Revises: c7e4a2b9f603
+Revises: e5b9c3d7a1f4
 Create Date: 2027-01-01 13:00:00.000000
 
 `call_reply_scan`, `call_speed_scan` and `copilot_quality_scan` took only where to begin, so a week
@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "d1412a7c3e58"
-down_revision: str | None = "c7e4a2b9f603"
+down_revision: str | None = "e5b9c3d7a1f4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

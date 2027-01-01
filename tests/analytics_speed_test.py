@@ -229,7 +229,7 @@ async def test_each_delivery_is_timed_from_arrival_to_our_first_call_per_source(
         await acct.lead(form, arrived=t0, trigger="date:birthday")
         # A call before the lead arrived is not its first call.
         await acct.call(quick, at=t0 - timedelta(days=1))
-        out = await speed.speed_to_lead(session, period="7d")
+        out = await speed.speed_to_lead(session, speed.speed_span("7d"))
 
     total = out.total
     assert total.leads == 5
@@ -269,7 +269,7 @@ async def test_after_hours_starts_at_the_opening_and_a_chosen_wait_does_not() ->
             callback_at=t0 + timedelta(hours=1, minutes=2),
         )
         await acct.call(waited, at=t0 + timedelta(hours=1, minutes=2, seconds=5))
-        out = await speed.speed_to_lead(session, period="7d")
+        out = await speed.speed_to_lead(session, speed.speed_span("7d"))
 
     assert out.total.called == 2
     assert out.total.from_release == 1
@@ -292,7 +292,7 @@ async def test_the_minute_comparison_appears_only_from_the_floor_with_both_count
             await acct.call(
                 lead, at=t0 - timedelta(minutes=i) + timedelta(seconds=10 if fast else 600)
             )
-        out = await speed.speed_to_lead(session, period="24h")
+        out = await speed.speed_to_lead(session, speed.speed_span("24h"))
 
     assert out.window.period == "24h"
     assert out.compare is not None
@@ -470,7 +470,7 @@ async def test_the_speed_read_is_served_by_indexes() -> None:
     event.listen(sync_engine, "before_cursor_execute", capture)
     try:
         async with tenant_session(tenant_id) as session:
-            await speed.speed_to_lead(session, period="90d")
+            await speed.speed_to_lead(session, speed.speed_span("90d"))
     finally:
         event.remove(sync_engine, "before_cursor_execute", capture)
 

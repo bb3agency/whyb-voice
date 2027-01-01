@@ -88,7 +88,6 @@ export const analyticsKeys = {
 export type SpeedToLead = Schemas["SpeedToLeadOut"];
 export type SpeedFigures = Schemas["SpeedFiguresOut"];
 export type SpeedSource = Schemas["SpeedSourceOut"];
-export type SpeedPeriod = SpeedToLead["window"]["period"];
 export type AgentsToday = Schemas["AgentsTodayOut"];
 export type AgentToday = Schemas["AgentTodayOut"];
 export type LastHour = Schemas["LastHourOut"];

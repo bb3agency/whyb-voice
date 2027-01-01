@@ -52,10 +52,10 @@ export const ALL_LANGUAGES = "all";
 /** Calls whose language neither the call nor its agent recorded. */
 export const UNKNOWN_LANGUAGE = "unknown";
 
-export function useReplySpeed(session: Session, dates: { days: number; to: string }): UseQueryResult<ReplySpeed & { whole: WeekSpeed[] }> {
+export function useReplySpeed(session: Session, dates: { days: number; to: string }): UseQueryResult<ReplySpeed> {
   return useQuery({
     queryKey: proofKeys.speed(session.orgSlug, dates.days, dates.to),
-    queryFn: () => apiRequest<ReplySpeed & { whole: WeekSpeed[] }>(session, `/v1/analytics/reply-speed?days=${dates.days}&to=${dates.to}`),
+    queryFn: () => apiRequest<ReplySpeed>(session, `/v1/analytics/reply-speed?days=${dates.days}&to=${dates.to}`),
     staleTime: 60_000,
   });
 }

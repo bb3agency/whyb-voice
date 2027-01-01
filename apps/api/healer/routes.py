@@ -29,7 +29,8 @@ step-up. The public read discloses no tenant, agent or alarm code.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
@@ -153,29 +154,48 @@ _CLIENT_ROWS = (
 CALL_BACKS_MAX: Final = 20
 
 
+#: The problems that cut callers short; the others kept the line answering.
+_CUTS_CALLERS: Final = ("line_protected", "platform_outage")
+
+
 async def _call_backs(
-    session: AsyncSession, incident_ids: list[UUID]
+    session: AsyncSession, listed: Sequence[Any]
 ) -> dict[UUID, list[CallBackOut]]:
-    """The callers each of these problems cut short, in one statement: a page of a year's
-    problems would otherwise ask once per problem. The `coalesce` is what lets the index stop at
-    the problem's end: "or not over yet" as an OR read every later call of the account."""
+    """The callers each of these problems (`_CLIENT_ROWS`) cut short, in one statement: a page of a
+    year's problems would otherwise ask once per problem.
+
+    The ends are bound rather than worked out in the statement: row security lets the index use
+    only a plain value, and without an end each problem read every later call of the account."""
     found: dict[UUID, list[CallBackOut]] = {}
-    if not incident_ids:
+    problems = [
+        (r[0], r[1], r[6], r[7] or datetime.now(UTC))
+        for r in listed
+        if r[1] is not None and r[3] in _CUTS_CALLERS
+    ]
+    if not problems:
         return found
+    ids, agents, began, ended = zip(*problems, strict=True)
     rows = (
         await session.execute(
             text(
-                "SELECT ci.id, c.id, c.created_at FROM heal_client_incidents ci CROSS JOIN "
-                "LATERAL (SELECT k.id, k.created_at FROM calls k WHERE k.agent_id = ci.agent_id "
+                "SELECT p.id, c.id, c.created_at FROM unnest(CAST(:ids AS uuid[]), "
+                "CAST(:agents AS uuid[]), CAST(:began AS timestamptz[]), "
+                "CAST(:ended AS timestamptz[])) AS p(id, agent_id, began, ended) CROSS JOIN "
+                "LATERAL (SELECT k.id, k.created_at FROM calls k WHERE k.agent_id = p.agent_id "
                 "AND k.direction = 'inbound' AND NOT k.trial_call "
-                "AND k.created_at >= ci.opened_at "
-                "AND k.created_at <= coalesce(ci.resolved_at, 'infinity') "
+                "AND k.created_at >= p.began AND k.created_at <= p.ended "
                 "AND (k.status = 'failed' OR (k.status = 'completed' "
                 "AND coalesce(k.duration_s, 0) < :short)) "
-                "ORDER BY k.created_at DESC LIMIT :limit) c "
-                "WHERE ci.id = ANY(:ids) ORDER BY ci.id, c.created_at DESC"
+                "ORDER BY k.created_at DESC LIMIT :limit) c ORDER BY p.id, c.created_at DESC"
             ),
-            {"ids": incident_ids, "short": SHORT_CALL_S, "limit": CALL_BACKS_MAX},
+            {
+                "ids": list(ids),
+                "agents": list(agents),
+                "began": list(began),
+                "ended": list(ended),
+                "short": SHORT_CALL_S,
+                "limit": CALL_BACKS_MAX,
+            },
         )
     ).all()
     for incident_id, call_id, at in rows:
@@ -263,9 +283,7 @@ async def list_client_incidents(
     shown = rows[:limit]
     fallback = await protection.fallback_phone(session)
     has_proposal = bool(await proposals.pending_for_tenant(session, limit=1))
-    cut_short = await _call_backs(
-        session, [r[0] for r in shown if r[3] in ("line_protected", "platform_outage")]
-    )
+    cut_short = await _call_backs(session, shown)
     items = [_client_out(r, fallback, has_proposal, cut_short.get(r[0], [])) for r in shown]
     open_count = (
         await session.execute(
@@ -336,7 +354,12 @@ async def restore_client_line(
     fresh = (
         await session.execute(text(_CLIENT_ROWS + " WHERE ci.id = :id"), {"id": incident_id})
     ).one()
-    return await _client_out(session, fresh, await protection.fallback_phone(session), False)
+    return _client_out(
+        fresh,
+        await protection.fallback_phone(session),
+        False,
+        (await _call_backs(session, [fresh])).get(fresh[0], []),
+    )
 
 
 def _india_mobile(value: str) -> str:

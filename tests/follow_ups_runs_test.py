@@ -10,6 +10,7 @@ from typing import Any, ClassVar
 from uuid import UUID
 
 import pytest
+from apps.api.analytics.window import last_days
 from apps.api.callbacks import service as callbacks
 from apps.api.callbacks.routes import _view as _callback_view
 from apps.api.compliance.service import add_to_dnc
@@ -1055,7 +1056,7 @@ async def test_results_count_each_lead_once_per_step() -> None:
         await runner.record(
             session, third, step_id="s1", kind="call", result="no_answer", attempt=1
         )
-        found = await service.results(session, follow_up_id)
+        found = await service.results(session, follow_up_id, window=last_days(30))
     s1 = next(s for s in found.steps if s.step_id == "s1")
     assert s1.reached == 3
     assert s1.exits == {"answered": 2, "not_reached": 1}

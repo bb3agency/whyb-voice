@@ -1,7 +1,6 @@
 "use client";
 
-import { DatePick, lastDays, useDateChoice } from "@/components/console/dateChoice";
-import { todayIST } from "@/components/arc/ist-dates";
+import { DatePick, dateFields, fillDates, useDateChoice } from "@/components/console/dateChoice";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
@@ -23,7 +22,6 @@ import {
 } from "@/lib/api/proof";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useCopilotSurface } from "@/lib/copilot/registry";
-import { asText } from "@/lib/copilot/types";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { formatDayShort } from "@/lib/istTime";
@@ -32,7 +30,6 @@ import { formatDayShort } from "@/lib/istTime";
 const PHONE = "(max-width: 639px)";
 /** Four weeks. */
 const USUAL_DAYS = 28;
-const WEEK_CHOICES = [4, 8, 12] as const;
 
 const COLUMNS: DataColumn<WeekSpeed>[] = [
   { id: "week", header: "Week of", cell: (row) => formatDayShort(row.week_start) },
@@ -87,34 +84,23 @@ export function ReplySpeedScreen() {
     title: "Reply speed",
     realm: "admin",
     saves: "view",
-    fields: [
-      {
-        id: "reply-speed-weeks",
-        label: "Weeks",
-        type: "select",
-        value: String(Math.round(dates.days / 7)),
-        options: WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` })),
-      },
-    ],
+    fields: dateFields("reply-speed", dates),
     facts: data
       ? [
+          { key: "period", label: "Dates the figures cover (IST)", value: dates.words },
           { key: "clients", label: "Clients with calls", value: String(data.clients) },
           { key: "public", label: "Public page switched on", value: data.public_page_enabled ? "yes" : "no" },
           {
-            key: "this_week",
-            label: "This week's usual wait per language",
+            key: "usual_wait",
+            label: "Usual wait over those dates, per language",
             value:
-              data.weeks
-                .filter((w) => w.week_start === data.weeks[data.weeks.length - 1]?.week_start)
+              data.whole
                 .map((w) => `${w.language}: ${secondsText(w.reply_typical_ms) ?? "not measured"}`)
                 .join("; ") || "no calls",
           },
         ]
       : [{ key: "report", label: "The report", value: report.error ? "could not be read" : "still loading" }],
-    apply: (items) => {
-      const chosen = Number(asText(items.find((item) => item.field_id === "reply-speed-weeks")?.value ?? ""));
-      if ((WEEK_CHOICES as readonly number[]).includes(chosen)) dates.choose(lastDays(todayIST(), chosen * 7));
-    },
+    apply: (items) => fillDates("reply-speed", dates, items),
   });
 
   return (

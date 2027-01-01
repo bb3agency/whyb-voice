@@ -11,6 +11,8 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { renderClientPage } from "./harness";
 import { OWNER_ME } from "./fixtures/sharedReads";
+import { useDateChoice } from "@/components/console/dateChoice";
+import { askedFor } from "./fixtures/dates";
 
 /** E2E audit 5 Nov 2026, lane F: billing figures that told an owner something untrue. */
 
@@ -103,7 +105,7 @@ describe("a voice tier that cannot be chosen (OB-5)", () => {
 
 function CostCard() {
   const { session } = useClientRealm();
-  return <CostPerResult session={session} allowed goalsHref="/c/acme/settings/lead-details" />;
+  return <CostPerResult session={session} allowed dates={useDateChoice("test", 30)} goalsHref="/c/acme/settings/lead-details" />;
 }
 
 describe("what each result cost (OB-14)", () => {
@@ -122,10 +124,10 @@ describe("what each result cost (OB-14)", () => {
     };
     await renderClientPage(<CostCard />, {
       "/v1/me": OWNER_ME,
-      "/v1/analytics/cost-per-result": {
+      [`/v1/analytics/cost-per-result?${askedFor(30)}`]: {
         billing_step_seconds: 30,
         goal_labels: [],
-        windows: [window, { ...window, days: 7 }],
+        windows: [window],
       },
     });
     expect((await screen.findAllByText("No charges in this period")).length).toBe(2);

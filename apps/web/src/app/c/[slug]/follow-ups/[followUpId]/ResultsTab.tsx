@@ -1,25 +1,21 @@
 "use client";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { DatePick, useDateChoice } from "@/components/console/dateChoice";
+import { DatePick, type DateChoice } from "@/components/console/dateChoice";
 import { Fact, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import { useFollowUpResults, type FollowUpOut, type FollowUpResultsOut } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
 
 import { exitWords } from "../followUpCopy";
 
-/** What the results open on. */
-const USUAL_DAYS = 30;
-
 type StepResult = FollowUpResultsOut["steps"][number] & { summary: string };
 
 /**
- * How it went over the dates chosen, the last 30 days until somebody picks: three totals, then each step's count and where its
- * leads went from it. A table, because the reader compares numbers along one row.
+ * How it went over the dates chosen: three totals, then each step's count and where its leads went
+ * from it. A table, because the reader compares numbers along one row.
  */
-export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
+export function ResultsTab({ followUp, dates }: { followUp: FollowUpOut; dates: DateChoice }) {
   const { session } = useClientRealm();
-  const dates = useDateChoice(`follow-up-results:${session.orgSlug}`, USUAL_DAYS);
   const results = useFollowUpResults(session, followUp.id, dates);
 
   const data = results.data;

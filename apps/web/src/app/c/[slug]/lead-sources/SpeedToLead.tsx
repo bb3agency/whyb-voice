@@ -6,7 +6,7 @@ import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { WholeFigures } from "@/components/console/rowValue";
-import { DatePick, useDateChoice } from "@/components/console/dateChoice";
+import { DatePick, type DateChoice } from "@/components/console/dateChoice";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, shareText } from "@/components/ui";
 import {
   useSpeedToLead,
@@ -21,9 +21,6 @@ import { useOwnWords } from "@/lib/api/ownWords";
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
 import { sourceLabel } from "./sourceKinds";
-
-/** What the row opens on. */
-const USUAL_DAYS = 30;
 
 export const SPEED_COPY = {
   title: "How fast we called",
@@ -109,14 +106,15 @@ export function speedWords(total: SpeedFigures, period: string): string {
  */
 export function SpeedToLead({
   session,
+  dates,
   added = () => null,
 }: {
   session: Session;
+  dates: DateChoice;
   /** "added 12 Dec" for a source of a kind there are two of (`addedWords`). */
   added?: (sourceId: string) => string | null;
 }) {
   const own = useOwnWords();
-  const dates = useDateChoice(`speed-to-lead:${session.orgSlug}`, USUAL_DAYS);
   const speed = useSpeedToLead(session, dates);
   const data = speed.data;
 
@@ -140,7 +138,7 @@ export function SpeedToLead({
       tone="results"
       icon={Timer}
       info={SPEED_COPY.info}
-      value={data ? <WholeFigures>{speedWords(data.total, dates.picked ? "these dates" : `${USUAL_DAYS} days`)}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
+      value={data ? <WholeFigures>{speedWords(data.total, dates.picked ? "these dates" : `${dates.usualDays} days`)}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
     >
       <div className="mb-4 flex">
         <DatePick choice={dates} />

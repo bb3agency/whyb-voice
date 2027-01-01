@@ -9,7 +9,7 @@ import {
   HUB_STATEMENTS_ROUTE,
   renderBillingHub,
 } from "./billingHub";
-import { COST_PER_RESULT, COST_PER_RESULT_ROUTE } from "./fixtures/proof";
+import { COST_PER_RESULT, COST_PER_RESULT_ROUTE, COST_WEEK, COST_WEEK_ROUTE } from "./fixtures/proof";
 import { PLATFORM_FEE_OFF, prepaidWallet, walletLots } from "./fixtures/sharedReads";
 import { problem, stillLoading } from "./harness";
 
@@ -56,6 +56,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/billing/wallet/topups": [],
     "/v1/billing/topups/packs": stillLoading(),
     [COST_PER_RESULT_ROUTE]: COST_PER_RESULT,
+    [COST_WEEK_ROUTE]: COST_WEEK,
     ...over,
   };
 }
@@ -72,9 +73,8 @@ describe("what each result cost (D-944)", () => {
     // The goal tile is named by the owner's own outcome, never by a word the screen chose.
     expect(screen.getByText("Per visit booked")).toBeTruthy();
     expect(container.textContent).not.toContain("booking");
-    fireEvent.click(
-      within(screen.getByRole("radiogroup", { name: "Period" })).getByRole("radio", { name: "7 days" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^Dates/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
     expect(await screen.findByText("₹30")).toBeTruthy();
     expect(screen.getByText("₹60")).toBeTruthy();
   });

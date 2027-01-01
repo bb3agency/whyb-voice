@@ -8,6 +8,7 @@ import { normaliseIndianMobile } from "@/lib/api/healer";
 
 import { expectNoA11yViolations } from "./a11y";
 import { problem, renderClientPage, type Routes } from "./harness";
+import { askedFor } from "./fixtures/dates";
 
 /**
  * The client's If a line fails screen and the public status page (D-701).
@@ -62,8 +63,13 @@ const PROPOSAL = {
   decided_at: null,
 };
 
+/** The row of past problems asks for the same list by its dates. */
+const PAST = `/v1/healer/incidents?${askedFor(30)}&limit=100`;
+
 function routes(over: Routes = {}): Routes {
+  const list = (over["/v1/healer/incidents?days=30&limit=20"] ?? { open: 1, items: [INCIDENT] }) as object;
   return {
+    [PAST]: { ...list, complete: true },
     "/v1/me": ME,
     "/v1/healer/incidents?days=30&limit=20": { open: 1, items: [INCIDENT] },
     "/v1/healer/fallback-phone": {
@@ -198,6 +204,14 @@ describe("the client's line protection screen", () => {
     expect(screen.queryByText(fixed.headline)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Show: 1 problem fixed/ }));
     expect(await screen.findByText(fixed.headline)).toBeTruthy();
+  });
+
+  it("keeps an older problem with people to ring back in its own dates, where nothing above shows it", async () => {
+    const old = { ...INCIDENT, id: "inc-9", state: "resolved", can_restore: false, resolved_at: "2026-10-09T06:00:00Z", headline: "“Ravi” stopped in spring" };
+    await renderClientPage(<LineProtectionPage />, routes({ [PAST]: { open: 1, items: [INCIDENT, old], complete: false } }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Show: 1\+ problem fixed/ }));
+    expect(await screen.findByText(old.headline)).toBeTruthy();
+    expect(screen.getAllByText(INCIDENT.headline)).toHaveLength(1);
   });
 
   it("reads as a page with every part open", async () => {

@@ -26,27 +26,26 @@ export type PipRealm = PipQualityReport["realm"];
 
 export const PIP_QUALITY_PATH = "/v1/ops/copilot-quality";
 
-/** The server's own window choices (`ops/copilot_quality.WINDOW_CHOICES`). */
-export const PIP_WINDOW_CHOICES: readonly number[] = [7, 30];
+/** The server's own (`ops/copilot_quality.DEFAULT_WINDOW_DAYS`). */
 export const PIP_DEFAULT_WINDOW_DAYS = 7;
 
 export const pipQualityKeys = {
-  report: (realm: PipRealm, days: number) => ["admin", "ops", "pip-quality", realm, days] as const,
+  report: (realm: PipRealm, days: number, to: string) => ["admin", "ops", "pip-quality", realm, days, to] as const,
 };
 
-export function pipQualityUrl(realm: PipRealm, days: number): string {
-  return `${PIP_QUALITY_PATH}?days=${days}&realm=${realm}`;
+export function pipQualityUrl(realm: PipRealm, days: number, to: string): string {
+  return `${PIP_QUALITY_PATH}?days=${days}&to=${to}&realm=${realm}`;
 }
 
-/** One realm's report over one window. No poll: a week of answers does not move in a minute. */
+/** One realm's report over the dates chosen. No poll: a week of answers does not move in a minute. */
 export function usePipQuality(
   realm: PipRealm,
   dates: { days: number; to: string },
   enabled = true,
 ): UseQueryResult<PipQualityReport> {
   return useQuery({
-    queryKey: [...pipQualityKeys.report(realm, dates.days), dates.to],
-    queryFn: () => apiRequest<PipQualityReport>(adminSession(), `${pipQualityUrl(realm, dates.days)}&to=${dates.to}`),
+    queryKey: pipQualityKeys.report(realm, dates.days, dates.to),
+    queryFn: () => apiRequest<PipQualityReport>(adminSession(), pipQualityUrl(realm, dates.days, dates.to)),
     enabled,
   });
 }

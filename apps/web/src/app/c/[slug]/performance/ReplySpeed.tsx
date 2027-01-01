@@ -12,7 +12,7 @@ import {
   secondsText,
   speedLanguageName,
   useReplySpeed,
-  type ReplySpeed as ReplySpeedRead,
+  type ReplySpeed as ReplySpeedData,
   type WeekSpeed,
 } from "@/lib/api/proof";
 
@@ -23,9 +23,7 @@ import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 /** Nothing to measure, wherever a figure would stand: words at a figure's size read as a result. */
 const NONE = "—";
 
-/** The read with the dates as a whole beside their weeks, a row per language. */
-type ReplySpeedData = ReplySpeedRead & { whole: WeekSpeed[] };
-
+/** The dates as one, whatever the language. */
 const wholeOf = (speed: ReplySpeedData | undefined) => speed?.whole.find((row) => row.language === ALL_LANGUAGES);
 
 const COLUMNS: DataColumn<WeekSpeed>[] = [
@@ -69,11 +67,11 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
 ];
 
 /**
- * HOW FAST YOUR AGENT ANSWERED THIS WEEK (D-944). The wait is from the caller finishing to
- * the first word of the answer, measured by the voice platform on each call; the server
- * takes the usual wait and the slow one (one wait in ten) per IST week. The current week is
- * the headline, the last four weeks the table, each language underneath. Test calls are left
- * out. A week the platform did not time shows a dash, never 0.
+ * HOW FAST YOUR AGENT ANSWERED IN THE DATES CHOSEN (D-944, D-1412). The wait is from the caller
+ * finishing to the first word of the answer, measured by the voice platform on each call; the server
+ * takes the usual wait and the slow one (one wait in ten) over the dates as one, which is the
+ * headline, and per IST week, which is the table, with each language between them. Test calls are
+ * left out. What the platform did not time shows a dash, never 0.
  */
 export function ReplySpeed({ session, days, to }: { session: Session; days: number; to: string }) {
   const speed = useReplySpeed(session, { days, to });
