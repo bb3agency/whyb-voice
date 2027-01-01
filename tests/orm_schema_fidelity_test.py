@@ -96,11 +96,14 @@ def test_every_tenant_table_declares_its_organizations_foreign_key() -> None:
         if not keys:
             missing.append(table_name)
             continue
-        key = keys[0]
-        if key.target_fullname != "organizations.id":
-            wrong_target.append(f"{table_name} -> {key.target_fullname}")
-        if key.ondelete != EXPECTED_ONDELETE:
-            wrong_ondelete.append(f"{table_name} ({key.ondelete})")
+        # `foreign_keys` is a set, and the column may also be half of a composite key that keeps
+        # a row and what it names in one tenant: only a key of its own says whose the row is.
+        own = [k for k in keys if k.constraint is not None and len(k.constraint.columns) == 1]
+        targets = sorted(k.target_fullname for k in own)
+        if targets != ["organizations.id"]:
+            wrong_target.append(f"{table_name} -> {targets}")
+        elif own[0].ondelete != EXPECTED_ONDELETE:
+            wrong_ondelete.append(f"{table_name} ({own[0].ondelete})")
 
     assert not missing, (
         f"{missing}: the ORM column carries no ForeignKey to organizations, so the next "
