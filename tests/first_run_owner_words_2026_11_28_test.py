@@ -293,7 +293,7 @@ def _q(prompt: str, kind: str = "text", options: list[str] | None = None) -> dic
 
 def test_a_question_the_brief_answers_is_never_asked() -> None:
     given = given_in(BRIEF)
-    assert given.calling_hours == "09:00 to 18:00" and len(given.rules) == 2
+    assert given.calling_hours == "9:00 AM to 6:00 PM" and len(given.rules) == 2
     app = QuestionWords(has_premises=False, goes_ahead=False)
     asked = written_questions(
         [
