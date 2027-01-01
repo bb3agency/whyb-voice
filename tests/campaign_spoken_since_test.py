@@ -69,7 +69,11 @@ async def test_they_rang_back_before_the_missed_call_was_filed() -> None:
         ("outbound", {}),
     ],
 )
-async def test_what_leaves_them_to_be_tried_again(direction: str, more: dict[str, Any]) -> None:
+async def test_what_leaves_them_to_be_tried_again(
+    direction: str, more: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The quiet time after a call they picked up (D-1419) is over, or switched off.
+    monkeypatch.setattr(get_settings(), "follow_up_quiet_hours", 0)
     made = await _missed()
     await made.run("UPDATE campaigns SET skip_recent_days = NULL")
     call = await _another_call(made, direction=direction, **more)

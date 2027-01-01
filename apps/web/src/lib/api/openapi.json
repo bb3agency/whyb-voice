@@ -41609,7 +41609,7 @@
           "needs": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/apps__api__follow_ups__people_schemas__NeedOut"
+                "$ref": "#/components/schemas/SituationNeedOut"
               },
               {
                 "type": "null"
@@ -58786,6 +58786,122 @@
         "title": "NeedNumberOut",
         "type": "object"
       },
+      "NeedOut": {
+        "additionalProperties": false,
+        "description": "One thing that waits for the owner; only what its `kind` has is not null.",
+        "properties": {
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedHolderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "ready",
+              "callbacks",
+              "question",
+              "draft",
+              "pip_off",
+              "number"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mistake": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mistake"
+          },
+          "mistakes": {
+            "title": "Mistakes",
+            "type": "integer"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "now": {
+            "title": "Now",
+            "type": "boolean"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedNumberOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "kind",
+          "people",
+          "now",
+          "names",
+          "stage",
+          "next_at",
+          "question",
+          "mistake",
+          "mistakes",
+          "holder",
+          "number"
+        ],
+        "title": "NeedOut",
+        "type": "object"
+      },
       "NeedQuestionOut": {
         "additionalProperties": false,
         "properties": {
@@ -58810,7 +58926,7 @@
         "properties": {
           "cards": {
             "items": {
-              "$ref": "#/components/schemas/apps__api__campaigns__account_improve_routes__NeedOut"
+              "$ref": "#/components/schemas/NeedOut"
             },
             "title": "Cards",
             "type": "array"
@@ -82278,6 +82394,71 @@
         "title": "SituationMessageOut",
         "type": "object"
       },
+      "SituationNeedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "appointment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "kind": {
+            "enum": [
+              "call",
+              "booking",
+              "wrote",
+              "undecided",
+              "not_reached"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "words",
+          "call_id",
+          "appointment_id"
+        ],
+        "title": "SituationNeedOut",
+        "type": "object"
+      },
       "SituationOut": {
         "additionalProperties": false,
         "properties": {
@@ -101241,122 +101422,6 @@
         "title": "NextOut",
         "type": "object"
       },
-      "apps__api__campaigns__account_improve_routes__NeedOut": {
-        "additionalProperties": false,
-        "description": "One thing that waits for the owner; only what its `kind` has is not null.",
-        "properties": {
-          "holder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NeedHolderOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "kind": {
-            "enum": [
-              "ready",
-              "callbacks",
-              "question",
-              "draft",
-              "pip_off",
-              "number"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "mistake": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mistake"
-          },
-          "mistakes": {
-            "title": "Mistakes",
-            "type": "integer"
-          },
-          "names": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Names",
-            "type": "array"
-          },
-          "next_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next At"
-          },
-          "now": {
-            "title": "Now",
-            "type": "boolean"
-          },
-          "number": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NeedNumberOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "people": {
-            "title": "People",
-            "type": "integer"
-          },
-          "question": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NeedQuestionOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "stage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stage"
-          }
-        },
-        "required": [
-          "kind",
-          "people",
-          "now",
-          "names",
-          "stage",
-          "next_at",
-          "question",
-          "mistake",
-          "mistakes",
-          "holder",
-          "number"
-        ],
-        "title": "NeedOut",
-        "type": "object"
-      },
       "apps__api__campaigns__account_improve_routes__PutBackIn": {
         "additionalProperties": false,
         "properties": {
@@ -101772,71 +101837,6 @@
           "digilocker_consent"
         ],
         "title": "KycRecordOut",
-        "type": "object"
-      },
-      "apps__api__follow_ups__people_schemas__NeedOut": {
-        "additionalProperties": false,
-        "properties": {
-          "appointment_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Appointment Id"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "call_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Call Id"
-          },
-          "kind": {
-            "enum": [
-              "call",
-              "booking",
-              "wrote",
-              "undecided",
-              "not_reached"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "words": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Words"
-          }
-        },
-        "required": [
-          "kind",
-          "at",
-          "words",
-          "call_id",
-          "appointment_id"
-        ],
-        "title": "NeedOut",
         "type": "object"
       },
       "apps__api__follow_ups__people_schemas__NextOut": {

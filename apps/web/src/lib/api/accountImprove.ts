@@ -25,7 +25,7 @@ export type FixDetail = Schemas["FixDetailOut"];
 export type FixPlace = Schemas["FixPlaceOut"];
 export type Change = Schemas["ChangeOut"];
 export type NeedsYou = Schemas["NeedsYouOut"];
-export type Need = Schemas["apps__api__campaigns__account_improve_routes__NeedOut"];
+export type Need = Schemas["NeedOut"];
 export type WeeklySummary = Schemas["WeeklySummaryOut"];
 
 /** Past weeks one read lists (`weekly_summary.MAX_LISTED`). */

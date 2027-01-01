@@ -34650,7 +34650,7 @@ export interface components {
             lead_id: string | null;
             /** Name */
             name: string | null;
-            needs: components["schemas"]["apps__api__follow_ups__people_schemas__NeedOut"] | null;
+            needs: components["schemas"]["SituationNeedOut"] | null;
             next: components["schemas"]["apps__api__follow_ups__people_schemas__NextOut"] | null;
             /** Phone E164 */
             phone_e164: string;
@@ -40647,6 +40647,34 @@ export interface components {
             /** Recent Placed */
             recent_placed: number;
         };
+        /**
+         * NeedOut
+         * @description One thing that waits for the owner; only what its `kind` has is not null.
+         */
+        NeedOut: {
+            holder: components["schemas"]["NeedHolderOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ready" | "callbacks" | "question" | "draft" | "pip_off" | "number";
+            /** Mistake */
+            mistake: string | null;
+            /** Mistakes */
+            mistakes: number;
+            /** Names */
+            names: string[];
+            /** Next At */
+            next_at: string | null;
+            /** Now */
+            now: boolean;
+            number: components["schemas"]["NeedNumberOut"] | null;
+            /** People */
+            people: number;
+            question: components["schemas"]["NeedQuestionOut"] | null;
+            /** Stage */
+            stage: string | null;
+        };
         /** NeedQuestionOut */
         NeedQuestionOut: {
             /** Key */
@@ -40657,7 +40685,7 @@ export interface components {
         /** NeedsYouOut */
         NeedsYouOut: {
             /** Cards */
-            cards: components["schemas"]["apps__api__campaigns__account_improve_routes__NeedOut"][];
+            cards: components["schemas"]["NeedOut"][];
             /** Shown */
             shown: number;
         };
@@ -48800,6 +48828,25 @@ export interface components {
              */
             template_id: string;
         };
+        /** SituationNeedOut */
+        SituationNeedOut: {
+            /** Appointment Id */
+            appointment_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Call Id */
+            call_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "call" | "booking" | "wrote" | "undecided" | "not_reached";
+            /** Words */
+            words: string | null;
+        };
         /** SituationOut */
         SituationOut: {
             /** Can Switch */
@@ -55553,34 +55600,6 @@ export interface components {
              */
             starts_at: string;
         };
-        /**
-         * NeedOut
-         * @description One thing that waits for the owner; only what its `kind` has is not null.
-         */
-        apps__api__campaigns__account_improve_routes__NeedOut: {
-            holder: components["schemas"]["NeedHolderOut"] | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "ready" | "callbacks" | "question" | "draft" | "pip_off" | "number";
-            /** Mistake */
-            mistake: string | null;
-            /** Mistakes */
-            mistakes: number;
-            /** Names */
-            names: string[];
-            /** Next At */
-            next_at: string | null;
-            /** Now */
-            now: boolean;
-            number: components["schemas"]["NeedNumberOut"] | null;
-            /** People */
-            people: number;
-            question: components["schemas"]["NeedQuestionOut"] | null;
-            /** Stage */
-            stage: string | null;
-        };
         /** PutBackIn */
         apps__api__campaigns__account_improve_routes__PutBackIn: {
             /**
@@ -55686,25 +55705,6 @@ export interface components {
             verified_at: string | null;
             /** Verified Name */
             verified_name: string | null;
-        };
-        /** NeedOut */
-        apps__api__follow_ups__people_schemas__NeedOut: {
-            /** Appointment Id */
-            appointment_id: string | null;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Call Id */
-            call_id: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "call" | "booking" | "wrote" | "undecided" | "not_reached";
-            /** Words */
-            words: string | null;
         };
         /** NextOut */
         apps__api__follow_ups__people_schemas__NextOut: {

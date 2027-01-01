@@ -471,7 +471,7 @@ async def call_now(
     lead_id: UUID,
     token: str | None,
     idempotency_key: str,
-    ip: str | None,
+    ip: str | None = None,
     now: datetime | None = None,
 ) -> CalledNow:
     """Have them called at once. A call they asked for, or one a person set up, is moved to now: the

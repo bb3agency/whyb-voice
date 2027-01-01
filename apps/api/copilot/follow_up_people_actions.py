@@ -330,7 +330,6 @@ async def _execute_call(
         lead_id=parsed.lead_id,
         token=parsed.token,
         idempotency_key=f"copilot:{parsed.attempt}",
-        ip=None,
     )
     if done.status == "blocked":
         return Executed(

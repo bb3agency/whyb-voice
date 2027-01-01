@@ -191,7 +191,7 @@ from apps.api.engine.vendor_http import (
     DialsQueuedError,
     EngineRejectedError,
 )
-from apps.api.follow_ups.standing import ASKED_WAITS_SQL, HoldReason, campaign_holds
+from apps.api.follow_ups.standing import ASKED_WAITS_SQL, Hold, HoldReason, campaign_holds
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.notifications import campaign_finished, campaign_round
@@ -1398,15 +1398,17 @@ async def _dispatch_for_campaign(
     held: tuple[str, float] | None = None
     # What comes before each of them: a call they asked for, or a contact of ours a short while ago
     # (D-1419). One read for the batch; what stands against one person is asked again below.
-    async with tenant_session(tenant_id) as session:
-        first = await campaign_holds(
-            session,
-            campaign_id=campaign_id,
-            phones={row[1] for row in claimed},
-            # Their first try after they asked for it on the campaign's own form.
-            came={row[1] for row in claimed if row[7] and row[4] == 1},
-            now=datetime.now(UTC),
-        )
+    first: dict[str, Hold] = {}
+    if claimed:
+        async with tenant_session(tenant_id) as session:
+            first = await campaign_holds(
+                session,
+                campaign_id=campaign_id,
+                phones={row[1] for row in claimed},
+                # Their first try after they asked for it on the campaign's own form.
+                came={row[1] for row in claimed if row[7] and row[4] == 1},
+                now=datetime.now(UTC),
+            )
     for contact_id, phone, name, custom, attempts, prior_at, prior_call, asked in claimed:
         prior = PriorTry(prior_at, prior_call)
         async with tenant_session(tenant_id) as session:
