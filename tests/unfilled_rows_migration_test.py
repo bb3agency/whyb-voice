@@ -24,6 +24,8 @@ pytestmark = pytest.mark.anyio
 
 VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 FIRST_PAID = "ck_organizations_first_paid_via_enum"
+#: One of the six it validates, whose column migration c8f2a6d4e1b7 has dropped since.
+DROPPED = "ck_agents_knowledge_pack_sha256_hex"
 
 
 def _module() -> ModuleType:
@@ -46,10 +48,14 @@ def owner() -> Iterator[Engine]:
 def _run(engine: Engine) -> None:
     """The step as `alembic upgrade head` runs it: one transaction per migration, which its
     autocommit block leaves."""
+    revision = _module()
+    still = tuple(entry for entry in revision._UNCHECKED if DROPPED not in entry)
+    assert len(still) == len(revision._UNCHECKED) - 1
+    revision._UNCHECKED = still
     with engine.connect() as conn:
         context = MigrationContext.configure(conn, opts={"transaction_per_migration": True})
         with context.begin_transaction(_per_migration=True), Operations.context(context):
-            _module().upgrade()
+            revision.upgrade()
 
 
 async def _account(*, billing: str | None = None) -> tuple[UUID, UUID]:
