@@ -26,6 +26,8 @@ const PLACES: Record<string, Place> = {
 /** Places with a record of their own, as `kind.id`. */
 const RECORDS: Record<string, Omit<Place, "path"> & { path: (id: string) => string }> = {
   campaign: { path: (id) => `/campaigns/${id}?from=list`, get label() { return say("Back to your campaign"); }, get onward() { return say("Continue with your campaign"); } },
+  // One call after another is opened from a campaign's Calls, so the way back is to that tab.
+  "campaign-calls": { path: (id) => `/campaigns/${id}?from=list&tab=calls`, get label() { return say("Back to your campaign"); }, get onward() { return say("Continue with your campaign"); } },
   line: { path: (id) => `/inbound/${id}?from=list`, get label() { return say("Back to your Inbound line"); }, get onward() { return say("Continue with your line"); } },
   agent: { path: (id) => `/agents/${id}`, get label() { return say("Back to your agent"); }, get onward() { return say("Continue with your agent"); } },
   call: { path: (id) => `/calls/${id}`, get label() { return say("Back to the call"); }, get onward() { return say("Go back to the call"); } },

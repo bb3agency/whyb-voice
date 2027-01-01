@@ -79,8 +79,11 @@ export type BarChartProps = ChartStateProps & {
 const MARGIN = { top: 8, right: 0, bottom: 22 };
 const MAX_BAR = 24;
 const GAP = 2;
-/** The room one name under the columns takes, with air beside it. */
+/** The least room a name under the columns takes, with air beside it. */
 const LABEL_ROOM = 48;
+/** The same for these names: 12px text runs about 6.5px a character, and a day of another year
+ *  ("28 Dec 2026") is twice as long as one of this year. */
+const roomFor = (names: string[]) => Math.max(LABEL_ROOM, ...names.map((name) => name.length * 6.5 + 12));
 
 /** A bar with a 4px rounded top and a square foot, as a path. */
 function columnPath(x: number, y: number, w: number, h: number, round: boolean): string {
@@ -190,10 +193,13 @@ function Columns({
   const barW = Math.max(2, Math.min(maxBarWidth, (band * 0.7 - GAP * (lanes - 1)) / lanes));
   const groupW = barW * lanes + GAP * (lanes - 1);
   const y = (v: number) => margin.top + (1 - v / top) * plotH;
-  const every = Math.max(1, Math.ceil((categories.length * LABEL_ROOM) / plotW));
+  const room = roomFor(under);
+  const every = Math.max(1, Math.ceil((categories.length * room) / plotW));
   const last = categories.length - 1;
-  // The last one is always named, so one that would run into it is left out.
-  const named = (i: number) => i === last || (i % every === 0 && band * (last - i) >= LABEL_ROOM);
+  // The last one is always named, so one that would run into it is left out. On a narrow chart it ends
+  // at the edge and not under its column, which takes half a name more.
+  const beforeLast = band < room ? room * 1.5 - band / 2 : room;
+  const named = (i: number) => i === last || (i % every === 0 && band * (last - i) >= beforeLast);
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -232,9 +238,9 @@ function Columns({
               {named(i) ? (
                 // On a narrow chart the last name would run past the edge under a middle anchor.
                 <text
-                  x={i === last && band < LABEL_ROOM ? width - margin.right : margin.left + band * i + band / 2}
+                  x={i === last && band < room ? width - margin.right : margin.left + band * i + band / 2}
                   y={height - 6}
-                  textAnchor={i === last && band < LABEL_ROOM ? "end" : "middle"}
+                  textAnchor={i === last && band < room ? "end" : "middle"}
                   className="fill-ink-faint text-[0.75rem]"
                 >
                   {under[i]}

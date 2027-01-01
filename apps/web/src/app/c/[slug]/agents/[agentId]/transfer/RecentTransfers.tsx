@@ -64,7 +64,7 @@ function Transfer({ one, when, to }: { one: HandoffAttempt; when: string; to: st
   const who = one.caller ?? "Caller";
   const missed = one.urgent && one.outcome === "unreached" && one.call_id;
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-line px-(--panel-x) py-3 @2xl:grid-cols-[8rem_minmax(0,1fr)_10rem_minmax(0,1.3fr)_7rem]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-line px-(--panel-x) py-3 @2xl:grid-cols-[9.5rem_minmax(0,1fr)_10rem_minmax(0,1.3fr)_7rem]">
       <div className="@2xl:contents">
         <p className="flex flex-wrap items-baseline gap-x-1.5 @2xl:contents">
           <span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere] @2xl:order-2">

@@ -287,7 +287,7 @@ describe("while it runs", () => {
     await openTab("Calls");
     expect(await screen.findByText("+91 98480 20002")).toBeTruthy();
     expect(screen.queryByText("Unknown caller")).toBeNull();
-    expect(screen.getByRole("button", { name: "Open the call with +91 98480 20002" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the call with +91 98480 20002" })).toBeTruthy();
   });
 
   it("keeps Interested where the agent had already won somebody", async () => {

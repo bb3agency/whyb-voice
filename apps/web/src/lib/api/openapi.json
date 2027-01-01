@@ -42413,6 +42413,14 @@
               }
             ]
           },
+          "never": {
+            "title": "Never",
+            "type": "integer"
+          },
+          "off": {
+            "title": "Off",
+            "type": "integer"
+          },
           "reasons": {
             "items": {
               "$ref": "#/components/schemas/ReasonOut"
@@ -42423,6 +42431,10 @@
           "to_call": {
             "title": "To Call",
             "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
           }
         },
         "required": [
@@ -42430,6 +42442,9 @@
           "reasons",
           "to_call",
           "given",
+          "waiting",
+          "never",
+          "off",
           "left_out",
           "days"
         ],

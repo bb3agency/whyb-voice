@@ -56,6 +56,7 @@ describe("where a link says it comes from", () => {
     );
     expect(withFrom("/c/acme/agents/a1", "campaign.c1")).toBe("/c/acme/agents/a1");
     expect(withFrom("/c/acme/calls/k1", "attention")).toBe("/c/acme/calls/k1?from=attention");
+    expect(withFrom("/c/acme/calls/k1", "campaign-calls.c1")).toBe("/c/acme/calls/k1?from=campaign-calls.c1");
     expect(withFrom("/c/acme/leads?campaign_id=c1", "campaign.c1")).toBe("/c/acme/leads?campaign_id=c1");
     expect(withFrom("/c/acme/phone-number", "phone-number")).toBe("/c/acme/phone-number");
     expect(withFrom("/c/acme/billing", null)).toBe("/c/acme/billing");

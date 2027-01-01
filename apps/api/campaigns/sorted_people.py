@@ -35,6 +35,7 @@ from whyb_shared.business_outcomes import PAST_STARTING_OUTCOMES, STARTING_OUTCO
 from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.agents.call_outcomes import outcomes_in_use
+from apps.api.callbacks.service import AGAIN_PREFIX
 from apps.api.campaigns import answer_reasons
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.results import _OUTCOME_SQL
@@ -156,7 +157,10 @@ people AS MATERIALIZED (
          EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = r.phone_e164) AS never,
          {with_somebody_sql("r.phone_e164")} AS held,
          (SELECT min(s.requested_at) FROM scheduled_callbacks s
-          WHERE s.phone_e164 = r.phone_e164 AND s.status = 'scheduled') AS call_back_at
+          WHERE s.phone_e164 = r.phone_e164 AND s.status = 'scheduled') AS call_back_at,
+         EXISTS (SELECT 1 FROM scheduled_callbacks b WHERE b.phone_e164 = r.phone_e164
+           AND b.status IN ('scheduled', 'dialing')
+           AND starts_with(b.source_execution_id, '{AGAIN_PREFIX}')) AS booked_again
   FROM ({_OUTCOME_SQL} AND {ON_THE_LIST_SQL}) r CROSS JOIN camp
   LEFT JOIN answered a ON a.phone = r.phone_e164
   LEFT JOIN marked moved ON moved.contact_id = r.id
@@ -178,9 +182,16 @@ _WOULD_CALL: Final = f"GREATEST({CALL_ON}, CAST(:soonest AS date))"
 #: Still to be called by somebody: an action on a whole group takes these and nobody else.
 _TO_CALL: Final = (
     "(NOT p.unclear AND NOT p.done AND NOT p.stopped AND NOT p.never AND NOT p.held "
-    "AND p.included AND p.status NOT IN ('pending', 'dialing') "
+    "AND p.included AND p.status NOT IN ('pending', 'dialing') AND NOT p.booked_again "
     "AND (p.grp IN ('interested', 'undecided') OR (p.grp = 'not_reached' "
     "  AND p.reason NOT IN ('gone', 'do_not_call'))))"
+)
+#: Why somebody who still could be called is not in `_TO_CALL`, one reason each, so that a group's
+#: done, its asides and its `to_call` add up to its count.
+_ASIDE: Final = (
+    "CASE WHEN p.unclear OR p.done OR p.stopped THEN NULL WHEN p.held THEN 'team' "
+    "WHEN p.never THEN 'never' WHEN NOT p.included THEN 'off' "
+    "WHEN p.booked_again OR p.status IN ('pending', 'dialing') THEN 'agent' END"
 )
 #: On the list of the member `:me`, and not to be called this minute: on the do-not-call list, done,
 #: booked since, or on a call with an agent.
@@ -284,6 +295,11 @@ class Group:
     reasons: list[Reason] = field(default_factory=list)
     to_call: int = 0
     given: int = 0
+    #: The agent is to call them already: from the campaign's own list, or booked again from here.
+    waiting: int = 0
+    #: On the business's do-not-call list, and switched off in the campaign.
+    never: int = 0
+    off: int = 0
     #: Those who already did what the campaign is for, in the business's own word.
     left_out: tuple[str, int] | None = None
     #: The first and last day of calling `to_call` on the day each asked for, and how many named
@@ -346,11 +362,14 @@ async def overview(
                 f"{PEOPLE_SQL} SELECT p.grp, p.reason, p.unclear, "
                 "CASE WHEN p.done THEN p.done_label END, p.done, count(*), "
                 f"count(*) FILTER (WHERE {_TO_CALL}), "
-                "count(*) FILTER (WHERE p.held AND NOT p.unclear), "
+                f"count(*) FILTER (WHERE {_ASIDE} = 'team'), "
                 f"count({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
                 f"min({_WOULD_CALL}) FILTER (WHERE {_TO_CALL}), "
                 f"max({_WOULD_CALL}) FILTER (WHERE {_TO_CALL}), "
-                f"count(*) FILTER (WHERE {MINE} AND NOT {NOT_NOW}) "
+                f"count(*) FILTER (WHERE {MINE} AND NOT {NOT_NOW}), "
+                f"count(*) FILTER (WHERE {_ASIDE} = 'agent'), "
+                f"count(*) FILTER (WHERE {_ASIDE} = 'never'), "
+                f"count(*) FILTER (WHERE {_ASIDE} = 'off') "
                 "FROM people p GROUP BY 1, 2, 3, 4, 5"
             ),
             {**campaign.params, "me": me, "soonest": await _soonest(session, campaign.id)},
@@ -360,9 +379,13 @@ async def overview(
     groups: dict[PeopleGroup, Group] = {group: Group() for group in PEOPLE_GROUPS}
     labels: dict[PeopleGroup, Counter[str]] = {group: Counter() for group in PEOPLE_GROUPS}
     found: dict[PeopleGroup, dict[str, Reason]] = {group: {} for group in PEOPLE_GROUPS}
-    for name, stored, unclear, label, done, count, to_call, given, named, first, last, _ in rows:
+    for row in rows:
+        name, stored, unclear, label, done, count, to_call, given, named, first, last = row[:11]
         group: PeopleGroup = name
         here, number = groups[group], int(count)
+        here.waiting += int(row[12])
+        here.never += int(row[13])
+        here.off += int(row[14])
         if not unclear:
             here.count += number
         here.to_call += int(to_call)

@@ -34520,10 +34520,16 @@ export interface components {
             /** Given */
             given: number;
             left_out: components["schemas"]["LeftOut"] | null;
+            /** Never */
+            never: number;
+            /** Off */
+            off: number;
             /** Reasons */
             reasons: components["schemas"]["ReasonOut"][];
             /** To Call */
             to_call: number;
+            /** Waiting */
+            waiting: number;
         };
         /**
          * HandoffAttemptOut

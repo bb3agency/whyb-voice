@@ -76,9 +76,24 @@ describe("the undecided of a campaign", () => {
   it("counts only who is left to call, and keeps the not clear last and out of it", async () => {
     await open();
     expect(await screen.findByRole("heading", { name: "3 people are undecided" })).toBeTruthy();
-    expect(screen.getByText("1 is with your team, so 2 are left to call.")).toBeTruthy();
+    expect(screen.getByText("1 with your team. 2 are left to call.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Agent calls these 2/ })).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Why" })).getAllByRole("button").at(-1)?.textContent).toContain("Not clear 4");
+  });
+
+  it("says where everybody is who is not left to call, so the numbers add up", async () => {
+    await open({
+      [`${BASE}/sorted`]: sortedFixture({
+        called: 12,
+        team: TEAM,
+        groups: { undecided: { count: 12, given: 1, waiting: 3, never: 2, off: 1, to_call: 4, left_out: { label: "App installed successfully", count: 1 } } },
+      }),
+    });
+    expect(
+      await screen.findByText(
+        "1 already done (App installed successfully), 1 with your team, 3 waiting for the agent's call, 2 on your do-not-call list, 1 taken off this campaign. 4 are left to call.",
+      ),
+    ).toBeTruthy();
   });
 
   it("offers nothing in bulk for the not clear, only one to hear and place", async () => {

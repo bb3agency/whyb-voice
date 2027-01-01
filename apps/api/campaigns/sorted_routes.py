@@ -83,6 +83,11 @@ class GroupOut(Strict):
     to_call: int
     #: With somebody of the business, to be called by them.
     given: int
+    #: To be called by the agent already, from the campaign's list or booked again from here.
+    waiting: int
+    #: On the do-not-call list, and switched off in this campaign.
+    never: int
+    off: int
     #: Those who already did what the campaign is for, in the business's own word.
     left_out: LeftOut | None
     days: SortedDaysOut
@@ -320,6 +325,9 @@ async def sorted_overview(campaign_id: UUID, session: Session, principal: Reader
                 ],
                 to_call=group.to_call,
                 given=group.given,
+                waiting=group.waiting,
+                never=group.never,
+                off=group.off,
                 left_out=(
                     LeftOut(label=group.left_out[0], count=group.left_out[1])
                     if group.left_out

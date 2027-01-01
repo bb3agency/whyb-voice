@@ -220,10 +220,24 @@ export function AfterTheCalls({ slug, campaignId, onOpen }: { slug: string; camp
 
 const areOr = (n: number) => (n === 1 ? "is" : "are");
 
-/** "17 are booked already, 23 are with your team, so 103 are left to call." */
-function leftToCall(here: Sorted["groups"][string], line: string): string {
-  const gone = [here.left_out ? `${formatCount(here.left_out.count)} ${areOr(here.left_out.count)} ${here.left_out.label.toLowerCase()} already` : "", here.given ? `${formatCount(here.given)} ${areOr(here.given)} with your team` : ""].filter(Boolean);
-  return gone.length ? `${gone.join(", ")}, so ${formatCount(here.to_call)} ${areOr(here.to_call)} left to call.` : line;
+/**
+ * "17 already done (Booked), 23 with your team, 3 waiting for the agent's call. 100 are left to call."
+ * Everybody the headline counts is in one part, so the parts add up to it. The business's own word for
+ * done stands by itself: it may be any words, and no sentence fits them all.
+ */
+export function leftToCall(here: Sorted["groups"][string], line: string): string {
+  const done = here.left_out;
+  const word = done && done.label.toLowerCase() !== "done" ? ` (${done.label})` : "";
+  const parts: [number | undefined, string][] = [
+    [done?.count, `already done${word}`],
+    [here.given, "with your team"],
+    [here.waiting, "waiting for the agent's call"],
+    [here.never, "on your do-not-call list"],
+    [here.off, "taken off this campaign"],
+  ];
+  const gone = parts.flatMap(([count, words]) => (count ? [`${formatCount(count)} ${words}`] : []));
+  if (!gone.length) return line;
+  return `${gone.join(", ")}. ${here.to_call ? `${formatCount(here.to_call)} ${areOr(here.to_call)}` : "Nobody is"} left to call.`;
 }
 
 /** One group somebody acts on: what can be done with all of it, then the people. */

@@ -750,6 +750,39 @@ async def test_shared_evenly_told_once_and_no_agent_rings_them() -> None:
     assert why == people_moves.WITH_A_COLLEAGUE
 
 
+async def test_a_group_says_where_everybody_is_who_is_not_left_to_call() -> None:
+    """The headline of a group is its done, each reason somebody is set aside and those left to
+    call, so what the screen says adds up."""
+    made = await _sorted()
+    priya = await made.member("Priya")
+    left, again = [await made.person("interested") for _ in range(2)]
+    await made.person("interested", status="pending")
+    await made.person("interested", status="dialing")
+    blocked = await made.person("interested")
+    async with tenant_session(made.tenant) as session:
+        await add_to_dnc(session, tenant_id=made.tenant, phone_e164=blocked.phone, source="manual")
+    off = await made.person("interested")
+    await made.run("UPDATE campaign_contacts SET included = false WHERE id = :i", i=off.id)
+    await made.give(priya, await made.person("interested"))
+    await made.run(
+        "UPDATE campaigns SET business_outcomes = CAST(:o AS jsonb) WHERE id = :c",
+        c=made.campaign,
+        o='[{"key": "slot", "label": "Slot kept", "meaning": "", "lead_status": "hot"}]',
+    )
+    await made.result(await made.person("interested"), "slot")
+    # Booked again from the screen: with the agent from that press on, and not offered twice.
+    await made.again(contact_ids=[again.id])
+    here = (await made.seen()).groups["interested"]
+    assert here.left_out == ("Slot kept", 1) and here.count == 8
+    assert (here.given, here.waiting, here.never, here.off, here.to_call) == (1, 3, 1, 1, 1)
+    async with tenant_session(made.tenant) as session:
+        campaign = await sorted_people.campaign_of(session, made.campaign)
+        people, _ = await sorted_people.chosen(
+            session, campaign, group="interested", reason=None, contact_ids=None, limit=50
+        )
+    assert [p.id for p in people] == [left.id]
+
+
 async def test_the_member_is_told_on_their_own_bell(monkeypatch: pytest.MonkeyPatch) -> None:
     made = await _sorted()
     priya = await made.member("Priya")

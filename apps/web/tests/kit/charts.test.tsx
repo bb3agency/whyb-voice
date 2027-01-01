@@ -78,6 +78,15 @@ describe("A chart that is its own panel", () => {
     for (let i = 1; i < at.length; i += 1) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(48);
   });
 
+  it("gives the days of another year the room their year takes", () => {
+    const days = Array.from({ length: 30 }, (_, i) => `${i + 1} Dec 2026`);
+    const { container } = render(<BarChart title="Calls" categories={days} series={[{ label: "Calls", values: days.map(() => 1) }]} />);
+    const names = [...container.querySelectorAll("svg text")].filter((at) => at.textContent?.includes("Dec"));
+    const at = names.map((name) => Number(name.getAttribute("x")));
+    expect(names.length).toBeGreaterThan(2);
+    for (let i = 1; i < at.length; i += 1) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(75);
+  });
+
   it("offers no table where every figure is printed beside the ring, and still reads it aloud", () => {
     render(<DonutChart title="How calls ended" segments={[{ label: "Booked", value: 3 }, { label: "Asked", value: 1 }]} />);
     expect(screen.queryByRole("button", { name: /^Show as table/ })).toBeNull();

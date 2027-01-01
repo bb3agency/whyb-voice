@@ -105,7 +105,11 @@ async def _read_people(session: AsyncSession, context: ToolContext, args: Mappin
         left = f"; {here.to_call} left to call" if here.to_call else ""
         given = f"; {here.given} with the team" if here.given else ""
         done = f"; {here.left_out[1]} already {here.left_out[0]}" if here.left_out else ""
-        lines.append(f"{name}: {here.count}{left}{given}{done}. Why: {why or 'not said'}.")
+        waits = f"; {here.waiting} waiting for the agent's call" if here.waiting else ""
+        never = f"; {here.never} on the do-not-call list" if here.never else ""
+        off = f"; {here.off} taken off this campaign" if here.off else ""
+        aside = f"{given}{waits}{never}{off}{done}"
+        lines.append(f"{name}: {here.count}{left}{aside}. Why: {why or 'not said'}.")
     asked: PeopleGroup | None = next((g for g in sorted_people.PEOPLE_GROUPS if g == group), None)
     if asked is not None:
         people, total = await sorted_people.page(

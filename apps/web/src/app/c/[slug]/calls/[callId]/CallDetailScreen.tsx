@@ -30,7 +30,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { MomentTag } from "@/components/calls/MomentTag";
 import { momentsByTurn, shownMoments } from "@/lib/callMoments";
-import { callOutcome, callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
+import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
 import { createPlayhead } from "@/lib/playhead";
@@ -124,12 +124,6 @@ const CONVERSATION_PANEL_CLASS =
 /** The conversation as a sheet of its own. No padding above: the player sticks to the sheet's top. */
 const CONVERSATION_SHEET_CLASS = "rounded-card! border border-line bg-surface px-(--panel-x) pb-(--panel-y) page-lg:pr-(--panel-x)!";
 
-/** Embedded under a list row there is no page to measure against: a fixed share of the
- *  window, scrolling inside, beside the facts. */
-const EMBEDDED_CONVERSATION_CLASS =
-  "min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand " +
-  "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:max-h-[70dvh] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
-
 /** `page-lg` (`globals.css`), from which the conversation scrolls in a panel of its own. */
 const PANEL_SCROLLS = "(min-width: 64rem)";
 /** The panel never shrinks below this, however tall the header above it wraps. */
@@ -188,16 +182,11 @@ export function CallDetailScreen({
   slug,
   callId,
   startAt = null,
-  embedded = false,
 }: {
   slug: string;
   callId: string;
   /** Seconds from a `?t=` link: where the recording starts once it is opened. */
   startAt?: number | null;
-  /** Opened under its row in another list (a campaign's Calls): no back link, no Pip
-   *  declaration of its own (the host page keeps its), and a conversation panel of fixed
-   *  height rather than one measured against the page. */
-  embedded?: boolean;
 }) {
   // `href` keeps the D-22 operator session across in-realm links (session.tsx).
   const { session, href, viewAsRequested } = useClientRealm();
@@ -276,7 +265,7 @@ export function CallDetailScreen({
   const playerRef = useRef<CallAudioPlayerHandle>(null);
   const caps = useBusinessCapabilities();
   const conversationRef = useRef<HTMLDivElement>(null);
-  useConversationHeight(conversationRef, !embedded && call.data != null);
+  useConversationHeight(conversationRef, call.data != null);
   const [playhead] = useState(createPlayhead);
   const seekToMs = useCallback((ms: number) => playerRef.current?.seekTo(ms / 1000), []);
   const audioLoaded = recording.data != null;
@@ -322,7 +311,7 @@ export function CallDetailScreen({
    * transcript there is, and whether the raw view is open. That is enough for "why does
    * this call have no recording" and nowhere near enough to identify anybody.
    */
-  useCopilotSurface(embedded ? null : {
+  useCopilotSurface({
     route: "/c/{slug}/calls/{callId}",
     title: "Call detail",
     realm: "client",
@@ -399,11 +388,10 @@ export function CallDetailScreen({
     ],
     apply: noFill,
   });
-  // Under the look each block is a sheet and the shell draws the top. Without it this is also the
-  // call inside a campaign's list, which stays as it was.
-  const look = Boolean(useLook()) && !embedded;
+  // Under the look each block is a sheet and the shell draws the top.
+  const look = Boolean(useLook());
   const toasts = useToast();
-  const header = embedded ? null : look ? <PageTop back={back} title={say("This call")} /> : <PageHeader back={back} />;
+  const header = look ? <PageTop back={back} title={say("This call")} /> : <PageHeader back={back} />;
 
   if (call.isLoading)
     return look ? <RecordLoading list="calls" /> : <CallDetailSkeleton />;
@@ -548,10 +536,8 @@ export function CallDetailScreen({
           ? [{ id: "link", label: SHARE_LABEL(), icon: <Link2 aria-hidden className="h-4 w-4" />, onSelect: () => void copyLink() }]
           : []),
         // The whole page, conversation included: `globals.css` stands it alone on paper.
-        ...(embedded
-          ? []
-          : [{ id: "print", label: say("Print"), icon: <Printer aria-hidden className="h-4 w-4" />, onSelect: () => window.print() }]),
-        ...(embedded ? [] : stopAnswering.actions),
+        { id: "print", label: say("Print"), icon: <Printer aria-hidden className="h-4 w-4" />, onSelect: () => window.print() },
+        ...stopAnswering.actions,
       ]}
       phoneVisible={1}
       primaryFirst={false}
@@ -567,7 +553,7 @@ export function CallDetailScreen({
   const heldNote = bothHeld ? say("Call back and the full transcript are for account owners.") : buttonAbove ? write.reason : null;
 
   return (
-    <div className={embedded ? "space-y-6" : look ? "flex flex-col gap-(--panel-gap) pb-12" : "space-y-8 pb-12"}>
+    <div className={look ? "flex flex-col gap-(--panel-gap) pb-12" : "space-y-8 pb-12"}>
       {/* No <h1>: the app shell renders the page title from the nav list. */}
       {look ? null : header}
       {call.error ? (
@@ -618,7 +604,6 @@ export function CallDetailScreen({
         <>
           <PlayedMessagePanel
             played={detail.played}
-            words={embedded ? callOutcome(detail).words : null}
             onExpired={async () => (await call.refetch()).data?.played?.audio_url ?? null}
           >
             {live ? (
@@ -714,7 +699,7 @@ export function CallDetailScreen({
           role="region"
           aria-label={say("Conversation")}
           data-slot={look ? "panel" : undefined}
-          className={embedded ? EMBEDDED_CONVERSATION_CLASS : `${CONVERSATION_PANEL_CLASS} ${look ? CONVERSATION_SHEET_CLASS : ""}`}
+          className={`${CONVERSATION_PANEL_CLASS} ${look ? CONVERSATION_SHEET_CLASS : ""}`}
         >
           <CardBoundary name={say("The conversation")}>
             <TranscriptCard
@@ -824,18 +809,16 @@ export function CallDetailScreen({
 /** A call that played a message (D-1335): what they heard. Nobody spoke, so there is nothing else to read. */
 function PlayedMessagePanel({
   played,
-  words,
   onExpired,
   children,
 }: {
   played: NonNullable<CallDetail["played"]>;
   /** Whether they heard it all, where no header above says so. */
-  words: string | null;
   onExpired: () => Promise<string | null>;
   children?: ReactNode;
 }) {
   return (
-    <Section panel title={say("Message")} headingLevel={2} action={words ? <span className="text-body text-ink-muted">{words}</span> : undefined}>
+    <Section panel title={say("Message")} headingLevel={2}>
       <div className="space-y-3">
         {played.audio_url ? (
           <MessagePlayer src={played.audio_url} bars={played.bars} seconds={played.seconds} onExpired={onExpired} />
