@@ -36,8 +36,8 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import moment_words
 
-from apps.api.billing.plans import IST
 from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import never_rang_causes
 from apps.api.healer import health, ledger, proposals
@@ -345,7 +345,7 @@ SUMMARY_STEPS: Final = 40
 
 
 def _ist(at: datetime) -> str:
-    return at.astimezone(IST).strftime("%d %b %H:%M IST")
+    return f"{moment_words(at)} IST"
 
 
 def _lasted(delta: timedelta) -> str:

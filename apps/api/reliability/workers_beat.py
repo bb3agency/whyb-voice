@@ -18,8 +18,10 @@ from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Final
 
+from whyb_shared.calling_window import moment_words
+
 from apps.api.core.alerting import alert, resolve_alert
-from apps.api.core.logging import LOG_TIMEZONE, get_logger
+from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.reliability.database_watch import database_away
 from apps.api.reliability.redis_room import look_at_room
@@ -76,8 +78,7 @@ async def look(*, since: float, stopped: bool | None) -> bool | None:
         return stopped
     last = "none since this server started watching"
     if ticked is not None:
-        last = datetime.fromtimestamp(ticked, UTC).astimezone(LOG_TIMEZONE).strftime("%d %b %H:%M")
-        last = f"the last was at {last} IST"
+        last = f"the last was on {moment_words(datetime.fromtimestamp(ticked, UTC))} IST"
     alert(
         "WORKER_STALL",
         ALARM,

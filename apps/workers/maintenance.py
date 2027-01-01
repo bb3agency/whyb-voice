@@ -65,7 +65,7 @@ from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, clock_words, day_words
 from whyb_shared.engine import (
     DisclosurePosture,
     compose_opening_line,
@@ -333,7 +333,8 @@ def _maintenance_greeting(
 
 def _ist(instant: datetime) -> str:
     """An instant in IST, as a person says it. UTC in the database, IST at the edge."""
-    return instant.astimezone(IST).strftime("%H:%M on %d %b")
+    local = instant.astimezone(IST)
+    return f"{clock_words(local)} on {day_words(local)}"
 
 
 def _restore_mode(stored: str | None) -> LoadShedMode:

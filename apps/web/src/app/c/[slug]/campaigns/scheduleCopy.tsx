@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 
 import { type CampaignRecurrence } from "@/lib/api/campaigns";
+import { clockWords } from "@/lib/clock";
 import { istDateStamp, ofAnotherYear } from "@/lib/istTime";
 
 import { WEEKDAYS } from "./choices";
@@ -43,16 +44,16 @@ export function formatOccurrence(value: string | null | undefined): string {
   return said.replace(/\s(?=[ap]m$)/i, "\u00a0");
 }
 
-/** "every Tuesday and Friday at 10:00" — the rule, read back as a sentence. */
+/** "every Tuesday and Friday at 4:30pm" — the rule, read back as a sentence. */
 export function describeRepeat(recurrence: Pick<CampaignRecurrence, "days" | "at">): string {
   const chosen = WEEKDAYS.filter((day) => recurrence.days.includes(day.value));
-  if (chosen.length === WEEKDAYS.length) return `every day at ${recurrence.at}`;
+  if (chosen.length === WEEKDAYS.length) return `every day at ${clockWords(recurrence.at)}`;
   const names = chosen.map((day) => day.label);
   const listed =
     names.length <= 1
       ? (names[0] ?? "no day")
       : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `every ${listed} at ${recurrence.at}`;
+  return `every ${listed} at ${clockWords(recurrence.at)}`;
 }
 
 /**

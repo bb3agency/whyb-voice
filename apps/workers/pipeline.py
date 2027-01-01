@@ -47,6 +47,7 @@ from whyb_shared.announcements import recorded_lines, without_recordings
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
 from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.calling_window import moment_words
 from whyb_shared.cut_off import UNHEARD_LABEL, likely_cut_off
 from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
@@ -124,7 +125,6 @@ from apps.api.billing.models import (
     UsageEvent,
 )
 from apps.api.billing.plans import (
-    IST,
     OVERAGE_RATE_SECOND_SQL,
     ist_billing_month,
     month_pricing_instant,
@@ -8126,7 +8126,7 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
             detail=(
                 "the engine was not heard for longer than "
                 f"{LISTING_CATCH_UP_MAX.total_seconds() / 3600:.0f}h, so this listing starts "
-                f"there: calls that started before {since.astimezone(IST):%d %b %H:%M} IST "
+                f"there: calls that started before {moment_words(since)} IST "
                 "and whose deliveries "
                 "never arrived are not listed. Compare the engine console's call log with ours."
             ),

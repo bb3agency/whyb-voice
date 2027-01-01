@@ -471,7 +471,7 @@ async def test_a_dispute_nobody_answered_is_alarmed_in_its_last_days_and_says_th
                 dispute=_facts(payment_id, status, "100.00", dispute_id=did, respond_by=last_day),
             )
     opened = [one for one in said if one["code"] == "payment_dispute_opened"]
-    assert all("14 Dec 2026, 23:59 IST" in one["detail"] for one in opened) and opened
+    assert all("14 Dec 2026, 11:59 PM IST" in one["detail"] for one in opened) and opened
 
     async def _alarmed(now: datetime) -> list[str]:
         said.clear()
@@ -482,7 +482,7 @@ async def test_a_dispute_nobody_answered_is_alarmed_in_its_last_days_and_says_th
     assert await _alarmed(last_day - timedelta(days=2)) == [waiting], (
         "the answered one is not asked"
     )
-    assert "14 Dec 2026, 23:59 IST" in said[-1]["detail"]
+    assert "14 Dec 2026, 11:59 PM IST" in said[-1]["detail"]
     assert await _alarmed(last_day + timedelta(hours=1)) == [], "nothing can be sent any more"
 
 

@@ -58,7 +58,7 @@ async def test_create_is_confirmed_then_saved_redacted_on_the_schedule_asked() -
             "time": "09:30",
         },
     )
-    assert "Mon, Fri at 09:30 IST" in proposal.summary
+    assert "Mon, Fri at 9:30 AM IST" in proposal.summary
     assert "9876543210" not in proposal.proposed
     assert await _routines(tenant_id, user_id) == []
     await _confirm(tenant_id, user_id, proposal.token)
@@ -72,7 +72,7 @@ async def test_create_is_confirmed_then_saved_redacted_on_the_schedule_asked() -
     assert "9876543210" not in row.instruction
     assert ("copilot.routine_created", "copilot_routine", str(row.id)) in await _audit(tenant_id)
     listed = await _list(tenant_id, user_id)
-    assert f"[{row.id}] Morning list · Mon, Fri at 09:30 IST · on, next" in listed
+    assert f"[{row.id}] Morning list · Mon, Fri at 9:30 AM IST · on, next" in listed
 
 
 async def test_edit_pauses_and_resumes_and_delete_removes_it() -> None:
@@ -96,7 +96,7 @@ async def test_edit_pauses_and_resumes_and_delete_removes_it() -> None:
         tenant_id, user_id, "routine_edit", {"routine": str(row.id), "on": False}
     )
     assert pause.title == "Switch a routine off"
-    assert "every day at 18:00 IST, switched off" in pause.proposed
+    assert "every day at 6:00 PM IST, switched off" in pause.proposed
     await _confirm(tenant_id, user_id, pause.token)
     [paused] = await _routines(tenant_id, user_id)
     assert not paused.enabled and paused.next_run_at is None

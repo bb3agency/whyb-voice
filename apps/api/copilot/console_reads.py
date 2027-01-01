@@ -42,6 +42,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import clock_words
 from whyb_shared.lead_fields import core_fields
 
 from apps.api.agents import roster, voice_tuning
@@ -887,7 +888,7 @@ async def _integrations_status(
     )
     plan = await lead_policy.load_plan(session)
     lines.append(
-        f"Calling hours {plan.hours_start:%H:%M}-{plan.hours_end:%H:%M} IST on "
+        f"Calling hours {clock_words(plan.hours_start)} to {clock_words(plan.hours_end)} IST on "
         f"{','.join(plan.days)}; after hours: {plan.after_hours}; answering machines "
         + ("detected" if plan.detect_machines else "not detected")
         + ". Which agent calls new leads, the wait and the retries are the "

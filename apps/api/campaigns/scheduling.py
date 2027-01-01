@@ -556,18 +556,18 @@ def _validated_rule(days: Sequence[int], at: time, until: datetime | None) -> Re
             # exactly what a client picking 21:00 has just hit, and "between 09:00 and
             # 21:00" reads as though they had picked a time inside it.
             detail=(
-                f"Calls may only be placed from {window_start:%H:%M} IST up to (but not "
-                f"including) {window_end:%H:%M} IST — {window_end:%H:%M} is the first "
-                f"minute of the quiet period. A campaign that repeats at {at:%H:%M} would "
-                "never dial at the time it says. Pick an earlier time."
+                f"Calls may only be placed from {clock_words(window_start)} IST up to (but not "
+                f"including) {clock_words(window_end)} IST — {clock_words(window_end)} is the "
+                f"first minute of the quiet period. A campaign that repeats at {clock_words(at)} "
+                "would never dial at the time it says. Pick an earlier time."
             ),
             fields=[
                 {
                     "field": "at",
                     "rule": "calling_hours",
                     "message": (
-                        f"from {window_start:%H:%M} IST up to (but not including) "
-                        f"{window_end:%H:%M} IST"
+                        f"from {clock_words(window_start)} IST up to (but not including) "
+                        f"{clock_words(window_end)} IST"
                     ),
                 }
             ],

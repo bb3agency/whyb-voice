@@ -21,7 +21,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, moment_words
 
 from apps.api.compliance.carrier_complaints import (
     BELL_KIND,
@@ -161,7 +161,7 @@ async def check_complaint_deadlines(ctx: dict[str, Any]) -> str:
         near += not late
         detail = (
             f"complaint {complaint.reference_id}: proof is due "
-            f"{complaint.proof_due_at.astimezone(IST):%d %b %H:%M} IST and none has been accepted; "
+            f"{moment_words(complaint.proof_due_at)} IST and none has been accepted; "
             "upload it on the admin Call complaints page"
         )
         if late:

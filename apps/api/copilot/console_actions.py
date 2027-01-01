@@ -55,6 +55,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import opening_line_of, outbound_opening_of
+from whyb_shared.calling_window import moment_words
 from whyb_shared.spoken_guard import textbook_problem
 
 from apps.api.agents import lifecycle
@@ -130,7 +131,7 @@ def _ist_instant(raw: str, *, field: str) -> datetime:
 
 
 def _ist_words(instant: datetime) -> str:
-    return instant.astimezone(IST).strftime("%a %d %b %Y, %H:%M IST")
+    return f"{moment_words(instant)} IST"
 
 
 async def _agent_name_status(session: AsyncSession, agent_id: UUID) -> tuple[str, str]:

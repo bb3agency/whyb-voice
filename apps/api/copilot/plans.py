@@ -39,9 +39,9 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import moment_words
 
 from apps.api.billing.display import display_inr
-from apps.api.billing.plans import IST
 from apps.api.copilot.actions import (
     PROPOSES_ONLY,
     ActionTool,
@@ -730,9 +730,7 @@ def plan_card(plan: PlanRow) -> Plan:
         else ""
     )
     when = (
-        "as soon as you approve"
-        if plan.run_at is None
-        else f"on {plan.run_at.astimezone(IST):%a %d %b %Y, %H:%M} IST"
+        "as soon as you approve" if plan.run_at is None else f"on {moment_words(plan.run_at)} IST"
     )
     return Plan(
         object_id=str(plan.id),
