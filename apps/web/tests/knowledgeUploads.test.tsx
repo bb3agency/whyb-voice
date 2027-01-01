@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import type { Me } from "@/lib/api/client";
 import type { KbUpload } from "@/lib/api/kb";
@@ -12,12 +13,11 @@ import {
   stillLoading,
   type Routes,
 } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, teachingOpen } from "./rows";
 
-/** The list's own row, not the group's folded line, which names what it holds too. */
-const IN_A_ROW = { selector: "li *" };
+/** Its card, and its line on "Needs a look" when it waits for the owner. */
+const IN_A_ROW = { selector: "h3 *" };
 
-everyRowOpen();
 teachingOpen();
 
 /**
@@ -120,10 +120,21 @@ async function renderKnowledge(
   });
   // The Add area opens on writing; its File view holds the upload control (D-874).
   // Someone who can add nothing gets one sentence instead of the ways in.
-  await screen.findByRole("heading", { name: "Teach your agents" });
-  const way = screen.queryByRole("radio", { name: "Photo or file" });
+  await screen.findByRole("heading", { name: /^(What should your agents know\?|Teach your agents)$/ });
+  const way = screen.queryByRole("radio", { name: "A photo or file" });
   if (way) fireEvent.click(way);
   return rendered;
+}
+
+/** One upload on its own page. */
+async function renderSource(one: UploadWire, over: Routes = {}) {
+  return await renderClientPage(<SourceScreen sourceId={one.id} />, {
+    "/v1/me": ME,
+    "/v1/kb/uploads": [one],
+    [`/v1/kb/uploads/${one.id}`]: one,
+    [`/v1/kb/uploads/${one.id}/text?page=1`]: problem(404),
+    ...over,
+  });
 }
 
 /** One XHR the screen sent, as the network saw it. */
@@ -283,10 +294,10 @@ describe("the control the founder could not find", () => {
     const { container } = await renderKnowledge([]);
 
     const text = container.textContent ?? "";
-    expect(text).toContain("PDF, Word, Excel, CSV, text, or a photo of a list.");
+    expect(text).toContain("PDF, Word, Excel, CSV, text or a photo.");
     expect(text).toContain("20 MB");
     // A PDF is read page by page, scans too; its row says how the reading went.
-    expect(text).toContain("Scanned PDF pages are read too.");
+    expect(text).toContain("Scanned pages too.");
     // The picker's own filter carries the same list, so the file browser greys out a
     // `.doc` rather than letting it be chosen and refused.
     expect(filePicker().accept).toContain(".docx");
@@ -396,11 +407,11 @@ describe("the control the founder could not find", () => {
     });
 
     await ready();
-    fireEvent.click(screen.getByRole("radio", { name: "Website link" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A website" }));
     fireEvent.change(screen.getByLabelText(/web address/i), {
       target: { value: "http://169.254.169.254/latest" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /save link/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Read page" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(container.textContent).toContain(
@@ -415,13 +426,14 @@ describe("the control the founder could not find", () => {
     });
 
     await ready();
-    fireEvent.click(screen.getByRole("radio", { name: "Website link" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A website" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Only this page" }));
     // Said before anything is typed: the agents read that one page.
     expect(screen.getByText(/Your agents read that one page/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/web address/i), {
       target: { value: "https://example.in/prices" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /save link/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Read page" }));
 
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/v1/kb/links")).toBe(true),
@@ -442,8 +454,8 @@ describe("the control the founder could not find", () => {
   it("answers an empty address in our words rather than the browser's", async () => {
     await renderKnowledge([]);
     await ready();
-    fireEvent.click(screen.getByRole("radio", { name: "Website link" }));
-    fireEvent.click(screen.getByRole("button", { name: /save link/i }));
+    fireEvent.click(screen.getByRole("radio", { name: "A website" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read website" }));
 
     expect(
       await screen.findByText(/enter the full web address/i),
@@ -470,7 +482,7 @@ describe("what each state means to the person who sent the file", () => {
       }),
     ]);
 
-    await screen.findByText("Old leaflet.docx");
+    await screen.findByText("Old leaflet.docx", IN_A_ROW);
     const text = container.textContent ?? "";
     for (const wire of [
       "conversion_unavailable",
@@ -525,7 +537,7 @@ describe("what each state means to the person who sent the file", () => {
     expect(container.textContent).toContain("only pictures");
     expect(container.textContent).not.toContain("In review");
     expect(
-      screen.queryByRole("button", { name: /read it and confirm/i }),
+      screen.queryByRole("link", { name: /read it and confirm/i }),
     ).toBeNull();
   });
 
@@ -549,11 +561,18 @@ describe("text a machine read is confirmed by a person before a caller hears it"
   const photo = upload({
     name: "Rates board",
     source_kind: "image",
-    filename: "rates.jpg",
+    // Not one a browser draws, so nothing but the words is fetched.
+    filename: "rates.heic",
     ingest_status: "received",
     text_provenance: "ocr",
     review_state: "pending_approval",
     is_live: false,
+  });
+
+  it("leads from its card to its own page, where the two stand side by side", async () => {
+    await renderKnowledge([photo]);
+    const way = await screen.findByRole("link", { name: "Read it and confirm: Rates board" });
+    expect(way.getAttribute("href")).toBe(`/c/acme/knowledge/${UPLOAD_ID}`);
   });
 
   const CHUNKS = [
@@ -561,23 +580,16 @@ describe("text a machine read is confirmed by a person before a caller hears it"
   ];
 
   it("asks the client to read what was read off their photo, and labels whose reading it is", async () => {
-    const { container } = await renderKnowledge([photo], {
+    const { container } = await renderSource(photo, {
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: CHUNKS,
     });
-
-    await screen.findByText("Rates board", IN_A_ROW);
-    expect(container.textContent).toContain("Check what we read");
-    fireEvent.click(
-      screen.getByRole("button", { name: /read it and confirm/i }),
-    );
 
     expect(await screen.findByText(/Haircut ₹280/)).toBeTruthy();
     // The label is the feature, not decoration: a fluent transcription that says ₹260
     // where the board says ₹280 looks exactly like a correct one.
-    expect(container.textContent).toContain(
-      "We read this off your photo",
-    );
-    expect(container.textContent).toContain("Check numbers and spellings");
+    expect(container.textContent).toContain("Check what we read");
+    expect(container.textContent).toContain("Your photo");
+    expect(container.textContent).toContain("Check the numbers and the spellings.");
   });
 
   it("refuses the publish to a view-as operator, by NAMED ACT rather than by permission", async () => {
@@ -590,7 +602,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
      * approved it. The button asked only the permission, so the console offered a publish
      * the API would not honour; it asks `useActAccess` now.
      */
-    const { container, calls } = await renderKnowledge([photo], {
+    const { container, calls } = await renderSource(photo, {
       "/v1/me": {
         ...ME,
         impersonating: true,
@@ -599,10 +611,6 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: CHUNKS,
     });
 
-    await screen.findByText("Rates board", IN_A_ROW);
-    fireEvent.click(
-      screen.getByRole("button", { name: /read it and confirm/i }),
-    );
     await screen.findByText(/Haircut ₹280/);
 
     const publish = screen.getByRole("button", {
@@ -617,7 +625,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
   });
 
   it("publishes it only when the client says the reading is right", async () => {
-    const { calls } = await renderKnowledge([photo], {
+    const { calls } = await renderSource(photo, {
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: CHUNKS,
       [`POST /v1/kb/uploads/${UPLOAD_ID}/confirm`]: upload({
         ingest_status: "processing",
@@ -627,10 +635,6 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       }),
     });
 
-    await screen.findByText("Rates board", IN_A_ROW);
-    fireEvent.click(
-      screen.getByRole("button", { name: /read it and confirm/i }),
-    );
     await screen.findByText(/Haircut ₹280/);
     fireEvent.click(
       screen.getByRole("button", { name: /yes, this is right/i }),
@@ -648,22 +652,18 @@ describe("text a machine read is confirmed by a person before a caller hears it"
   });
 
   it("lets the client throw a bad reading away, saying what that does", async () => {
-    const { calls } = await renderKnowledge([photo], {
+    const { calls } = await renderSource(photo, {
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: CHUNKS,
       [`DELETE /v1/kb/uploads/${UPLOAD_ID}`]: { still_in_scripts: [] },
     });
 
-    await screen.findByText("Rates board", IN_A_ROW);
-    fireEvent.click(
-      screen.getByRole("button", { name: /read it and confirm/i }),
-    );
     await screen.findByText(/Haircut ₹280/);
-    fireEvent.click(screen.getByRole("button", { name: /discard this/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Throw this away" }));
 
     // The consequence, before the irreversible act (`components/confirmDialog.tsx`).
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Agents never see it");
-    fireEvent.click(screen.getByRole("button", { name: /discard it/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Throw it away" }));
 
     await waitFor(() =>
       expect(
@@ -690,7 +690,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
 
     await screen.findByText("Price list.docx", IN_A_ROW);
     expect(
-      screen.queryByRole("button", { name: /read it and confirm/i }),
+      screen.queryByRole("link", { name: /read it and confirm/i }),
     ).toBeNull();
   });
 });
@@ -851,7 +851,7 @@ describe("who may add, and what happens to what they add", () => {
   it("tells an owner their own document does not wait for us", async () => {
     const { container } = await renderKnowledge([]);
 
-    await screen.findByRole("heading", { name: "Teach your agents" });
+    await screen.findByRole("heading", { name: "What should your agents know?" });
     // D-658: no exception for a photo, and no review for anybody in the account.
     expect(container.textContent).toContain("No approval needed. You never wait for us.");
     expect(container.textContent).not.toContain("read off a photo");
@@ -864,7 +864,7 @@ describe("who may add, and what happens to what they add", () => {
     const { container } = await renderKnowledge([], { "/v1/me": STAFF });
 
     await screen.findByRole("heading", { name: "Teach your agents" });
-    await waitFor(() => expect(screen.queryByRole("radio", { name: "Photo or file" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("radio", { name: "A photo or file" })).toBeNull());
     expect(container.textContent).not.toContain("reviewed before your agents start using it");
     expect(container.textContent).toContain(
       "Only an account owner can teach your agents on this account.",
@@ -874,9 +874,7 @@ describe("who may add, and what happens to what they add", () => {
 
 describe("the steps a moving upload is on (D-658)", () => {
   it("shows received → read → in use while it is being read, and none once it is live", async () => {
-    await renderKnowledge([
-      upload({ ingest_status: "converting", review_state: "approved", is_live: false }),
-    ]);
+    await renderSource(upload({ ingest_status: "converting", review_state: "approved", is_live: false }));
     const steps = await screen.findByRole("list", { name: "Progress of Price list.docx" });
     expect(steps.textContent).toContain("Received");
     expect(steps.textContent).toContain("Read");
@@ -886,8 +884,8 @@ describe("the steps a moving upload is on (D-658)", () => {
   });
 
   it("draws no steps for an upload that is already in use", async () => {
-    await renderKnowledge([upload({ is_live: true })]);
-    await screen.findByText("Price list.docx", IN_A_ROW);
+    await renderSource(upload({ is_live: true }));
+    await screen.findByRole("heading", { level: 1, name: "Price list.docx" });
     expect(screen.queryByRole("list", { name: /Progress of/ })).toBeNull();
   });
 });

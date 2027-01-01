@@ -1,19 +1,18 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { TabCount } from "@/components/console/tabCount";
 import { useDraftHold } from "@/components/draftHold";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
-import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
+import { PageStack } from "@/components/console/panel";
+import { QuestionsPage } from "@/components/improvement/QuestionsPage";
 import { PLACE_TAB_ON, Tabs } from "@/components/interior/tabs";
-import { PRIMARY_BUTTON, ProblemNotice } from "@/components/ui";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
-import { useKbNotes } from "@/lib/api/kb";
 import { isTeachingBusy, useOpenTeaching } from "@/lib/api/teach";
 import { QUESTION_PARAM, useTeachQuestions } from "@/lib/api/teachQuestions";
 import { useOwnWords } from "@/lib/api/ownWords";
@@ -22,21 +21,21 @@ import { placeLinks } from "@/lib/placeTabs";
 import { UnsavedRegistry } from "@/lib/useUnsavedGuard";
 
 import { CampaignTop } from "../campaigns/CampaignTop";
-import { openFold } from "../campaigns/FoldSection";
 import { AddArea } from "./AddArea";
+import type { TeachWay } from "./FirstDay";
 import { HowTheySpeak } from "./HowTheySpeak";
-import { ANCHORS, WhatItKnows } from "./WhatItKnows";
-import { WhoCanAdd } from "./permissions";
+import { WhatItKnows } from "./WhatItKnows";
+import { ANCHORS } from "./tally";
 
 /**
  * "Knowledge" (D-874): the business's knowledge (FLOWS §7), shared by every
  * agent of the business (D-689). The route keeps its old path, `/c/{slug}/knowledge`, so
  * every link, bookmark and copilot route that names it still lands here.
  *
- * One button to teach (write it, send a file, save a link), over three views: everything
- * the agents were given, a row for each kind of it; the questions they need answered (D-893), the
- * same list as an agent's What it knows, account-wide; and the training every agent is given
- * (D-996), which Pip writes from the owner's words and everything on this page. Business details is
+ * One button to teach (write it, send a file, give a website), over three views: everything
+ * the agents were given; the questions they need answered (D-893); and the training every agent is given
+ * (D-996), which Pip writes from the owner's words and everything on this page. One file or website opens
+ * on a page of its own (`[sourceId]`). Business details is
  * a page of its own and stands among them as a link. `?question=pricing` opens the questions on
  * that question; `?tab=training` opens Training.
  *
@@ -65,7 +64,6 @@ function tabIn(params: URLSearchParams): string {
 
 export function KnowledgeScreen() {
   const { session, href } = useClientRealm();
-  const notes = useKbNotes(session);
   const questions = useTeachQuestions(session);
   const address = useSearchParams().toString();
   const [focus, setFocus] = useState(() => new URLSearchParams(address).get(QUESTION_PARAM));
@@ -104,16 +102,35 @@ export function KnowledgeScreen() {
   // was typed is kept, and Pip can still write in it.
   const teaching = useOpenTeaching(session).data?.status;
   const [teachPressed, setTeachPressed] = useState(() => asksToTeach(new URLSearchParams(address)));
+  const [way, setWay] = useState<TeachWay>("say");
+  // On the day nothing has been given, the ways in stand on the page itself (`WhatItKnows` says so).
+  const [firstDay, setFirstDay] = useState(false);
   const mustOpen = teaching === "ready" || isTeachingBusy(teaching) || write.reason !== null;
   const teachOpen = teachPressed || mustOpen;
   const opener = useRef<HTMLButtonElement>(null);
   const closed = useRef(false);
   const card = useRef<HTMLDivElement>(null);
-  const focusCard = () => card.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+  /** The first box of the way that is open; "say it" presses the microphone, as the button it came from was. */
+  const focusCard = (on: TeachWay = "say") => {
+    card.current?.scrollIntoView?.({ block: "nearest" });
+    if (on === "speak") return card.current?.querySelector<HTMLElement>("[data-voice] button")?.click();
+    const boxes = [...(card.current?.querySelectorAll<HTMLElement>("input:not([type=radio]), textarea") ?? [])];
+    return boxes.find((box) => box.closest("[hidden]") === null)?.focus();
+  };
   useEffect(() => {
-    if (teachPressed) focusCard();
-    else if (closed.current) opener.current?.focus();
+    if (!teachPressed && closed.current) opener.current?.focus();
   }, [teachPressed]);
+  const [asked, setAsked] = useState(() => (teachPressed ? 1 : 0));
+  useEffect(() => {
+    if (asked > 0) focusCard(way);
+    // Each ask, for the way it asked for; choosing another way on the card moves no focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+  const teach = (on: TeachWay) => {
+    setWay(on);
+    setTeachPressed(true);
+    setAsked((n) => n + 1);
+  };
   const closeCard = () => {
     closed.current = true;
     setTeachPressed(false);
@@ -124,6 +141,8 @@ export function KnowledgeScreen() {
     window.history.replaceState(null, "", `${window.location.pathname}${search ? `?${search}` : ""}`);
   };
 
+  // Who is told of unsaved words outside the tabs: the teaching card reports there alone.
+  const around = useContext(UnsavedRegistry);
   const { registry, hold, question } = useDraftHold();
   // A link to another view of this page (Pip's, the bell's) changes the address and mounts nothing.
   // The view follows it, asking first when a half-written answer would go with the one it leaves;
@@ -136,9 +155,7 @@ export function KnowledgeScreen() {
     const wanted = new URLSearchParams(address);
     const key = wanted.get(QUESTION_PARAM);
     if (asksToTeach(wanted)) {
-      setTeachPressed(true);
-      // Open already, it is still where the reader asked to be.
-      focusCard();
+      teach("say");
       // It names no view, so the one on show stays.
       if (key === null && !wanted.has("tab")) {
         writeAddress(tab);
@@ -161,10 +178,7 @@ export function KnowledgeScreen() {
   const showFiles = () => {
     const open = () => {
       setTab("knows");
-      requestAnimationFrame(() => {
-        openFold(ANCHORS.files);
-        document.getElementById(ANCHORS.files)?.scrollIntoView({ block: "start", behavior: "smooth" });
-      });
+      requestAnimationFrame(() => document.getElementById(ANCHORS.files)?.scrollIntoView({ block: "start", behavior: "smooth" }));
     };
     if (tab === "knows") open();
     else hold(open);
@@ -183,13 +197,13 @@ export function KnowledgeScreen() {
       <CampaignTop list />
       <PageTop
         actions={
-          teachOpen ? undefined : (
+          teachOpen || (firstDay && tab === "knows") ? undefined : (
             <button
               ref={opener}
               type="button"
               aria-label="Teach your agents"
               className={PRIMARY_BUTTON}
-              onClick={() => setTeachPressed(true)}
+              onClick={() => teach("say")}
             >
               <Plus aria-hidden className="h-4 w-4" />
               <span className="max-sm:hidden">Teach your agents</span>
@@ -202,24 +216,6 @@ export function KnowledgeScreen() {
         }
       />
       <PageStack>
-        <div ref={card} hidden={!teachOpen}>
-          <AddArea
-            allowed={write.allowed}
-            reason={write.reason}
-            onShowList={showFiles}
-            onClose={mustOpen ? undefined : closeCard}
-          />
-        </div>
-        {notes.error ? (
-          <Panel>
-            <ProblemNotice
-              what="Your notes did not load."
-              error={notes.error}
-              onRetry={() => notes.refetch()}
-            />
-          </Panel>
-        ) : null}
-
         <div data-place="garden">
           <UnsavedRegistry.Provider value={registry}>
             <Tabs
@@ -238,29 +234,37 @@ export function KnowledgeScreen() {
               links={{ at: 2, items: neighbours }}
               value={tab}
               onValueChange={setTab}
-              className="relative"
-              // Room for the search and Open all, which stand on this line where it is long enough.
-              listClassName={tab === "knows" ? "xl:mr-96" : ""}
-              panelClassName="pt-3"
+              // Under the tabs, and the same card whichever of them is open: what is typed in it stays, and
+              // no tab asks about it.
+              lead={
+                <UnsavedRegistry.Provider value={around}>
+                  <div ref={card} hidden={!teachOpen} className="pt-4">
+                    <AddArea
+                      allowed={write.allowed}
+                      reason={write.reason}
+                      way={way}
+                      onWay={setWay}
+                      onShowList={showFiles}
+                      onClose={mustOpen ? undefined : closeCard}
+                    />
+                  </div>
+                </UnsavedRegistry.Provider>
+              }
+              panelClassName="pt-4"
               renderPanel={(current) =>
                 current === "questions" ? (
-                  <QuestionsToAnswer key={opened} focus={focus} counted={false} />
+                  <QuestionsPage key={opened} focus={focus} />
                 ) : current === TRAINING_TAB ? (
-                  <HowTheySpeak />
+                  <HowTheySpeak onAddFile={write.allowed ? () => teach("file") : undefined} />
                 ) : (
                   <WhatItKnows
                     canWrite={write.allowed}
-                    notes={notes}
-                    after={<WhoCanAdd write={curationWrite} />}
-                    onAnswerQuestions={(key) => {
-                      // A key the list does not hold read "That question is already answered" on a
-                      // list nobody had answered: open the first question instead. While the list
-                      // is unread the key stands; the questions view says why it is not shown.
-                      if (questions.isSuccess && !questions.data.items.some((q) => q.key === key)) {
-                        setFocus(questions.data.items[0]?.key ?? null);
-                      } else {
-                        setFocus(key);
-                      }
+                    curation={curationWrite}
+                    teaching={teachOpen}
+                    onTeach={teach}
+                    onFirstDay={setFirstDay}
+                    onAnswer={() => {
+                      setFocus(null);
                       setTab("questions");
                     }}
                   />

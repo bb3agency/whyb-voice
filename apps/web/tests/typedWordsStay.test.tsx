@@ -6,15 +6,14 @@ import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import { HowTheySpeak } from "@/app/c/[slug]/knowledge/HowTheySpeak";
 import { withOtherChanges } from "@/app/c/[slug]/knowledge/SaidNames";
 import { AgentCallHandlingRows } from "@/app/c/[slug]/agents/panels/callHandling";
-import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
+import { QuestionsPage } from "@/components/improvement/QuestionsPage";
 import type { Me } from "@/lib/api/client";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { agentCallHandling, organizationCallHandling } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, teachingOpen } from "./rows";
 
-everyRowOpen();
 teachingOpen();
 
 /**
@@ -107,7 +106,7 @@ describe("words typed on Knowledge", () => {
     fireEvent.change(screen.getByLabelText("The fact"), { target: { value: "Parking costs ₹20." } });
     facts = [FACTS[1]!];
     await act(async () => page.client.invalidateQueries({ queryKey: ["kb-knows"] }));
-    await waitFor(() => expect(screen.getByText("Facts and answers").textContent).toContain("1"));
+    await waitFor(() => expect(screen.getByRole("link", { name: /^Your own words/ }).textContent).toContain("1"));
     expect(screen.getByDisplayValue("Parking costs ₹20.")).toBeTruthy();
   });
 
@@ -139,24 +138,23 @@ describe("words typed on Knowledge", () => {
 
   it("keeps the files, links and business details when only the facts did not load", async () => {
     await knowledge({ "/v1/kb/knows": problem(500) });
-    expect(await screen.findByText("Pinned facts and facts did not load.")).toBeTruthy();
-    expect(await screen.findAllByText("Cleaning")).toHaveLength(2);
-    expect(screen.getByRole("heading", { name: /^Files/ })).toBeTruthy();
-    expect(screen.queryByText("Nothing pinned yet.")).toBeNull();
+    expect(await screen.findByText("Your facts did not load.")).toBeTruthy();
+    expect(await within(screen.getByRole("region", { name: "What do you offer?" })).findAllByText("Cleaning")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Files and website" })).toBeTruthy();
+    expect(screen.queryByText(/^Nothing pinned yet/)).toBeNull();
   });
 
   it("takes a price the way people write one", async () => {
     const { calls } = await knowledge({
       "PATCH /v1/business-profile": businessProfileFixture({ services: [], faqs: [] }),
     });
-    const list = await screen.findByRole("list", { name: "What you offer" });
-    fireEvent.click(within(list).getAllByRole("button", { name: /^More actions for/ })[0]!);
-    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" })));
-    fireEvent.change(within(list).getByLabelText(/\(₹\)$/), { target: { value: "₹1,500" } });
-    fireEvent.click(within(list).getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Service and price" }));
+    fireEvent.change(screen.getByLabelText("Service"), { target: { value: "Polish" } });
+    fireEvent.change(screen.getByLabelText(/\(₹\)$/), { target: { value: "₹1,500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     const sent = JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}");
-    expect(sent.services[0].price_inr).toBe("1500");
+    expect(sent.services.at(-1).price_inr).toBe("1500");
   });
 });
 
@@ -178,7 +176,7 @@ describe("an answer being typed", () => {
     let open = true;
     const shared = client();
     await renderClientPage(
-      <QuestionsToAnswer />,
+      <QuestionsPage />,
       {
         "/v1/me": OWNER,
         "/v1/teach/questions": () => ({ items: open ? [QUESTION] : [], open_count: open ? 1 : 0 }),
@@ -188,17 +186,16 @@ describe("an answer being typed", () => {
       shared,
     );
     expect(await screen.findByText("1,234 callers asked")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Answer: Do you deliver?" }));
     fireEvent.change(screen.getByLabelText(/Your answer to/), { target: { value: "Yes, all of Guntur." } });
     open = false;
     await act(async () => shared.invalidateQueries({ queryKey: ["teach-questions"] }));
-    await screen.findByText("All answered.");
+    await screen.findByText("All answered");
     expect(screen.getByDisplayValue("Yes, all of Guntur.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save answer" }));
     expect(await screen.findByText(/already answered/)).toBeTruthy();
     expect(screen.getByDisplayValue("Yes, all of Guntur.")).toBeTruthy();
-    // Given up, the row goes with its question.
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    // Given up, the card goes with its question.
+    fireEvent.change(screen.getByLabelText(/Your answer to/), { target: { value: "" } });
     await waitFor(() => expect(screen.queryByText("Do you deliver?")).toBeNull());
   });
 });
@@ -207,13 +204,13 @@ describe("a long list of questions", () => {
   const many = Array.from({ length: 24 }, (_, at) => ({ ...QUESTION, key: `q${at}`, question: `Question ${at}?` }));
 
   it("shows the most asked first, the one a link names, and the rest on asking", async () => {
-    await renderClientPage(<QuestionsToAnswer focus="q20" />, {
+    await renderClientPage(<QuestionsPage focus="q20" />, {
       "/v1/me": OWNER,
       "/v1/teach/questions": { items: many, open_count: many.length },
     });
-    expect(await screen.findByText("Question 9?")).toBeTruthy();
-    expect(screen.queryByText("Question 10?")).toBeNull();
-    expect(screen.getByLabelText("Your answer to: Question 20?")).toBeTruthy();
+    expect(await screen.findByLabelText("Your answer to: Question 20?")).toBeTruthy();
+    expect(screen.getByText("Question 4?")).toBeTruthy();
+    expect(screen.queryByText("Question 5?")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show all 24" }));
     expect(screen.getByText("Question 23?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
@@ -331,8 +328,8 @@ describe("About the business, written in two tabs", () => {
       shared,
     );
     const readAgain = () => act(async () => shared.invalidateQueries({ queryKey: ["company-training"] }));
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    const box = () => screen.getByRole("textbox", { name: "About the business" }) as HTMLTextAreaElement;
+    fireEvent.click(await screen.findByRole("button", { name: "Edit: your business, in your words" }));
+    const box = () => screen.getByRole("textbox", { name: "Your business, in your words" }) as HTMLTextAreaElement;
     overview = "We build flats in Kompally.";
     await readAgain();
     await waitFor(() => expect(box().value).toBe("We build flats in Kompally."));
@@ -344,6 +341,6 @@ describe("About the business, written in two tabs", () => {
     expect(await screen.findByText("This changed elsewhere while you were writing")).toBeTruthy();
     expect(box().value).toBe("We build flats and villas.");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(await screen.findByText("We build flats in Miyapur.", { selector: "[data-fold-row] > div + div *" })).toBeTruthy();
+    expect(await screen.findByText("We build flats in Miyapur.")).toBeTruthy();
   });
 });

@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
-import { siteState } from "@/app/c/[slug]/knowledge/SiteList";
+import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
+import { siteState } from "@/app/c/[slug]/knowledge/SourceCards";
 import { digestLine, shownDigest, writtenForLine } from "@/app/c/[slug]/knowledge/SourceDigest";
 import { uploadState, uploadTone } from "@/app/c/[slug]/knowledge/uploadCopy";
 import type { Me } from "@/lib/api/client";
@@ -12,9 +13,8 @@ import { namesWholeSite, webAddress, type Digest, type SiteOut } from "@/lib/api
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, teachingOpen } from "./rows";
 
-everyRowOpen();
 teachingOpen();
 
 /** Whole websites, and what a source says before its full words (D-1348, D-1349). */
@@ -90,6 +90,9 @@ function site(over: Partial<SiteOut> = {}): SiteOut {
 
 const PAGES = [page("home", "Lotus Bakes"), page("prices", "Prices")];
 
+/** One source on its own page. */
+const openSource = (sourceId: string, routes: Routes) => renderClientPage(<SourceScreen sourceId={sourceId} />, { "/v1/me": OWNER, "/v1/kb/uploads": [], ...routes });
+
 function open(routes: Routes = {}) {
   return renderClientPage(<KnowledgePage />, {
     "/v1/me": OWNER,
@@ -106,7 +109,7 @@ function open(routes: Routes = {}) {
   });
 }
 
-const row = (name: string) => screen.getByText(name, { selector: "li *" }).closest("li")!;
+const row = (name: string) => screen.getByRole("link", { name }).closest("li")!;
 const sent = (calls: { method: string; path: string; body: string | null }[], method: string, path: string) =>
   calls.filter((call) => call.method === method && call.path === path).map((call) => JSON.parse(call.body ?? "null") as unknown);
 
@@ -133,18 +136,20 @@ describe("an account with more files than one answer holds", () => {
 describe("adding a whole website", () => {
   it("takes an address with no page in it for the whole website, and the owner can say otherwise", async () => {
     const { calls } = await open({ "POST /v1/kb/sites": site({ state: "reading", pages: [], pages_read: 0 }), "POST /v1/kb/links": PAGES[0] });
-    fireEvent.click(await screen.findByRole("radio", { name: "Website link" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "A website" }));
     const box = screen.getByLabelText("Web address");
-    const choice = screen.getByRole("radiogroup", { name: "How much of it to read" });
-    const chosen = () => within(choice).getAllByRole("radio").find((one) => one.getAttribute("aria-checked") === "true")?.textContent;
-    expect(chosen()).toBe("This page");
+    const choice = screen.getByRole("group", { name: "How much of it to read" });
+    const chosen = () => within(choice).getByRole("radio", { checked: true }).closest("label")?.textContent;
+    // Nothing typed yet: the choice it opens on is the one most people want.
+    expect(chosen()).toBe("Whole website");
+    fireEvent.change(box, { target: { value: "https://lotusbakes.example/prices" } });
+    expect(chosen()).toBe("Only this page");
     expect(screen.getByText("Your agents read that one page.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read page" })).toBeTruthy();
     fireEvent.change(box, { target: { value: "lotusbakes.example" } });
     expect(chosen()).toBe("Whole website");
     expect(screen.queryByText("Your agents read that one page.")).toBeNull();
     fireEvent.change(box, { target: { value: "https://lotusbakes.example/prices" } });
-    expect(chosen()).toBe("This page");
-    expect(screen.getByRole("button", { name: "Save link" })).toBeTruthy();
     fireEvent.click(within(choice).getByRole("radio", { name: "Whole website" }));
     fireEvent.click(screen.getByRole("button", { name: "Read website" }));
     await waitFor(() => expect(sent(calls, "POST", "/v1/kb/sites")).toEqual([{ url: "https://lotusbakes.example/prices" }]));
@@ -161,44 +166,45 @@ describe("adding a whole website", () => {
 });
 
 describe("a website in the list", () => {
-  it("is one row that says what it holds in short, with its pages behind a tap and each removable", async () => {
-    const { calls } = await open({
-      "/v1/kb/sites": [site()],
-      "/v1/kb/uploads": [...PAGES, page("alone", "Offers page", { site_id: null })],
-      "DELETE /v1/kb/uploads/prices": { still_in_scripts: [] },
-    });
-    await screen.findByText("lotusbakes.example");
+  it("is one card that says what it holds in short, with its pages on its own page and each removable", async () => {
+    const lists = { "/v1/kb/sites": [site()], "/v1/kb/uploads": [...PAGES, page("alone", "Offers page", { site_id: null })] };
+    const first = await open(lists);
+    await screen.findByRole("link", { name: "lotusbakes.example" });
     const own = row("lotusbakes.example");
     expect(within(own).getByText("In use")).toBeTruthy();
-    expect(within(own).getByText("2 pages")).toBeTruthy();
+    expect(within(own).getByText("Website, 2 pages")).toBeTruthy();
     expect(within(own).getByText(digest().about)).toBeTruthy();
-    // Its pages are not rows of their own; the page given alone is.
-    expect(screen.queryByRole("button", { name: "Prices" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Offers page" })).toBeTruthy();
-    expect(screen.getByText("1 website, 1 page")).toBeTruthy();
+    // Its pages are not cards of their own; the page given alone is.
+    expect(screen.queryByRole("link", { name: "Prices" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Offers page" })).toBeTruthy();
+    expect(within(own).getByRole("link", { name: "lotusbakes.example" }).getAttribute("href")).toBe(`/c/acme/knowledge/${SITE}`);
+    first.unmount();
 
-    fireEvent.click(within(own).getByRole("button", { name: "Show 2 pages" }));
-    const pages = within(own).getByRole("list", { name: "Pages of lotusbakes.example" });
+    const { calls } = await openSource(SITE, { ...lists, "DELETE /v1/kb/uploads/prices": { still_in_scripts: [] } });
+    const pages = await screen.findByRole("list", { name: "Pages of lotusbakes.example" });
     expect(within(pages).getAllByRole("listitem")).toHaveLength(2);
-    fireEvent.click(within(pages).getByRole("button", { name: /Prices/, expanded: false }));
+    expect(within(pages).getByRole("link", { name: "Prices" }).getAttribute("href")).toBe("/c/acme/knowledge/prices");
+    fireEvent.click(within(pages).getByRole("button", { name: "More actions for Prices" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove it" }));
     await waitFor(() => expect(sent(calls, "DELETE", "/v1/kb/uploads/prices")).toHaveLength(1));
   });
 
-  it("reads again, reads further only when there is more, and goes only after it is asked", async () => {
-    const { calls } = await open({
+  it("leads a page of it back to the website, not to the list", async () => {
+    await openSource("prices", { "/v1/kb/sites": [site()], "/v1/kb/uploads": PAGES, "/v1/kb/uploads/prices/text?page=1": problem(404) });
+    expect((await screen.findByRole("link", { name: "lotusbakes.example" })).getAttribute("href")).toBe(`/c/acme/knowledge/${SITE}`);
+  });
+
+  it("reads further only when there is more, and goes only after it is asked", async () => {
+    const { calls } = await openSource(SITE, {
       "/v1/kb/sites": [site()],
       "/v1/kb/uploads": PAGES,
-      [`POST /v1/kb/sites/${SITE}/read`]: site({ state: "reading" }),
+      [`POST /v1/kb/sites/${SITE}/read`]: site(),
       [`DELETE /v1/kb/sites/${SITE}`]: null,
     });
-    await screen.findByText("lotusbakes.example");
-    fireEvent.click(screen.getByRole("button", { name: "Read more pages" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Read more pages" }));
     await waitFor(() => expect(sent(calls, "POST", `/v1/kb/sites/${SITE}/read`)).toEqual([{ more: true }]));
-    const menu = within(row("lotusbakes.example")).getByRole("button", { name: /lotusbakes\.example/ });
-    fireEvent.click(menu);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
     const asked = await screen.findByRole("dialog", { name: "Remove lotusbakes.example?" });
     expect(within(asked).getByText("Its 2 pages go too.")).toBeTruthy();
     expect(sent(calls, "DELETE", `/v1/kb/sites/${SITE}`)).toHaveLength(0);
@@ -206,10 +212,16 @@ describe("a website in the list", () => {
     await waitFor(() => expect(sent(calls, "DELETE", `/v1/kb/sites/${SITE}`)).toHaveLength(1));
   });
 
+  it("does not offer to read further where every page found was read", async () => {
+    await openSource(SITE, { "/v1/kb/sites": [site({ can_read_more: false })], "/v1/kb/uploads": PAGES });
+    expect(await screen.findByRole("button", { name: "Read again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Read more pages" })).toBeNull();
+  });
+
   it("says a failed read of the websites, and still shows their pages", async () => {
     await open({ "/v1/kb/sites": () => problem(500, { detail: "Something went wrong." }), "/v1/kb/uploads": PAGES });
     expect(await screen.findByText("Your websites did not load.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Prices" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Prices" })).toBeTruthy();
   });
 
   it("does not call an account with a website still being read empty", async () => {
@@ -218,8 +230,8 @@ describe("a website in the list", () => {
       "/v1/kb/sites": [site({ state: "reading", pages: [], pages_read: 0, digest: null, digest_state: null, can_read_more: false })],
     });
     expect(await screen.findByText("lotusbakes.example")).toBeTruthy();
-    expect(screen.getByText("Finding its pages")).toBeTruthy();
-    expect(screen.queryByText("Nothing added yet")).toBeNull();
+    expect(screen.getByText("Website, Finding its pages")).toBeTruthy();
+    expect(screen.queryByText(/Nothing is here yet/)).toBeNull();
   });
 
   it("claims it is in use only for the pages that are", () => {
@@ -230,19 +242,18 @@ describe("a website in the list", () => {
 });
 
 describe("what a source says, in short", () => {
-  it("shows the short version first, by topic, and the full text behind its button", async () => {
-    const { calls } = await open({
+  it("shows the short version first, each point under the question it answers, and the full text behind its button", async () => {
+    const { calls } = await openSource("u1", {
       "/v1/kb/uploads": [upload({ digest: digest(), digest_state: "ready" })],
-      "/v1/kb/sources/s1/preview": [{ idx: 0, content: "Full words.", body: "Full words.", section: null }],
+      "/v1/kb/uploads/u1/text?page=1": { upload_id: "u1", name: "x", kind: "file", state: "in_use", reaches_agents: true, origin: "x", version: 1, page: 1, pages: 1, sections: [{ label: "", content: "Full words." }], note: null },
     });
-    await screen.findByRole("button", { name: "Rate card.pdf" });
-    const own = row("Rate card.pdf");
-    expect(within(own).getByText(digest().about)).toBeTruthy();
-    fireEvent.click(within(own).getByRole("button", { name: "Show what it says" }));
-    expect(within(own).getAllByRole("term").map((term) => term.textContent)).toEqual(["What it offers", "Prices"]);
-    expect(calls.some((call) => call.path.endsWith("/preview"))).toBe(false);
-    fireEvent.click(within(own).getByRole("button", { name: "Show everything on it" }));
-    expect(await within(own).findByText("Full words.")).toBeTruthy();
+    expect(await screen.findByText(digest().about)).toBeTruthy();
+    const cost = screen.getByRole("region", { name: "What does it cost?" });
+    expect(within(cost).getAllByRole("listitem").map((point) => point.textContent)).toEqual(["A 1 kg cake starts at 900 rupees.", "Delivery is 60 rupees."]);
+    expect(screen.getByRole("region", { name: "What do you offer?" })).toBeTruthy();
+    expect(calls.some((call) => call.path.includes("/text"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Show: Every word on it" }));
+    expect(await screen.findByText("Full words.")).toBeTruthy();
   });
 
   it("says each reason there is no short version, and never shows one of words that changed", () => {
@@ -264,21 +275,22 @@ describe("a source that was not written for callers", () => {
       "PUT /v1/kb/uploads/u1/use-on-calls": { ...deck, calls_use: "no", is_live: false },
     });
     const ask = await screen.findByRole("group", { name: "Use Plan 2027.pdf on calls?" });
-    expect(ask.textContent).toContain("This looks like it is for investors. Should agents use it on calls?");
-    fireEvent.click(within(ask).getByRole("button", { name: "No, keep it off calls" }));
+    expect(row("Plan 2027.pdf").textContent).toContain("Use it on calls?");
+    expect(row("Plan 2027.pdf").textContent).toContain("This looks like it is for investors.");
+    fireEvent.click(within(ask).getByRole("button", { name: "No, keep it off" }));
     await waitFor(() => expect(sent(calls, "PUT", "/v1/kb/uploads/u1/use-on-calls")).toEqual([{ use: false }]));
   });
 
   it("stays on the page once it is off calls, with the way back", async () => {
     const off: KbUpload = { ...deck, calls_use: "no", is_live: false };
     const { calls } = await open({ "/v1/kb/uploads": [off], "PUT /v1/kb/uploads/u1/use-on-calls": { ...deck, calls_use: "yes" } });
-    await screen.findByRole("button", { name: "Plan 2027.pdf" });
+    await screen.findByRole("link", { name: "Plan 2027.pdf" });
     expect(within(row("Plan 2027.pdf")).getByText("Off calls")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use it on calls" }));
     await waitFor(() => expect(sent(calls, "PUT", "/v1/kb/uploads/u1/use-on-calls")).toEqual([{ use: true }]));
   });
 
-  it("counts as waiting on its kind's row, and off calls is never called in use", () => {
+  it("counts as waiting for the owner, and off calls is never called in use", () => {
     expect(uploadTone(deck)).toBe("warn");
     // "Approved, not live" is on its way to the agents on any other row.
     expect(uploadState({ ...deck, calls_use: "no", is_live: false }).label).toBe("Off calls");

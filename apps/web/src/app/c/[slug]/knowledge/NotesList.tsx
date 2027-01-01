@@ -60,18 +60,15 @@ export function noteTone(state: string): NoticeTone {
 export function NotesList({
   notes,
   canWrite,
-  query,
 }: {
   notes: KbNote[];
   canWrite: boolean;
-  /** The page's search; a removed note is matched by the same words. */
-  query: (name: string) => boolean;
 }) {
   const session = useClientSession();
   const [previewing, setPreviewing] = useState<string | null>(null);
   const chunks = useKbChunks(session, previewing);
-  const live = notes.filter((note) => note.state !== "removed" && query(note.name));
-  const removed = notes.filter((note) => note.state === "removed" && query(note.name));
+  const live = notes.filter((note) => note.state !== "removed");
+  const removed = notes.filter((note) => note.state === "removed");
 
   return (
     // The list starts and ends on its row's own padding, as the page's other lists do.
@@ -241,7 +238,7 @@ function RemovedNotes({ notes, canWrite, under }: { notes: KbNote[]; canWrite: b
       variant="row"
       title="Removed notes"
       status={formatCount(notes.length)}
-      headingLevel={3}
+      headingLevel={2}
       className={`border-t border-line [&:not([open])]:-mb-3.5 [&>div]:px-0 [&>div]:pb-0 [&>summary]:px-0 ${under ? "" : "mt-3"}`}
     >
       <ul className="-my-3 divide-y divide-line">

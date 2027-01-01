@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { partTone } from "@/app/c/[slug]/agents/AgentReadiness";
-import { waitingWords } from "@/app/c/[slug]/knowledge/WhatItKnows";
 import { noteTone } from "@/app/c/[slug]/knowledge/NotesList";
 import { businessOutcomeKind, callOutcome } from "@/lib/callReview";
 
@@ -22,19 +21,7 @@ describe("a readiness part's tone", () => {
   });
 });
 
-describe("what of a kind is not in use, on its row", () => {
-  it("counts waiting and refused items in words", () => {
-    expect(waitingWords(["ok", "warn", "warn", "neutral"])).toEqual({ tone: "warn", words: "2 waiting" });
-    expect(waitingWords(["ok", "stop"])).toEqual({ tone: "stop", words: "1 not working" });
-    expect(waitingWords(["stop"], "not accepted")).toEqual({ tone: "stop", words: "1 not accepted" });
-    // Neither is left out where there are both.
-    expect(waitingWords(["warn", "warn", "stop"])).toEqual({ tone: "stop", words: "3 not in use" });
-  });
-
-  it("says nothing when every item is in use or on its way", () => {
-    expect(waitingWords(["ok", "neutral"])).toBeNull();
-  });
-
+describe("a note's tone", () => {
   it("reads a note's tone from the badge's own table", () => {
     expect(noteTone("needs_attention")).toBe("stop");
     expect(noteTone("in_review")).toBe("warn");

@@ -5,11 +5,14 @@ import { useEffect, useRef } from "react";
 
 import { useToast } from "@/components/arc/toast";
 import { Panel } from "@/components/console/panel";
-import { ProblemNotice, SECONDARY_BUTTON_SM, formatCountOf } from "@/components/ui";
+import { PipMark } from "@/components/illustration/pip";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, formatCountOf } from "@/components/ui";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useStillInScripts, type ScriptStillSays } from "@/lib/api/stillInScripts";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { pipLocked, usePipConsent } from "@/lib/copilot/conversation";
+
+import { WHITE_CARD } from "./cards";
 
 /**
  * While Pip is off, an agent finds an answer only by the business's own words: nothing is sent to
@@ -34,24 +37,27 @@ export function FindByMeaning() {
   if (!consent.data || !pipLocked(consent.data)) return null;
   const termsDue = consent.data.status === "terms_due";
   return (
-    <Panel className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="min-w-0 text-body text-ink">
-        With {ASSISTANT_NAME} on, agents also find answers by meaning, across languages.
-        {consent.data.can_accept
-          ? null
-          : termsDue
-            ? " It starts once the account owner accepts our terms."
-            : " The account owner can turn it on."}
-      </p>
+    <div className={`${WHITE_CARD} gap-3 sm:flex-row! sm:items-center`}>
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[0.5625rem] bg-brand-soft">
+        <PipMark size={20} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-body font-semibold text-ink">Callers say things their own way</p>
+        <p className="text-body text-ink-muted">
+          With {ASSISTANT_NAME} on, agents also find answers by meaning, across languages.
+          {consent.data.can_accept
+            ? null
+            : termsDue
+              ? " It starts once the account owner accepts our terms."
+              : " The account owner can turn it on."}
+        </p>
+      </div>
       {consent.data.can_accept ? (
-        <Link
-          href={href(`/c/${session.orgSlug}/${termsDue ? "agreements" : "assistant"}`)}
-          className={`${SECONDARY_BUTTON_SM} shrink-0`}
-        >
+        <Link href={href(`/c/${session.orgSlug}/${termsDue ? "agreements" : "assistant"}`)} className={`${SECONDARY_BUTTON} shrink-0`}>
           {termsDue ? "Read our terms" : `Turn on ${ASSISTANT_NAME}`}
         </Link>
       ) : null}
-    </Panel>
+    </div>
   );
 }
 

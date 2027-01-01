@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { ToastProvider } from "@/components/arc/toast";
 import { describe, expect, it } from "vitest";
 
@@ -8,15 +8,12 @@ import { KnowledgeScreen } from "@/app/c/[slug]/knowledge/KnowledgeScreen";
 import type { CompanyTraining } from "@/lib/api/companyTraining";
 
 import { noReply, problem, renderClientPage } from "./harness";
-import { everyRowOpen } from "./rows";
 
 /*
  * HOW THEY SPEAK (D-996): the one training every agent is given, a tab of What your agents
  * know. Pip writes it by itself in the background and saves it live (D-1034); the screen says
  * when and why, the owner can still edit it, and Rewrite now runs the same write.
  */
-
-everyRowOpen();
 
 const PATH = "/v1/company-training";
 const OWNER = {
@@ -146,8 +143,8 @@ describe("About the business, saved over somebody else's words", () => {
         return changedElsewhere("overview", "Someone else changed this while you were writing.");
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    const box = screen.getByRole("textbox", { name: "About the business" }) as HTMLTextAreaElement;
+    fireEvent.click(await screen.findByRole("button", { name: "Edit: your business, in your words" }));
+    const box = screen.getByRole("textbox", { name: "Your business, in your words" }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "We build villas." } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/Someone else changed this while/)).toBeTruthy();
@@ -216,7 +213,7 @@ describe("Company training", () => {
   it("says Pip writes the training by itself, with no Generate step", async () => {
     await renderClientPage(<HowTheySpeak />, { "/v1/me": OWNER, [PATH]: training() });
     expect(await screen.findByText(TAB_LEAD)).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "About the business" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Your business, in your words" })).toBeTruthy();
     expect(screen.getByText(EMPTY_TRAINING)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Generate" })).toBeNull();
     expect(screen.getByRole("button", { name: "Write it myself" })).toBeTruthy();
@@ -228,7 +225,8 @@ describe("Company training", () => {
       [PATH]: training({ training: "Address people as sir or madam.", version: 2, proposal: QUEUED }),
     });
     expect(await screen.findByText("Pip rewrites it shortly")).toBeTruthy();
-    expect(screen.getByText(reasonWords(["knowledge_changed", "profile_changed"]))).toBeTruthy();
+    expect(screen.getByText("when your knowledge changed and when your business details changed")).toBeTruthy();
+    expect(reasonWords(["knowledge_changed", "knowledge_changed"])).toBe("when your knowledge changed");
     expect(screen.getByText("Address people as sir or madam.")).toBeTruthy();
   });
 
@@ -247,11 +245,10 @@ describe("Company training", () => {
         },
       }),
     });
-    expect(await screen.findByText(/^Pip wrote it/)).toBeTruthy();
-    expect(screen.getByText("Your edits kept: 2")).toBeTruthy();
+    expect(await screen.findByText(/^Pip wrote it .+, when your knowledge changed\. It kept 2 of your edits\.$/)).toBeTruthy();
     expect(screen.getByText("Newer knowledge replaced 1")).toBeTruthy();
     expect(screen.getByText("Delivery is 50 rupees.")).toBeTruthy();
-    expect(screen.queryByText("Pip needs more about your business")).toBeNull();
+    expect(screen.queryByText(/^Pip needs/)).toBeNull();
   });
 
   it("asks for what the knowledge does not say about the business", async () => {
@@ -270,12 +267,12 @@ describe("Company training", () => {
         },
       }),
     });
-    expect(await screen.findByText("Pip needs more about your business")).toBeTruthy();
-    expect(
-      screen.getByText("Your knowledge does not say what your business does and who your customers are."),
-    ).toBeTruthy();
-    const link = screen.getByRole("link", { name: "Write about the business" });
-    expect(link.getAttribute("href")).toBe("#training-overview");
+    const card = await screen.findByRole("region", { name: "Pip needs 2 things more" });
+    expect(card.textContent).toContain("Your knowledge does not say what your business does and who your customers are.");
+    fireEvent.click(within(card).getByRole("button", { name: "Write it" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Your business, in your words" })));
+    // Nobody who may not add a file is offered to.
+    expect(within(card).queryByRole("button", { name: "Add a file" })).toBeNull();
   });
 
   it("Rewrite now starts Pip's write", async () => {
@@ -328,7 +325,7 @@ describe("Company training", () => {
       [PATH]: training(),
       [`PUT ${PATH}/overview`]: training({ overview: "We build flats in Kompally." }),
     });
-    fireEvent.change(await screen.findByRole("textbox", { name: "About the business" }), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "Your business, in your words" }), {
       target: { value: "We build flats in Kompally." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -351,7 +348,7 @@ describe("Company training", () => {
     await waitFor(() => expect(page.calls.some((c) => c.path === `${PATH}/training`)).toBe(true));
     const sent = page.calls.find((c) => c.path === `${PATH}/training`);
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({ training: "Call people sir.", version: 1 });
-    expect(await screen.findByText("Has your edits")).toBeTruthy();
+    expect(await screen.findByText(/It has your edits\./)).toBeTruthy();
   });
 
   it("shows the saved training with its version and an Edit", async () => {
@@ -383,7 +380,7 @@ describe("Company training", () => {
       "/v1/me": OWNER,
       [PATH]: training({ training: "Address people as sir or madam.", version: 3 }),
     });
-    const overview = await screen.findByRole("textbox", { name: "About the business" });
+    const overview = await screen.findByRole("textbox", { name: "Your business, in your words" });
     expect(asksToStay()).toBe(false);
     fireEvent.change(overview, { target: { value: "We build flats." } });
     expect(asksToStay()).toBe(true);
@@ -419,9 +416,8 @@ describe("Company training", () => {
       "/v1/me": OWNER,
       [PATH]: training({ overview: "We build flats.", training: "Address people as sir or madam.", version: 3 }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "About training" }));
-    const tip = await screen.findByText(/script adds to this/);
-    expect(tip.textContent).toMatch(/^Each line and campaign script adds/);
-    expect(tip.textContent).not.toMatch(/agent/i);
+    const said = await screen.findByText(TAB_LEAD);
+    expect(said.textContent).toMatch(/script wins on its own line or campaign/);
+    expect(said.textContent).not.toMatch(/agent/i);
   });
 });

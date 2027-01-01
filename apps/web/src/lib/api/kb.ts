@@ -366,6 +366,24 @@ export function useKbUploadText(
   });
 }
 
+/** What a browser draws of the photos we take; the server hands over no other (`kb/uploads.DRAWN_IMAGE_TYPES`). */
+const DRAWN_PHOTO = /\.(jpe?g|png|webp|avif)$/i;
+
+/** Whether this upload can be shown as a picture at all. */
+export function drawnPhoto(upload: Pick<KbUpload, "source_kind" | "filename">): boolean {
+  return upload.source_kind === "image" && DRAWN_PHOTO.test(upload.filename ?? "");
+}
+
+/** The photo's own bytes through our API, never from the file store: the page admits pictures of its own only. */
+export function useUploadPhoto(session: Session, uploadId: string, enabled: boolean): UseQueryResult<Blob> {
+  return useQuery({
+    queryKey: ["kb-upload-photo", session.orgSlug, uploadId],
+    queryFn: () => apiRequest<Blob>(session, `/v1/kb/uploads/${uploadId}/photo`, { responseType: "blob" }),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
 /** Rename a file, photo or link: every version, so its history stays one item. */
 export function useRenameUpload(session: Session) {
   const client = useQueryClient();

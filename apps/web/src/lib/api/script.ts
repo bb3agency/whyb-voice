@@ -617,10 +617,12 @@ const testsKey = agentKeys.tests;
 export function useTestConversations(
   session: Session,
   agentId: string,
+  enabled = true,
 ): UseQueryResult<TestConversations, Error> {
   return useQuery({
     queryKey: testsKey(session.orgSlug, agentId),
     queryFn: () => apiRequest<TestConversations>(session, `${base(agentId)}/tests`),
+    enabled,
     refetchInterval: untilRefused((query) => {
       const latest = query.state.data?.latest;
       const busy = latest?.status === "queued" || latest?.status === "running" || latest?.improving === true;
