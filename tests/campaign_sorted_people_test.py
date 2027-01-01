@@ -466,6 +466,40 @@ async def test_another_tenant_reads_none_of_it() -> None:
     assert answer.status_code == 404
 
 
+async def test_another_tenants_people_and_members_are_refused_like_nobodys() -> None:
+    """Past the checks that come first: this campaign was launched and its person was called."""
+    made, other = await _sorted(), await _sorted()
+    who, theirs = await made.person("undecided"), await other.person("undecided")
+    base = f"/v1/campaigns/{made.campaign}/sorted"
+    round_ = {"aim": "Offer one slot", "when": "asked"}
+
+    async with _client() as http:
+        for person, member in ((theirs.id, other.owner), (uuid7(), uuid7())):
+            answers = [
+                await http.request(method, path, headers=made.headers, json=body)
+                for method, path, body in (
+                    ("POST", f"{base}/again", {"contact_ids": [str(person)], **round_}),
+                    (
+                        "POST",
+                        f"{base}/share",
+                        {"contact_ids": [str(person)], "user_ids": [str(made.owner)]},
+                    ),
+                    (
+                        "POST",
+                        f"{base}/share",
+                        {"contact_ids": [str(who.id)], "user_ids": [str(member)]},
+                    ),
+                    ("PUT", f"/v1/leads/{who.lead}/with", {"user_id": str(member)}),
+                )
+            ]
+            said = [(a.status_code, a.json()["detail"]) for a in answers]
+            assert all(status in (404, 409, 422) for status, _ in said), said
+            assert "Everybody you picked" in said[0][1] and "Everybody you picked" in said[1][1]
+            assert said[2] == said[3], "refused for the member, not for the person"
+    assert (await who.lead_now())[1:] == (None, False)
+    assert await made.waiting() == [] and await other.waiting() == []
+
+
 async def test_the_reading_is_kept_with_its_reason_filed_on_the_campaign() -> None:
     made = await _sorted()
     who = await made.person("before")

@@ -99,6 +99,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "contact_list_rows": "campaigns",
     "campaign_materials": "campaigns",
     "campaign_messages": "campaigns",
+    "campaign_people_marks": "campaigns",
     "campaign_sources": "campaigns",
     "preference_scrub_runs": "campaigns",
     "dlt_registrations": "campaigns",
