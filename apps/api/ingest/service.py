@@ -2169,12 +2169,68 @@ async def set_active(session: AsyncSession, *, webhook_id: UUID, active: bool) -
     return False
 
 
+#: The Follow-ups that start, or go on, only for chosen sources, with each one they chose: in what
+#: runs now and in what is being edited.
+_CHOSEN_IN_SQL: Final = (
+    "SELECT DISTINCT f.name, chosen.id #>> '{}' AS source_id FROM follow_ups f "
+    "LEFT JOIN follow_up_versions v ON v.id = f.live_version_id "
+    "CROSS JOIN LATERAL (VALUES (f.trigger), (v.trigger)) AS said(trigger) "
+    "CROSS JOIN LATERAL jsonb_path_query(said.trigger, '$.**.source_ids[*]') AS chosen(id) "
+    # Every source is written as null, which names none.
+    "WHERE jsonb_typeof(chosen.id) = 'string' ORDER BY f.name"
+)
+
+
+async def follow_ups_that_chose(session: AsyncSession) -> dict[UUID, list[str]]:
+    """By source, the names of the Follow-ups that name it. Deleting it leaves one that names no
+    other switched on and starting for nobody, so the owner is told before."""
+    chosen: dict[UUID, list[str]] = {}
+    for name, source_id in (await session.execute(text(_CHOSEN_IN_SQL))).all():
+        chosen.setdefault(UUID(str(source_id)), []).append(str(name))
+    return chosen
+
+
+@dataclass(frozen=True, slots=True)
+class DeletedSource:
+    source: str
+    #: The campaign it was linked to, which gets nobody from it any more.
+    campaign_id: UUID | None
+    entries: int
+
+
+async def delete_source(session: AsyncSession, *, webhook_id: UUID) -> DeletedSource:
+    """Delete a source for good: its address, its secret and, for a Google Form, where its sheet
+    is read from.
+
+    Nobody it brought goes with it. People, their calls and whoever is on hold name no source, and
+    somebody who joined a campaign through it stays there (`campaign_contacts.form_id` is set to
+    NULL). A Follow-up that names it never matches again, which `matching_new_lead_follow_up`
+    already answers for an unknown id. One statement, so an entry being taken holds the row and is
+    saved first, and a later one meets the 404 of an address that never was."""
+    row = (
+        await session.execute(
+            text(
+                "DELETE FROM inbound_webhooks WHERE id = :id RETURNING source, campaign_id, entries"
+            ),
+            {"id": webhook_id},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found("Source")
+    return DeletedSource(
+        source=str(row[0]),
+        campaign_id=UUID(str(row[1])) if row[1] is not None else None,
+        entries=int(row[2]),
+    )
+
+
 __all__ = [
     "CLIENT_SUPPLIED_SECRET_SOURCES",
     "MAX_GRACE_MINUTES",
     "NO_CONSENT_FIELD_RULE",
     "PHONE_MAPPING_KEYS",
     "CallerChoice",
+    "DeletedSource",
     "IngestConfig",
     "LeadSourceSummary",
     "NewLeadCaller",
@@ -2185,7 +2241,9 @@ __all__ = [
     "call_from_the_account",
     "call_new_leads",
     "create_lead_source",
+    "delete_source",
     "first_call_step",
+    "follow_ups_that_chose",
     "ingest_lead",
     "lead_data",
     "list_lead_sources",

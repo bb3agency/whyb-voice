@@ -1344,6 +1344,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("DELETE", "/v1/invitations/{invitation_id}", {}, {}),
     ("POST", "/v1/invitations/{invitation_id}/resend", {}, {}),
     ("DELETE", "/v1/lead-sources/{webhook_id}", {}, {}),
+    ("DELETE", "/v1/lead-sources/{webhook_id}/permanently", {}, {}),
     ("PUT", "/v1/lead-sources/{webhook_id}/mapping", {"mapping": {}}, {}),
     ("POST", "/v1/lead-sources/{webhook_id}/enable", {}, {}),
     ("POST", "/v1/lead-sources/{webhook_id}/meta/redrive", {}, {}),

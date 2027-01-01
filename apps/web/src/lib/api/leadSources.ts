@@ -219,6 +219,20 @@ export function useSetLeadSourceActive(session: Session) {
   });
 }
 
+/** `DELETE /v1/lead-sources/{id}/permanently`: gone for good, unlike the switch above. */
+export function useDeleteLeadSource(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (webhookId: string) =>
+      apiRequest<void>(session, `/v1/lead-sources/${webhookId}/permanently`, { method: "DELETE" }),
+    // What it sent leaves "Just arrived" with it.
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: listKey(session) });
+      void client.invalidateQueries({ queryKey: activityKey(session) });
+    },
+  });
+}
+
 export function useTestWebhook(session: Session) {
   return useMutation({
     // No cache invalidation on success: the dry-run writes nothing server-side

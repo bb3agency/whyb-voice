@@ -29,7 +29,13 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.attention import blocked_leads
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.ingest.service import create_lead_source, ingest_lead, load_config, source_callers
+from apps.api.ingest.service import (
+    create_lead_source,
+    delete_source,
+    ingest_lead,
+    load_config,
+    source_callers,
+)
 from apps.api.ingest.service import list_lead_sources as sources_of
 from apps.workers import callbacks as callback_pass
 from apps.workers import campaign_dispatch, linked_forms
@@ -1022,3 +1028,33 @@ async def test_reading_the_forms_costs_the_same_for_one_and_for_many() -> None:
         session.execute = counting  # type: ignore[method-assign]
         _refusal, linked = await forms.linked(session, world.campaign)
     assert len(linked) == 5 and len(asked) == 2
+
+
+async def test_deleting_a_form_keeps_everybody_it_brought_on_the_campaign() -> None:
+    world = await _world()
+    phone = _phone()
+    await world.fill(phone)
+    async with tenant_session(world.tenant) as session:
+        gone = await delete_source(session, webhook_id=world.form)
+    assert (gone.campaign_id, gone.entries) == (world.campaign, 1)
+    person = await world.person(phone)
+    assert (person.status, person.included, person.form_id) == ("pending", True, None)
+    assert person.form_asked_at is not None
+    assert await world.count("leads", "phone_e164 = :p", p=f"+91{phone}") == 1
+    await world.tick()
+    assert await world.dialled() == [f"+91{phone}"]
+
+
+async def test_deleting_a_google_form_stops_its_sheet_being_read() -> None:
+    world = await _world()
+    form = await world.new_form(world.campaign, kind="sheet")
+    await world.run(
+        "INSERT INTO form_sheets (id, tenant_id, webhook_id, spreadsheet_id, worksheet, "
+        "time_column) VALUES (:id, :t, :w, 'sheet', 'Form responses 1', 'Timestamp')",
+        id=uuid7(),
+        t=world.tenant,
+        w=form,
+    )
+    async with tenant_session(world.tenant) as session:
+        await delete_source(session, webhook_id=form)
+    assert await world.count("form_sheets") == 0

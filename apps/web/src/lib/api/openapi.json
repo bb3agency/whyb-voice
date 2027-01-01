@@ -52366,6 +52366,13 @@
             ],
             "title": "Campaign Name"
           },
+          "chosen_by_follow_ups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Chosen By Follow Ups",
+            "type": "array"
+          },
           "consent_basis": {
             "enum": [
               "inquiry",
@@ -142766,6 +142773,40 @@
           }
         },
         "summary": "Callback URL + verify token for a Meta Lead Ads source (SURFACES \u00a72b)",
+        "tags": [
+          "lead-ingest"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/lead-sources/{webhook_id}/permanently": {
+      "delete": {
+        "description": "Beside `DELETE /{webhook_id}`, which only switches it off and has done since before a source\ncould be deleted. The audit row is what is left of it: what it was, and the campaign it fed.",
+        "operationId": "delete_lead_source_v1_lead_sources__webhook_id__permanently_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Delete a source for good; everybody it brought is kept",
         "tags": [
           "lead-ingest"
         ],

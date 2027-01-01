@@ -7,7 +7,8 @@
     "How do I get Facebook {people} in here?",
     "Can IndiaMART {people} come in by themselves?",
     "How do I connect my Meta ads?",
-    "How do I add a source?"
+    "How do I add a source?",
+    "How do I delete a source?"
   ],
   "also": [
     "website form enquiries are not coming",
@@ -29,7 +30,7 @@
     "A test saves nothing and calls nobody.",
     "Somebody from a Meta form with no consent question is saved, but never called.",
     "Everything that arrived, or was turned away, is under [[Just arrived]].",
-    "Only an owner can add a source."
+    "Only an owner can add a source, or delete one from its menu. Everybody it brought is kept."
   ],
   "screen": "/c/{slug}/lead-sources",
   "permission": "org:manage",

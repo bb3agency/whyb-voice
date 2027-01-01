@@ -17,6 +17,7 @@ import {
   useMetaRedrive,
   useMetaSetup,
   useRotateLeadSourceSecret,
+  useDeleteLeadSource,
   useSetLeadSourceActive,
   useTestWebhook,
   type LeadSource,
@@ -38,6 +39,7 @@ import { AddSourceDrawer } from "./AddSourceDrawer";
 import { FieldsDrawer } from "./FieldsDrawer";
 import { HoursDrawer, HoursTile } from "./CallingHours";
 import { CallingNotices, CallingPlan } from "./CallingPlan";
+import { DeleteSource } from "./DeleteSource";
 import { CALLING_HOURS_ANCHOR } from "./hoursAnchors";
 import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
 import { HeldLeads } from "./HeldLeads";
@@ -84,6 +86,7 @@ export function LeadSourcesScreen() {
   const create = useCreateLeadSource(session);
   const rotate = useRotateLeadSourceSecret(session);
   const setActive = useSetLeadSourceActive(session);
+  const remove = useDeleteLeadSource(session);
   const test = useTestWebhook(session);
   const metaSetup = useMetaSetup(session);
   const redrive = useMetaRedrive(session);
@@ -118,6 +121,7 @@ export function LeadSourcesScreen() {
       vars.active ? "New people from it are taken in again." : "New people from it are turned away for now.",
     undo: (_out, vars) => setActive.mutate({ webhookId: vars.webhookId, active: !vars.active }),
   });
+  const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: "Source deleted" });
   const testFeedback = useActionFeedback(test, { errorDisplay: "inline" });
   // The setup is read when the drawer opens; the drawer's skeleton and notice show its state.
   useActionFeedback(metaSetup, { errorDisplay: "inline" });
@@ -158,6 +162,7 @@ export function LeadSourcesScreen() {
   const [speedOpen, setSpeedOpen] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [rotating, setRotating] = useState<LeadSource | null>(null);
+  const [deleting, setDeleting] = useState<LeadSource | null>(null);
   const [editingFields, setEditingFields] = useState<LeadSource | null>(null);
   const [testSourceId, setTestSourceId] = useState("");
   const [metaSourceId, setMetaSourceId] = useState("");
@@ -315,6 +320,7 @@ export function LeadSourcesScreen() {
                   onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
                   onTest={openTest}
                   onRotate={setRotating}
+                  onDelete={setDeleting}
                   onFields={setEditingFields}
                   onMeta={(item) => openMeta(item.id)}
                 />
@@ -382,6 +388,16 @@ export function LeadSourcesScreen() {
         rotate={rotate}
         rotateStatus={rotateFeedback.status}
       />
+      {deleting ? (
+        <DeleteSource
+          source={deleting}
+          activity={activity.data}
+          status={removeFeedback.status}
+          error={remove.error}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+        />
+      ) : null}
       <TestLeadDrawer
         source={testSource}
         onClose={closeTest}

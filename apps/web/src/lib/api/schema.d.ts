@@ -15552,6 +15552,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lead-sources/{webhook_id}/permanently": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a source for good; everybody it brought is kept
+         * @description Beside `DELETE /{webhook_id}`, which only switches it off and has done since before a source
+         *     could be deleted. The audit row is what is left of it: what it was, and the campaign it fed.
+         */
+        delete: operations["delete_lead_source_v1_lead_sources__webhook_id__permanently_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lead-sources/{webhook_id}/rotate-secret": {
         parameters: {
             query?: never;
@@ -38296,6 +38317,8 @@ export interface components {
             campaign_id?: string | null;
             /** Campaign Name */
             campaign_name?: string | null;
+            /** Chosen By Follow Ups */
+            chosen_by_follow_ups?: string[];
             /**
              * Consent Basis
              * @enum {string}
@@ -84314,6 +84337,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MetaSetupOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    delete_lead_source_v1_lead_sources__webhook_id__permanently_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

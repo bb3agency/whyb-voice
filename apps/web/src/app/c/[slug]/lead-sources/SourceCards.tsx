@@ -22,7 +22,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFreshRow } from "@/lib/useFreshRow";
 
 import { FormMark, formName } from "../campaigns/formParts";
-import { arrivalWords } from "./sourceArrivals";
+import { arrivalWords, waitingToBeRead } from "./sourceArrivals";
 import { META_SOURCE, addedWords, fieldsMenuLabel, readFromSheet, savesWithoutCalling, secretInAddress, sourceIcon, sourceLogo } from "./sourceKinds";
 
 /** One source's name, everywhere it is spoken: the kind plus when it was added (IST), which tells two of one kind apart without an id. */
@@ -137,6 +137,7 @@ export function SourceCards({
   onRotate,
   onFields,
   onMeta,
+  onDelete,
 }: {
   items: readonly LeadSource[];
   /** The id of the one just added: its card, where a test is sent from, takes the focus. */
@@ -150,6 +151,7 @@ export function SourceCards({
   onRotate: (source: LeadSource) => void;
   onFields: (source: LeadSource) => void;
   onMeta: (source: LeadSource) => void;
+  onDelete: (source: LeadSource) => void;
 }) {
   const { rowRef, lit } = useFreshRow(fresh, items);
   const added = addedWords(items);
@@ -157,8 +159,7 @@ export function SourceCards({
     <ul aria-label="Your sources" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       {items.map((source) => {
         const name = rowName(source);
-        // Recoverable Meta ones, from the delivery log's own server-derived flag.
-        const waiting = activity?.items.filter((item) => item.lead_source_id === source.id && item.recoverable).length ?? 0;
+        const waiting = waitingToBeRead(activity, source.id);
         const arrivals = arrivalWords(activity, source.id);
         const menu: RowMenuItem[] = [
           ...(source.source === META_SOURCE
@@ -175,6 +176,7 @@ export function SourceCards({
                   disabled: !canWrite,
                 },
               ]),
+          { id: "delete", label: "Delete source", tone: "danger", separated: true, onSelect: () => onDelete(source), disabled: !canWrite },
         ];
         return (
           <li

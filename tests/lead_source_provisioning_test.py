@@ -17,6 +17,7 @@ the provisioning surface has to hold for that to be safe to hand over:
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -806,3 +807,64 @@ async def test_the_service_writes_a_source_and_lists_it_by_fingerprint() -> None
     assert listed[0].active is True
     assert listed[0].secret_fingerprint == secret_fingerprint(secret)
     assert listed[0].previous_secret_expires_at is None
+
+
+# --- deleting one for good ----------------------------------------------------------------
+
+
+async def test_a_deleted_source_is_gone_and_its_address_answers_as_one_that_never_was() -> None:
+    tenant_id, slug, token = await _make_tenant()
+    webhook_id = await _one_source(tenant_id)
+    path = f"/v1/lead-sources/{webhook_id}/permanently"
+    async with _client() as client:
+        gone = await client.delete(path, headers=_headers(slug, token))
+        again = await client.delete(path, headers=_headers(slug, token))
+        listed = await client.get("/v1/lead-sources", headers=_headers(slug, token))
+        entry = await client.post(
+            f"/hooks/v1/ingest/{webhook_id}", json={}, headers={SECRET_HEADER: "anything"}
+        )
+        never = await client.post(
+            f"/hooks/v1/ingest/{uuid.uuid4()}", json={}, headers={SECRET_HEADER: "anything"}
+        )
+
+    assert (gone.status_code, again.status_code) == (204, 404)
+    assert listed.json()["items"] == []
+    assert entry.status_code == never.status_code
+    assert "lead_source.deleted" in await _audit_actions(tenant_id, str(webhook_id))
+
+
+async def test_another_accounts_source_cannot_be_deleted() -> None:
+    owner, _slug, _token = await _make_tenant()
+    stranger, _s, _t = await _make_tenant()
+    webhook_id = await _one_source(owner)
+    async with tenant_session(stranger) as session:
+        with pytest.raises(ProblemError) as raised:
+            await service.delete_source(session, webhook_id=webhook_id)
+    assert raised.value.status == 404
+    async with tenant_session(owner) as session:
+        assert [s.id for s in await service.list_lead_sources(session)] == [webhook_id]
+
+
+async def test_the_list_names_the_follow_ups_that_chose_a_source() -> None:
+    """In what runs and in what is being edited, in the trigger and in its "only if"; one that
+    starts for every source is not touched by a deletion and is not named."""
+    tenant_id, slug, token = await _make_tenant()
+    chosen, other = await _one_source(tenant_id), await _one_source(tenant_id)
+    triggers = {
+        "Ring the form": {"kind": "new_lead", "source_ids": [str(chosen)]},
+        "After a call": {"kind": "call_ended", "only_if": {"source_ids": [str(chosen)]}},
+        "Everybody": {"kind": "new_lead", "source_ids": None},
+    }
+    async with tenant_session(tenant_id) as session:
+        for name, trigger in triggers.items():
+            await session.execute(
+                text(
+                    "INSERT INTO follow_ups (id, tenant_id, name, status, trigger, settings) "
+                    "VALUES (:id, :t, :n, 'draft', CAST(:g AS jsonb), '{}'::jsonb)"
+                ),
+                {"id": uuid.uuid4(), "t": tenant_id, "n": name, "g": json.dumps(trigger)},
+            )
+    async with _client() as client:
+        listed = await client.get("/v1/lead-sources", headers=_headers(slug, token))
+    named = {item["id"]: item["chosen_by_follow_ups"] for item in listed.json()["items"]}
+    assert named == {str(chosen): ["After a call", "Ring the form"], str(other): []}

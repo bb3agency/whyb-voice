@@ -2,6 +2,10 @@ import { addDays, todayIST, weekdayIndex } from "@/components/arc/ist-dates";
 import { formatCount, formatIST, istDateStamp } from "@/components/ui";
 import { ACTIVITY_LIMIT, type IngestActivity } from "@/lib/api/leadSources";
 
+/** Meta's entries of one source that can still be read, by the delivery log's own server-made flag. */
+export const waitingToBeRead = (activity: IngestActivity | undefined, sourceId: string): number =>
+  activity?.items.filter((item) => item.lead_source_id === sourceId && item.recoverable).length ?? 0;
+
 /**
  * "3 today, 18 this week" for one source: what it sent that we accepted, by the day it first came
  * (India time, the week from Monday). The read holds the latest deliveries of all sources together,

@@ -1121,6 +1121,9 @@ class LeadSourceOut(BaseModel):
     updated_at: datetime
     #: What a submission is: `inquiry` (7-day calling window) or `application` (3 months).
     consent_basis: Literal["inquiry", "application"]
+    #: The Follow-ups that start only for chosen sources and chose this one, by name: what stops
+    #: starting when it is deleted.
+    chosen_by_follow_ups: list[str] = Field(default_factory=list)
 
 
 class LeadSourceListOut(BaseModel):
@@ -1860,6 +1863,7 @@ async def list_lead_sources(
     """
     rows = await service.list_lead_sources(session, limit=limit)
     callers = await service.source_callers(session, rows)
+    chosen = await service.follow_ups_that_chose(session) if rows else {}
     return LeadSourceListOut(
         items=[
             LeadSourceOut(
@@ -1878,6 +1882,7 @@ async def list_lead_sources(
                 created_at=row.created_at,
                 updated_at=row.updated_at,
                 consent_basis="application" if row.consent_basis == "application" else "inquiry",
+                chosen_by_follow_ups=chosen.get(row.id, []),
             )
             for row in rows
         ],
@@ -2081,6 +2086,38 @@ async def enable_lead_source(
             object_id=str(webhook_id),
             ip=client_request_ip(request),
         )
+
+
+@sources_router.delete(
+    "/{webhook_id}/permanently",
+    status_code=204,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Delete a source for good; everybody it brought is kept",
+)
+async def delete_lead_source(
+    webhook_id: UUID,
+    session: SessionDep,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> None:
+    """Beside `DELETE /{webhook_id}`, which only switches it off and has done since before a source
+    could be deleted. The audit row is what is left of it: what it was, and the campaign it fed."""
+    assert principal.tenant_id is not None
+    gone = await service.delete_source(session, webhook_id=webhook_id)
+    await write_audit(
+        session,
+        action="lead_source.deleted",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="inbound_webhook",
+        object_id=str(webhook_id),
+        ip=client_request_ip(request),
+        summary={
+            "source": gone.source,
+            "campaign_id": str(gone.campaign_id) if gone.campaign_id else None,
+            "entries": gone.entries,
+        },
+    )
 
 
 class LeadSourceMappingIn(BaseModel):

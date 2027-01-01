@@ -1588,6 +1588,40 @@ describe("what the page says in one look", () => {
     expect(screen.queryByRole("menuitem", { name: /Issue a new/ })).toBeNull();
   });
 
+  it("deletes a source after saying what goes and what stays", async () => {
+    const campaign_id = "018f3c00-0000-7000-8000-0000000000c1";
+    const source = { ...FORM, name: "Contact page", campaign_id, campaign_name: "January health camp", chosen_by_follow_ups: ["Ring the form"] };
+    const { calls } = await renderPage({
+      [SOURCES_PATH]: sourceList(source),
+      [`DELETE ${SOURCES_PATH}/${FORM_SOURCE_ID}/permanently`]: new Response(null, { status: 204 }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^More actions for Contact page/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete source" }));
+    const window_ = await screen.findByRole("dialog", { name: "Delete Contact page?" });
+    expect(window_.textContent).toContain("Everyone it brought stays in");
+    expect(window_.textContent).toContain("January health camp gets nobody new from it.");
+    expect(window_.textContent).toContain("It no longer starts Ring the form.");
+    expect(window_.textContent).not.toContain("waiting to be read");
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    fireEvent.click(within(window_).getByRole("button", { name: "Delete source" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "DELETE" && call.path.endsWith("/permanently"))).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete Contact page?" })).toBeNull());
+  });
+
+  it("warns of entries nobody has read yet, and lets go of nothing on Cancel", async () => {
+    const { calls } = await renderPage({
+      [SOURCES_PATH]: sourceList(leadSource({ caller: CALLER })),
+      [ACTIVITY_PATH]: { items: [delivery({ event_key: "a", outcome: "rejected", recoverable: true, source: "meta_lead_ads", lead_source_id: SOURCE_ID })] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^More actions for Meta Lead Ads/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete source" }));
+    const window_ = await screen.findByRole("dialog", { name: /^Delete Meta Lead Ads/ });
+    expect(window_.textContent).toContain("1 entry waiting to be read is lost with it.");
+    fireEvent.click(within(window_).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Delete Meta/ })).toBeNull());
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+  });
+
   it("says a website form's secret is its address", async () => {
     await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, entry_kind: "address" as const, name: "Contact page" }) });
     expect(await card("Contact page")).not.toContain("Address");
