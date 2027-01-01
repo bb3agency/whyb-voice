@@ -170,47 +170,17 @@ class EngineAgentRoute(Base):
     #: campaign from it, and the dial gate reads this campaign's verdict alone.
     campaign_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
-    #: When its holder moved to another engine (D-1097). Nothing writes or reads it since D-1408.
-    left_at: Mapped[datetime | None]
 
-    # THE TWO DRIFT SWEEPS' RECORDS, declared here late (P4.3).
-    #
-    # Six live columns, created by `d4b8e1c73f05` and `a7c31e05b8d4`, written by
-    # `agents/reconciliation.py` and `kb/reconciliation.py`, read by two ops summaries —
-    # and absent from this model, so `alembic revision --autogenerate` compared them
-    # against metadata that did not mention them and would have proposed DROPPING all
-    # six. CLAUDE.md's workflow is "autogenerate + hand-review diff"; an unreviewed
-    # accept would delete the record that the drift exemption above spends fourteen lines
-    # justifying.
-    #
-    # WHY THEY LIVE ON THE ROUTE ROW rather than on `agents`, restated because a reader
-    # arriving at these six will ask: this row STANDS FOR one vendor-side agent object,
-    # and both sweeps need a global work queue ordered by staleness plus a cross-tenant
-    # ops summary — neither of which a tenant session can ask of a FORCE-RLS'd `agents`.
-    # Putting them here is what lets `agents` keep its policy (hard rule 1).
-    #
-    # Each `*_state` holds a verdict from a fixed vocabulary and the two timestamps are
-    # timestamps: no prompt, no disclosure line, no source name, no engine handle. That
-    # is what keeps this globally-readable table free of anything a tenant owns.
+    # The drift sweep's record (`agents/reconciliation.py`), read by the ops summary. It lives
+    # on this row rather than on `agents` because the sweep needs a global work queue ordered
+    # by staleness, which a tenant session cannot ask of a FORCE-RLS'd table. A verdict from a
+    # fixed vocabulary and two timestamps: nothing a tenant owns.
     drift_state: Mapped[str | None] = mapped_column(Text)
     drift_checked_at: Mapped[datetime | None]
     drift_detected_at: Mapped[datetime | None]
-    kb_drift_state: Mapped[str | None] = mapped_column(Text)
-    kb_drift_checked_at: Mapped[datetime | None]
-    kb_drift_detected_at: Mapped[datetime | None]
 
-    # THE VENDOR AGENT'S WEBHOOK ENDPOINT (migration f3a8c61d2e57, D-678). An engine that
-    # signs each delivery with a per-endpoint secret needs the receiver to find that secret
-    # with no tenant in hand, which is the question this row already answers. The secret is
-    # an envelope under the engine intake key (`reliability/engine_intake_keys.py`); the
-    # five envelope columns and `webhook_id` are all set or all NULL (CHECK).
+    # The vendor agent's webhook endpoint id (migration f3a8c61d2e57, D-678).
     webhook_id: Mapped[str | None] = mapped_column(Text)
-    webhook_secret_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary)
-    webhook_secret_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
-    webhook_secret_dek_wrapped: Mapped[bytes | None] = mapped_column(LargeBinary)
-    webhook_secret_dek_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
-    webhook_secret_kek_version: Mapped[int | None] = mapped_column(Integer)
-    webhook_checked_at: Mapped[datetime | None]
     #: Which attested per-minute price (`platform_engine_minute_prices.rate_key`) a call on
     #: this vendor agent is metered at. NULL means the engine's `platform` rate.
     engine_rate_key: Mapped[str | None] = mapped_column(Text)
@@ -223,10 +193,6 @@ class EngineAgentRoute(Base):
     #: migration a4c8e1f6b2d9); NULL when it answers on the engine's own model. The meter
     #: costs the call's tokens at this model's attested price.
     engine_own_model: Mapped[str | None] = mapped_column(Text)
-    #: The agent's "Business facts" knowledge document at the vendor (D-678) and the digest of
-    #: the facts it holds, so a republish with unchanged facts sends nothing. Both or neither.
-    facts_kb_ref: Mapped[str | None] = mapped_column(Text)
-    facts_digest: Mapped[str | None] = mapped_column(Text)
     #: The header our in-call actions carry at this vendor agent (migration e8a4c2f17b39),
     #: sealed under `PLATFORM_KEK`; all five set or all NULL (CHECK). Read by
     #: `worker/engine_actions.py` to verify a call and by `reliability/engine_actions.py`
@@ -236,14 +202,6 @@ class EngineAgentRoute(Base):
     action_secret_dek_wrapped: Mapped[bytes | None] = mapped_column(LargeBinary)
     action_secret_dek_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
     action_secret_kek_version: Mapped[int | None] = mapped_column(Integer)
-    #: The secret the vendor signs this agent's caller lookups with (migration a9c4e2f7d138,
-    #: D-716). The vendor mints it and shows it once, so we hold the only copy we can read;
-    #: sealed under `PLATFORM_KEK`, all five set or all NULL (CHECK).
-    call_start_secret_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary)
-    call_start_secret_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
-    call_start_secret_dek_wrapped: Mapped[bytes | None] = mapped_column(LargeBinary)
-    call_start_secret_dek_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
-    call_start_secret_kek_version: Mapped[int | None] = mapped_column(Integer)
     #: What this engine agent's last successful publish sent (migration e4b9d2a7f160): the
     #: digest of the adapter's publish view (`engine/publish_view.publish_digest`) and its
     #: sizes, so the admin screen can say whether a publish now would change it. A digest and
@@ -252,8 +210,6 @@ class EngineAgentRoute(Base):
     published_instructions_chars: Mapped[int | None] = mapped_column(Integer)
     published_greeting_chars: Mapped[int | None] = mapped_column(Integer)
     published_payload_bytes: Mapped[int | None] = mapped_column(Integer)
-    #: Characters of the company training left out so the instructions fit (0: none).
-    published_training_cut_chars: Mapped[int | None] = mapped_column(Integer)
     published_at: Mapped[datetime | None]
 
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
@@ -312,28 +268,6 @@ class PlatformState(Base):
     # underneath us, so "we believed it on this date" is a different fact from
     # "it was granted on this date".
     tm_verified_at: Mapped[datetime | None]
-    # Not a switch: the last answer our developer workspace gave to "are you on our Cartesia
-    # key for the voice?", written by the hourly Studio check and Studio ready
-    # (`tenancy/engine_workspace.record_developer_studio_check`). One workspace for the
-    # platform, so one fact here; the client voice picker reads it (D-806).
-    studio_developer_ready: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default="false"
-    )
-    # Not a switch: what our developer workspace last confirmed from `GET /workspace`, its
-    # `callRetentionDays` and `planRetentionDays`, written by the hourly retention sweep
-    # (`tenancy/engine_workspace.record_developer_retention`, D-809). The same facts
-    # `tenant_engine_workspaces.retention_*` hold for a client workspace;
-    # `workers/recording_watch` reads them for calls held in the developer workspace.
-    developer_retention_days: Mapped[int | None] = mapped_column(Integer)
-    developer_retention_plan_days: Mapped[int | None] = mapped_column(Integer)
-    developer_retention_checked_at: Mapped[datetime | None]
-    # Not a switch: what our developer workspace last answered about our Google key (D-834),
-    # written by `tenancy/engine_workspace.record_developer_own_model_check`, as
-    # `tenant_engine_workspaces.own_model_*` is for a client workspace. Free-trial agents
-    # answer on that key there, so the switch-on readiness and the hourly repair read it.
-    own_model_developer_enabled_at: Mapped[datetime | None]
-    own_model_developer_checked_at: Mapped[datetime | None]
-    own_model_developer_error_code: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), onupdate=func.now(), nullable=False
     )

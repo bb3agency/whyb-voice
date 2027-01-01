@@ -193,14 +193,6 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: The owner's request the saved script was written from, copied from the open draft's
     #: ask on save (`workspace.save_script`), read as the owner's own words by the checks.
     script_request: Mapped[str | None] = mapped_column(Text)
-    #: RETIRED: the agent's script version a campaign put live before campaigns had an engine
-    #: agent of their own (D-1003). Nothing reads or writes it; a later release drops it.
-    script_live_version: Mapped[int | None]
-    #: RETIRED (D-1039): the one switch-back copy, overwritten by every automatic pass, so
-    #: putting it back restored a near-identical script. `script_versions` replaced it and
-    #: nothing reads or writes these; a later release drops them (hard rule 8).
-    script_before_pip: Mapped[dict[str, object] | None] = mapped_column(JSONB)
-    script_before_pip_at: Mapped[datetime | None]
     #: A second opening line tested against the script's own, alternating per person (D-992).
     opening_b: Mapped[str | None] = mapped_column(Text)
     #: When the running opening test began: only calls since count toward it, so a new second
@@ -337,7 +329,6 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: The weekdays it calls on; NULL follows the business's calling days, as NULL
     #: `calling_hours` follows the business's hours (`campaigns/business_window`).
     calling_days: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
-    engine_campaign_ref: Mapped[str | None] = mapped_column(Text)
     launched_at: Mapped[datetime | None]
     #: When nobody on the list was left uncalled (D-1315, `notifications/campaign_round.mark`).
     #: Cleared by a start that has people never called; NULL until that moment.

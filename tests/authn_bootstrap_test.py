@@ -158,14 +158,13 @@ async def test_a_bare_deployment_gets_an_operator_and_a_link(
     async with untenanted_session() as session:
         row = (
             await session.execute(
-                text("SELECT email, role, clerk_user_id FROM admin_users WHERE id = :id"),
+                text("SELECT email, role FROM admin_users WHERE id = :id"),
                 {"id": result.admin_id},
             )
         ).first()
     assert row is not None
     assert row[0] == bare_deployment.email
     assert row[1] == "superadmin"
-    assert row[2] is None, "a first-party operator has no Clerk id to name"
 
 
 @pytest.mark.asyncio

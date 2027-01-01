@@ -105,12 +105,6 @@ _D763_REASON = (
     "rule 8's two-step and dropped by the D-763 drop migration next release"
 )
 
-_D1039_REASON = (
-    "D-1039: `script_versions` replaced the one switch-back copy; nothing reads or writes it. "
-    "Kept with its rows under hard rule 8's two-step; closes with the migration that drops "
-    "the two columns"
-)
-
 _D770_REASON = (
     "D-770: call_engine_latency lost its only writer with Pipecat (D-763) and its reader with "
     "the stage-budget report; kept under hard rule 8's two-step and dropped next release"
@@ -135,12 +129,6 @@ _D894_OPENER_REASON = (
     "once that migration can no longer be downgraded"
 )
 
-_D973_REASON = (
-    "D-973: our caller-notes store was removed; nothing writes or reads this column. Kept "
-    "with its rows under hard rule 8's two-step; closes with the D-973 follow-up migration "
-    "that drops it with `caller_memories`"
-)
-
 _MATERIALS_REASON = (
     "D-996/D-999: the company training's materials were retired for Knowledge "
     "(D-996), and a campaign's became picks of it (`campaign_sources`; migration "
@@ -159,63 +147,14 @@ _D1124_REASON = (
 )
 
 UNWIRED_BASELINE: dict[str, str] = {
-    # A superseded column, kept one release after its last writer (hard rule 8).
-    "Campaign.script_live_version": "a campaign's script is its own engine agent's (D-1003)",
-    "Organization.default_llm_model": (
-        "D-1411: a client chooses no model. Kept with what it holds under hard rule 8's "
-        "two-step; closes with the migration that drops it"
-    ),
-    "AgentSpeechHeal.previous_id": (
-        "D-1156: each rule against a mistake is its own row, so none follows another. Kept with "
-        "its rows under hard rule 8's two-step; closes with the migration that drops it"
-    ),
     # D-1124: one reason, one entry per column.
-    "AgentHotFacts.budget_chars": _D1124_REASON,
-    "AgentHotFacts.used_chars": _D1124_REASON,
+    # In use, by raw SQL this guard does not trace to a model: never drop these three.
+    "AgentHotFacts.budget_chars": "written and read by `agents/hot_facts.py`",
+    "AgentHotFacts.used_chars": "written and read by `agents/hot_facts.py`",
     "AgentWorkspaceMove.alarmed_code": _D1124_REASON,
     "AgentWorkspaceMove.moved_at": _D1124_REASON,
-    "Call.engine_content_delete_requested_at": _D1124_REASON,
-    "Call.engine_content_recordings_pending": _D1124_REASON,
-    "EngineAgentRoute.call_start_secret_ciphertext": _D1124_REASON,
-    "EngineAgentRoute.call_start_secret_dek_nonce": _D1124_REASON,
-    "EngineAgentRoute.call_start_secret_dek_wrapped": _D1124_REASON,
-    "EngineAgentRoute.call_start_secret_kek_version": _D1124_REASON,
-    "EngineAgentRoute.call_start_secret_nonce": _D1124_REASON,
-    "EngineAgentRoute.left_at": (
-        "D-1408: when an agent moved to another engine, of which there is none now. Kept with its "
-        "rows under hard rule 8's two-step; closes with the next release's migration that drops it"
-    ),
-    "EngineAgentRoute.facts_digest": _D1124_REASON,
-    "EngineAgentRoute.facts_kb_ref": _D1124_REASON,
-    "EngineAgentRoute.kb_drift_checked_at": _D1124_REASON,
-    "EngineAgentRoute.kb_drift_detected_at": _D1124_REASON,
-    "EngineAgentRoute.kb_drift_state": _D1124_REASON,
-    # No engine puts a ceiling on our instructions, so the company training is never cut.
-    "EngineAgentRoute.published_training_cut_chars": _D1124_REASON,
-    "EngineAgentRoute.webhook_checked_at": _D1124_REASON,
-    "EngineAgentRoute.webhook_secret_ciphertext": _D1124_REASON,
-    "EngineAgentRoute.webhook_secret_dek_nonce": _D1124_REASON,
-    "EngineAgentRoute.webhook_secret_dek_wrapped": _D1124_REASON,
-    "EngineAgentRoute.webhook_secret_kek_version": _D1124_REASON,
-    "EngineAgentRoute.webhook_secret_nonce": _D1124_REASON,
     "EngineVoiceCloneCopy.vendor_clone_id": _D1124_REASON,
-    "KbUpload.document_key": _D1124_REASON,
-    "KbUpload.document_sha256": _D1124_REASON,
     "EngineVoiceCloneCopy.vendor_voice_id": _D1124_REASON,
-    "Organization.call_lines_applied": _D1124_REASON,
-    "Organization.call_lines_applied_at": _D1124_REASON,
-    "PlatformState.developer_retention_checked_at": _D1124_REASON,
-    "PlatformState.developer_retention_days": _D1124_REASON,
-    "PlatformState.developer_retention_plan_days": _D1124_REASON,
-    "PlatformState.own_model_developer_checked_at": _D1124_REASON,
-    "PlatformState.own_model_developer_enabled_at": _D1124_REASON,
-    "PlatformState.own_model_developer_error_code": _D1124_REASON,
-    "PlatformState.studio_developer_ready": _D1124_REASON,
-    "PlatformVoiceCatalogEntry.sample_object_key": _D1124_REASON,
-    "PlatformVoiceCatalogEntry.display_label": (
-        "D-1241: clients read a voice by its number, so nobody names one any more. Kept with its "
-        "rows under hard rule 8's two-step; closes with the next release's migration that drops it"
-    ),
     "TenantEngineWorkspace.agent_allowance": _D1124_REASON,
     "TenantEngineWorkspace.business_checked_at": _D1124_REASON,
     "TenantEngineWorkspace.business_document_id": _D1124_REASON,
@@ -233,12 +172,8 @@ UNWIRED_BASELINE: dict[str, str] = {
     "TenantEngineWorkspace.studio_checked_at": _D1124_REASON,
     "TenantEngineWorkspace.studio_enabled_at": _D1124_REASON,
     "TenantEngineWorkspace.studio_error_code": _D1124_REASON,
-    # D-1005 retired the sweep of agent scripts that wrote and read it; kept under hard rule
-    # 8's two-step, closes with the migration that drops it.
-    "Agent.script_checked_version": "the sweep of live agent scripts (D-989) is retired",
     "CampaignMaterial.kb_upload_id": _MATERIALS_REASON,
     "CompanyTrainingMaterial.kb_upload_id": _MATERIALS_REASON,
-    "Call.caller_memory_state": _D973_REASON,
     "ScriptLineChange.after_text": _D894_OPENER_REASON,
     "ScriptLineChange.before_text": _D894_OPENER_REASON,
     "ScriptLineChange.stage_index": _D894_OPENER_REASON,
@@ -255,23 +190,12 @@ UNWIRED_BASELINE: dict[str, str] = {
     "CallEngineLatency.parse_warnings": _D770_REASON,
     "CallEngineLatency.time_to_first_audio_ms": _D770_REASON,
     # D-763: one reason, one entry per column.
-    "Agent.knowledge_pack_recorded_at": _D763_REASON,
-    "Agent.knowledge_pack_sha256": (
-        "D-763: names the last sealed pack of an engine that is gone. Only an account's erasure "
-        "reads it (`workers/account_words`), to know there are packs to delete, and clears it"
-    ),
     "AgentConfigAttestation.agent_config_version_id": _D763_REASON,
     "AgentConfigAttestation.prompt_sha256": _D763_REASON,
     "AgentConfigVersion.composed_prompt": _D763_REASON,
     "AgentConfigVersion.model_config_sha256": _D763_REASON,
     "AgentConfigVersion.prompt_sha256": _D763_REASON,
-    "Call.knowledge_state": _D763_REASON,
-    "CarrierComplianceApplication.carrier_application_id": _D763_REASON,
-    "CarrierComplianceApplication.document_filename": _D763_REASON,
-    "CarrierComplianceApplication.document_object_ref": _D763_REASON,
-    "CarrierComplianceApplication.signed_application_ref": _D763_REASON,
-    "PipecatAgent.agent_config_version_id": _D763_REASON,
-    "PipecatAgent.resolved_config": _D763_REASON,
+    "PipecatAgent.resolved_config": "what our loop runs an agent on (`engine/voice_records.py`)",
     # ONE reason, two entries: the registry is keyed per column (see above).
     "AutodialerNotice.access_provider": (
         "D-941 asks numbers, a date and an attestation, not the provider and objective the "
@@ -288,38 +212,10 @@ UNWIRED_BASELINE: dict[str, str] = {
         "gives no reference; our filing reference lives in `a2p_number_filings`. Kept with the "
         "D-637 and version-1 rows under hard rule 8; closes with the migration that drops it"
     ),
-    "Campaign.script_before_pip": _D1039_REASON,
-    "Campaign.script_before_pip_at": _D1039_REASON,
-    "Agent.escalation_config": (
-        "D-533 stopped writing it (the handover roster moved to `agent_handoff_members`) and "
-        "D-695 removed its last reader, the admin intake's fallback. Kept under hard rule 8's "
-        "two-step; closes with the DROP migration that also drops `agents.business_hours` "
-        "and `organizations.intake`"
-    ),
-    # ONE reason, two entries, because this registry is keyed per column and a
-    # model-level exemption would cover the next column somebody adds to either table.
-    "User.clerk_user_id": (
-        "D-177 deleted every writer and every reader when it deleted Clerk. The column "
-        "survives one release under hard rule 8's two-step — never DROP in the release "
-        "that stops writing — so the rows Clerk created stay identifiable while a "
-        "question about them can still arrive. Closes with the DROP migration, which is "
-        "AUTH-MIGRATION §5 step 7 and is deliberately not in D-177"
-    ),
-    "AdminUser.clerk_user_id": (
-        "same two-step as User.clerk_user_id and closed by the same migration. Its last "
-        "reader was the ops console's 'who set this key' fallback (`ops/config_service`, "
-        "`ops/secret_service`), which now falls back to the admin id — a value that is "
-        "present for every operator rather than only for the Clerk-era ones"
-    ),
     "Agent.engine_staging_ref": (
         "D-39 two-speed publishing: the staging-side engine ref. `agents/publishing.py` "
         "currently stages through `engine_agent_ref` only; closes when the engine "
         "adapter gains a staging clone (pilot gate 5)"
-    ),
-    "Campaign.engine_campaign_ref": (
-        "the id an engine's own campaign object would carry. TRD §5 lists engine campaigns "
-        "as UNVERIFIED, so dispatch runs in our layer and writes nothing here; closes "
-        "with the campaign built-in verification or is dropped in a two-step (rule 8)"
     ),
     "Call.consent_recording": (
         "recording consent per call. The disclosure line is enforced and logged, but "

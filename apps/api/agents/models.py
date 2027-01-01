@@ -452,12 +452,6 @@ class Agent(PKMixin, TimestampMixin, Base):
             "length(btrim(caller_memory_notice_line)) > 0",
             name="ck_agents_caller_memory_notice_nonempty",
         ),
-        # The former in-call knowledge pack's id, or NULL (migration b5d3a91e7c64): a
-        # lower-case sha256 hexdigest. No longer written; kept until the column is dropped.
-        CheckConstraint(
-            "knowledge_pack_sha256 IS NULL OR knowledge_pack_sha256 ~ '^[0-9a-f]{64}$'",
-            name="knowledge_pack_sha256_hex",
-        ),
         # The cost-runaway guard's range. NULL is admitted EXPLICITLY (it is the "use
         # the platform default" sentinel), not by the accident that a NULL-returning
         # CHECK passes. Migration a4e7b2c95d18.
@@ -589,11 +583,6 @@ class Agent(PKMixin, TimestampMixin, Base):
     # half of it can lie about the other half.
     live_tts_voice: Mapped[str | None] = mapped_column(Text)
     live_tts_provider: Mapped[str | None] = mapped_column(Text)
-    # The former owned runtime's in-call knowledge pack (D-599, migrations b5d3a91e7c64 and
-    # f4b18c7d2e59): the pack's content digest and when the pointer last moved. No longer
-    # written or read; kept until the columns are dropped (hard rule 8).
-    knowledge_pack_sha256: Mapped[str | None] = mapped_column(Text)
-    knowledge_pack_recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # WHAT A READ-BACK CONFIRMED, as opposed to what we sent (migration c1f6a94d2b07).
     # `live_prompt_id` and `live_tts_voice` above record the config `publish_agent`
     # HANDED the engine on the strength of a 2xx; these two record what
@@ -619,9 +608,6 @@ class Agent(PKMixin, TimestampMixin, Base):
     live_prompt_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("prompt_versions.id", use_alter=True, ondelete="SET NULL")
     )
-    # The live script version the call-mistake sweep last checked (D-989): an agent is
-    # checked again only once its live script changed.
-    script_checked_version: Mapped[int | None] = mapped_column(Integer)
     extraction_schema_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("extraction_schemas.id", use_alter=True, ondelete="SET NULL")
     )
@@ -682,7 +668,6 @@ class Agent(PKMixin, TimestampMixin, Base):
     # NULL inherits `Settings.call_reply_length`.
     max_reply_tokens: Mapped[int | None] = mapped_column(Integer)
     business_hours: Mapped[dict[str, object] | None] = mapped_column(JSONB)
-    escalation_config: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: RETIRED (D-1226): how calls end belongs to the campaign or line now. Read only for a call
     #: of no job, written by nothing, and dropped by a later release (hard rule 8).
     #: The agent's own call outcomes (D-836), `whyb_shared.business_outcomes.
@@ -1607,8 +1592,6 @@ class AgentHandoffMember(PKMixin, TimestampMixin, Base):
     `tenant_id` and the FORCEd policy (hard rule 1), and what alembic autogenerate
     compares against. The service writes the roster as one statement per edit.
 
-    **IT REPLACES `agents.escalation_config`**, which held the same list as an unreadable
-    JSONB blob with free-text hours and no reader. The migration argues the move.
     """
 
     __tablename__ = "agent_handoff_members"
@@ -1876,10 +1859,6 @@ class PlatformVoiceCatalogEntry(Base):
     #: ENGINE-HOSTED ROWS ONLY (D-687, `agents/hosted_voices.py`); NULL on cached catalogue rows.
     #: The accent and description the engine's listing gives the voice.
     accent: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: LEGACY, no longer written or read (D-797, D-1124): where the sealed recording behind
-    #: one of our clones on the engine D-1124 removed was kept; dropped in the next release
-    #: (hard rule 8).
-    sample_object_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     #: The engine's id for the CLONE behind a voice we cloned (not the voice id), which is
     #: what deleting it takes.
@@ -1900,9 +1879,6 @@ class PlatformVoiceCatalogEntry(Base):
     #: The provider's word for the voice's gender, when its listing gives one (own-key voices
     #: only). Written by the sync.
     gender: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: LEGACY, no longer written or read (D-1241): the name an operator typed for clients to
-    #: see, replaced by `client_number`; dropped in the next release (hard rule 8).
-    display_label: Mapped[str | None] = mapped_column(Text, nullable=True)
     #: The 2 of "Clear 2", which is how clients read the voice (`agents/voice_names`): given
     #: once, unique in its tier (`tts_model`), never changed. NULL until it is first offered.
     client_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -1992,15 +1968,11 @@ class PipecatAgent(PKMixin, TimestampMixin, Base):
     #: empty while it is spoken live.
     opening_sound: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     opening_sound_key: Mapped[str | None] = mapped_column(Text)
-    #: Both belonged to the loop removed by D-763; no longer written, dropped in a later
-    #: release (hard rule 8).
+    #: Belonged to the loop removed by D-763; no longer written, dropped in a later release
+    #: (hard rule 8).
     variant_id: Mapped[UUID | None] = mapped_column(
         PgUUID(as_uuid=True),
         ForeignKey("prompt_experiment_variants.id", ondelete="RESTRICT"),
-    )
-    agent_config_version_id: Mapped[UUID | None] = mapped_column(
-        PgUUID(as_uuid=True),
-        ForeignKey("agent_config_versions.id", ondelete="RESTRICT"),
     )
 
 
@@ -2490,7 +2462,6 @@ class AgentSpeechHeal(PKMixin, TimestampMixin, Base):
             postgresql_where=text("state IN ('watching', 'fixed') AND engine IS NOT NULL"),
         ),
         Index("ix_agent_speech_heals_agent", "tenant_id", "agent_id", text("applied_at DESC")),
-        Index("ix_agent_speech_heals_previous", "previous_id"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -2510,9 +2481,6 @@ class AgentSpeechHeal(PKMixin, TimestampMixin, Base):
     #: The calls before the rule (`speech_heal.Tally`), and after it.
     baseline: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     outcome: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    previous_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("agent_speech_heals.id", ondelete="SET NULL")
-    )
     #: The republish that carried it (`live_apply_runs`, a platform table: no foreign key).
     live_apply_run_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     applied_at: Mapped[datetime] = mapped_column(

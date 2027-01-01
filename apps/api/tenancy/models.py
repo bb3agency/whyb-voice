@@ -30,7 +30,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
-from whyb_shared.engine import LLM_MODEL_NAMES
 from whyb_shared.languages import built_language_tags
 
 from apps.api.agents.models import (
@@ -145,17 +144,6 @@ class Organization(PKMixin, TimestampMixin, Base):
             "OR length(btrim(platform_fee_waiver_reason)) > 0)",
             name="platform_fee_waiver_together",
         ),
-        # The account's language-model choice, admitted only from the catalogue.
-        # DERIVED from `LLM_MODEL_NAMES`, never retyped (D-104): the frozenset is the
-        # source, `sorted` makes the rendered SQL byte-stable across interpreter runs, and
-        # a model added to the Literal therefore changes this
-        # constraint in the same edit or it changes neither. NULL is admitted EXPLICITLY, not
-        # by the accident that a NULL-returning CHECK passes. Migrations b7d2f10c93ae, then
-        # d3a7c81f45be which widened it to every model we ever ran.
-        CheckConstraint(
-            f"default_llm_model IS NULL OR default_llm_model IN {tuple(sorted(LLM_MODEL_NAMES))!r}",
-            name="default_llm_model_allowed",
-        ),
         # An account has a chosen business type or an unconfirmed one, never both (D-722).
         CheckConstraint(
             "unconfirmed_business_type IS NULL OR vertical_template IS NULL",
@@ -256,10 +244,6 @@ class Organization(PKMixin, TimestampMixin, Base):
     # two-step) and as the downgrade's restore target. Staff names and escalation numbers:
     # never log it (hard rule 6).
     intake: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    # An account's old choice of language model (D-454). NOTHING WRITES IT OR READS IT TO PICK A
-    # MODEL since D-1411: we choose the model for everybody. Kept for one release (hard rule 8's
-    # two-step).
-    default_llm_model: Mapped[str | None] = mapped_column(Text)
     # The account's call handling defaults (D-751): the pause before an agent replies, and
     # whether it hangs up when it has finished. NULL follows WHYB Voice's
     # (`agents/call_handling`); an agent's own value wins over both.
@@ -279,10 +263,6 @@ class Organization(PKMixin, TimestampMixin, Base):
     #: How many calls this client may have at once (F7, `tenancy/call_lines`): NULL is
     #: WHYB Voice's default, 2 for a paying client and 1 on a free trial.
     call_lines: Mapped[int | None] = mapped_column(Integer)
-    #: Written only while a client's own voice workspace held its cap (D-693, retired D-1124);
-    #: nothing writes or reads them now. Kept until a later release drops them.
-    call_lines_applied: Mapped[int | None] = mapped_column(Integer)
-    call_lines_applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Where the client wants to be warned that credit is running low, in rupees; NULL is
     #: WHYB Voice's line (the console's `wallet_low_balance_default_inr`). 0 turns the
     #: warning off; the empty-wallet warning is sent whatever this holds.
@@ -532,12 +512,6 @@ class User(PKMixin, TimestampMixin, Base):
 
     __tablename__ = "users"
 
-    # NOTHING WRITES THIS ANY MORE (D-177), and nothing reads it. Step 1 of hard rule 8's
-    # two-step deprecation: the writers went with Clerk, the column stays one more release
-    # so the rows Clerk created are still identifiable if a question about them arrives.
-    # Recorded in `scripts/check_wiring.UNWIRED_BASELINE`, which is where this repo tracks
-    # a column with no toucher and what closes it — step 2 is the DROP migration.
-    clerk_user_id: Mapped[str | None] = mapped_column(Text, unique=True)
     email: Mapped[str] = mapped_column(Text, nullable=False)
     name: Mapped[str | None] = mapped_column(Text)
     phone: Mapped[str | None] = mapped_column(Text)  # E.164
@@ -780,9 +754,6 @@ class AdminUser(PKMixin, TimestampMixin, Base):
     __tablename__ = "admin_users"
     __table_args__ = (CheckConstraint(f"role IN {ADMIN_ROLES!r}", name="role_enum"),)
 
-    # Unwritten and unread since D-177, exactly as `User.clerk_user_id` — same two-step,
-    # same baseline entry, same DROP migration closes both.
-    clerk_user_id: Mapped[str | None] = mapped_column(Text, unique=True)
     # The address an operator signs in with, and the address the bootstrap link is mailed
     # to (D-171). Nullable because Clerk-era rows have none. UNIQUE on
     # `lower(email)` via an expression index in the migration — SQLAlchemy cannot express

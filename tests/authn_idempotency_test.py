@@ -45,9 +45,9 @@ async def account() -> AsyncIterator[tuple[uuid.UUID, str]]:
     async with untenanted_session() as session:
         await session.execute(
             text(
-                "INSERT INTO users (id, clerk_user_id, email, name, email_verified_at, "
+                "INSERT INTO users (id, email, name, email_verified_at, "
                 "created_at, updated_at) "
-                "VALUES (:id, NULL, :email, 'Idem Probe', now(), now(), now())"
+                "VALUES (:id, :email, 'Idem Probe', now(), now(), now())"
             ),
             {"id": user_id, "email": email},
         )

@@ -84,8 +84,8 @@ async def subject_ids() -> AsyncIterator[dict[str, uuid.UUID]]:
     async with untenanted_session() as session:
         await session.execute(
             text(
-                "INSERT INTO admin_users (id, clerk_user_id, email, name, role, created_at, "
-                "updated_at) VALUES (:id, NULL, :email, 'Change Probe', 'superadmin', "
+                "INSERT INTO admin_users (id, email, name, role, created_at, "
+                "updated_at) VALUES (:id, :email, 'Change Probe', 'superadmin', "
                 "now(), now())"
             ),
             {"id": admin_id, "email": f"pwchange-{admin_id.hex[:10]}@whyb-test.example"},

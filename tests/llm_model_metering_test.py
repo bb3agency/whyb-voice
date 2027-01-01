@@ -60,12 +60,11 @@ async def _metered_call(
     label: str,
     *,
     agent_model: str | None = None,
-    org_model: str | None = None,
     surcharge: Decimal | None = None,
 ) -> tuple[uuid.UUID, list[dict[str, Any]]]:
-    """Seed a tenant whose old columns name these models, meter one call, return its rows.
+    """Seed a tenant whose agent's old column names this model, meter one call, return its rows.
 
-    The columns are written by UPDATE because nothing in the app writes them any more; a value
+    The column is written by UPDATE because nothing in the app writes it any more; a value
     from before D-1411 is what a real row can hold.
     """
     tenant_id, agent_id = await _seed_tenant(f"fakeagent_{label}_{uuid.uuid4().hex[:8]}")
@@ -74,10 +73,6 @@ async def _metered_call(
         await session.execute(
             text("UPDATE agents SET llm_model = CAST(:m AS text) WHERE id = :a"),
             {"m": agent_model, "a": agent_id},
-        )
-        await session.execute(
-            text("UPDATE organizations SET default_llm_model = CAST(:m AS text) WHERE id = :t"),
-            {"m": org_model, "t": tenant_id},
         )
         await session.execute(
             text(
@@ -118,17 +113,17 @@ async def _metered_call(
 
 
 OLD_CHOICES = pytest.mark.parametrize(
-    ("agent_model", "org_model"),
-    [(None, None), (_OLD_CHOICE, None), (None, _OLD_CHOICE), (_OLD_CHOICE, "gpt-4.1-mini")],
-    ids=["nothing on file", "the agent's old choice", "the account's", "both"],
+    "agent_model",
+    [None, _OLD_CHOICE, "gpt-4.1-mini"],
+    ids=["nothing on file", "an old choice", "another old choice"],
 )
 
 
 @OLD_CHOICES
 async def test_every_row_names_our_model_and_says_we_chose_it(
-    agent_model: str | None, org_model: str | None
+    agent_model: str | None,
 ) -> None:
-    _, rows = await _metered_call("stamp", agent_model=agent_model, org_model=org_model)
+    _, rows = await _metered_call("stamp", agent_model=agent_model)
 
     assert len(rows) > 1, "the fixture must meter more than one unit type to prove this"
     assert {row["meta"]["llm_model"] for row in rows} == {own_model_for(None)}
@@ -137,12 +132,12 @@ async def test_every_row_names_our_model_and_says_we_chose_it(
 
 @OLD_CHOICES
 async def test_no_new_call_can_take_a_model_charge(
-    agent_model: str | None, org_model: str | None
+    agent_model: str | None,
 ) -> None:
     """The Terms say no model adds a charge. Held in the worst case the database can hold: the
-    plan still quotes a surcharge and the old columns still name a model that once carried it."""
+    plan still quotes a surcharge and the old column still names a model that once carried it."""
     tenant_id, _ = await _metered_call(
-        "nocharge", agent_model=agent_model, org_model=org_model, surcharge=Decimal("1.5000")
+        "nocharge", agent_model=agent_model, surcharge=Decimal("1.5000")
     )
 
     async with tenant_session(tenant_id) as session:

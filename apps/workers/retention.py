@@ -5168,29 +5168,30 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         await session.execute(text("DELETE FROM client_requests"))
         # Pip's notes (D-936): ids and counts about this account, gone with it.
         await session.execute(text("DELETE FROM copilot_notes"))
+        # Tables nothing else uses, dropped together by the next release. Asked for first, so
+        # an erasure this release runs while that drop is under way, or after it, still ends.
+        if await session.scalar(text("SELECT to_regclass('campaign_materials')")) is not None:
+            await session.execute(text("DELETE FROM agent_rule_proposals"))
+            await session.execute(text("DELETE FROM campaign_materials"))
+            await session.execute(text("DELETE FROM company_training_materials"))
+            await session.execute(text("DELETE FROM agent_workspace_moves"))
         # The teach box and the improvement loop: saved tests hold callers' redacted lines,
-        # and the facts, teachings and waiting rules are the business's own words. Test runs
+        # and the facts and teachings are the business's own words. Test runs
         # carry copies of those saved lines; the owner's "this test is wrong" labels point at
         # them.
         await session.execute(text("DELETE FROM agent_test_labels"))
         await session.execute(text("DELETE FROM agent_test_runs"))
         await session.execute(text("DELETE FROM agent_test_cases"))
         await session.execute(text("DELETE FROM call_test_case_drafts"))
-        await session.execute(text("DELETE FROM agent_rule_proposals"))
         # How the owner taught each agent to sound: the business's own words.
         await session.execute(text("DELETE FROM agent_voice_notes"))
         await session.execute(text("DELETE FROM kb_facts"))
         await session.execute(text("DELETE FROM kb_teachings"))
         await session.execute(text("DELETE FROM teach_questions"))
-        # What the owner gave each campaign to work from (D-992): their notes, links and
-        # the answers they wrote to questions its calls raised — the business's own words,
-        # like the facts above. A file material's object sits under the account's upload
-        # prefix, which the sweep below removes.
-        await session.execute(text("DELETE FROM campaign_materials"))
+        # Which knowledge sources each campaign works from.
         await session.execute(text("DELETE FROM campaign_sources"))
         # The company training (founder, 16 Nov 2026): the owner's overview, the training
-        # every agent was given and what it was written from, the business's own words.
-        await session.execute(text("DELETE FROM company_training_materials"))
+        # every agent was given, the business's own words.
         await session.execute(text("DELETE FROM company_trainings"))
         # Every saved version of each campaign's and line's script (D-1039): the business's
         # own words, like the scripts themselves.
@@ -5212,9 +5213,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # swept below).
         await session.execute(text("DELETE FROM first_run_recordings"))
         await session.execute(text("DELETE FROM first_runs"))
-        # The go-live guide and the agents' move records (D-859): ids and our codes only,
+        # The go-live guide and the agents' test copies (D-859): ids and our codes only,
         # but the account's own, so they go with it.
-        await session.execute(text("DELETE FROM agent_workspace_moves"))
         await session.execute(text("DELETE FROM go_live_guides"))
         await session.execute(text("DELETE FROM agent_test_copies"))
         await session.execute(text("DELETE FROM agent_engine_retirements"))

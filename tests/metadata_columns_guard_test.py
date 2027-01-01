@@ -107,3 +107,21 @@ def test_absent_tables_are_not_reported_as_column_failures(url: str) -> None:
     and got switched off."""
     failures = check_metadata_columns.column_differences(url, _one_table())
     assert failures == []
+
+
+def test_a_column_awaiting_its_drop_is_allowed_and_a_finished_one_is_not(
+    url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        check_metadata_columns, "AWAITING_DROP", frozenset({f"{TABLE}.{COLUMN}", f"{TABLE}.gone"})
+    )
+    entries = check_metadata_columns.compare_entries(url, _one_table(drop=COLUMN))
+
+    failures = check_metadata_columns.column_failures(entries)
+    assert [f for f in failures if f.startswith(f"{TABLE}.{COLUMN}:")] == []
+    stale = check_metadata_columns.stale_awaiting(entries)
+    assert [f.split(":")[0] for f in stale] == [f"{TABLE}.gone"]
+
+
+def test_every_column_awaiting_its_drop_is_still_in_the_database(url: str) -> None:
+    assert check_metadata_columns.stale_awaiting(check_metadata_columns.compare_entries(url)) == []

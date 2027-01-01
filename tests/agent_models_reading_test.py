@@ -59,10 +59,6 @@ async def _account() -> tuple[uuid.UUID, uuid.UUID]:
 async def _write_old_choice(tenant_id: uuid.UUID, agent_id: uuid.UUID, model: str) -> None:
     async with tenant_session(tenant_id) as session:
         await session.execute(
-            text("UPDATE organizations SET default_llm_model = :m WHERE id = :t"),
-            {"m": model, "t": tenant_id},
-        )
-        await session.execute(
             text("UPDATE agents SET llm_model = :m WHERE id = :a"), {"m": model, "a": agent_id}
         )
 

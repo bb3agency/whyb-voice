@@ -674,14 +674,10 @@ async def test_a_model_tier_chosen_before_is_not_charged_where_the_model_is_in_t
     tenant_id, call_id, ref = await _call_on(engine, "studio")
     await _plan(tenant_id, included=0, surcharge=Decimal("1.5"))
     async with tenant_session(tenant_id) as session:
-        for sql in (
-            "UPDATE organizations SET default_llm_model = :m WHERE id = :t",
-            "UPDATE agents SET llm_model = :m, engine = :e WHERE tenant_id = :t",
-        ):
-            binds = {"m": UPGRADED_MODEL, "t": tenant_id, "e": engine}
-            await session.execute(
-                text(sql), binds if ":e" in sql else {k: binds[k] for k in ("m", "t")}
-            )
+        await session.execute(
+            text("UPDATE agents SET llm_model = :m, engine = :e WHERE tenant_id = :t"),
+            {"m": UPGRADED_MODEL, "t": tenant_id, "e": engine},
+        )
     assert await pipeline._meter(tenant_id, call_id, _snapshot(engine, ref, call_id, 65)) > 0
 
     meta = (await _usage(tenant_id, call_id))["telephony_s"][2]

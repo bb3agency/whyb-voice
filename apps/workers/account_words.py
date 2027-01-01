@@ -39,14 +39,12 @@ SELECT EXISTS (SELECT 1 FROM kb_sources)
   OR EXISTS (SELECT 1 FROM kb_sites)
   OR EXISTS (SELECT 1 FROM business_profiles)
   OR EXISTS (SELECT 1 FROM prompt_versions WHERE body <> :mark)
-  OR EXISTS (SELECT 1 FROM agents WHERE name <> :agent OR knowledge_pack_sha256 IS NOT NULL)
+  OR EXISTS (SELECT 1 FROM agents WHERE name <> :agent)
   OR EXISTS (SELECT 1 FROM campaigns WHERE name <> :campaign OR archive_reason <> :mark)
-  OR EXISTS (SELECT 1 FROM carrier_compliance_applications WHERE document_filename IS NOT NULL)
   OR EXISTS (SELECT 1 FROM follow_ups WHERE name <> :follow_up)
   OR EXISTS (SELECT 1 FROM extraction_schemas)
   OR EXISTS (SELECT 1 FROM knowledge_gaps)
   OR EXISTS (SELECT 1 FROM agent_speech_heals)
-  OR EXISTS (SELECT 1 FROM script_line_changes)
   OR EXISTS (SELECT 1 FROM lead_field_drafts)
   OR EXISTS (SELECT 1 FROM lead_saved_views)
   OR EXISTS (SELECT 1 FROM agent_config_versions WHERE composed_prompt <> :mark)
@@ -83,25 +81,15 @@ async def holds_account_words(session: AsyncSession) -> bool:
 async def _erase_packs(session: AsyncSession, *, tenant_id: UUID) -> int:
     """The sealed copies of the approved knowledge an earlier product answered calls from.
 
-    By the account's whole prefix, so a superseded pack no row names goes too. Listed only for an
-    account whose agents were given one: an object store that does not answer must not hold up the
-    erasure of an account that has nothing there. The pointer is cleared after the objects, so a
-    refusal part-way leaves it for the next try.
+    By the account's whole prefix, and listed only for an account that has knowledge: an object
+    store that does not answer must not hold up the erasure of an account with nothing there.
+    Before any row goes, so a refusal leaves every word in place for the next try.
     """
-    held = await session.scalar(
-        text("SELECT EXISTS (SELECT 1 FROM agents WHERE knowledge_pack_sha256 IS NOT NULL)")
-    )
-    if not held:
+    if not await session.scalar(text("SELECT EXISTS (SELECT 1 FROM kb_sources)")):
         return 0
     packs = await storage.keys_under(storage.knowledge_pack_tenant_prefix(tenant_id=tenant_id))
     if packs:
         await storage.delete_objects(packs)
-    await session.execute(
-        text(
-            "UPDATE agents SET knowledge_pack_sha256 = NULL, updated_at = now() "
-            "WHERE knowledge_pack_sha256 IS NOT NULL"
-        )
-    )
     return len(packs)
 
 
@@ -114,16 +102,19 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
     sources = await session.execute(text("DELETE FROM kb_sources"))
     # The websites those pages were found on, and what each says in short.
     await session.execute(text("DELETE FROM kb_sites"))
-    await session.execute(text("DELETE FROM kb_index_documents"))
+    # Two tables nothing else uses, dropped by the next release (`execute_tenant_erasure` asks
+    # the same question of the others).
+    if await session.scalar(text("SELECT to_regclass('script_line_changes')")) is not None:
+        await session.execute(text("DELETE FROM kb_index_documents"))
+        await session.execute(text("DELETE FROM script_line_changes"))
     # What callers asked that the agents could not answer, with the owner's answer to it. The
     # callers' words were emptied with their calls; the topic and the answer are left.
     await session.execute(text("DELETE FROM knowledge_gap_occurrences"))
     await session.execute(text("DELETE FROM knowledge_gaps"))
     await session.execute(text("DELETE FROM business_profiles"))
 
-    # The lines written into an agent's script by a repair, and what an owner changed in one.
+    # The lines written into an agent's script by a repair.
     await session.execute(text("DELETE FROM agent_speech_heals"))
-    await session.execute(text("DELETE FROM script_line_changes"))
     # The details the account chose to collect, drafts of them, and its saved lists.
     await session.execute(text("DELETE FROM extraction_schemas"))
     await session.execute(text("DELETE FROM lead_field_drafts"))
@@ -143,7 +134,7 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
     await session.execute(
         text(
             "UPDATE agents SET name = :name, script_draft = NULL, script_draft_saved_at = NULL, "
-            "script_proposal = NULL, business_hours = NULL, escalation_config = NULL, "
+            "script_proposal = NULL, business_hours = NULL, "
             "handoff_enabled = false, handoff_trigger = NULL, nudge_phrase = NULL, "
             "filler_lines = NULL, business_outcomes = NULL, business_outcomes_draft = NULL, "
             "field_suggestions = NULL, field_suggestions_dismissed = '[]'::jsonb, "
@@ -156,7 +147,7 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
     await session.execute(
         text(
             "UPDATE campaigns SET name = :name, purpose = NULL, goal = NULL, main_task = NULL, "
-            "script = NULL, script_proposal = NULL, script_before_pip = NULL, "
+            "script = NULL, script_proposal = NULL, "
             "script_request = NULL, script_heal_fixed = '{}'::jsonb, opening_b = NULL, "
             "opening_test_result = NULL, extraction_fields = '[]'::jsonb, "
             "retired_fields = '[]'::jsonb, business_outcomes = NULL, "
@@ -168,13 +159,6 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
             "updated_at = now()"
         ),
         {"name": ERASED_CAMPAIGN, "mark": EMPTIED_MARK},
-    )
-    # The paper itself is deleted with the account's files; its name can be a person's.
-    await session.execute(
-        text(
-            "UPDATE carrier_compliance_applications SET document_filename = NULL, "
-            "updated_at = now() WHERE document_filename IS NOT NULL"
-        )
     )
     await session.execute(
         text(

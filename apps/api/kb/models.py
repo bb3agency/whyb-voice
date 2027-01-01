@@ -445,10 +445,6 @@ class KbUpload(PKMixin, TimestampMixin, Base):
     original_sha256: Mapped[str | None] = mapped_column(Text)
     content_type: Mapped[str | None] = mapped_column(Text)
     source_url: Mapped[str | None] = mapped_column(Text)
-    #: No longer written (D-1124): the object-storage ref and digest of the document an
-    #: engine's own knowledge base was handed. Kept until the drop.
-    document_key: Mapped[str | None] = mapped_column(Text)
-    document_sha256: Mapped[str | None] = mapped_column(Text)
     #: HOW the text was obtained (`parsed` / `ocr`) and BY WHAT — the reader's name, or
     #: the model id when a model read a photograph. Provenance, the argument
     #: `kb_documents.gloss_model` makes: "machine-generated" is worth nothing unless the

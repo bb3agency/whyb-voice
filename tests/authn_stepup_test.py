@@ -53,9 +53,9 @@ async def operator() -> AsyncIterator[uuid.UUID]:
     async with untenanted_session() as session:
         await session.execute(
             text(
-                "INSERT INTO admin_users (id, clerk_user_id, email, name, role, "
+                "INSERT INTO admin_users (id, email, name, role, "
                 "created_at, updated_at) "
-                "VALUES (:id, NULL, :email, 'Step Up Probe', 'superadmin', now(), now())"
+                "VALUES (:id, :email, 'Step Up Probe', 'superadmin', now(), now())"
             ),
             {"id": admin_id, "email": email},
         )

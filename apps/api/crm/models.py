@@ -21,7 +21,6 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-    column,
     false,
     text,
 )
@@ -36,7 +35,6 @@ from whyb_shared.extraction import (
     OutcomeTag,
     Sentiment,
 )
-from whyb_shared.worker_api import DEGRADED_KNOWLEDGE_STATES, KNOWLEDGE_STATES
 
 from apps.api.crm.schemas import LeadStatus
 from apps.api.db.base import Base, PKMixin, TimestampMixin
@@ -156,10 +154,6 @@ class Call(PKMixin, TimestampMixin, Base):
             f"goal_reached IS NULL OR goal_reached IN {GOAL_VERDICTS!r}", name="goal_reached_enum"
         ),
         CheckConstraint(f"sentiment IS NULL OR sentiment IN {SENTIMENTS!r}", name="sentiment_enum"),
-        CheckConstraint(
-            f"knowledge_state IS NULL OR knowledge_state IN {tuple(sorted(KNOWLEDGE_STATES))!r}",
-            name="knowledge_state_enum",
-        ),
         # An opaque carrier id and never a bare digit run (hard rule 6), the rule
         # `processor_erasure_tasks.vendor_refs` keeps (migration b3e9c4a71f20, D-668).
         CheckConstraint(
@@ -238,24 +232,9 @@ class Call(PKMixin, TimestampMixin, Base):
             "created_at",
             postgresql_where=text("placed_by_person"),
         ),
-        # Calls whose content deletion at the voice platform is queued and not yet settled:
-        # the backstop's worklist (`workers/engine_customer_data`, migration e4b7d2a9c160).
-        Index(
-            "ix_calls_engine_content_owed",
-            "tenant_id",
-            "engine_content_delete_requested_at",
-            postgresql_where=text(
-                "engine_content_delete_requested_at IS NOT NULL "
-                "AND (engine_content_deleted_at IS NULL OR engine_content_recordings_pending > 0)"
-            ),
-        ),
         CheckConstraint(
             f"not_placed_reason IS NULL OR not_placed_reason IN {NOT_PLACED_REASONS!r}",
             name="not_placed_reason_enum",
-        ),
-        CheckConstraint(
-            "engine_content_recordings_pending IS NULL OR engine_content_recordings_pending >= 0",
-            name="engine_content_recordings_pending_nonnegative",
         ),
         # The complaint-spike check (`campaigns/complaint_spike.py`, OPERATIONS §4) is
         # the first thing in this repo to filter calls by campaign, and it runs once per
@@ -298,17 +277,6 @@ class Call(PKMixin, TimestampMixin, Base):
             "to_e164",
             "created_at",
             postgresql_where=text("direction = 'outbound' AND to_e164 IS NOT NULL"),
-        ),
-        # Calls of the former owned runtime that answered without their knowledge (migration
-        # e2a91c7f45b8). PARTIAL over the four failure states; kept with the column.
-        Index(
-            "ix_calls_knowledge_degraded",
-            "agent_id",
-            "created_at",
-            # An EXPRESSION and not `text()`: the predicate names a set that lives in the
-            # wire vocabulary, and splicing it into a SQL string would be the untraceable
-            # fragment `check_raw_sql` refuses (D-172). `in_()` renders the members itself.
-            postgresql_where=column("knowledge_state").in_(sorted(DEGRADED_KNOWLEDGE_STATES)),
         ),
         # The trial line and the daily cap count a tenant's recent test calls (D-697).
         Index(
@@ -371,12 +339,9 @@ class Call(PKMixin, TimestampMixin, Base):
     #: Our former carrier's id for its recording of this call (D-668), quoted at the carrier by
     #: an erasure. No longer written. Never a URL; `recording_url` is our copy.
     carrier_recording_id: Mapped[str | None] = mapped_column(Text)
-    #: The voice platform's copy of this call's content (recording, transcript, summary,
-    #: collected fields): when we queued its deletion, when the platform said it was
-    #: deleted, and how many recording files it still retries (migration e4b7d2a9c160).
-    engine_content_delete_requested_at: Mapped[datetime | None]
+    #: When the voice platform said it deleted its copy of this call's content (migration
+    #: e4b7d2a9c160).
     engine_content_deleted_at: Mapped[datetime | None]
-    engine_content_recordings_pending: Mapped[int | None] = mapped_column(Integer)
     disclosure_played: Mapped[bool | None] = mapped_column(Boolean)
     consent_recording: Mapped[str | None] = mapped_column(String)
     #: The client-facing outcome, DERIVED from facts by `crm/outcomes.derive_outcome`.
@@ -423,17 +388,6 @@ class Call(PKMixin, TimestampMixin, Base):
     callback_requested: Mapped[bool | None] = mapped_column(Boolean)
     #: Whether `transcript_turns.text_en` has been written for this call.
     translation_state: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
-    #: Whether our retired caller-memory distiller had read this call (`pending` /
-    #: `remembered` / `nothing` / `skipped`, the CHECK in migration `a1f6c30d92be`). Read and
-    #: written by nothing since D-973; new rows take the server default. Kept until the
-    #: column is dropped (hard rule 8).
-    caller_memory_state: Mapped[str] = mapped_column(
-        String, nullable=False, server_default="pending"
-    )
-    #: Whether a call of the former owned runtime had its client's knowledge (migration
-    #: e2a91c7f45b8; `whyb_shared.worker_api.KnowledgeState`). No longer written; NULL on
-    #: every engine call. Kept until the column is dropped (hard rule 8).
-    knowledge_state: Mapped[str | None] = mapped_column(Text)
     campaign_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))  # FK lands M2
     #: A test call placed from the shared trial number (D-697): a free trial's, or a paying
     #: account's before it has its own number (D-859, with `paid_test_call`). What the trial's

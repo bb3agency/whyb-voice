@@ -56,9 +56,9 @@ async def _insert_user(ids: list[uuid.UUID], email: str, *, deactivated: bool = 
     async with untenanted_session() as session:
         await session.execute(
             text(
-                "INSERT INTO users (id, clerk_user_id, email, name, deactivated_at, "
+                "INSERT INTO users (id, email, name, deactivated_at, "
                 "created_at, updated_at) "
-                "VALUES (:id, NULL, :email, 'Uniqueness Probe', "
+                "VALUES (:id, :email, 'Uniqueness Probe', "
                 ":dead, now(), now())"
             ),
             {

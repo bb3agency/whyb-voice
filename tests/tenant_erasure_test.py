@@ -1143,7 +1143,7 @@ async def test_open_subject_requests_close_with_the_account_and_the_roster_goes(
 
 @pytest.mark.anyio
 async def test_no_copy_of_a_staff_members_name_or_number_outlives_the_account() -> None:
-    """The roster was deleted, while the business details, the old answer sheets and the record
+    """The roster was deleted, while the business details, the old answer sheet and the record
     of each handover kept the same people."""
     tenant_id, agent_id, _ = await _tenant()
     await _churn(tenant_id)
@@ -1155,8 +1155,6 @@ async def test_no_copy_of_a_staff_members_name_or_number_outlives_the_account() 
         "staff = EXCLUDED.staff, merge_notes = EXCLUDED.merge_notes",
         "UPDATE organizations SET intake = jsonb_build_object('version', 1, 'answers', "
         "jsonb_build_object('staff', CAST(:who AS jsonb))) WHERE id = :tid",
-        "UPDATE agents SET escalation_config = jsonb_build_object('to', CAST(:who AS jsonb)) "
-        "WHERE id = :aid",
         "INSERT INTO handoff_attempts (id, tenant_id, agent_id, started_at, outcome, "
         "source_execution_id, destination_e164) VALUES (:id, :tid, :aid, now(), 'started', "
         "'exec_staff', :phone)",

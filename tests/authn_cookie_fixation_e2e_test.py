@@ -76,8 +76,8 @@ async def subjects() -> AsyncIterator[dict[str, uuid.UUID]]:
     async with untenanted_session() as session:
         await session.execute(
             text(
-                "INSERT INTO admin_users (id, clerk_user_id, email, name, role, "
-                "created_at, updated_at) VALUES (:id, NULL, :email, 'Prefix Probe', "
+                "INSERT INTO admin_users (id, email, name, role, "
+                "created_at, updated_at) VALUES (:id, :email, 'Prefix Probe', "
                 "'superadmin', now(), now())"
             ),
             {"id": admin_id, "email": f"prefix-{admin_id.hex[:10]}@whyb-test.example"},
@@ -178,8 +178,8 @@ async def test_a_planted_alias_does_not_become_the_victims_session(
     async with untenanted_session() as session:
         await session.execute(
             text(
-                "INSERT INTO admin_users (id, clerk_user_id, email, name, role, "
-                "created_at, updated_at) VALUES (:id, NULL, :email, 'Prefix Victim', "
+                "INSERT INTO admin_users (id, email, name, role, "
+                "created_at, updated_at) VALUES (:id, :email, 'Prefix Victim', "
                 "'operator', now(), now())"
             ),
             {"id": victim_id, "email": f"victim-{victim_id.hex[:10]}@whyb-test.example"},

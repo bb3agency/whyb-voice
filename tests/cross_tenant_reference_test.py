@@ -370,8 +370,8 @@ async def _admin_token() -> str:
     async with untenanted_session() as session:
         await session.execute(
             text(
-                "INSERT INTO admin_users (id, clerk_user_id, email, name, role, "
-                "created_at, updated_at) VALUES (:id, NULL, :email, 'Xref Operator', "
+                "INSERT INTO admin_users (id, email, name, role, "
+                "created_at, updated_at) VALUES (:id, :email, 'Xref Operator', "
                 "'superadmin', now(), now())"
             ),
             {"id": admin_id, "email": f"xref-{admin_id.hex[:10]}@whyb-test.example"},

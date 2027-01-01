@@ -1024,20 +1024,15 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
             f"document_kind IS NULL OR document_kind IN {CARRIER_APPLICATION_DOCUMENT_KINDS!r}",
             name="document_kind_enum",
         ),
-        # An application that has been SENT names what was sent, and when. A `submitted`
-        # row with no document reference is a state nobody can act on in either direction.
+        # An application that has been sent names what kind of paper was sent, and when.
         CheckConstraint(
             "status NOT IN ('submitted', 'accepted', 'rejected', 'expired') OR "
-            "(document_kind IS NOT NULL AND document_object_ref IS NOT NULL "
-            "AND submitted_at IS NOT NULL)",
+            "(document_kind IS NOT NULL AND submitted_at IS NOT NULL)",
             name="submitted_names_its_documents",
         ),
-        # Acceptance without the carrier's id is a green light attached to nothing: that
-        # id is what a number purchase has to quote.
         CheckConstraint(
-            "status <> 'accepted' OR (carrier_application_id IS NOT NULL "
-            "AND decided_at IS NOT NULL)",
-            name="accepted_names_the_carriers_id",
+            "status <> 'accepted' OR decided_at IS NOT NULL",
+            name="accepted_names_when",
         ),
         CheckConstraint(
             "status <> 'rejected' OR (rejection_reason IS NOT NULL AND decided_at IS NOT NULL)",
@@ -1056,17 +1051,7 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
     )
     carrier: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="not_started")
-    # THEIRS. Carried, never interpreted, and quoted back at purchase time.
-    carrier_application_id: Mapped[str | None] = mapped_column(Text)
     document_kind: Mapped[str | None] = mapped_column(Text)
-    # Object-store keys, never bytes. The key names the tenant and this row, so an
-    # account offboarding can enumerate every object of one application by prefix.
-    document_object_ref: Mapped[str | None] = mapped_column(Text)
-    # What the client called the file. Shown back to them so they can tell which document
-    # is on file; sanitised at the door and never part of an object key.
-    document_filename: Mapped[str | None] = mapped_column(Text)
-    # The application form signed by the authorised signatory, carrying the company seal.
-    signed_application_ref: Mapped[str | None] = mapped_column(Text)
     rejection_reason: Mapped[str | None] = mapped_column(Text)
     # WHO at WHYB Voice relayed the carrier's decision. An `admin_users.id`, not a name:
     # an auditor asks who, and a string nobody can resolve to a person is not an answer.

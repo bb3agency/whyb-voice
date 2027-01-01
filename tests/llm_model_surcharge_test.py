@@ -320,9 +320,8 @@ async def test_the_sql_and_the_python_bucket_a_row_identically(model: str, sourc
 async def test_the_price_comes_from_the_ledger_and_not_from_the_live_agent_row() -> None:
     """Switching model must not re-price a month that has already run.
 
-    The call below is stamped `platform`, so it carries no surcharge. Setting the ACCOUNT
-    onto the upgraded model afterwards — which is what a client does on the settings
-    screen — must leave that month exactly where it was.
+    The call below is stamped `platform`, so it carries no surcharge. An
+    upgraded model on the agent's row afterwards must leave that month exactly where it was.
     """
     tenant_id = await _tenant()
     await _plan(tenant_id, included=0, surcharge=SURCHARGE)
@@ -331,7 +330,7 @@ async def test_the_price_comes_from_the_ledger_and_not_from_the_live_agent_row()
 
     async with tenant_session(tenant_id) as session:
         await session.execute(
-            text("UPDATE organizations SET default_llm_model = :m WHERE id = :t"),
+            text("UPDATE agents SET llm_model = :m WHERE tenant_id = :t"),
             {"m": UPGRADED_MODEL, "t": tenant_id},
         )
     after = await _summary(tenant_id)
