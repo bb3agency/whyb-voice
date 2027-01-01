@@ -41,7 +41,7 @@
     "apps/web/src/app/c/[slug]/leads/LeadsScreen.tsx",
     "apps/web/src/app/c/[slug]/leads/BulkActionBar.tsx",
     "apps/web/src/app/c/[slug]/leads/StatusSelect.tsx",
-    "apps/web/src/app/c/[slug]/settings/your-words/StageRow.tsx",
+    "apps/web/src/app/c/[slug]/settings/your-words/StageStep.tsx",
     "apps/web/src/lib/goalStage.ts",
     "apps/workers/pipeline.py",
     "apps/api/follow_ups/definition.py",

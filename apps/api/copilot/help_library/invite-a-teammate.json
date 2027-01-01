@@ -17,7 +17,7 @@
   "answer": "Invite them by email from Team. They get a link and set up their own sign-in.",
   "steps": [
     "Open [[Settings]], then [[Team]].",
-    "Type their email address in the invite line at the top.",
+    "Type their email address under [[Invite someone]], at the top.",
     "Pick their role: [[Owner]] or [[Staff]].",
     "Press [[Send invite]]."
   ],

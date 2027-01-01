@@ -1,8 +1,10 @@
 "use client";
 
+import { ScrollText } from "lucide-react";
 import { type ReactNode } from "react";
 
-import { ListCard, RowInfo, SentenceList, ThingRow } from "@/components/callSentence";
+import { InfoRow, InfoRows } from "@/components/console/infoRows";
+import { PlainCard } from "@/components/console/lightCards";
 import { Term } from "@/lib/glossary";
 import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
 
@@ -15,14 +17,14 @@ import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
  * under DPDP §6, they are refused by different gates, and a follow-up message still has to
  * pass `check_dispatch` — the do-not-call read — before this record is even consulted.
  *
- * Each rule is a line in view and its reason is behind the line's own (i). How long an opt-in lasts
+ * Each rule is a line in view and its reason is under the line, opened by it. How long an opt-in lasts
  * and whose record this is are two of the lines, because the second is what a client would answer a
  * regulator with.
  */
 export function HowItWorks() {
   return (
-    <ListCard heading="h2" title="How this record works">
-      <SentenceList bare label="How this record works">
+    <PlainCard icon={ScrollText} place="evening" title="How this record works">
+      <InfoRows label="How this record works">
           <Rule
             title={`An opt-in lasts ${CONSENT_VALIDITY_DAYS} days.`}
           >
@@ -56,18 +58,15 @@ export function HowItWorks() {
             <Term id="dlt" />, which
             Indian telecom rules define separately, and it does not stand in for one.
           </Rule>
-      </SentenceList>
-    </ListCard>
+      </InfoRows>
+    </PlainCard>
   );
 }
 
 function Rule({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <ThingRow>
-      {title.replace(/\.$/, "")}
-      <RowInfo about={title.replace(/\.$/, "")}>
-        <p>{children}</p>
-      </RowInfo>
-    </ThingRow>
+    <InfoRow title={title.replace(/\.$/, "")}>
+      <p>{children}</p>
+    </InfoRow>
   );
 }

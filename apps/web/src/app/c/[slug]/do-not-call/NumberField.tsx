@@ -14,7 +14,8 @@ import {
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FieldMessage } from "@/components/formValidation";
 import { InfoTip } from "@/components/console/infoTip";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { LightBand, LightTile } from "@/components/console/lightCards";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 
 import {
@@ -111,8 +112,17 @@ export function NumberField({
   };
 
   return (
-    <Section panel title={COPY.fieldHeading} info={COPY.fieldTip}>
-      <div className="space-y-3">
+    <LightBand light="sea">
+      <LightTile className="sm:px-6! sm:py-5!">
+      <section aria-labelledby={`${fieldId}-name`} className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id={`${fieldId}-name`} className="text-[1.25rem] leading-7 font-semibold text-ink">
+            {COPY.fieldHeading}
+          </h2>
+          <InfoTip label={COPY.fieldHeading.toLowerCase()} align="end">
+            <p>{COPY.fieldTip}</p>
+          </InfoTip>
+        </div>
         <div>
           <label htmlFor={fieldId} className="sr-only">
             {COPY.fieldLabel}
@@ -220,8 +230,9 @@ export function NumberField({
           </p>
         )}
         {add.data && <AddResult result={add.data} />}
-      </div>
-    </Section>
+      </section>
+      </LightTile>
+    </LightBand>
   );
 }
 

@@ -8,10 +8,13 @@
  * person's data" above, by the call's id so the number never leaves the server.
  */
 
+import { Brain } from "lucide-react";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { ListCard, SentenceList, ThingRow } from "@/components/callSentence";
+import { SentenceList, ThingRow } from "@/components/callSentence";
+import { InfoTip } from "@/components/console/infoTip";
+import { PlainCard } from "@/components/console/lightCards";
 import { TEXT_ACTION_DANGER } from "@/components/console/section";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TypedConfirmation } from "@/components/typedConfirmation";
@@ -59,14 +62,15 @@ export function RememberedCallers({ session }: { session: Session }) {
   const [typed, setTyped] = useState("");
 
   return (
-    <ListCard
-      heading="h2"
+    <PlainCard
+      icon={Brain}
+      place="garden"
       title={REMEMBER_COPY.title}
-      info={
-        <>
+      end={
+        <InfoTip label={REMEMBER_COPY.title.toLowerCase()} align="end">
           <p>{REMEMBER_COPY.description}</p>
           <p>{REMEMBER_COPY.why}</p>
-        </>
+        </InfoTip>
       }
     >
       {list.isLoading ? (
@@ -140,6 +144,6 @@ export function RememberedCallers({ session }: { session: Session }) {
           </div>
         </ConfirmDialog>
       ) : null}
-    </ListCard>
+    </PlainCard>
   );
 }

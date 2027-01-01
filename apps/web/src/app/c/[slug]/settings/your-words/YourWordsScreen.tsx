@@ -1,25 +1,28 @@
 "use client";
 
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
 
-import { ListCard } from "@/components/callSentence";
+import { InfoTip } from "@/components/console/infoTip";
+import { LightBand } from "@/components/console/lightCards";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLeadStages, useStageSuggestions } from "@/lib/api/leadStages";
 import { useOwnWordsRead } from "@/lib/api/ownWords";
+import { OWN_WORD_KEYS } from "@/lib/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
-import { StageRow } from "./StageRow";
-import { WordRow, WORD_ROWS } from "./WordRow";
+import { StageStep } from "./StageStep";
+import { WordTile, WORD_ROWS } from "./WordTile";
 
 /**
  * YOUR WORDS (D-1334): what the business calls its people and its bookings, and a name for each stage.
- * Each is filled in from the business's own details and is the owner's to change. A word opens its
- * box under its own row, one at a time.
+ * Each is filled in from the business's own details and is the owner's to change. One word or stage is
+ * open at a time, its form where it stands.
  */
 export function YourWordsScreen() {
   const { session } = useClientRealm();
@@ -62,22 +65,29 @@ export function YourWordsScreen() {
 
   // Offers beside a box that works without them, so a read that failed only leaves them out.
   const offered = (key: string) => suggestions.data?.suggestions.find((one) => one.key === key)?.names;
-  const filledIn = words.data !== undefined && words.data.owner_set.length === 0;
+  // Said once something was: a business we know nothing of has the neutral words ("person" for a person)
+  // and the usual stages.
+  const filledIn =
+    words.data !== undefined &&
+    words.data.owner_set.length === 0 &&
+    stages.data?.stages.some((stage) => stage.named) !== true &&
+    (OWN_WORD_KEYS.some((key) => words.data[key] !== key) || stages.data?.stages.some((stage) => stage.suggested) === true);
   return (
-    <PageStack rows>
+    <PageStack>
       <PageTop summary="Used on every page, alert, email and download." />
       <div className="empty:hidden">
         <RestrictionNote reason={write.reason} />
       </div>
       {words.data ? (
-        <ListCard heading="h2" title="What you call them">
+        <section aria-label="What you call them" className="space-y-3">
+          <h2 className="sr-only">What you call them</h2>
           {words.error ? <ProblemNotice what="Your words did not refresh." error={words.error} onRetry={() => void words.refetch()} /> : null}
-          <ul className="divide-y divide-line">
+          <LightBand light="festival" className="md:grid-cols-3">
             {WORD_ROWS.map((one) => (
-              <WordRow key={one.key} row={one} words={words.data} {...row(one.key)} />
+              <WordTile key={one.key} row={one} words={words.data} {...row(one.key)} />
             ))}
-          </ul>
-        </ListCard>
+          </LightBand>
+        </section>
       ) : (
         <Panel>
           {words.error ? (
@@ -88,25 +98,37 @@ export function YourWordsScreen() {
         </Panel>
       )}
       {stages.data ? (
-        <ListCard heading="h2" title="Their stages" info={<p>Only the name changes. Counts, filters and alerts stay the same.</p>}>
+        <section aria-label="Their stages" className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-heading text-ink">Their stages</h2>
+            <InfoTip label="their stages" align="end">
+              <p>Only the name changes. Counts, filters and alerts stay the same.</p>
+            </InfoTip>
+          </div>
           {stages.error ? <ProblemNotice what="Your stages did not refresh." error={stages.error} onRetry={() => void stages.refetch()} /> : null}
-          <ul className="divide-y divide-line">
-            {stages.data.stages.map((stage) => (
-              <StageRow
-                key={stage.key}
-                stage={stage}
-                all={stages.data}
-                booked={words.data?.takes_bookings === true}
-                offered={offered(stage.key)}
-                reload={async () => {
-                  const read = await stages.refetch({ throwOnError: true });
-                  return read.data ?? stages.data;
-                }}
-                {...row(`stage-${stage.key}`)}
-              />
-            ))}
-          </ul>
-        </ListCard>
+          <Panel>
+            <div className="@container">
+              <ol className="@4xl:grid @4xl:grid-cols-6">
+                {stages.data.stages.map((stage, at, every) => (
+                  <StageStep
+                    key={stage.key}
+                    at={at + 1}
+                    last={at === every.length - 1 || every[at + 1]?.key === "lost"}
+                    stage={stage}
+                    all={stages.data}
+                    booked={words.data?.takes_bookings === true}
+                    offered={offered(stage.key)}
+                    reload={async () => {
+                      const read = await stages.refetch({ throwOnError: true });
+                      return read.data ?? stages.data;
+                    }}
+                    {...row(`stage-${stage.key}`)}
+                  />
+                ))}
+              </ol>
+            </div>
+          </Panel>
+        </section>
       ) : (
         <Panel>
           {stages.error ? (
@@ -117,9 +139,12 @@ export function YourWordsScreen() {
         </Panel>
       )}
       {filledIn ? (
-        <p data-place="evening" className="rounded-card bg-(--place-tint) px-(--panel-x,1.25rem) py-3.5 text-body text-ink">
-          Filled in from your business details. Change any of them.
-        </p>
+        <div data-place="evening" className="flex items-center gap-2.75 rounded-[1.125rem] bg-(--place-tint) px-4.25 py-3.25">
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
+            <Sparkles className="size-4.5" />
+          </span>
+          <p className="text-body text-ink">Filled in from your business details.{write.allowed ? " Change any of them." : ""}</p>
+        </div>
       ) : null}
     </PageStack>
   );

@@ -568,7 +568,7 @@ describe("who may do what", () => {
     );
     await waitFor(() => expect(calls.some((call) => call.path === `${ROOT}/settings`)).toBe(true));
     await screen.findAllByRole("link");
-    expect(screen.queryByRole("button", { name: /Site visits page/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Site visits page/ })).toBeNull();
   });
 
   it("is turned off in Settings", async () => {
@@ -585,7 +585,7 @@ describe("who may do what", () => {
         [`PUT ${ROOT}/settings`]: NO_BOOKINGS_PAGE,
       },
     );
-    await press(/Site visits page/);
+    await screen.findByRole("region", { name: "Site visits page" });
     fireEvent.click(await screen.findByRole("switch", { name: /Show it in the menu/ }));
     await waitFor(() => expect(sent(calls, "PUT", `${ROOT}/settings`)).toEqual([{ shown: false }]));
   });

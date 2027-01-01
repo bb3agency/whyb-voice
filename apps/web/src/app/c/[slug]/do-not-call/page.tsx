@@ -54,11 +54,13 @@ export default function DoNotCallPage() {
         canTakeOff={takeOff.allowed}
         listChanged={listChanged}
       />
-      {/* Shows only when one exists, and before the settings: a complaint has a deadline. */}
-      <Complaints session={session} />
-      {/* The list names people we must not ring; this says whether anyone with no record
-          at all may be rung. */}
-      <ConsentPosture session={session} saidAbove={said !== null} />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4 [&>:only-child]:col-span-full">
+        {/* Shows only when one exists, and before the setting: a complaint has a deadline. */}
+        <Complaints session={session} />
+        {/* The list names people we must not ring; this says whether anyone with no record
+            at all may be rung. */}
+        <ConsentPosture session={session} saidAbove={said !== null} />
+      </div>
       <SuppressedList session={session} canTakeOff={takeOff.allowed} onTakenOff={takenOff} />
     </PageStack>
   );
