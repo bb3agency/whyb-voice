@@ -257,6 +257,9 @@ CLIENT_SCHEDULE_PREFIX: Final = "client-schedule:"
 #: (`campaigns/call_again`, D-1413): its note is that aim, and the agent is told of the call it
 #: follows. Still a call a person scheduled, in every list and rule that asks.
 AGAIN_PREFIX: Final = "client-schedule:again:"
+#: One of those that the person asked for themselves, by filling a campaign's form in again
+#: (`campaigns/forms`, D-1416): it may not be made past the days an enquiry may be answered in.
+AGAIN_FOR_FORM_PREFIX: Final = f"{AGAIN_PREFIX}form:"
 _IS_AGAIN: Final = "left(s.source_execution_id, 22) = 'client-schedule:again:'"
 #: How long after its day such a call may still be made. Nobody waits by the phone for it, and a
 #: long list can outlast the lines of one day; then it ends as any call back not made in time.
@@ -1611,6 +1614,7 @@ __all__ = [
     "ACCOUNT_REOPENED_REASON",
     "AFTER_CALL_DEFAULT_PREFIX",
     "AFTER_CALL_PREFIX",
+    "AGAIN_FOR_FORM_PREFIX",
     "AGAIN_PREFIX",
     "AGAIN_TAKES_OVER_REASON",
     "CAMPAIGN_ARCHIVED_REASON",

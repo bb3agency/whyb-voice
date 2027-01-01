@@ -192,6 +192,74 @@ async def book(
     return Booked(len(people), left_out, min(days), max(days))
 
 
+@dataclass(frozen=True, slots=True)
+class Standing:
+    """Somebody the campaign has called, as their new request finds them."""
+
+    phone_e164: str
+    agent_id: UUID
+    lead_id: UUID | None
+    #: The call a new one goes on from; None when none of theirs was ever placed.
+    call_id: UUID | None
+    #: A call to them is booked already.
+    booked: bool
+    refusal: Literal["done", "stopped", "team"] | None
+
+
+async def standing(session: AsyncSession, campaign_id: UUID, contact_id: UUID) -> Standing:
+    campaign = await sorted_people.campaign_of(session, campaign_id)
+    row = (
+        await session.execute(
+            text(
+                f"{sorted_people.PEOPLE_SQL} SELECT p.phone_e164, p.lead_id, p.call_id, "
+                "p.booked_again OR p.call_back_at IS NOT NULL AS booked, "
+                "CASE WHEN p.stopped OR p.never OR p.reason = 'do_not_call' THEN 'stopped' "
+                "WHEN p.done THEN 'done' WHEN p.held THEN 'team' END AS refusal "
+                "FROM people p WHERE p.id = :id"
+            ),
+            {**campaign.params, "id": contact_id},
+        )
+    ).one()
+    return Standing(
+        str(row.phone_e164),
+        campaign.agent_id,
+        row.lead_id,
+        row.call_id,
+        bool(row.booked),
+        row.refusal,
+    )
+
+
+async def book_one(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    campaign_id: UUID,
+    contact_id: UUID,
+    person: Standing,
+    aim: str,
+    at: datetime,
+    now: datetime,
+) -> None:
+    """One more call to somebody who asked for it themselves (`campaigns/forms`), from `at`. The
+    gate is asked when it rings, as for every call booked here."""
+    hours = await _hours(session, campaign_id)
+    await callbacks.book(
+        session,
+        callback_id=uuid7(),
+        tenant_id=tenant_id,
+        agent_id=person.agent_id,
+        source_call_id=person.call_id,
+        source_execution_id=f"{callbacks.AGAIN_FOR_FORM_PREFIX}{uuid7()}:{contact_id}",
+        lead_id=person.lead_id,
+        phone_e164=person.phone_e164,
+        requested_at=first_dial_not_before(at, hours, await business_holidays(session)),
+        booked_at=now,
+        note=aim,
+        language=None,
+    )
+
+
 async def _hours_or_404(session: AsyncSession, campaign_id: UUID) -> dict[str, Any] | None:
     if not await session.scalar(
         text("SELECT EXISTS (SELECT 1 FROM campaigns WHERE id = :cid)"), {"cid": campaign_id}
@@ -248,4 +316,16 @@ def _said(label: str, words: str | None) -> str | None:
     return None if not said else f"{label}: {said}{'' if said[-1] in '.!?' else '.'}"
 
 
-__all__ = ["AIM_MAX", "AIM_MIN", "MAX_AT_ONCE", "Booked", "When", "book", "clean_aim", "told"]
+__all__ = [
+    "AIM_MAX",
+    "AIM_MIN",
+    "MAX_AT_ONCE",
+    "Booked",
+    "Standing",
+    "When",
+    "book",
+    "book_one",
+    "clean_aim",
+    "standing",
+    "told",
+]

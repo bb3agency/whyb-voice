@@ -60,6 +60,7 @@ from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
 from apps.api.billing.service import to_paise
 from apps.api.callbacks.service import booked_by as callbacks_booked_by
 from apps.api.callbacks.service import time_from as callbacks_time_from
+from apps.api.campaigns.forms import DAY_FULL_RULE, FORM_NOTE
 from apps.api.campaigns.job_ref import job_of_call
 from apps.api.campaigns.notes import account_fields
 from apps.api.core.errors import ProblemError
@@ -3226,15 +3227,50 @@ def _follow_up_not_sent_words(rule: str | None) -> str | None:
     return None
 
 
+#: What a campaign did with a form somebody filled in (`campaigns/forms.Outcome`).
+_FORM_WORDS: Final[dict[str, tuple[str, str]]] = {
+    "added": ("Filled in your form", "The campaign it is linked to calls them."),
+    "updated": (
+        "Filled in your form again",
+        "Their newest answers are kept. They are not called a second time for it.",
+    ),
+    "again": ("Filled in your form again", "The campaign calls them again."),
+    "dnc": ("Filled in your form", "They are on your do-not-call list, so nobody calls them."),
+    "stopped": ("Filled in your form again", "They asked not to be called, so nobody calls them."),
+    "left_out": (
+        "Filled in your form",
+        "You left them out of the campaign it is linked to, so it does not call them.",
+    ),
+    "done": (
+        "Filled in your form again",
+        "They already did what the campaign is for, so it does not call them again.",
+    ),
+    "team": ("Filled in your form again", "Somebody on your team has them to call."),
+}
+
+
 def _new_lead_call_words(payload: dict[str, Any]) -> tuple[str, str | None, UUID | None] | None:
     """What became of a new lead's first call when it neither went out nor was refused
-    (`ingest.service._timeline`: `call_deferred`, `held`, `call_unconfirmed`)."""
+    (`ingest.service._timeline`: `call_deferred`, `held`, `call_unconfirmed`), and what a campaign
+    did with a form they filled in."""
     kind = _code(payload, "kind")
     if kind == "call_deferred":
         when = _timeline_instant(payload, "callback_at")
         if when is not None:
             return ("Call booked for later", f"The agent calls them on {ist_moment(when)}.", None)
         return ("Call waiting", "The agent calls them when their turn comes.", None)
+    if kind == FORM_NOTE:
+        words = _FORM_WORDS.get(_code(payload, "outcome") or "")
+        return None if words is None else (*words, None)
+    if kind == "form_back":
+        return ("Waiting for a call", "The campaign their form was linked to has ended.", None)
+    if kind == "held" and _code(payload, "rule") == DAY_FULL_RULE:
+        return (
+            "Waiting for you",
+            "Their form had already brought its most people for that day. Release them on Sources "
+            "and hours and the agent calls them.",
+            None,
+        )
     if kind == "held":
         return (
             "Waiting for you",

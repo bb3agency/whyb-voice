@@ -231,6 +231,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     # integrations
     "integration_credentials": "integrations",
     "inbound_webhooks": "integrations",
+    "form_sheets": "integrations",
+    "form_sheet_rows": "integrations",
     "outbound_webhooks": "integrations",
     "webhook_deliveries": "integrations",
     "whatsapp_accounts": "integrations",

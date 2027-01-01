@@ -1111,6 +1111,22 @@ class Settings(BaseSettings):
     #: in the ready-made Follow-ups (D-1401); each client can change its own.
     new_lead_retries: int = Field(default=2, ge=0, le=3)
     new_lead_retry_minutes: int = Field(default=60, ge=10, le=1440)
+    #: FORMS (D-1416). How many days after somebody fills in a form, or asks a portal about the
+    #: business, they may be called about it. TRAI lets an enquiry be answered for seven days
+    #: (press release 119/2026, 18 Sep 2026, trai.gov.in, on the Third Amendment of the TCCCPR), so
+    #: the console can only shorten it.
+    inquiry_call_window_days: int = Field(default=7, ge=1, le=7)
+    #: How long the same person filling the same form in again is the same request. A day at least:
+    #: an identical entry is known by its day (`ingest/routes.submission_key`).
+    form_again_hours: int = Field(default=24, ge=24, le=720)
+    #: How many new people one form may have called in a day. The rest wait for the next day.
+    form_new_people_per_day: int = Field(default=200, ge=1, le=10_000)
+    #: How many entries one form's address takes in a minute, and from one phone number in an hour.
+    form_entries_per_minute: int = Field(default=60, ge=5, le=300)
+    form_entries_per_phone_per_hour: int = Field(default=5, ge=1, le=60)
+    #: How often a Google Form's sheet is looked at, and how many new rows are taken at a look.
+    form_sheet_minutes: int = Field(default=2, ge=1, le=60)
+    form_sheet_rows_at_once: int = Field(default=100, ge=10, le=1000)
     #: CLIENT FEATURES (D-1403): one master switch each, on the console's Client features page
     #: (`ops/client_features`). Off stops the feature for every client at once and takes it out of
     #: their console, with their own choices kept for when it is on again. On, each client chooses.

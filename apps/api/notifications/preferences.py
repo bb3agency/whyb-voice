@@ -99,6 +99,7 @@ KINDS: Final[tuple[AlertKind, ...]] = (
         ("bell", "email", "whatsapp"),
     ),
     AlertKind("campaign_finished", "A campaign finished", ("bell", "email")),
+    AlertKind("form_given_back", "A form's campaign ended", ("bell",)),
     AlertKind("campaign_not_started", "A planned campaign did not start", ("bell", "email")),
     AlertKind(
         "people_given",

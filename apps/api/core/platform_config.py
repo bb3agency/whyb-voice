@@ -651,6 +651,14 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # D-1163: the same, and on each after-call reading.
     "new_lead_retries": AppliesRule(LIVE),
     "new_lead_retry_minutes": AppliesRule(LIVE),
+    # D-1416: read on each entry of a form, and on each look at a sheet.
+    "inquiry_call_window_days": AppliesRule(LIVE),
+    "form_again_hours": AppliesRule(LIVE),
+    "form_new_people_per_day": AppliesRule(LIVE),
+    "form_entries_per_minute": AppliesRule(LIVE),
+    "form_entries_per_phone_per_hour": AppliesRule(LIVE),
+    "form_sheet_minutes": AppliesRule(LIVE),
+    "form_sheet_rows_at_once": AppliesRule(LIVE),
     # D-1403: each read through `get_settings()` where its feature acts and is shown. Planned calls
     # of bookings are worked out again within ten minutes (`workers/appointments`), and none is
     # placed meanwhile.

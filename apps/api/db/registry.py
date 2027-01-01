@@ -411,6 +411,9 @@ TENANT_TABLES = [
     # of the transitions is `audit_log`.
     "processor_erasure_tasks",
     "inbound_webhooks",
+    # The Google Sheets of linked forms and the rows read from them (D-1416).
+    "form_sheets",
+    "form_sheet_rows",
     "outbound_webhooks",
     # The pull feed (D-1049): one row per event at fan-out, deleted after 30 days and by
     # erasure; and one durable position per API key reading it.

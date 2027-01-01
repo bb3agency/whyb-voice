@@ -70,6 +70,30 @@ def read_range(*, spreadsheet_id: str, a1: str, token: str) -> PreparedRequest:
     )
 
 
+#: Cells as they are kept, a date or time as days since 30 Dec 1899 in the file's own time zone
+#: (…/rest/v4/DateTimeRenderOption and …/ValueRenderOption, read 1 Jan 2027): the same whatever
+#: format or language the owner shows them in.
+_AS_KEPT: Final = "valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER"
+
+
+def read_as_kept(*, spreadsheet_id: str, a1: str, token: str) -> PreparedRequest:
+    return PreparedRequest(
+        method="GET",
+        url=_url(spreadsheet_id, a1, f"?{_AS_KEPT}"),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+def read_tabs_and_zone(*, spreadsheet_id: str, token: str) -> PreparedRequest:
+    """`read_tabs`, and the time zone the file's times are in (`SpreadsheetProperties.timeZone`)."""
+    fields = "properties.timeZone,sheets.properties(title,hidden)"
+    return PreparedRequest(
+        method="GET",
+        url=f"{SHEETS_BASE}/{quote(spreadsheet_id, safe='')}?fields={fields}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
 def read_ranges(*, spreadsheet_id: str, ranges: list[str], token: str) -> PreparedRequest:
     """Several ranges in one request, which counts as one against the client's quota
     (…/sheets/api/limits, read 19 Dec 2026)."""
@@ -235,9 +259,11 @@ __all__ = [
     "new_spreadsheet",
     "picker_configured",
     "ranges_of",
+    "read_as_kept",
     "read_range",
     "read_ranges",
     "read_tabs",
+    "read_tabs_and_zone",
     "remember_call_column",
     "rows_of",
     "tabs_of",

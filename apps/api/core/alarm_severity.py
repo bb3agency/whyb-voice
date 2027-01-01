@@ -808,6 +808,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A lead push (D-942) with the wrong token: usually a client who issued a new address
     # and has not re-pasted it, sometimes a prober. Read on the console, never paged.
     "lead_push_bad_token": "record",
+    "form_address_bad_token": "record",
+    "form_sheet_row_failed": "attention",
     "meta_batch_over_cap": "attention",
     "lead_push_over_cap": "attention",
     # The 503 that push is answered with, relayed as every 5xx is; the row above is the alarm.

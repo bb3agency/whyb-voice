@@ -40,7 +40,7 @@ from apps.api.agents import caller_help, script_on_calls
 from apps.api.agents.lifecycle import assert_assignable
 from apps.api.agents.opening_notices import queue_holder_opening_notices
 from apps.api.callbacks.service import call_off_for_ended_campaigns
-from apps.api.campaigns import agent_move, improve, played_message, workspace
+from apps.api.campaigns import agent_move, forms, improve, played_message, workspace
 from apps.api.campaigns.business_window import validated_days
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.job_ref import Job
@@ -539,7 +539,7 @@ async def leave_out(
             await session.execute(
                 text(
                     "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
-                    "AND phone_e164 = ANY(:phones) AND left_out IS NOT NULL"
+                    "AND phone_e164 = ANY(:phones) AND left_out IN ('listed', 'added')"
                 ),
                 {"cid": campaign_id, "phones": numbers},
             )
@@ -548,9 +548,10 @@ async def leave_out(
     marked = rowcount_of(
         await session.execute(
             text(
+                # One left out as too late too: filling the form in again would bring them back.
                 "UPDATE campaign_contacts SET included = false, left_out = 'listed', "
                 "updated_at = now() WHERE campaign_id = :cid AND phone_e164 = ANY(:phones) "
-                "AND left_out IS NULL"
+                "AND (left_out IS NULL OR left_out = 'late')"
             ),
             {"cid": campaign_id, "phones": numbers},
         )
@@ -596,7 +597,7 @@ async def put_back(session: AsyncSession, *, campaign_id: UUID, contact_ids: lis
             text(
                 "UPDATE campaign_contacts SET included = true, left_out = NULL, "
                 "updated_at = now() WHERE campaign_id = :cid AND id = ANY(:ids) "
-                "AND left_out IS NOT NULL"
+                "AND left_out IN ('listed', 'added')"
             ),
             {"cid": campaign_id, "ids": ids},
         )
@@ -613,7 +614,7 @@ async def left_out_people(
         await session.execute(
             text(
                 "SELECT id, phone_e164, name, left_out FROM campaign_contacts "
-                "WHERE campaign_id = :cid AND left_out IS NOT NULL "
+                "WHERE campaign_id = :cid AND left_out IN ('listed', 'added') "
                 "ORDER BY updated_at DESC, id LIMIT :n"
             ),
             {"cid": campaign_id, "n": limit},
@@ -624,7 +625,7 @@ async def left_out_people(
             await session.execute(
                 text(
                     "SELECT count(*) FROM campaign_contacts "
-                    "WHERE campaign_id = :cid AND left_out IS NOT NULL"
+                    "WHERE campaign_id = :cid AND left_out IN ('listed', 'added')"
                 ),
                 {"cid": campaign_id},
             )
@@ -715,6 +716,7 @@ async def stop_campaign(session: AsyncSession, *, campaign_id: UUID) -> bool:
         await call_off_for_ended_campaigns(
             session, tenant_id=UUID(str(tenant_id)), campaign_id=campaign_id
         )
+        await forms.give_back(session, tenant_id=UUID(str(tenant_id)), campaign_id=campaign_id)
         await end_campaign_agent(session, campaign_id=campaign_id)
         await integration_events.emit_campaign_status_changed(
             session, campaign_ids=[campaign_id], change="stopped"

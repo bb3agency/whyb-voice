@@ -53,12 +53,11 @@ from apps.api.agents.service import (
 )
 from apps.api.callbacks.service import RETRY_AFTER, cancel_for_phones
 from apps.api.callbacks.service import book as book_callback
+from apps.api.campaigns import forms as campaign_forms
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.dnc_recall import RECALL_CAUSE_CONSENT, enqueue_dnc_recall
-from apps.api.compliance.models import (
-    CALLBACK_CONSENT_WITHDRAWN_REASON,
-    INQUIRY_CONSENT_WINDOW_DAYS,
-)
+from apps.api.compliance.inquiry_window import inquiry_window
+from apps.api.compliance.models import CALLBACK_CONSENT_WITHDRAWN_REASON
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     CALLING_HOURS_RULE,
@@ -82,6 +81,7 @@ from apps.api.follow_ups import runner as follow_up_runner
 from apps.api.follow_ups.definition import CallStep, first_step
 from apps.api.follow_ups.runner import CallbackRef, LiveFollowUp
 from apps.api.ingest import portals
+from apps.api.ingest.form_entries import details_of, says_yes
 from apps.api.ingest.lead_policy import align, hold_lead, load_plan, when_to_call
 from apps.api.ingest.sealed_secret import open_source_secret, seal_source_secret
 from apps.api.integrations import events as integration_events
@@ -270,6 +270,11 @@ class IngestConfig:
     previous_secret_expires_at: datetime | None = None
     #: What a submission is (D-943, `compliance.models.LEAD_CONSENT_BASES`).
     consent_basis: str = "inquiry"
+    #: The one campaign that calls this source's people (D-1416), as it stood when this was read;
+    #: `campaigns.forms.owner_of` reads it again with both held.
+    campaign_id: UUID | None = None
+    #: How its entries reach us (`integrations.models.ENTRY_KINDS`).
+    entry_kind: str = "signed"
 
     def accepted_secrets(self, *, now: datetime | None = None) -> tuple[str, ...]:
         """Every credential this endpoint honours right now, current one first.
@@ -301,8 +306,8 @@ async def load_config(session: AsyncSession, webhook_id: UUID) -> IngestConfig |
         await session.execute(
             text(
                 "SELECT id, tenant_id, agent_id, source, mapping, secret_ref, "
-                "previous_secret_ref, previous_secret_expires_at, consent_basis "
-                "FROM inbound_webhooks WHERE id = :wid AND active"
+                "previous_secret_ref, previous_secret_expires_at, consent_basis, campaign_id, "
+                "entry_kind FROM inbound_webhooks WHERE id = :wid AND active"
             ),
             {"wid": webhook_id},
         )
@@ -321,6 +326,8 @@ async def load_config(session: AsyncSession, webhook_id: UUID) -> IngestConfig |
         previous_secret_ref=open_source_secret(row[6], tenant_id=row[1], webhook_id=row[0]),
         previous_secret_expires_at=row[7],
         consent_basis=str(row[8]),
+        campaign_id=row[9],
+        entry_kind=str(row[10]),
     )
 
 
@@ -444,8 +451,9 @@ def submission_is_stale(submitted: datetime | None, *, received_at: float) -> bo
 
 # --- who calls a new lead ---------------------------------------------------------------
 
-#: Why an agent calls a new lead, in the order `new_lead_caller` tries them.
-CallerChoice = Literal["follow_up", "source", "account"]
+#: Why an agent calls a new lead: the campaign its source is linked to has that agent, else in the
+#: order `new_lead_caller` tries them.
+CallerChoice = Literal["campaign", "follow_up", "source", "account"]
 
 #: An agent a new lead's call can be placed through (D-1019): not deleted, and either holding
 #: its own engine agent or ready with a live inbound line in its voice
@@ -546,6 +554,15 @@ async def call_new_leads(session: AsyncSession) -> tuple[UUID, str] | None:
     return None if row is None else (UUID(str(row[0])), str(row[1]))
 
 
+async def _campaign_agents(session: AsyncSession, campaign_ids: list[UUID]) -> dict[UUID, UUID]:
+    if not campaign_ids:
+        return {}
+    rows = await session.execute(
+        text("SELECT id, agent_id FROM campaigns WHERE id = ANY(:ids)"), {"ids": campaign_ids}
+    )
+    return {UUID(str(row[0])): UUID(str(row[1])) for row in rows.all()}
+
+
 async def source_callers(
     session: AsyncSession, sources: list[LeadSourceSummary]
 ) -> dict[UUID, SourceCaller]:
@@ -565,7 +582,12 @@ async def source_callers(
         names = {UUID(str(row[0])): str(row[1]) for row in rows.all()}
     account_agent = await account_calling_agent(session)
     found: dict[UUID, tuple[NewLeadCaller, bool, UUID | None, str | None]] = {}
+    linked = await _campaign_agents(session, [s.campaign_id for s in sources if s.campaign_id])
     for source in sources:
+        if source.campaign_id is not None:
+            agent = linked.get(source.campaign_id)
+            found[source.id] = (NewLeadCaller(agent, "campaign", True), True, None, None)
+            continue
         follow_up = follow_up_runner.matching_new_lead_follow_up(live, source.id)
         step = first_call_step(follow_up)
         caller = await new_lead_caller(
@@ -686,6 +708,24 @@ async def ingest_lead(
         submitted=submitted,
     )
     name = lead_name(mapped)
+    owner = await campaign_forms.owner_of(
+        session, source_id=config.id, campaign_id=config.campaign_id
+    )
+    if owner is not None:
+        return await _join_campaign(
+            session,
+            config=config,
+            owner=owner,
+            payload=payload,
+            mapped=mapped,
+            phone=phone,
+            name=name,
+            submitted=submitted,
+            received_at=received_at,
+            require_form_consent=require_form_consent,
+            provenance=provenance,
+            agent_allowed=agent_allowed,
+        )
 
     # Which agent calls is `new_lead_caller`'s order; the wait and retries are the Follow-up's
     # call step (D-940); the calling hours, days, holidays and after-hours choice stay the
@@ -750,123 +790,35 @@ async def ingest_lead(
 
     # 1. THE LEAD ALWAYS LANDS. A compliance block or an engine failure below must
     # not lose the enquiry — the data is the client's either way.
-    # Local: `crm.schemas` reaches this module on its own way in.
-    from apps.api.crm.corrections import corrected_before_a_form, replaced_by_a_form
-
-    form = {**lead_data(mapped, phone_e164=phone), **(provenance or {})}
-    corrected = await corrected_before_a_form(session, agent_id=agent_id, phone_e164=phone)
-    lead_id = uuid7()
-    row = (
-        await session.execute(
-            text(
-                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
-                "data, created_at, updated_at) VALUES (:id, :tid, :aid, :phone, :name, "
-                "'webhook', 'new', CAST(:data AS jsonb), now(), now()) "
-                "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
-                "  name = COALESCE(EXCLUDED.name, leads.name), "
-                "  data = leads.data || EXCLUDED.data, "
-                f"  data_said = {_SAID_AFTER_A_FORM}, "
-                "  updated_at = now() "
-                "RETURNING id"
-            ),
-            {
-                "id": lead_id,
-                "tid": config.tenant_id,
-                "aid": agent_id,
-                "phone": phone,
-                "name": name,
-                "data": _json(form),
-            },
-        )
-    ).first()
-    resolved_lead = UUID(str(row[0])) if row else lead_id
-    if corrected:
-        await replaced_by_a_form(session, resolved_lead, held=corrected, form=form)
-
-    # D-23: the client's CRM hears about it in the SAME transaction as the lead row —
-    # before the gate, before the dial, because the lead landing is the fact being
-    # reported. Whether we then called them is a separate event.
-    #
-    # The domain row goes in as-is: `enqueue_event` masks the phone per endpoint at the
-    # fan-out, which is the only place that knows whether THIS endpoint opted in
-    # (docs/WEBHOOKS.md §1.2). Masking here instead would apply one answer to every
-    # subscriber.
-    if resolved_lead == lead_id:
-        await integrations.enqueue_event(
-            session,
-            tenant_id=config.tenant_id,
-            event="lead.created",
-            data={
-                "lead_id": str(resolved_lead),
-                "phone": phone,
-                "name": name,
-                "source": "webhook",
-                "status": "new",
-            },
-        )
-    else:
-        # Somebody already on file filled the form again: a second `lead.created`, saying
-        # "new" of a lead that may be far past it, would start them over in the client's CRM.
-        from apps.api.crm.service import emit_lead_updated
-
-        await emit_lead_updated(session, [resolved_lead])
-
-    # 2. Consent provenance (FLOWS §4): if the config names a consent field, the
-    # payload must affirm it. We keep the lead and refuse the CALL.
-    consent_field = config.mapping.get("consent_field")
-    if not (isinstance(consent_field, str) and consent_field) and require_form_consent:
-        # The source asserts nothing about permission and the caller has told us that
-        # arriving is not consenting. Keep the lead, refuse the dial, and name the fix
-        # (add the question to the lead form) rather than the symptom.
-        await _record_dial_consent_declined(session, tenant_id=config.tenant_id, phone_e164=phone)
-        await _timeline(
-            session, config.tenant_id, resolved_lead, "blocked", {"rule": NO_CONSENT_FIELD_RULE}
-        )
-        record_speed_to_lead(time.time() - received_at, outcome="blocked_consent")
-        return {"lead_id": resolved_lead, "dispatched": False, "blocked": NO_CONSENT_FIELD_RULE}
-    if isinstance(consent_field, str) and consent_field:
-        consent_value = str(payload.get(consent_field, "")).strip().lower()
-        if consent_value not in ("true", "yes", "1", "on"):
-            await _record_dial_consent_declined(
-                session, tenant_id=config.tenant_id, phone_e164=phone
-            )
-            await _timeline(
-                session, config.tenant_id, resolved_lead, "blocked", {"rule": "no_form_consent"}
-            )
-            record_speed_to_lead(time.time() - received_at, outcome="blocked_consent")
-            return {"lead_id": resolved_lead, "dispatched": False, "blocked": "no_form_consent"}
-        # AND THE YES IS RECORDED TOO, which it was not.
-        #
-        # This branch has always been able to prove a person said NO to being phoned and
-        # never that they said YES: `_record_dial_consent_declined` was the ONLY writer of
-        # `purpose='callback'` anywhere in the tree, so `check_dispatch`'s grant arm — and
-        # the `expires_at` column it reads — could never fire. The ledger was a
-        # one-directional record of refusals about a question this very form asks both ways.
-        #
-        # The affirmative act is real and is the person's own: they answered the opt-in
-        # question on a named form with a value in the affirmative set immediately above.
-        # That is what `web_form_optin` means, and it is the same event the decline
-        # branch treats as dispositive in the other direction.
-        await _record_dial_consent_granted(
-            session,
-            tenant_id=config.tenant_id,
-            phone_e164=phone,
-            consent_field=consent_field,
-            source=config.source,
-            consent_basis=config.consent_basis,
-            given_at=submitted,
-        )
-
-    # 2a. The pushed senders' own grounds (D-942, `ingest/portals.py`): a CRM's do-not-call
-    # flag refuses, and a portal record is dialled only when it is the person's own enquiry,
-    # inside the seven days that enquiry supports.
-    portal_block = await _portal_ground(
-        session, config=config, mapped=mapped, phone_e164=phone, received_at=received_at
+    resolved_lead = await _save_lead(
+        session,
+        config=config,
+        agent_id=agent_id,
+        phone=phone,
+        name=name,
+        mapped=mapped,
+        provenance=provenance,
     )
-    if portal_block is not None:
-        await _timeline(session, config.tenant_id, resolved_lead, "blocked", {"rule": portal_block})
-        record_speed_to_lead(time.time() - received_at, outcome=f"blocked_{portal_block}")
-        return {"lead_id": resolved_lead, "dispatched": False, "blocked": portal_block}
+
+    from_a_form = config.entry_kind != "signed"
+    now = datetime.fromtimestamp(received_at, UTC)
+    if from_a_form:
+        await campaign_forms.count_entry(session, source_id=config.id, now=now)
+
+    # 2. Whether the entry itself lets us call.
+    no_call = await _why_it_may_not_be_called(
+        session,
+        config=config,
+        lead_id=resolved_lead,
+        payload=payload,
+        mapped=mapped,
+        phone=phone,
+        submitted=submitted,
+        received_at=received_at,
+        require_form_consent=require_form_consent,
+    )
+    if no_call is not None:
+        return {"lead_id": resolved_lead, "dispatched": False, "blocked": no_call}
 
     # 2b. The transactional window (see STALE_SUBMISSION_RULE). Placed AFTER consent so
     # that a person who declined is recorded as having declined rather than as a late
@@ -892,6 +844,12 @@ async def ingest_lead(
         )
         record_speed_to_lead(time.time() - received_at, outcome="not_called")
         return {"lead_id": resolved_lead, "dispatched": False, "blocked": NO_FOLLOW_UP_RULE}
+    # A form's address is open to anybody who has it, and a sheet is read many rows at a time: a
+    # worker places their calls, and past the day's people of one form the owner lets each through
+    # (`lead_call_holds`, the list they release people from already).
+    day_full = from_a_form and await campaign_forms.day_is_full(
+        session, source_id=config.id, now=now
+    )
     started = await follow_up_runner.start_run(
         session,
         tenant_id=config.tenant_id,
@@ -900,7 +858,7 @@ async def ingest_lead(
         phone_e164=phone,
         trigger_ref=f"delivery:{config.id}:{int(received_at * 1000)}",
         source_id=config.id,
-        queue=call_step is None,
+        queue=call_step is None or (from_a_form and not day_full),
     )
     if started.run is None:
         rule = f"follow_up_{started.outcome}"
@@ -908,8 +866,11 @@ async def ingest_lead(
         record_speed_to_lead(time.time() - received_at, outcome="not_called")
         return {"lead_id": resolved_lead, "dispatched": False, "blocked": rule}
     run = started.run
-    if call_step is None:
-        # The Follow-up starts with something other than a call; a worker takes it.
+    if from_a_form and not day_full:
+        await campaign_forms.take_a_day(session, source_id=config.id, now=now)
+    if call_step is None or (from_a_form and not day_full):
+        # The Follow-up starts with something other than a call, or a form brought them; a worker
+        # takes it.
         return {"lead_id": resolved_lead, "dispatched": False, "blocked": None}
     if started.queued:
         # Past the Follow-up's `starts_per_hour`: the run waits its turn and a worker books
@@ -941,7 +902,7 @@ async def ingest_lead(
     # so the plan and the gate cannot disagree about what time it is.
     timing = when_to_call(plan, compliance_service.ist_now().astimezone(UTC))
     person_refusal = not decision.allowed and decision.rule not in WINDOW_REFUSALS
-    if not person_refusal and timing.kind == "hold":
+    if not person_refusal and (timing.kind == "hold" or day_full):
         await hold_lead(
             session,
             tenant_id=config.tenant_id,
@@ -953,7 +914,11 @@ async def ingest_lead(
             session, run, step_id=call_step.id, kind="held", result="held_for_release"
         )
         await _timeline(
-            session, config.tenant_id, resolved_lead, "held", {"rule": HELD_FOR_RELEASE_RULE}
+            session,
+            config.tenant_id,
+            resolved_lead,
+            "held",
+            {"rule": campaign_forms.DAY_FULL_RULE if day_full else HELD_FOR_RELEASE_RULE},
         )
         record_speed_to_lead(time.time() - received_at, outcome="held_for_release")
         return {"lead_id": resolved_lead, "dispatched": False, "blocked": HELD_FOR_RELEASE_RULE}
@@ -1136,6 +1101,277 @@ async def ingest_lead(
     return {"lead_id": resolved_lead, "dispatched": True, "call_handle": handle}
 
 
+async def _save_lead(
+    session: AsyncSession,
+    *,
+    config: IngestConfig,
+    agent_id: UUID,
+    phone: str,
+    name: str | None,
+    mapped: dict[str, Any],
+    provenance: dict[str, Any] | None,
+) -> UUID:
+    """The person's lead row, made or brought up to date, and the client's systems told."""
+    # Local: `crm.schemas` reaches this module on its own way in.
+    from apps.api.crm.corrections import corrected_before_a_form, replaced_by_a_form
+
+    form = {**lead_data(mapped, phone_e164=phone), **(provenance or {})}
+    corrected = await corrected_before_a_form(session, agent_id=agent_id, phone_e164=phone)
+    lead_id = uuid7()
+    row = (
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+                "data, created_at, updated_at) VALUES (:id, :tid, :aid, :phone, :name, "
+                "'webhook', 'new', CAST(:data AS jsonb), now(), now()) "
+                "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
+                "  name = COALESCE(EXCLUDED.name, leads.name), "
+                "  data = leads.data || EXCLUDED.data, "
+                f"  data_said = {_SAID_AFTER_A_FORM}, "
+                "  updated_at = now() "
+                "RETURNING id"
+            ),
+            {
+                "id": lead_id,
+                "tid": config.tenant_id,
+                "aid": agent_id,
+                "phone": phone,
+                "name": name,
+                "data": _json(form),
+            },
+        )
+    ).first()
+    resolved_lead = UUID(str(row[0])) if row else lead_id
+    if corrected:
+        await replaced_by_a_form(session, resolved_lead, held=corrected, form=form)
+
+    # D-23: the client's CRM hears about it in the SAME transaction as the lead row —
+    # before the gate, before the dial, because the lead landing is the fact being
+    # reported. Whether we then called them is a separate event.
+    #
+    # The domain row goes in as-is: `enqueue_event` masks the phone per endpoint at the
+    # fan-out, which is the only place that knows whether THIS endpoint opted in
+    # (docs/WEBHOOKS.md §1.2). Masking here instead would apply one answer to every
+    # subscriber.
+    if resolved_lead == lead_id:
+        await integrations.enqueue_event(
+            session,
+            tenant_id=config.tenant_id,
+            event="lead.created",
+            data={
+                "lead_id": str(resolved_lead),
+                "phone": phone,
+                "name": name,
+                "source": "webhook",
+                "status": "new",
+            },
+        )
+    else:
+        # Somebody already on file filled the form again: a second `lead.created`, saying
+        # "new" of a lead that may be far past it, would start them over in the client's CRM.
+        from apps.api.crm.service import emit_lead_updated
+
+        await emit_lead_updated(session, [resolved_lead])
+    return resolved_lead
+
+
+async def _why_it_may_not_be_called(
+    session: AsyncSession,
+    *,
+    config: IngestConfig,
+    lead_id: UUID,
+    payload: dict[str, Any],
+    mapped: dict[str, Any],
+    phone: str,
+    submitted: datetime | None,
+    received_at: float,
+    require_form_consent: bool,
+) -> str | None:
+    """The rule by which this entry itself may not be called about, noted on the person, or None.
+    Asked of every entry, whoever would call it: the person's own answer to "May we call you?",
+    what a portal or CRM says of them, and how old their enquiry is."""
+    # 2. Consent provenance (FLOWS §4): if the config names a consent field, the
+    # payload must affirm it. We keep the lead and refuse the CALL.
+    consent_field = config.mapping.get("consent_field")
+    if not (isinstance(consent_field, str) and consent_field) and require_form_consent:
+        # The source asserts nothing about permission and the caller has told us that
+        # arriving is not consenting. Keep the lead, refuse the dial, and name the fix
+        # (add the question to the lead form) rather than the symptom.
+        await _record_dial_consent_declined(session, tenant_id=config.tenant_id, phone_e164=phone)
+        await _timeline(
+            session, config.tenant_id, lead_id, "blocked", {"rule": NO_CONSENT_FIELD_RULE}
+        )
+        record_speed_to_lead(time.time() - received_at, outcome="blocked_consent")
+        return NO_CONSENT_FIELD_RULE
+    if isinstance(consent_field, str) and consent_field:
+        if not says_yes(payload.get(consent_field)):
+            await _record_dial_consent_declined(
+                session, tenant_id=config.tenant_id, phone_e164=phone
+            )
+            await _timeline(
+                session, config.tenant_id, lead_id, "blocked", {"rule": "no_form_consent"}
+            )
+            record_speed_to_lead(time.time() - received_at, outcome="blocked_consent")
+            return "no_form_consent"
+        # AND THE YES IS RECORDED TOO, which it was not.
+        #
+        # This branch has always been able to prove a person said NO to being phoned and
+        # never that they said YES: `_record_dial_consent_declined` was the ONLY writer of
+        # `purpose='callback'` anywhere in the tree, so `check_dispatch`'s grant arm — and
+        # the `expires_at` column it reads — could never fire. The ledger was a
+        # one-directional record of refusals about a question this very form asks both ways.
+        #
+        # The affirmative act is real and is the person's own: they answered the opt-in
+        # question on a named form with a value in the affirmative set immediately above.
+        # That is what `web_form_optin` means, and it is the same event the decline
+        # branch treats as dispositive in the other direction.
+        await _record_dial_consent_granted(
+            session,
+            tenant_id=config.tenant_id,
+            phone_e164=phone,
+            consent_field=consent_field,
+            source=config.source,
+            consent_basis=config.consent_basis,
+            given_at=submitted,
+        )
+
+    # 2a. The pushed senders' own grounds (D-942, `ingest/portals.py`): a CRM's do-not-call
+    # flag refuses, and a portal record is dialled only when it is the person's own enquiry,
+    # inside the seven days that enquiry supports.
+    portal_block = await _portal_ground(
+        session, config=config, mapped=mapped, phone_e164=phone, received_at=received_at
+    )
+    if portal_block is not None:
+        await _timeline(session, config.tenant_id, lead_id, "blocked", {"rule": portal_block})
+        record_speed_to_lead(time.time() - received_at, outcome=f"blocked_{portal_block}")
+        return portal_block
+    return None
+
+
+#: What a campaign did with an entry, when it does not call the person for it.
+_NOT_CALLED_FOR_IT: Final = frozenset({"dnc", "stopped", "left_out", "done", "team"})
+
+
+async def _join_campaign(
+    session: AsyncSession,
+    *,
+    config: IngestConfig,
+    owner: campaign_forms.Owner,
+    payload: dict[str, Any],
+    mapped: dict[str, Any],
+    phone: str,
+    name: str | None,
+    submitted: datetime | None,
+    received_at: float,
+    require_form_consent: bool,
+    provenance: dict[str, Any] | None,
+    agent_allowed: Callable[[UUID], None] | None,
+) -> dict[str, Any]:
+    """An entry of a form linked to one campaign: saved as any other, then the campaign's to call
+    and nobody else's. No Follow-up starts, so no agent outside the campaign rings them for it.
+
+    The thirty minutes a call placed at once rests on (`STALE_SUBMISSION_RULE`) are not asked:
+    the campaign answers an enquiry, which may be done for `inquiry_window`, and it is that which
+    decides here. A time still to come, from a clock that runs fast, is now."""
+    now = datetime.fromtimestamp(received_at, UTC)
+    portal = portals.enquiry_ground(config.source, mapped)
+    asked_at = min(submitted or (portal.enquiry_at if portal is not None else None) or now, now)
+    if agent_allowed is not None:
+        agent_allowed(owner.agent_id)
+    lead_id = await _save_lead(
+        session,
+        config=config,
+        agent_id=owner.agent_id,
+        phone=phone,
+        name=name,
+        mapped=mapped,
+        provenance=provenance,
+    )
+    rule = await _why_it_may_not_be_called(
+        session,
+        config=config,
+        lead_id=lead_id,
+        payload=payload,
+        mapped=mapped,
+        phone=phone,
+        submitted=submitted,
+        received_at=received_at,
+        require_form_consent=require_form_consent,
+    )
+    if rule is None:
+        joined = await campaign_forms.join(
+            session,
+            tenant_id=config.tenant_id,
+            owner=owner,
+            source_id=config.id,
+            lead_id=lead_id,
+            phone=phone,
+            name=name,
+            details=details_of(mapped),
+            asked_at=asked_at,
+            now=now,
+        )
+        late = joined.outcome == "late"
+        await campaign_forms.note_on_lead(
+            session,
+            tenant_id=config.tenant_id,
+            lead_id=lead_id,
+            kind="blocked" if late else campaign_forms.FORM_NOTE,
+            **({"rule": campaign_forms.TOO_LATE_RULE} if late else {"outcome": joined.outcome}),
+        )
+        if late:
+            rule = campaign_forms.TOO_LATE_RULE
+        elif joined.outcome in _NOT_CALLED_FOR_IT:
+            rule = f"campaign_{joined.outcome}"
+    await campaign_forms.count_entry(session, source_id=config.id, now=now)
+    record_speed_to_lead(time.time() - received_at, outcome="to_campaign" if rule is None else rule)
+    return {"lead_id": lead_id, "dispatched": False, "blocked": rule}
+
+
+async def call_from_the_account(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    lead_id: UUID,
+    source_id: UUID | None,
+    handing: UUID,
+) -> bool:
+    """Start the account's own new-lead Follow-up for somebody whose campaign ended before it
+    called them (`campaigns/forms.give_back`). True when it started; otherwise their page says why.
+    `handing` names the one time the campaign gave them back: a second run of the same job finds
+    the first one's note and starts nothing."""
+    mark = {"kind": "form_back", "handing": str(handing)}
+    lead = (
+        await session.execute(
+            text(
+                "SELECT l.phone_e164, EXISTS (SELECT 1 FROM lead_events e WHERE e.lead_id = l.id "
+                "AND e.type = 'note' AND e.payload @> CAST(:mark AS jsonb)) FROM leads l "
+                "WHERE l.id = :id AND l.deleted_at IS NULL FOR NO KEY UPDATE OF l"
+            ),
+            {"id": lead_id, "mark": _json(mark)},
+        )
+    ).first()
+    if lead is None or lead[1]:
+        return False
+    await _timeline(session, tenant_id, lead_id, "form_back", {"handing": str(handing)})
+    follow_up = await follow_up_runner.new_lead_follow_up(session, source_id=source_id)
+    rule: str | None = NO_FOLLOW_UP_RULE
+    if follow_up is not None:
+        started = await follow_up_runner.start_run(
+            session,
+            tenant_id=tenant_id,
+            follow_up=follow_up,
+            lead_id=lead_id,
+            phone_e164=str(lead[0]),
+            trigger_ref=f"form_back:{handing}:{lead_id}",
+            source_id=source_id,
+        )
+        rule = None if started.run is not None else f"follow_up_{started.outcome}"
+    if rule is not None:
+        await _timeline(session, tenant_id, lead_id, "blocked", {"rule": rule})
+    return rule is None
+
+
 def _alarm_bookkeeping(lead_id: UUID, exc: Exception) -> None:
     log.error(
         "dial_bookkeeping_failed",
@@ -1254,7 +1490,7 @@ async def _record_dial_consent_granted(
     the person answered; a client asked to produce the opt-in has the two facts they need
     to go and find it.
 
-    IT EXPIRES `INQUIRY_CONSENT_WINDOW_DAYS` AFTER THE SUBMISSION (`given_at`, else now, and
+    IT EXPIRES `inquiry_window_days` AFTER THE SUBMISSION (`given_at`, else now, and
     never a time still to come), because a form submission is a
     written, digital inquiry and the amended TCCCPR permits calls on one for that long.
     The expiry is set on the ROW rather than imposed by the gate, so `check_dispatch`'s
@@ -1325,9 +1561,7 @@ def portal_verdict(
     if not ground.is_enquiry():
         return portals.NOT_AN_ENQUIRY_RULE, ground, None
     received = datetime.fromtimestamp(received_at, UTC)
-    expires = ground.expires_at(
-        received_at=received, window=timedelta(days=INQUIRY_CONSENT_WINDOW_DAYS)
-    )
+    expires = ground.expires_at(received_at=received, window=inquiry_window())
     if expires <= received:
         return portals.ENQUIRY_WINDOW_RULE, ground, None
     return None, ground, expires
@@ -1352,7 +1586,7 @@ async def _portal_ground(
         return rule
     # When they enquired, not when we heard: a portal sends an enquiry late or again, and one made
     # before the person said no must not read as their newer answer.
-    asked = expires - timedelta(days=INQUIRY_CONSENT_WINDOW_DAYS)
+    asked = expires - inquiry_window()
     await session.execute(
         text(
             "INSERT INTO consent_ledger (id, tenant_id, phone_e164, purpose, status, "
@@ -1541,6 +1775,12 @@ class LeadSourceSummary:
     created_at: datetime
     updated_at: datetime
     consent_basis: str = "inquiry"
+    #: The owner's own name for it, when they gave one.
+    name: str | None = None
+    #: The one campaign that calls its people; None is the account's own calls (D-1416).
+    campaign_id: UUID | None = None
+    campaign_name: str | None = None
+    entry_kind: str = "signed"
 
 
 def mint_secret() -> str:
@@ -1662,6 +1902,8 @@ async def create_lead_source(
     source: str,
     mapping: dict[str, str],
     supplied_secret: str | None,
+    name: str | None = None,
+    entry_kind: str = "signed",
 ) -> tuple[UUID, str | None]:
     """Returns `(id, minted_secret)`; `minted_secret` is None when the client brought
     their own (Meta), because there is nothing of ours to show them once.
@@ -1671,7 +1913,7 @@ async def create_lead_source(
     that silently 404s every delivery while its screen says it exists.
 
     Created with no agent: who calls its leads is the "Call new leads" Follow-up's choice
-    (`new_lead_caller`).
+    (`new_lead_caller`), or the campaign it is linked to (`campaigns/forms.link`).
     """
     # A pushed sender's body is not ours to shape, so an empty mapping on one of them means
     # "the sender's documented fields", never "take the body as it comes".
@@ -1681,8 +1923,8 @@ async def create_lead_source(
     await session.execute(
         text(
             "INSERT INTO inbound_webhooks (id, tenant_id, source, secret_ref, "
-            "mapping, active, created_at, updated_at) VALUES (:id, :tid, :source, :secret, "
-            "CAST(:mapping AS jsonb), true, now(), now())"
+            "mapping, name, entry_kind, active, created_at, updated_at) VALUES (:id, :tid, "
+            ":source, :secret, CAST(:mapping AS jsonb), :name, :kind, true, now(), now())"
         ),
         {
             "id": webhook_id,
@@ -1697,6 +1939,8 @@ async def create_lead_source(
                 supplied_secret or minted or "", tenant_id=tenant_id, webhook_id=webhook_id
             ),
             "mapping": _json(cleaned),
+            "name": " ".join((name or "").split()) or None,
+            "kind": entry_kind,
         },
     )
     return webhook_id, minted
@@ -1719,10 +1963,12 @@ async def list_lead_sources(session: AsyncSession, *, limit: int = 200) -> list[
     rows = (
         await session.execute(
             text(
-                "SELECT id, source, agent_id, active, mapping, secret_ref, "
-                "previous_secret_ref, previous_secret_expires_at, created_at, updated_at, "
-                "tenant_id, consent_basis FROM inbound_webhooks "
-                "ORDER BY created_at DESC LIMIT :limit"
+                "SELECT w.id, w.source, w.agent_id, w.active, w.mapping, w.secret_ref, "
+                "w.previous_secret_ref, w.previous_secret_expires_at, w.created_at, "
+                "w.updated_at, w.tenant_id, w.consent_basis, w.name, w.campaign_id, c.name, "
+                "w.entry_kind FROM inbound_webhooks w "
+                "LEFT JOIN campaigns c ON c.id = w.campaign_id "
+                "ORDER BY w.created_at DESC LIMIT :limit"
             ),
             {"limit": limit},
         )
@@ -1746,6 +1992,10 @@ async def list_lead_sources(session: AsyncSession, *, limit: int = 200) -> list[
             created_at=row[8],
             updated_at=row[9],
             consent_basis=str(row[11]),
+            name=row[12],
+            campaign_id=row[13],
+            campaign_name=row[14],
+            entry_kind=str(row[15]),
         )
         for row in rows
     ]
@@ -1755,8 +2005,9 @@ async def list_lead_sources(session: AsyncSession, *, limit: int = 200) -> list[
 class Rotation:
     secret: str | None
     previous_secret_expires_at: datetime | None
-    #: The source's kind: a pushed sender's new secret is a new ADDRESS to re-paste.
+    #: The source's kind: a pushed sender's new secret is a new ADDRESS to re-paste, as is a form's.
     source: str = ""
+    entry_kind: str = "signed"
 
 
 async def rotate_secret(
@@ -1793,7 +2044,10 @@ async def rotate_secret(
     # tenant's source and no source are the same 404 here (ProblemError.not_found says so).
     locked = (
         await session.execute(
-            text("SELECT tenant_id, source FROM inbound_webhooks WHERE id = :id FOR UPDATE"),
+            text(
+                "SELECT tenant_id, source, entry_kind FROM inbound_webhooks "
+                "WHERE id = :id FOR UPDATE"
+            ),
             {"id": webhook_id},
         )
     ).first()
@@ -1818,7 +2072,12 @@ async def rotate_secret(
             {"id": webhook_id, "new": sealed, "grace": grace_minutes},
         )
     ).one()
-    return Rotation(secret=minted, previous_secret_expires_at=row[0], source=source)
+    return Rotation(
+        secret=minted,
+        previous_secret_expires_at=row[0],
+        source=source,
+        entry_kind=str(locked[2]),
+    )
 
 
 async def set_source_consent_basis(
@@ -1923,6 +2182,8 @@ __all__ = [
     "SourceCaller",
     "account_calling_agent",
     "apply_mapping",
+    "call_from_the_account",
+    "call_new_leads",
     "create_lead_source",
     "first_call_step",
     "ingest_lead",
