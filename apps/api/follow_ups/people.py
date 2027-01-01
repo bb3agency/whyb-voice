@@ -2,9 +2,9 @@
 follow-up is over (D-1418, docs/FOLLOW-UPS.md "People first").
 
 One person is one phone number, in exactly one of four views. Everything planned for them is read
-together (`scheduled_callbacks`, `follow_up_runs`, `appointments`, a campaign's next try), worked out
-by `upcoming` as it will really go, and the earliest is their next. One read makes the lists and the
-counts, so a number on the page is the length of the list behind it.
+together (`scheduled_callbacks`, `follow_up_runs`, `appointments`, a campaign's next try), worked
+out by `upcoming` as it will really go, and the earliest is their next. One read makes the lists and
+the counts, so a number on the page is the length of the list behind it.
 
 Read in a fixed number of statements whatever the number of people, and never written from here.
 """
@@ -36,9 +36,10 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.attention import WINDOW_DAYS
 from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.crm.note_language import shown_note
-from apps.api.crm.outcomes import unserved_sql
+from apps.api.crm.outcomes import normalise, unserved_sql
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner, standing, upcoming
+from apps.api.follow_ups.endings import HOW_SQL, How
 from apps.api.follow_ups.models import DECIDING_STARTER, MISSED, MISSED_CALL_STARTER
 from apps.api.follow_ups.upcoming import By
 from apps.api.ingest.lead_policy import load_plan
@@ -64,17 +65,6 @@ Purpose = Literal[
 ]
 NeedKind = Literal["call", "booking", "wrote", "undecided", "not_reached"]
 WaitKind = Literal["colleague", "visit", "date", "paused", "release"]
-How = Literal[
-    "booked",
-    "said_no",
-    "asked_for_person",
-    "goal",
-    "no_answer",
-    "stopped",
-    "with_colleague",
-    "other",
-]
-HOWS: Final[tuple[How, ...]] = get_args(How)
 #: How long a follow-up that ended is listed.
 FINISHED_DAYS: Final = 30
 PAGE_MAX: Final = 100
@@ -341,16 +331,12 @@ _ENDED_SQL: Final = (
     "EXISTS (SELECT 1 FROM calls k WHERE (k.to_e164 = r.phone_e164 OR k.from_e164 = r.phone_e164) "
     f"  AND k.created_at > r.ended_at AND k.status = 'completed' AND NOT {unserved_sql('k')}) "
     "  AS talked_since, "
-    "EXISTS (SELECT 1 FROM appointments a WHERE a.phone_e164 = r.phone_e164 "
-    "  AND a.created_at BETWEEN r.created_at AND r.ended_at) AS booked, "
-    "EXISTS (SELECT 1 FROM follow_up_run_events t WHERE t.run_id = r.id AND t.kind = 'call' "
-    "  AND t.result = 'answered') AS answered, "
-    "EXISTS (SELECT 1 FROM follow_up_run_events t WHERE t.run_id = r.id AND t.kind = 'call') "
-    "  AS rang, "
+    f"{HOW_SQL} AS how, "
     "(SELECT l.status FROM leads l WHERE l.id = r.lead_id) AS stage "
     "FROM follow_up_runs r JOIN follow_ups f ON f.id = r.follow_up_id "
     "JOIN follow_up_versions v ON v.id = r.version_id "
-    "WHERE r.status IN ('done', 'stopped') AND r.ended_at > :since AND r.end_reason <> 'lead_erased' "
+    "WHERE r.status IN ('done', 'stopped') AND r.ended_at > :since "
+    "AND r.end_reason <> 'lead_erased' "
     "AND (CAST(:phone AS text) IS NULL OR r.phone_e164 = :phone) "
     "ORDER BY r.phone_e164, r.ended_at DESC, r.id DESC"
 )
@@ -363,25 +349,6 @@ _LAST_TALK_SQL: Final = (
     "WHERE (c.to_e164 = p.phone OR c.from_e164 = p.phone) AND c.status = 'completed' "
     f"AND {REAL_CALL_SQL} ORDER BY c.created_at DESC, c.id DESC LIMIT 1) k ON true"
 )
-
-
-def how_it_ended(row: Any) -> How:
-    """What became of somebody in this run, in the words the page counts by."""
-    if row.booked or row.end_reason == "booked":
-        return "booked"
-    if row.end_reason in ("said_no", "lead_lost", "do_not_call", "not_now"):
-        return "said_no"
-    if row.end_reason in ("asked_for_person", "asked_for_call"):
-        return "asked_for_person"
-    if row.end_reason == "with_colleague":
-        return "with_colleague"
-    if row.goal_reached or row.end_reason == "lead_won":
-        return "goal"
-    if row.end_reason in ("stopped_by_client", "follow_up_off"):
-        return "stopped"
-    if row.end_reason == "replied" or row.answered:
-        return "other"
-    return "no_answer" if row.status == "done" or row.end_reason == "max_days" else "other"
 
 
 # --- putting it together ------------------------------------------------------------------------
@@ -434,6 +401,17 @@ async def read(
     return People(it.world, [row for row in it.rows.values() if row.view is not None])
 
 
+async def stranger(
+    session: AsyncSession, *, tenant_id: UUID, now: datetime, phone: str, world: upcoming.World
+) -> tuple[Row, upcoming.Person]:
+    """Where somebody stands for whom nothing is planned and nothing has been."""
+    it = _Reading(session, world, now, phone)
+    row = it.row(phone)
+    await _who(it, tenant_id=tenant_id, backs=())
+    assert row.facts is not None
+    return row, row.facts
+
+
 async def _needs(it: _Reading, bookings: Sequence[Any]) -> None:
     since = it.now - timedelta(days=WINDOW_DAYS)
     for one in await it.all(_NOT_REACHED_SQL, phone=it.phone, since=since):
@@ -455,10 +433,8 @@ async def _ended(it: _Reading) -> None:
     ):
         row = it.row(str(one.phone), one.lead_id)
         situation = situation_of(one.starter, d.load_trigger(one.trigger))
-        row.ended = Ended(
-            how_it_ended(one), one.ended_at, FollowUpRef(one.follow_up_id, one.name), situation
-        )
-        open_still = not (one.handled or one.talked_since or one.booked)
+        row.ended = Ended(one.how, one.ended_at, FollowUpRef(one.follow_up_id, one.name), situation)
+        open_still = not (one.handled or one.talked_since or one.how == "booked")
         if row.need is not None or not open_still or one.stage in ("won", "lost"):
             continue
         if one.end_reason == "replied":
@@ -525,8 +501,8 @@ async def _versions(it: _Reading, runs: Sequence[Any]) -> None:
         )
 
 
-def _came(version: runner.LiveFollowUp, *, contacted: bool) -> bool:
-    trigger = version.trigger
+def came(trigger: d.AnyTrigger, *, contacted: bool) -> bool:
+    """Nobody has reached them yet, and they turned to the business themselves."""
     return not contacted and (
         isinstance(trigger, d.NewLeadTrigger)
         or (isinstance(trigger, d.CallEndedTrigger) and trigger.outcomes == [MISSED])
@@ -569,14 +545,14 @@ def _from_callbacks(it: _Reading, backs: Sequence[Any], runs: Sequence[Any]) -> 
             if run is None or run.follow_up_status != "live" or run.step_id != ref.step_id:
                 continue
             version = it.versions[run.version_id]
-            came = _came(version, contacted=run.contacted)
-            found = upcoming.call_time(it.world, row.facts, one.at, quiet=not came)
+            first_word = came(version.trigger, contacted=run.contacted)
+            found = upcoming.call_time(it.world, row.facts, one.at, quiet=not first_word)
             if found is None or (upcoming.call_refused(row.facts, found[0]) and not now_on):
                 continue
             row.things.append(
                 Thing(
                     source="follow_up",
-                    purpose="try_again" if ref.attempt else "first_call" if came else "step",
+                    purpose="try_again" if ref.attempt else "first_call" if first_word else "step",
                     situation=situation_of(run.starter, version.trigger),
                     follow_up=FollowUpRef(run.follow_up_id, run.name),
                     at=one.at if now_on else found[0],
@@ -634,12 +610,12 @@ def _from_runs(it: _Reading, runs: Sequence[Any]) -> None:
                 row.waits = row.waits or Waits("date", one.wake_at, follow_up=named)
             continue
         template = moment.step.template_id if isinstance(moment.step, d.WhatsAppStep) else None
-        came = _came(version, contacted=one.contacted)
+        first_word = came(version.trigger, contacted=one.contacted)
         row.things.append(
             Thing(
                 source="follow_up",
                 by=moment.by,
-                purpose="first_call" if moment.by == "call" and came else "step",
+                purpose="first_call" if moment.by == "call" and first_word else "step",
                 at=moment.at,
                 key=f"run:{one.id}:{moment.step.id}:{one.attempt}",
                 situation=situation,
@@ -658,7 +634,7 @@ def journey_of(run: Any, version: runner.LiveFollowUp, *, now: datetime) -> upco
     step = d.step_by_id(version.steps, run.step_id)
     outcomes: tuple[str, ...] = ()
     if run.last_call_id is not None:
-        found = (run.business_outcome, runner.normalise(run.outcome_tag), run.insight)
+        found = (run.business_outcome, normalise(run.outcome_tag), run.insight)
         outcomes = tuple(key for key in found if key) or ("other",)
     return upcoming.Journey(
         steps=version.steps,
@@ -671,7 +647,7 @@ def journey_of(run: Any, version: runner.LiveFollowUp, *, now: datetime) -> upco
         attempt=run.attempt if isinstance(step, d.CallStep) else 0,
         outcomes=outcomes,
         follows_call=run.last_call_id is not None,
-        they_came=_came(version, contacted=run.contacted),
+        they_came=came(version.trigger, contacted=run.contacted),
         once_only=run.starter == DECIDING_STARTER,
     )
 
@@ -838,8 +814,9 @@ def chosen(
 
 
 def _situations(row: Row) -> set[Situation]:
-    over = row.view == "finished" and row.ended is not None and row.ended.situation is not None
-    return {row.ended.situation} if over else row.situations  # type: ignore[union-attr]
+    if row.view == "finished" and row.ended is not None:
+        return set() if row.ended.situation is None else {row.ended.situation}
+    return row.situations
 
 
 def _follow_ups(row: Row) -> set[UUID]:
@@ -892,14 +869,12 @@ def today_of(now: datetime) -> date:
 
 __all__ = [
     "FINISHED_DAYS",
-    "HOWS",
     "PAGE_MAX",
     "SITUATIONS",
     "VIEWS",
     "Counts",
     "Ended",
     "FollowUpRef",
-    "How",
     "Need",
     "People",
     "Row",
@@ -908,14 +883,15 @@ __all__ = [
     "View",
     "Waits",
     "When",
+    "came",
     "chosen",
     "counted",
-    "how_it_ended",
     "is_today",
     "journey_of",
     "page",
     "people_in",
     "read",
     "situation_of",
+    "stranger",
     "world_of",
 ]

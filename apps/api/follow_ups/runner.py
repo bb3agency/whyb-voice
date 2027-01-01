@@ -111,6 +111,9 @@ def parse_callback_key(key: str | None) -> CallbackRef | None:
 
 
 def end_reason_for_refusal(rule: str) -> EndReason:
+    if rule == "consent_expired":
+        # An enquiry allows calls for some days only; nobody said no (D-1418).
+        return "permission_over"
     return "do_not_call" if rule in DO_NOT_CALL_RULES else f"refused:{rule}"[:64]
 
 
@@ -408,7 +411,7 @@ class Started:
     queued: bool = True
 
 
-async def _matches_only_if(
+async def matches_only_if(
     session: AsyncSession, only_if: d.OnlyIf | None, lead_id: UUID | None, source_id: UUID | None
 ) -> bool:
     if only_if is None:
@@ -443,7 +446,7 @@ async def _matches_only_if(
     return True
 
 
-async def _again_refused(
+async def again_refused(
     session: AsyncSession, follow_up_id: UUID, lead_id: UUID | None, again: str
 ) -> bool:
     if lead_id is None or again == "after_last":
@@ -512,11 +515,11 @@ async def start_run(
     """
     moment = now or datetime.now(UTC)
     first = d.first_step(follow_up.steps)
-    if first is None or not await _matches_only_if(
+    if first is None or not await matches_only_if(
         session, follow_up.trigger.only_if, lead_id, source_id
     ):
         return Started("not_matched")
-    if await _again_refused(session, follow_up.id, lead_id, follow_up.settings.again):
+    if await again_refused(session, follow_up.id, lead_id, follow_up.settings.again):
         return Started("not_again")
     # The lead first: an erasure holds it to its end, and one that finished meanwhile left nobody
     # to follow up. A run written past it would keep the number the certificate says is gone.
@@ -2447,7 +2450,7 @@ def _date_start_filter(follow_up: LiveFollowUp, now: datetime) -> tuple[list[str
     Checked in Python after the read instead, a page of refused leads would be read again
     every tick and the leads after it would never start. `start_run` still checks both;
     this only chooses the page. A lead keeps no source id, so a source condition (refused
-    at publish for this trigger) matches nobody, as `_matches_only_if` would answer."""
+    at publish for this trigger) matches nobody, as `matches_only_if` would answer."""
     clauses: list[str] = []
     params: dict[str, Any] = {}
     only_if = follow_up.trigger.only_if
@@ -2687,6 +2690,7 @@ __all__ = [
     "Run",
     "StepResult",
     "advance",
+    "again_refused",
     "already_had",
     "apply",
     "at_ist",
@@ -2713,6 +2717,7 @@ __all__ = [
     "link_run_to_call",
     "live_follow_ups",
     "load_run",
+    "matches_only_if",
     "matching_new_lead_follow_up",
     "new_lead_follow_up",
     "new_lead_steps",

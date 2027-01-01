@@ -21,10 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.actions.execution import agent_language
-from apps.api.appointments import calendar_sync, calls, lists, messages, rules, service
+from apps.api.appointments import calendar_sync, calls, change, lists, messages, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
-from apps.api.appointments.agents import agents_follow
 from apps.api.appointments.models import CallKind, ReachBy, State
 from apps.api.compliance import dnc
 from apps.api.compliance.audit import write_audit
@@ -42,7 +41,6 @@ from apps.api.db.session import session_tenant, tenant_session
 from apps.api.ingest.service import PUBLISHED_AGENT
 from apps.api.teach.routes import read_bounded_upload
 from apps.api.tenancy.own_words import words_for
-from apps.api.whatsapp import booking_messages
 
 log = get_logger(__name__)
 
@@ -570,65 +568,11 @@ async def save_settings(
                 "This agent cannot make calls.",
                 remediation="Choose an agent that is switched on and makes calls.",
             )
-    was = await own.resolve(session, tenant_id=tenant_id)
-    before = (was.shown, await messages.uses_whatsapp(session, was))
-    await own.save(session, tenant_id=tenant_id, changes=changes)
-    await _whatsapp_can_go(session, changes, tenant_id=tenant_id)
-    if changes.keys() & {"reminder_on", "reminder_by", "reminder_minutes", "reply_wait_minutes"}:
-        _the_call_still_fits((await own.resolve(session, tenant_id=tenant_id)).figures)
-    await service.replan_all(session, tenant_id=tenant_id, now=datetime.now(UTC))
-    await calendar_sync.ensure_rows(session, tenant_id=tenant_id)
+    await change.apply(session, changes, tenant_id=tenant_id)
     await _audit(
         session, request, principal, "settings_changed", summary={"fields": sorted(changes)}
     )
-    now_is = await own.resolve(session, tenant_id=tenant_id)
-    if (now_is.shown, await messages.uses_whatsapp(session, now_is)) != before:
-        await agents_follow(session)
     return await _settings(session, tenant_id)
-
-
-#: The settings that decide whether a WhatsApp is sent.
-_ABOUT_WHATSAPP: Final = frozenset(
-    {
-        "booked_message_on",
-        "reminder_on",
-        "reminder_by",
-        "late_on",
-        "late_by",
-        "after_on",
-        "after_by",
-    }
-)
-
-
-async def _whatsapp_can_go(
-    session: AsyncSession, changes: Mapping[str, Any], *, tenant_id: UUID
-) -> None:
-    """A WhatsApp is chosen only where one can be sent, so a choice never stands for messages that
-    cannot exist; and Meta is sent the messages this account does not have yet."""
-    if not _ABOUT_WHATSAPP & changes.keys():
-        return
-    if not messages.wants_whatsapp(await own.resolve(session, tenant_id=tenant_id)):
-        return
-    if (await messages.connection(session))["state"] in ("not_connected", "provider_setup"):
-        raise ProblemError.business_rule(
-            "whatsapp_not_connected",
-            "Connect your WhatsApp first. These messages go from your own number.",
-            remediation="Open Integrations and connect WhatsApp.",
-        )
-    await booking_messages.ensure_submitted(session, tenant_id=tenant_id)
-
-
-def _the_call_still_fits(figures: rules.Figures) -> None:
-    """With both chosen, the wait for a reply has to leave time for the call after it."""
-    if not figures.reminder_on or figures.reminder_by != "both":
-        return
-    if figures.reply_wait_minutes > figures.longest_wait:
-        raise ProblemError.business_rule(
-            "appointment_reply_wait_too_long",
-            "That leaves no time for the call after the WhatsApp.",
-            remediation="Remind them earlier, or wait less for their reply.",
-        )
 
 
 # --- a list ---------------------------------------------------------------------------------

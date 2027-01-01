@@ -26,6 +26,7 @@ from apps.api.db.base import uuid7
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner
 from apps.api.follow_ups.definition import Problem
+from apps.api.follow_ups.endings import HOW_SQL, How
 from apps.api.follow_ups.schemas import ProblemOut
 
 #: The most leads one request starts at once (`POST /v1/follow-ups/{id}/start`).
@@ -1099,13 +1100,23 @@ async def list_runs(
     status: str | None,
     cursor: str | None,
     limit: int,
+    step_id: str | None = None,
+    how: How | None = None,
 ) -> tuple[list[RunView], str | None]:
+    """Newest first. `step_id` and `how` are the lists behind `standing_now`'s numbers: who is at a
+    step now, and who left one way in its days."""
     await get(session, follow_up_id)
     clauses = ["r.follow_up_id = :fid"]
     params: dict[str, Any] = {"fid": follow_up_id, "n": min(limit, RUNS_PAGE_MAX) + 1}
     if status is not None:
         clauses.append("r.status = :status")
         params["status"] = status
+    if step_id is not None:
+        clauses.append("r.step_id = :step AND r.status IN ('running', 'waiting')")
+        params["step"] = step_id
+    if how is not None:
+        clauses.append(f"r.ended_at >= :since AND {HOW_SQL} = :how")
+        params |= {"how": how, "since": last_days(RESULT_DAYS).start_at}
     if cursor:
         at, rid = _decode_cursor(cursor)
         clauses.append("(r.started_at, r.id) < (:at, :rid)")
@@ -1159,6 +1170,36 @@ async def get_run(
         EventView(str(e[0]), str(e[1]), str(e[2]), e[3], UUID(str(e[4])) if e[4] else None)
         for e in events
     ]
+
+
+@dataclass(frozen=True, slots=True)
+class Now:
+    """Who is where in it, and how those who left it lately did."""
+
+    here: dict[str, int]
+    ended: dict[How, int]
+
+
+async def standing_now(session: AsyncSession, follow_up_id: UUID) -> Now:
+    await get(session, follow_up_id)
+    here = await session.execute(
+        text(
+            "SELECT step_id, count(*) FROM follow_up_runs WHERE follow_up_id = :fid "
+            "AND status IN ('running', 'waiting') GROUP BY step_id"
+        ),
+        {"fid": follow_up_id},
+    )
+    ended = await session.execute(
+        text(
+            f"SELECT how, count(*) FROM (SELECT {HOW_SQL} AS how FROM follow_up_runs r "
+            "WHERE r.follow_up_id = :fid AND r.ended_at >= :since) e GROUP BY how"
+        ),
+        {"fid": follow_up_id, "since": last_days(RESULT_DAYS).start_at},
+    )
+    return Now(
+        {str(step): int(n) for step, n in here.all()},
+        {how: int(n) for how, n in ended.all()},
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1273,6 +1314,7 @@ __all__ = [
     "EventView",
     "FollowUpChangedError",
     "FollowUpInvalidError",
+    "Now",
     "Results",
     "Row",
     "RunView",
@@ -1293,6 +1335,7 @@ __all__ = [
     "results",
     "resume",
     "save_draft",
+    "standing_now",
     "start_leads",
     "stop_run",
     "turn_off",
