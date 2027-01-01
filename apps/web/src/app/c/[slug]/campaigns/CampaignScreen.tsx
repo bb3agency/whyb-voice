@@ -47,6 +47,7 @@ import { CampaignNotes } from "./CampaignNotes";
 import { campaignRun, nextTryWords } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
 import { CampaignReceipt } from "./CampaignReceipt";
+import type { PeopleGroup } from "@/lib/api/sortedPeople";
 import { CampaignResults, PlayedFigures, ResultFigures } from "./CampaignResults";
 import { CampaignSettings } from "./CampaignSettings";
 import { CampaignStateNotice } from "./CampaignStateNotice";
@@ -96,6 +97,8 @@ const CampaignDays = dynamic(() => import("./CampaignTimeline").then((m) => m.Ca
   loading: panelLoading,
 });
 const CampaignCalls = dynamic(() => import("./CampaignCalls").then((m) => m.CampaignCalls), { loading: panelLoading });
+const SortedPeople = dynamic(() => import("./SortedPeople").then((m) => m.SortedPeople), { loading: panelLoading });
+const AfterTheCalls = dynamic(() => import("./SortedPeople").then((m) => m.AfterTheCalls));
 const CampaignLeads = dynamic(() => import("./CampaignLeads").then((m) => m.CampaignLeads), { loading: panelLoading });
 const CampaignQuestions = dynamic(() => import("./CampaignQuestions").then((m) => m.CampaignQuestions), {
   loading: panelLoading,
@@ -204,6 +207,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const launched = status !== null && !["draft", "scheduled"].includes(status);
   const live = status === "running" || status === "paused";
   const own = useOwnWords();
+  const [group, setGroup] = useState<PeopleGroup>("interested");
   const results = useCampaignResults(session, campaignId, live, launched);
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
   const questions = useCampaignQuestions(session, campaignId, launched && !plays);
@@ -515,6 +519,13 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </div>
     ) : (
       <FoldGroup rows>
+        <AfterTheCalls
+          campaignId={campaignId}
+          onOpen={(next) => {
+            setGroup(next);
+            selectTab("leads");
+          }}
+        />
         <AfterCutShort slug={slug} campaignId={campaignId}>
           {/* How far it has got and what came of it stand open; what explains them is folded. */}
           <CampaignRun progress={data} campaignId={campaignId} />
@@ -539,7 +550,15 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
         </AfterCutShort>
       </FoldGroup>
     ),
-    leads: () => <CampaignLeads id={campaignId} name={data.name} results={results.data} />,
+    leads: () => (
+      <SortedPeople
+        slug={slug}
+        campaignId={campaignId}
+        start={group}
+        key={group}
+        interested={<CampaignLeads id={campaignId} name={data.name} results={results.data} />}
+      />
+    ),
     // The calls and their recordings; who was called, person by person, is on People.
     calls: () => (
       <FoldGroup rows>
@@ -583,7 +602,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   };
   const items: TabItem[] = shownTabs.map((tab) => ({
     value: tab,
-    label: tabLabel(tab, own.sales ? own.People : "Interested", plays),
+    label: tabLabel(tab, "Who to call", plays),
     accent: TAB_ACCENT,
     after: counts[tab] ? <TabCount value={counts[tab]} /> : undefined,
   }));

@@ -326,11 +326,13 @@ export function ContactResults({
                 {data.items.map((row) => {
                   const named = row.name?.trim();
                   const who = named || formatPhone(row.phone_e164);
-                  const told = Object.values(row.details ?? {}).join(", ");
                   if (editing === row.id) {
                     return (
                       <tr key={row.id}>
                         <td colSpan={5} className="py-3">
+                          <div className="mb-3">
+                            <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
+                          </div>
                           <EditPersonRow campaignId={campaignId} person={row} onClose={() => setEditing(null)} />
                         </td>
                       </tr>
@@ -358,16 +360,15 @@ export function ContactResults({
                         {named ? (
                           <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted @4xl:hidden">{formatPhone(row.phone_e164)}</p>
                         ) : null}
-                        {told ? <p className="line-clamp-2 text-meta text-ink-muted [overflow-wrap:anywhere]">{told}</p> : null}
                         <div className="mt-1.5 sm:hidden">
-                          <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
+                          <PersonState row={row} plays={plays} />
                         </div>
                       </th>
                       <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted @4xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>
                       <td className={`${CELL} hidden sm:table-cell`}>
-                        <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
+                        <PersonState row={row} plays={plays} />
                       </td>
                       <td className={`${CELL} text-right`}>{action(row, who)}</td>
                     </tr>
@@ -402,6 +403,17 @@ function PickPage({ picked, here, onChange }: { picked: number; here: number; on
         onChange={() => onChange(!all)}
       />
     </label>
+  );
+}
+
+/** What happened to one person in a word; the tries and the rest open with the row's pencil. */
+function PersonState({ row, plays }: { row: ContactResult; plays: boolean }) {
+  return row.included === false && row.attempts === 0 ? (
+    <StatusPill dot={STATE_DOT.draft}>Not included</StatusPill>
+  ) : (
+    <StatusPill tone={OUTCOME_TONE[row.outcome]} dot={row.outcome === "not_called" ? STATE_DOT.draft : undefined}>
+      {personOutcomeWords(row.outcome, plays)}
+    </StatusPill>
   );
 }
 

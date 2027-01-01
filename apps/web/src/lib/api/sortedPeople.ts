@@ -1,0 +1,66 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { apiRequest, type Session } from "./client";
+
+/** What a campaign's calls came to, person by person, in the four groups somebody acts on. */
+export type PeopleGroup = "interested" | "undecided" | "not_interested" | "not_reached";
+export const PEOPLE_GROUPS: readonly PeopleGroup[] = ["interested", "undecided", "not_interested", "not_reached"];
+
+export interface SortedGroup {
+  count: number;
+  /** Why, in the campaign's own subjects, read from its calls. */
+  reasons: { key: string; label: string; count: number }[];
+  /** Of those not reached, how many have a number that works. */
+  can_try?: number;
+  /** With somebody of the team. */
+  given: number;
+}
+export interface SortedPeople {
+  called: number;
+  groups: Record<PeopleGroup, SortedGroup>;
+  /** How many named a day to be called on. */
+  named_a_day: number;
+  agent: { id: string; name: string };
+  /** What the agent would open with, for a few of them. */
+  examples: { name: string; said: string; said_on: string; call_on: string; opens: Record<string, string> }[];
+  /** What a second call could do, written for this campaign, and how many people each suits. */
+  aims: { key: string; label: string; fits: number }[];
+  own_example: string;
+  /** What a call by the team can come to, in the business's own names. */
+  results: { kind: "won" | "thinking" | "no_answer" | "lost"; label: string }[];
+  /** How many calls fall on which day, when each is made on the day asked for. */
+  days: { day: string; count: number }[];
+}
+export interface SortedPerson {
+  id: string;
+  name: string;
+  phone_e164: string;
+  why: string;
+  reason: string;
+  /** "After Sankranti", and the day it was read as. */
+  asked_for: string | null;
+  call_on: string | null;
+  with_name: string | null;
+  result: string | null;
+  call_id: string;
+}
+
+export function useSortedPeople(session: Session, campaignId: string) {
+  return useQuery({
+    queryKey: ["campaign", session.orgSlug, campaignId, "sorted"],
+    queryFn: () => apiRequest<SortedPeople>(session, `/v1/campaigns/${campaignId}/sorted`),
+  });
+}
+
+export function useSortedGroup(session: Session, campaignId: string, group: PeopleGroup, reason: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ["campaign", session.orgSlug, campaignId, "sorted", group, reason],
+    queryFn: () =>
+      apiRequest<{ items: SortedPerson[]; total: number }>(
+        session,
+        `/v1/campaigns/${campaignId}/sorted/${group}${reason ? `?reason=${reason}` : ""}`,
+      ),
+    enabled,
+    placeholderData: (previous) => previous,
+  });
+}
