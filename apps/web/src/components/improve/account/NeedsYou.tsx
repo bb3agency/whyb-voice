@@ -93,7 +93,7 @@ function NeedTile({ need, slug, onAnswer }: { need: Need; slug: string; onAnswer
   switch (need.kind) {
     case "ready": {
       const people = n === 1 ? own.person : own.people;
-      const title = need.stage ? `${count} ${people}: ${need.stage}` : `${count} ${people} ${n === 1 ? "is" : "are"} ready`;
+      const title = need.stage ? `${count} ${people} at ${need.stage}` : `${count} ${people} ${n === 1 ? "is" : "are"} ready`;
       return (
         <Tile icon={Flame} place="sunrise" title={title} sub={need.names.length > 0 ? namesWords(need.names, n) : "Waiting for you"}>
           <Link href={href(`/c/${slug}/leads?status=hot&waiting=true`)} className={BUTTON} aria-label={`${mayCall ? "Call them" : "See them"}: ${title}`}>
