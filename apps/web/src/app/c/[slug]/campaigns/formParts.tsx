@@ -40,8 +40,7 @@ export function FormMark({ kind }: { kind: FormKind }) {
 }
 
 /** What its owner calls it, else what kind it is. */
-export const formName = (form: { name?: string | null; source: string }) =>
-  form.name ?? (form.source === "google_form" ? "Google Form" : sourceLabel(form.source));
+export const formName = (form: { name?: string | null; source: string }) => form.name ?? sourceLabel(form.source);
 
 /** What linking it does, as a picture: nothing here has to be read to be understood. */
 export function FormRoute({ kind }: { kind: FormKind }) {

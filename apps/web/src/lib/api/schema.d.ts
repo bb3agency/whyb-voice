@@ -38307,6 +38307,12 @@ export interface components {
              */
             created_at: string;
             /**
+             * Entry Kind
+             * @default signed
+             * @enum {string}
+             */
+            entry_kind: "signed" | "address" | "sheet";
+            /**
              * Id
              * Format: uuid
              */

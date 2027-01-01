@@ -17,7 +17,7 @@ import json
 import time
 from collections import Counter
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, cast
 from urllib.parse import parse_qsl, urlencode
 from uuid import UUID
 
@@ -1108,6 +1108,9 @@ class LeadSourceOut(BaseModel):
     # Where the sender posts, built by `ingest_path` like the create response's, so the
     # screen can offer it again later without re-deriving the route in the browser.
     ingest_path: str
+    #: How its entries reach us: signed with a header or a push address, one address that carries
+    #: its secret (a website form), or a Google Sheet we read, which has neither.
+    entry_kind: Literal["signed", "address", "sheet"] = "signed"
     caller: LeadSourceCallerOut
     active: bool
     mapping: dict[str, str]
@@ -1866,6 +1869,7 @@ async def list_lead_sources(
                 campaign_id=row.campaign_id,
                 campaign_name=row.campaign_name,
                 ingest_path=ingest_path(row.id, row.source, row.entry_kind),
+                entry_kind=cast(Literal["signed", "address", "sheet"], row.entry_kind),
                 caller=_caller_out(callers[row.id]),
                 active=row.active,
                 mapping=row.mapping,

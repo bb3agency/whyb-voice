@@ -124,6 +124,7 @@ function leadSource(over: Partial<LeadSource> = {}): LeadSource {
       follow_up_id: null,
       follow_up_name: null,
     },
+    entry_kind: "signed",
     active: true,
     mapping: { phone: "phone_number" },
     secret_fingerprint: "a1b2c3d4",
@@ -1576,6 +1577,22 @@ describe("what the page says in one look", () => {
     expect(await card("Website form")).toContain("Asha calls themJanuary health camp");
     const open = screen.getByRole("link", { name: /^Open the campaign/ });
     expect(open.getAttribute("href")).toBe(`/c/acme/campaigns/${campaign_id}?tab=people`);
+  });
+
+  it("offers a form read from its sheet no address and no secret, and a website's one a new address", async () => {
+    const google = { ...FORM, source: "google_form", entry_kind: "sheet" as const, name: "Farm visit sign-up" };
+    await renderPage({ [SOURCES_PATH]: sourceList(google) });
+    expect(await card("Farm visit sign-up")).not.toContain("Address");
+    fireEvent.click(screen.getByRole("button", { name: /^(?!Send).*Farm visit sign-up/ }));
+    expect(await screen.findByRole("menuitem", { name: "Change field names" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Issue a new/ })).toBeNull();
+  });
+
+  it("says a website form's secret is its address", async () => {
+    await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, entry_kind: "address" as const, name: "Contact page" }) });
+    expect(await card("Contact page")).not.toContain("Address");
+    fireEvent.click(screen.getByRole("button", { name: /^(?!Send).*Contact page/ }));
+    expect(await screen.findByRole("menuitem", { name: "Issue a new address" })).toBeTruthy();
   });
 
   it("does not say an agent calls people a switched-off source turns away", async () => {

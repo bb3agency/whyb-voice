@@ -11,7 +11,7 @@ import type { LeadSource, useRotateLeadSourceSecret } from "@/lib/api/leadSource
 
 import { IssuedSecretNotice, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
 import { rowName } from "./SourceCards";
-import { META_SOURCE, isPushSource } from "./sourceKinds";
+import { META_SOURCE, secretInAddress } from "./sourceKinds";
 
 /**
  * A NEW SECRET for one source, with a grace window for the old one.
@@ -42,7 +42,7 @@ export function RotateDrawer({
   const errorId = `${useId()}-new-app-secret-error`;
   const isMeta = source?.source === META_SOURCE;
   // A pushed sender's secret is inside its address, so the address is what the person changes.
-  const what = source && isPushSource(source.source) ? "address" : "secret";
+  const what = source && secretInAddress(source) ? "address" : "secret";
 
   const close = () => {
     setIssued(null);

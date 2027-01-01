@@ -21,12 +21,14 @@ import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useFreshRow } from "@/lib/useFreshRow";
 
+import { FormMark, formName } from "../campaigns/formParts";
 import { arrivalWords } from "./sourceArrivals";
-import { META_SOURCE, addedWords, fieldsMenuLabel, isPushSource, savesWithoutCalling, sourceIcon, sourceLabel, sourceLogo } from "./sourceKinds";
+import { META_SOURCE, addedWords, fieldsMenuLabel, readFromSheet, savesWithoutCalling, secretInAddress, sourceIcon, sourceLogo } from "./sourceKinds";
 
 /** One source's name, everywhere it is spoken: the kind plus when it was added (IST), which tells two of one kind apart without an id. */
-export function rowName(source: Pick<LeadSource, "source" | "created_at">): string {
-  return source.created_at ? `${sourceLabel(source.source)} · added ${formatIST(source.created_at)}` : sourceLabel(source.source);
+export function rowName(source: Pick<LeadSource, "source" | "created_at" | "name">): string {
+  const called = formName(source);
+  return source.created_at ? `${called} · added ${formatIST(source.created_at)}` : called;
 }
 
 /** A fold inside a card or a row, for what only a technical person needs. */
@@ -163,13 +165,16 @@ export function SourceCards({
             ? [{ id: "meta", label: "Meta setup and recovery", onSelect: () => onMeta(source) }]
             : []),
           { id: "fields", label: fieldsMenuLabel(source.source), onSelect: () => onFields(source), disabled: !canWrite },
-          {
-            id: "rotate",
-            // A pushed sender's secret IS its address, so a new one is a new address to paste.
-            label: isPushSource(source.source) ? "Issue a new address" : "Issue a new secret",
-            onSelect: () => onRotate(source),
-            disabled: !canWrite,
-          },
+          ...(readFromSheet(source)
+            ? []
+            : [
+                {
+                  id: "rotate",
+                  label: secretInAddress(source) ? "Issue a new address" : "Issue a new secret",
+                  onSelect: () => onRotate(source),
+                  disabled: !canWrite,
+                },
+              ]),
         ];
         return (
           <li
@@ -181,9 +186,9 @@ export function SourceCards({
               tabIndex={source.id === fresh ? -1 : undefined}
               className="flex min-w-0 items-start gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
-              <IconTile service={sourceLogo(source.source)} icon={sourceIcon(source.source)} />
+              {readFromSheet(source) ? <FormMark kind="google_form" /> : <IconTile service={sourceLogo(source.source)} icon={sourceIcon(source.source)} />}
               <div className="min-w-0 flex-1">
-                <h3 className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{sourceLabel(source.source)}</h3>
+                <h3 className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{formName(source)}</h3>
                 {arrivals ? <p className="text-meta text-ink-muted">{arrivals}</p> : null}
                 {added(source.id) ? <p className="text-meta text-ink-muted">{added(source.id)}</p> : null}
               </div>
@@ -200,7 +205,7 @@ export function SourceCards({
             </div>
             {source.previous_secret_expires_at ? (
               <p className="mt-2 text-meta text-warn">
-                Old {isPushSource(source.source) ? "address" : "secret"} works until {formatIST(source.previous_secret_expires_at)}
+                Old {secretInAddress(source) ? "address" : "secret"} works until {formatIST(source.previous_secret_expires_at)}
               </p>
             ) : null}
             {source.source === META_SOURCE && waiting > 0 ? (
@@ -221,27 +226,29 @@ export function SourceCards({
                 <ChevronRight aria-hidden className="size-4" />
               </button>
             </div>
-            <div className="mt-auto pt-2">
-              {/* The id, the address and the key's fingerprint are for whoever wires the form or the CRM. */}
-              <RowFold title="Details">
-                <p>For whoever set up your form.</p>
-                {/* A pushed sender's address carries its secret and is shown once; the bare path would be
-                    refused, so there is nothing to copy here. */}
-                {isPushSource(source.source) ? null : (
-                  <p className="flex items-center gap-1">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">
-                      Address <MonoValue>{`${API_BASE}${source.ingest_path}`}</MonoValue>
-                    </span>
-                    <CopyButton value={`${API_BASE}${source.ingest_path}`} label={`Copy the address for ${name}`} />
+            {readFromSheet(source) ? null : (
+              <div className="mt-auto pt-2">
+                {/* The id, the address and the key's fingerprint are for whoever wires the form or the CRM. */}
+                <RowFold title="Details">
+                  <p>For whoever set up your form.</p>
+                  {/* A pushed sender's address carries its secret and is shown once; the bare path would be
+                      refused, so there is nothing to copy here. */}
+                  {secretInAddress(source) ? null : (
+                    <p className="flex items-center gap-1">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        Address <MonoValue>{`${API_BASE}${source.ingest_path}`}</MonoValue>
+                      </span>
+                      <CopyButton value={`${API_BASE}${source.ingest_path}`} label={`Copy the address for ${name}`} />
+                    </p>
+                  )}
+                  <p>
+                    Source <MonoValue>{source.id.slice(-8)}</MonoValue>
+                    {/* The fingerprint, never the secret: enough to tell which key we hold. */}
+                    {" · "}secret no. <MonoValue>{source.secret_fingerprint}</MonoValue>
                   </p>
-                )}
-                <p>
-                  Source <MonoValue>{source.id.slice(-8)}</MonoValue>
-                  {/* The fingerprint, never the secret: enough to tell which key we hold. */}
-                  {" · "}secret no. <MonoValue>{source.secret_fingerprint}</MonoValue>
-                </p>
-              </RowFold>
-            </div>
+                </RowFold>
+              </div>
+            )}
           </li>
         );
       })}

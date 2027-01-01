@@ -52379,6 +52379,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "entry_kind": {
+            "default": "signed",
+            "enum": [
+              "signed",
+              "address",
+              "sheet"
+            ],
+            "title": "Entry Kind",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",

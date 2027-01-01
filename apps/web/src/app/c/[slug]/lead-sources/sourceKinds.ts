@@ -8,6 +8,7 @@ import { wordsFor } from "@/lib/plainWords";
  *  this is the only place it is turned into English. */
 const SOURCE_LABELS: Record<string, string> = {
   website_form: "Website form",
+  google_form: "Google Form",
   meta_lead_ads: "Meta Lead Ads (Facebook / Instagram)",
   zoho: "Zoho",
   sheets: "Google Sheets",
@@ -38,6 +39,13 @@ export type PushSource = (typeof PUSH_SOURCES)[number];
 
 export const isPushSource = (source: string): source is PushSource =>
   (PUSH_SOURCES as readonly string[]).includes(source);
+
+/** The secret is inside the address this source is given, so a new one is a new address to paste. */
+export const secretInAddress = (source: Pick<LeadSource, "source" | "entry_kind">): boolean =>
+  isPushSource(source.source) || source.entry_kind === "address";
+
+/** A Google Form is read from its sheet: it has no address and no secret. */
+export const readFromSheet = (source: Pick<LeadSource, "entry_kind">): boolean => source.entry_kind === "sheet";
 
 /** Portals whose push an account manager switches on, rather than a screen the client uses. */
 export const ACCOUNT_MANAGER_PORTALS: readonly string[] = ["99acres", "magicbricks", "housing"];
@@ -96,7 +104,7 @@ export function sourceLogo(source: string): string | null {
 
 /** The line icon for a source with no logo of its own, one per kind so the kinds tell apart. */
 export function sourceIcon(source: string): LucideIcon {
-  if (source === "website_form" || source === "webhook") return Globe;
+  if (source === "website_form" || source === "google_form" || source === "webhook") return Globe;
   return isPushSource(source) || source === "push" ? Inbox : Webhook;
 }
 
