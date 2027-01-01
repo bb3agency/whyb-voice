@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
+import { Check, CheckCircle2, Clock, MapPin, UserX, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
+import { LightBand, LightTile } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
@@ -18,7 +19,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
-import { type CampaignProgress, type useCampaignProgress, type useLaunchCheck } from "@/lib/api/campaigns";
+import { type CampaignProgress, type NotColdCalling, type useCampaignProgress, type useLaunchCheck } from "@/lib/api/campaigns";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
@@ -30,6 +31,7 @@ import { LaunchConfirm } from "./LaunchConfirm";
 import { NotColdCallingRecord, useNotColdCallingTick } from "./NotColdCalling";
 import { Why } from "@/components/why";
 import { formatDayShort } from "@/lib/istTime";
+import type { Place } from "@/lib/places";
 import { AskForLicenceCheck } from "../CallingOutNotice";
 import {
   ANSWERS_ONLY_RULE,
@@ -44,6 +46,8 @@ import {
 
 /** The compliance card's name, in the owner's words (redesign plan §6). */
 export const CHECKS_TITLE = "Before it can call";
+
+const REQUIRED_BY_LAW = "Required by law before any call goes out.";
 
 type Blocker = NonNullable<ReturnType<typeof useLaunchCheck>["data"]>["blockers"][number];
 
@@ -193,7 +197,7 @@ export function LaunchGate({
     >
         <div>
         <div className="min-w-0">
-        <p className="text-meta text-ink-muted">Required by law before any call goes out.</p>
+        <p className="text-meta text-ink-muted">{REQUIRED_BY_LAW}</p>
         {/* No answer below lets a business call out that may only answer calls. */}
         {!ready && !blockers.some((b) => b.rule === ANSWERS_ONLY_RULE) && (
           <p className="text-meta text-ink-muted">It cannot start until each one is answered.</p>
@@ -269,19 +273,25 @@ function ComplianceRecord({
   const tick = useNotColdCallingTick(session, campaignId, progress);
   const held = progress?.status === "running" && progress.not_calling.some((b) => isUnconfirmed(b.rule));
   const confirmed = progress?.not_cold_calling;
+  // What was answered holds only while nothing holds the campaign back and the answer still stands:
+  // a list people were added to is asked about again.
+  const standing = confirmed !== undefined && !confirmed.needed && progress?.not_calling.length === 0;
+  const done = standing ? "All checks done" : "Checked before it started";
   return (
     <FoldSection
       id={complianceCardId(campaignId)}
       title={CHECKS_TITLE}
       tone="compliance"
       aside={held ? "1 to answer" : undefined}
-      value={held ? undefined : "All checks done"}
-      done={!held}
+      value={held || !progress ? undefined : done}
+      done={standing}
     >
-      <p className="text-meta text-ink-muted">Required by law before any call goes out.</p>
-      <div className="mt-3">
-        {held ? (
-          <>
+      {!progress ? (
+        <Skeleton rows={3} />
+      ) : held ? (
+        <>
+          <p className="text-meta text-ink-muted">{REQUIRED_BY_LAW}</p>
+          <div className="mt-3">
             {tick.box}
             <RestrictionNote reason={write.reason} />
             <div className="mt-4">
@@ -296,12 +306,63 @@ function ComplianceRecord({
                 Confirm
               </ActionButton>
             </div>
-          </>
-        ) : confirmed ? (
-          <NotColdCallingRecord confirmed={confirmed} />
-        ) : null}
-      </div>
+          </div>
+        </>
+      ) : (
+        <ChecksDone title={done} confirmed={confirmed} again={progress.status === "paused" && confirmed?.needed === true} />
+      )}
     </FoldSection>
+  );
+}
+
+/** What the dial gate asks again of every person at the moment of calling (`check_dispatch`). */
+const EVERY_CALL: readonly { icon: LucideIcon; place: Place; words: string }[] = [
+  { icon: Clock, place: "green", words: "Inside calling hours" },
+  { icon: UserX, place: "festival", words: "Not on your do-not-call list" },
+  { icon: MapPin, place: "sea", words: "An Indian number" },
+];
+
+/** Nothing left to answer: what was confirmed, and what every call is still checked for. */
+function ChecksDone({
+  title,
+  confirmed,
+  again,
+}: {
+  title: string;
+  confirmed: NotColdCalling | undefined;
+  /** Starting it again asks for the tick once more. */
+  again: boolean;
+}) {
+  return (
+    <div className="space-y-5">
+      <LightBand light="garden">
+        <LightTile className="gap-4 sm:flex-row! sm:items-center sm:py-5!">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <span aria-hidden className="m-1.5 grid size-13 shrink-0 place-items-center rounded-full bg-brand text-on-action ring-6 ring-success-soft">
+              <Check className="size-7" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-title text-ink">{title}</p>
+              <p className="text-body text-ink-muted">{again ? "You are asked once more when you resume it." : REQUIRED_BY_LAW}</p>
+            </div>
+          </div>
+          {confirmed?.confirmed_at ? <NotColdCallingRecord confirmed={confirmed} /> : null}
+        </LightTile>
+      </LightBand>
+      <div>
+        <h3 className="mb-3 text-heading text-ink">Checked again before every call</h3>
+        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {EVERY_CALL.map(({ icon: Icon, place, words }) => (
+            <li key={words} data-place={place} className="flex min-w-0 items-center gap-2.5 rounded-[0.9375rem] bg-(--place-tint) px-3.5 py-3">
+              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
+                <Icon className="size-4.5" />
+              </span>
+              <span className="min-w-0 text-body font-semibold text-ink">{words}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 

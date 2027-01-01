@@ -246,7 +246,7 @@ describe("after the call", () => {
       "POST /v1/integrations/google-sheets/cred-s/spreadsheets": { spreadsheet_id: "1New", url: "u", worksheet: "Calls" },
       [`POST ${SHEETS}`]: {},
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Give this campaign its own spreadsheet" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Give it its own spreadsheet" }));
     const drawer = await screen.findByRole("dialog", { name: "A spreadsheet for Diwali offer" });
     expect((within(drawer).getByLabelText("Name of the new spreadsheet") as HTMLInputElement).value).toBe("Diwali offer");
     expect((within(drawer).getByRole("checkbox", { name: "Call ID" }) as HTMLInputElement).checked).toBe(false);
@@ -284,7 +284,7 @@ describe("after the call", () => {
       "POST /v1/integrations/google-sheets/cred-s/spreadsheets": { spreadsheet_id: "1New", url: "u", worksheet: "Calls" },
       [`POST ${SHEETS}`]: problem(503, { title: "Try again", detail: "We could not save it just now.", retryable: true }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Give this campaign its own spreadsheet" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Give it its own spreadsheet" }));
     fireEvent.click(await screen.findByRole("button", { name: "Make the spreadsheet" }));
     await screen.findByText("We could not save it just now.");
     fireEvent.click(await screen.findByRole("button", { name: "Use this spreadsheet" }));
