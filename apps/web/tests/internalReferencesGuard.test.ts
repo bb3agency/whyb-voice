@@ -130,6 +130,11 @@ const CLIENT_ALLOWED: ReadonlyArray<{ file: string; word: RegExp; reason: string
     reason: "a lead source is a webhook the client points their own form at",
   },
   {
+    file: "src/app/c/[slug]/campaigns/formTools.ts",
+    word: /^webhooks?$/i,
+    reason: "the steps quote the form tool's own menu, which is called Webhooks there",
+  },
+  {
     file: "src/app/solutions/page.tsx",
     word: /^(?:webhooks?|endpoints?)$/i,
     reason: "the CRM-delivery section sells the signed webhook to the buyer who wires it",

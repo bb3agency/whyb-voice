@@ -154,7 +154,7 @@ const ROW: CampaignSummary = {
   connected: 0,
   launched_at: null,
   created_at: "2026-08-10T06:00:00Z",
-  unconfirmed: true,
+  unconfirmed: true, waiting_for_people: false,
   pause_reason: null,
 };
 

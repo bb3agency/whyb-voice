@@ -190,6 +190,54 @@
      ]
     },
     {
+     "id": "forms",
+     "label": "Forms",
+     "line": "How soon, how often and how many people from a form are called",
+     "settings": [
+      {
+       "key": "inquiry_call_window_days",
+       "label": "Call within",
+       "description": "How many days after filling in a form, or asking on a portal, somebody may be called.",
+       "details": "TRAI allows seven. Whoever it passes for is shown to the client to call themselves."
+      },
+      {
+       "key": "form_again_hours",
+       "label": "Same person again",
+       "description": "Filling the form in again within this time only updates their answers.",
+       "details": "After it, it is a new request and they are called again."
+      },
+      {
+       "key": "form_new_people_per_day",
+       "label": "New people a day",
+       "description": "How many new people one form may have called in a day.",
+       "details": "The rest are kept and called the next day. The client sees it on the form."
+      },
+      {
+       "key": "form_entries_per_minute",
+       "label": "Entries a minute",
+       "description": "How many entries one form's address takes in a minute.",
+       "details": "Past it the form tool is told to send again a little later."
+      },
+      {
+       "key": "form_entries_per_phone_per_hour",
+       "label": "Entries from one phone number",
+       "description": "How many entries with the same phone number one form takes in an hour.",
+       "details": "More than that are left unread."
+      },
+      {
+       "key": "form_sheet_minutes",
+       "label": "Look at a Google Form every",
+       "description": "How often the sheet a Google Form saves to is checked for new answers."
+      },
+      {
+       "key": "form_sheet_rows_at_once",
+       "label": "New answers at a time",
+       "description": "How many new answers are taken from one sheet at each look.",
+       "details": "The rest are taken at the next one."
+      }
+     ]
+    },
+    {
      "id": "call-backs",
      "label": "Call-backs",
      "line": "What \"morning\" or \"in ten minutes\" means",

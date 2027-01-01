@@ -26,6 +26,7 @@
   ],
   "notes": [
     "The reason is on their page, under [[History]], and in [[Needs attention]].",
+    "A form linked to one campaign is called by that campaign only.",
     "To change the wait, the agent or the tries, open [[Follow-ups]] and choose the one that calls new {people}."
   ],
   "screen": "/c/{slug}/lead-sources",

@@ -314,6 +314,7 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/auth/client/accounts", "client_api"),
     Rule("/v1/auth/admin/session", "admin_api"),
     Rule("/hooks/v1/ingest/**", "webhook_ingest"),
+    Rule("/hooks/v1/form/*", "webhook_ingest"),
     Rule("/hooks/v1/razorpay", "webhook_payment"),
     Rule("/hooks/v1/kyc/**", "webhook_verification"),
     Rule("/hooks/v1/meta/whatsapp", "webhook_meta"),
@@ -394,6 +395,8 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/call-outcomes/*/*/draft", "costly", _m("POST")),
     # Read from Google while the owner waits.
     Rule("/v1/campaigns/*/lists/google-sheet", "costly", _m("POST")),
+    # A read of the owner's Google Sheet each: to choose its columns, then to link it.
+    Rule("/v1/campaigns/*/forms/google-sheet/**", "costly", _m("POST")),
     # A campaign's and a line's sources go into Knowledge: a link is resolved and fetched as
     # `/v1/kb/links` is, and a file is stored as `/v1/kb/uploads` is.
     Rule("/v1/campaigns/*/sources/link", "costly", _m("POST")),

@@ -740,6 +740,8 @@ class ProgressOut(Strict):
     #: A running campaign outside the platform's hours or its own (else its business's) hours
     #: and days.
     waiting_for_calling_hours: bool
+    #: Running with nobody left to call, and a linked form may still bring somebody (D-1416).
+    waiting_for_people: bool
     #: The most calls at once this campaign can have now: its setting, under the plan's
     #: ceiling and the shared line pool (`service.effective_concurrency`).
     effective_concurrency: int
@@ -839,6 +841,8 @@ class CampaignSummaryOut(Strict):
     archived_at: datetime | None = None
     #: When a scheduled campaign starts by itself; None once it has started.
     scheduled_start_at: datetime | None = None
+    #: As `ProgressOut`'s.
+    waiting_for_people: bool = False
 
 
 class NumberOut(Strict):

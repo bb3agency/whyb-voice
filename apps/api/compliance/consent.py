@@ -107,6 +107,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.callbacks.service import GRACE, cancel_for_phones
+from apps.api.compliance.inquiry_window import inquiry_window_days
 from apps.api.compliance.models import (
     AGENT_RECORDED_CONSENT_SOURCES,
     APPLICATION_CONSENT_WINDOW_MONTHS,
@@ -114,7 +115,6 @@ from apps.api.compliance.models import (
     CALLBACK_CONSENT_WITHDRAWN_REASON,
     CALLBACK_PURPOSE,
     CONSENT_SOURCES,
-    INQUIRY_CONSENT_WINDOW_DAYS,
     LEAD_CONSENT_BASES,
     MESSAGING_PURPOSE,
     RECONSENT_LOCKOUT_DAYS,
@@ -178,7 +178,7 @@ _REASK_LOCK_SQL = (
 def relationship_window(consent_basis: str) -> tuple[int, int]:
     """`(months, days)` a form consent stays valid for, by what the form was (D-943).
 
-    An inquiry: `INQUIRY_CONSENT_WINDOW_DAYS`. An application:
+    An inquiry: `inquiry_window.inquiry_window_days`. An application:
     `APPLICATION_CONSENT_WINDOW_MONTHS` calendar months — PostgreSQL's `make_interval`
     adds months on the calendar, so 30 Nov + 3 months is 28 Feb, not 1 Mar.
     """
@@ -186,7 +186,7 @@ def relationship_window(consent_basis: str) -> tuple[int, int]:
         raise ValueError(f"unknown consent basis: {consent_basis}")
     if consent_basis == "application":
         return APPLICATION_CONSENT_WINDOW_MONTHS, 0
-    return 0, INQUIRY_CONSENT_WINDOW_DAYS
+    return 0, inquiry_window_days()
 
 
 async def reask_locked_until(

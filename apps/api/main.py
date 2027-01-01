@@ -234,6 +234,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.campaigns.account_improve_routes import router as account_improve_router
     from apps.api.campaigns.archive_admin_routes import router as campaign_archive_admin_router
     from apps.api.campaigns.engine_number_routes import router as own_numbers_router
+    from apps.api.campaigns.form_routes import router as campaign_forms_router
     from apps.api.campaigns.improve_routes import router as campaign_improve_router
     from apps.api.campaigns.list_routes import router as campaign_lists_router
     from apps.api.campaigns.message_routes import router as campaign_message_router
@@ -308,6 +309,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.healer.routes import router as healer_router
     from apps.api.inbound.blocked_routes import router as blocked_callers_router
     from apps.api.inbound.routes import router as inbound_lines_router
+    from apps.api.ingest.form_hook_routes import router as form_hook_router
     from apps.api.ingest.policy_routes import router as lead_calling_router
     from apps.api.ingest.routes import router as ingest_router
     from apps.api.ingest.routes import sources_router as lead_sources_router
@@ -524,6 +526,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(campaign_message_router)
     # Under `/v1/campaigns/{id}/lists`, a literal no route above takes at that place.
     application.include_router(campaign_lists_router)
+    application.include_router(campaign_forms_router)
     application.include_router(sorted_people_router)
     application.include_router(person_with_router)
     application.include_router(campaign_improve_router)
@@ -598,6 +601,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(teach_router)
     application.include_router(rehearse_router)
     application.include_router(ingest_router)
+    application.include_router(form_hook_router)
     application.include_router(lead_sources_router)
     # A client's plan for calling new leads, and its held-lead queue (D-716).
     application.include_router(lead_calling_router)

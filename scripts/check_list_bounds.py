@@ -477,6 +477,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/campaigns/{campaign_id}/lists": BoundedByConstruction(
         "`campaigns.lists.begin` refuses a campaign's fifty-first list (`MAX_LISTS`), under a lock."
     ),
+    "GET /v1/campaigns/{campaign_id}/forms": BoundedByConstruction(
+        "`campaigns.forms.link` refuses a campaign's fifty-first form (`MAX_LINKED`), which is "
+        "also its query's LIMIT; a form's fields are at most `ingest/form_entries.MAX_FIELDS`."
+    ),
+    "POST /v1/campaigns/{campaign_id}/forms/google-sheet/read": BoundedByConstruction(
+        "one Google Sheet: at most `ingest/form_sheets._TABS` tabs of `list_table.MAX_COLUMNS` "
+        "columns."
+    ),
     "GET /v1/campaigns/{campaign_id}/left-out": BoundedByConstruction(
         by="at most `campaigns/controls.MAX_LEAVE_OUT` people, by the LIMIT in its query."
     ),

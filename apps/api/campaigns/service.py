@@ -79,6 +79,7 @@ from apps.api.billing.platform_fee import (
 from apps.api.campaigns import engine_agent as campaign_engine_agent
 from apps.api.campaigns import line_types, played_message
 from apps.api.campaigns.business_window import day_open, effective_hours_sql, validated_days
+from apps.api.campaigns.forms import WAITING_FOR_PEOPLE_SQL, WAITS_FOR_PEOPLE_SQL
 from apps.api.campaigns.models import (
     CAMPAIGN_STATUSES,
     CLIENT_CONFIRMED,
@@ -350,13 +351,27 @@ class _CampaignFacts:
     another_number_calls: bool = False
     #: It chose no number, and the client has none its calls could be made from.
     no_number: bool = False
+    #: It has a linked form, and nobody waits on it but people who asked on one (D-1416).
+    only_askers_wait: bool = False
+    #: A linked form may still bring somebody, so an empty list may start.
+    waits_for_people: bool = False
 
 
 #: Only of a tick: the date on an older answer is when the people agreed, not when it was said.
 PEOPLE_ADDED_SQL: Final = (
     f"(c.consent_source = '{CLIENT_CONFIRMED}' AND EXISTS (SELECT 1 FROM campaign_contacts added "
     "WHERE added.campaign_id = c.id AND added.included "
-    "AND added.created_at > c.consent_collected_at))"
+    # Somebody a linked form brought asked to be called: the tick covers them (D-1416).
+    "AND added.form_asked_at IS NULL AND added.created_at > c.consent_collected_at))"
+)
+
+
+#: The campaign has a linked form, and its list has nobody of its own left to call. The age of the
+#: tick is about a list; whoever fills a form in asked within the days they may be called.
+ONLY_ASKERS_WAIT_SQL: Final = (
+    "(EXISTS (SELECT 1 FROM inbound_webhooks asked WHERE asked.campaign_id = c.id) "
+    "AND NOT EXISTS (SELECT 1 FROM campaign_contacts old WHERE old.campaign_id = c.id "
+    "AND old.status = 'pending' AND old.included AND old.form_asked_at IS NULL))"
 )
 
 
@@ -378,7 +393,7 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
                 "  a.direction AS agent_direction, a.deleted_at AS agent_deleted_at, "
                 "  c.consent_source, c.consent_collected_at, c.launched_at IS NOT NULL, "
                 "  n.provider, n.released_at IS NOT NULL, "
-                f"  {PEOPLE_ADDED_SQL} "
+                f"  {PEOPLE_ADDED_SQL}, {ONLY_ASKERS_WAIT_SQL}, {WAITS_FOR_PEOPLE_SQL} "
                 "FROM campaigns c "
                 "LEFT JOIN phone_numbers n ON n.id = c.number_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -410,6 +425,8 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
         consent_source=row[10],
         consent_collected_at=row[11],
         people_added=bool(row[15]),
+        only_askers_wait=bool(row[16]),
+        waits_for_people=bool(row[17]),
         another_number_calls=stood_in
         and bool(
             await caller_lines(session, agent_id=row[3])
@@ -431,6 +448,9 @@ def _consent_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     # gave. A list an older answer calls bought is not dialled on that answer either.
     if facts.consent_source is None or facts.consent_source in REFUSED_CONSENT_SOURCES:
         return [LaunchBlocker("consent_provenance_missing", NO_PROVENANCE_REASON)]
+    if facts.only_askers_wait:
+        # Nobody on the list is older than their own request, which is days old at most.
+        return []
     stale = _consent_age_blocker(facts.consent_collected_at)
     return [stale] if stale is not None else []
 
@@ -1705,9 +1725,10 @@ async def launch_blockers(
         )
     ).first()
     pending, dialable = (int(counts[0] or 0), int(counts[1] or 0)) if counts else (0, 0)
-    if not pending:
+    # Whoever fills in a linked form is called as they come, so an empty list may start.
+    if not pending and not facts.waits_for_people:
         blockers.append(LaunchBlocker("no_contacts", "The campaign has no dialable contacts."))
-    elif not dialable:
+    elif pending and not dialable and not facts.waits_for_people:
         blockers.append(
             LaunchBlocker(
                 "all_contacts_dnc",
@@ -1843,7 +1864,7 @@ async def launch_campaign(
     result = await session.execute(
         text(
             "UPDATE campaigns SET status = 'running', launched_at = COALESCE(launched_at, now()), "
-            "dnc_scrubbed_at = now(), updated_at = now(), "
+            "dnc_scrubbed_at = now(), ends_at = NULL, updated_at = now(), "
             # A start with people never called has a first round of its own to be told of. One
             # that only goes on trying people already called has none.
             "first_round_at = CASE WHEN EXISTS (SELECT 1 FROM campaign_contacts cc "
@@ -2194,7 +2215,8 @@ async def list_campaigns(
                 "    OR c.consent_source = ANY(:refused)) AS unconfirmed, "
                 f"  {PAUSE_REASON_SQL} AS pause_reason, c.archived_at, "
                 # As the campaign's own read: only while it still waits to start.
-                "  CASE WHEN c.status = 'scheduled' THEN c.schedule->>'start_at' END "
+                "  CASE WHEN c.status = 'scheduled' THEN c.schedule->>'start_at' END, "
+                f"  {WAITING_FOR_PEOPLE_SQL} "
                 "FROM campaigns c LEFT JOIN campaign_contacts cc ON cc.campaign_id = c.id "
                 f"{where} "
                 # `id` breaks ties so OFFSET pages are a total order.
@@ -2217,6 +2239,7 @@ async def list_campaigns(
             "pause_reason": r[9],
             "archived_at": r[10],
             "scheduled_start_at": r[11],
+            "waiting_for_people": bool(r[12]),
         }
         for r in rows
     ]
@@ -2399,7 +2422,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
                 # number would appear on the handset. Both are properties of the
                 # irreversible act being confirmed.
                 "  c.calling_hours, p.e164, c.skip_recent_days, c.calling_days, "
-                f"  {effective_hours_sql('c')}, c.first_round_at "
+                f"  {effective_hours_sql('c')}, c.first_round_at, {WAITING_FOR_PEOPLE_SQL} "
                 # LEFT: `number_id` is nullable and `ON DELETE SET NULL`, so a campaign
                 # whose number was released still has to render. NULL means "the platform
                 # picks at dial time", which is what the screen must say rather than
@@ -2455,6 +2478,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         "complaint_reviewed_at": about[11],
         "not_calling": [{"rule": b.rule, "reason": b.reason} for b in not_calling],
         "waiting_for_calling_hours": waiting_for_hours,
+        "waiting_for_people": bool(campaign[13]),
         "effective_concurrency": await effective_concurrency(
             session, tenant_id=tenant_id, slider=int(campaign[2])
         ),

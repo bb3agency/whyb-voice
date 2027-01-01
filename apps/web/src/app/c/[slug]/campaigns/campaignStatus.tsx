@@ -38,6 +38,7 @@ export function CampaignStatusPill({
   startsAt,
   notCalling = false,
   phoneServiceDown = false,
+  waitingForPeople = false,
 }: {
   status: string;
   pauseReason?: PauseReason | null;
@@ -47,11 +48,14 @@ export function CampaignStatusPill({
   /** The phone service is not answering (`usePhoneServiceDown`): a running campaign waits,
    *  which is not the owner's pause and needs nothing from them. */
   phoneServiceDown?: boolean;
+  /** Running with nobody left to call, and a linked form may still bring somebody (D-1416). */
+  waitingForPeople?: boolean;
 }) {
   if (status === "running" && phoneServiceDown) {
     return <StatusPill tone="warn">{OUTAGE_WAIT.title}</StatusPill>;
   }
   if (status === "running" && notCalling) return <StatusPill tone="stop">Not calling</StatusPill>;
+  if (status === "running" && waitingForPeople) return <StatusPill tone="ok">Waiting for new people</StatusPill>;
   if (status === "paused" && pauseReason && pauseReason !== "person") {
     return <StatusPill tone="warn">{lookup(PAUSE_COPY, pauseReason)?.title ?? "Paused"}</StatusPill>;
   }

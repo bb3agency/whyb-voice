@@ -125,7 +125,7 @@ export function AddLists({ campaignId, canWrite, refusal }: { campaignId: string
       {failed.map((error, index) => (
         <ProblemNotice key={index} error={error} />
       ))}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Other ways to add people">
+      <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>button]:justify-start" role="group" aria-label="Other ways to add people">
         {ways(own.people).map(({ way: one, label, icon: Icon }) => (
           <button
             key={one}

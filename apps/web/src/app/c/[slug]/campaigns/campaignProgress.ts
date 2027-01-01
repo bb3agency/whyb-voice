@@ -18,7 +18,8 @@ import { whenWords } from "./callingWindow";
  * - **Calling everyone once**: people not yet tried are `pending` minus `retries_waiting`, and
  *   `first_round_at` is when the last of them had been called (D-1315).
  * - **Trying again**: only when the campaign retries at all (`retry_policy.max_attempts`).
- * - **All calls made**: the server's `completed`.
+ * - **All calls made**: the server's `completed`. One with a linked form waits here for whoever fills
+ *   it in next (`waiting_for_people`), and never gets there by itself.
  *
  * A paused campaign, a running one the gate will not let dial (`not_calling`), one outside
  * its calling hours and one on a business holiday are HELD on the step they reached, not
@@ -109,7 +110,7 @@ export function campaignRun(progress: CampaignProgress): CampaignRun {
       : []),
     {
       id: "done",
-      label: stopped ? "Stopped" : finished ? "All calls made" : "Wrapping up",
+      label: stopped ? "Stopped" : finished ? "All calls made" : progress.waiting_for_people ? "Waiting for new people" : "Wrapping up",
     },
   ];
 
@@ -167,6 +168,7 @@ export function runSentence(progress: CampaignProgress, run: CampaignRun): strin
         : "Paused. Nobody is being called.";
     default:
       if (progress.not_calling.length > 0) return "Not calling anyone right now.";
+      if (progress.waiting_for_people) return "Waiting for new people.";
       if (progress.holiday_today) return "Holiday today. Calls go on after it.";
       if (progress.waiting_for_calling_hours) {
         return `Waiting for calling hours (${callingHoursText(progress)}).`;

@@ -67,6 +67,7 @@ export function progressFixture(over: Partial<CampaignProgress> = {}): CampaignP
     complaint_reviewed_at: null,
     not_calling: [],
     waiting_for_calling_hours: false,
+    waiting_for_people: false,
     effective_concurrency: 3,
     speed: { now: 0, up_to: 3, floor: 2, limited_by: "campaign_setting" },
     finish: { state: "learning", calls_used: 0 },
@@ -326,6 +327,8 @@ export function detailRoutes(id: string = FIXTURE_CAMPAIGN_ID): Routes {
     // Its people after their calls: nobody sorted yet.
     [`/v1/campaigns/${id}/sorted`]: sortedFixture(),
     [`/v1/campaigns/${id}/insights`]: insightsFixture(),
+    // The forms linked to it: none.
+    [`/v1/campaigns/${id}/forms`]: { forms: [], refusal: null },
     // The Improve tab's Questions to answer, and its count on the tab: none yet.
     [`/v1/campaigns/${id}/questions`]: [],
     // What the call does: the agent talks (D-1335).

@@ -529,6 +529,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hooks/v1/form/{webhook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One entry of a website form, from any form tool (D-1416)
+         * @description The address shown once when a website form is linked. Takes JSON, `application/x-www-form-urlencoded` or `multipart/form-data`. Every entry sent to a right address is answered 200; what became of it is on the account's own pages.
+         */
+        post: operations["form_entry_hooks_v1_form__webhook_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hooks/v1/google/calendar": {
         parameters: {
             query?: never;
@@ -9040,6 +9060,95 @@ export interface paths {
          */
         post: operations["ask_for_finish_estimate_v1_campaigns__campaign_id__finish_estimate_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The forms linked to this campaign, and how many people each brought */
+        get: operations["linked_forms_v1_campaigns__campaign_id__forms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/forms/google-sheet/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a Google Form by the sheet it saves to; only answers after this are taken */
+        post: operations["link_form_sheet_v1_campaigns__campaign_id__forms_google_sheet_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/forms/google-sheet/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** See which columns a Google Form's sheet has, before linking it */
+        post: operations["read_form_sheet_v1_campaigns__campaign_id__forms_google_sheet_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/forms/website": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a website form: one address to paste into any form tool, shown once */
+        post: operations["link_website_form_v1_campaigns__campaign_id__forms_website_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/forms/{webhook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a lead source of the account into this campaign, which alone calls its people */
+        put: operations["link_source_v1_campaigns__campaign_id__forms__webhook_id__put"];
+        post?: never;
+        /**
+         * Give a form back to the account's own new-people calls
+         * @description Who it brought already stays on the campaign and is called by it. From now on the account's own new-people calls take whoever fills it in.
+         */
+        delete: operations["unlink_source_v1_campaigns__campaign_id__forms__webhook_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -26696,6 +26805,11 @@ export interface components {
              * @default false
              */
             unconfirmed: boolean;
+            /**
+             * Waiting For People
+             * @default false
+             */
+            waiting_for_people: boolean;
         };
         /** CampaignTestCallIn */
         CampaignTestCallIn: {
@@ -30388,10 +30502,14 @@ export interface components {
         CreateLeadSourceIn: {
             /** App Secret */
             app_secret?: string | null;
+            /** Campaign Id */
+            campaign_id?: string | null;
             /** Mapping */
             mapping?: {
                 [key: string]: string;
             };
+            /** Name */
+            name?: string | null;
             /**
              * Source
              * @enum {string}
@@ -34362,6 +34480,93 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * FormAckOut
+         * @description The same words for every entry, so a sender learns nothing of the person or the account.
+         */
+        FormAckOut: {
+            /**
+             * Status
+             * @default received
+             * @constant
+             */
+            status: "received";
+        };
+        /** FormLinkedOut */
+        FormLinkedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** FormOut */
+        FormOut: {
+            /** Active */
+            active: boolean;
+            /** Daily Limit */
+            daily_limit: number;
+            /** Entries */
+            entries: number;
+            /** Entries Today */
+            entries_today: number;
+            /** Fields */
+            fields: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "google_form" | "website" | "other";
+            /** Last Entry At */
+            last_entry_at: string | null;
+            /** Late */
+            late: number;
+            /** Mapping */
+            mapping: {
+                [key: string]: string;
+            };
+            /** Name */
+            name: string | null;
+            /** Problem */
+            problem: string | null;
+            /** Source */
+            source: string;
+            /** Waiting */
+            waiting: number;
+            /** Waiting For A Day */
+            waiting_for_a_day: number;
+        };
+        /** FormSheetTabOut */
+        FormSheetTabOut: {
+            /** Columns */
+            columns: string[];
+            /** Name */
+            name: string;
+            /** Suggestion */
+            suggestion: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * FormSheetTabsOut
+         * @description The tabs of the spreadsheet that hold a Google Form's answers. Names only, no answer.
+         */
+        FormSheetTabsOut: {
+            /** Tabs */
+            tabs: components["schemas"]["FormSheetTabOut"][];
+        };
+        /** FormsOut */
+        FormsOut: {
+            /** Forms */
+            forms: components["schemas"]["FormOut"][];
+            /** Refusal */
+            refusal: string | null;
+        };
         /** ForwardingOut */
         ForwardingOut: {
             /** Concurrency Testable */
@@ -37939,7 +38144,7 @@ export interface components {
             /** Called */
             called: boolean;
             /** Chosen By */
-            chosen_by: ("follow_up" | "source" | "account") | null;
+            chosen_by: ("campaign" | "follow_up" | "source" | "account") | null;
             /** Follow Up Id */
             follow_up_id: string | null;
             /** Follow Up Name */
@@ -38067,6 +38272,10 @@ export interface components {
             /** Active */
             active: boolean;
             caller: components["schemas"]["LeadSourceCallerOut"];
+            /** Campaign Id */
+            campaign_id?: string | null;
+            /** Campaign Name */
+            campaign_name?: string | null;
             /**
              * Consent Basis
              * @enum {string}
@@ -38088,6 +38297,8 @@ export interface components {
             mapping: {
                 [key: string]: string;
             };
+            /** Name */
+            name?: string | null;
             /** Previous Secret Expires At */
             previous_secret_expires_at: string | null;
             /** Secret Fingerprint */
@@ -38648,6 +38859,30 @@ export interface components {
             name?: string | null;
             /** Url */
             url: string;
+        };
+        /** LinkSheetIn */
+        LinkSheetIn: {
+            /** Consent */
+            consent?: string | null;
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+            /** First Name */
+            first_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Name */
+            name: string;
+            /** Person */
+            person?: string | null;
+            /** Phone */
+            phone: string;
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Worksheet */
+            worksheet: string;
         };
         /** ListAddedOut */
         ListAddedOut: {
@@ -43074,6 +43309,8 @@ export interface components {
             total: number;
             /** Waiting For Calling Hours */
             waiting_for_calling_hours: boolean;
+            /** Waiting For People */
+            waiting_for_people: boolean;
         };
         /** PromoReportOut */
         PromoReportOut: {
@@ -47750,6 +47987,16 @@ export interface components {
             spreadsheet_id: string;
             /** Worksheet */
             worksheet: string;
+        };
+        /** SheetIn */
+        SheetIn: {
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
         };
         /** SheetListIn */
         SheetListIn: {
@@ -53773,6 +54020,24 @@ export interface components {
             /** Webhooks */
             webhooks: components["schemas"]["WebhookOut"][];
         };
+        /** WebsiteFormIn */
+        WebsiteFormIn: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * WebsiteFormOut
+         * @description The one moment the address is shown: it is the form's whole secret.
+         */
+        WebsiteFormOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Push Path */
+            push_path: string;
+        };
         /**
          * WeekFiguresOut
          * @description The counts a paragraph was written from (`weekly_summary.WeekFigures`); a field a
@@ -55774,6 +56039,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    form_entry_hooks_v1_form__webhook_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormAckOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -71706,6 +72002,202 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CampaignFinishOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    linked_forms_v1_campaigns__campaign_id__forms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    link_form_sheet_v1_campaigns__campaign_id__forms_google_sheet_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkSheetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormLinkedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_form_sheet_v1_campaigns__campaign_id__forms_google_sheet_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSheetTabsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    link_website_form_v1_campaigns__campaign_id__forms_website_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebsiteFormIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteFormOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    link_source_v1_campaigns__campaign_id__forms__webhook_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                webhook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    unlink_source_v1_campaigns__campaign_id__forms__webhook_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                webhook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

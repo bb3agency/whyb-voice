@@ -411,6 +411,10 @@ from apps.workers.line_reserve import RESERVE_MINUTE as LINE_RESERVE_MINUTE
 from apps.workers.line_reserve import work_out_line_reserve
 from apps.workers.line_truth import COMPARE_MINUTES as LINE_COMPARE_MINUTES
 from apps.workers.line_truth import compare_plivo_lines
+from apps.workers.linked_forms import (
+    TICK_SECOND as LINKED_FORM_TICK_SECOND,
+)
+from apps.workers.linked_forms import call_form_people, linked_form_tick, read_form_sheet
 from apps.workers.live_apply import (
     apply_live_agent,
     apply_live_settings,
@@ -859,6 +863,9 @@ FUNCTIONS: list[Any] = [
         push_appointment,
         send_booking_message,
         pull_calendar,
+        # D-1416. New answers of a linked Google Form, and the people of a campaign that ended.
+        read_form_sheet,
+        call_form_people,
         # D-23: the client's CRM hears about leads and calls through the same outbox as
         # every other side effect, so a delivery cannot outlive a rolled-back write.
         deliver_outbound_webhook,
@@ -1807,6 +1814,17 @@ CRON_JOBS = [
         ),
         minute=set(range(2, 60, CALENDAR_TICK_MINUTES)),
         second={CALENDAR_TICK_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1416: the Google Forms whose sheet is due a look, and whoever asked on a form and may no
+    # longer be called. Each sheet's own turn is on its row, so a tick asked twice reads it once.
+    _cron(
+        traced_job(linked_form_tick),
+        walk=bounded(
+            "one admin read (`linked_form_scan`, an in-database loop), then one tenant_session per "
+            "account with a sheet due or somebody too late to call, resuming after the last one"
+        ),
+        second={LINKED_FORM_TICK_SECOND},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1036: the outcome of each step no save has given one, Pip's to write (scripts saved

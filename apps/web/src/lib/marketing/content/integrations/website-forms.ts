@@ -75,7 +75,7 @@ export const page: IntegrationPageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "Add a box next to the Submit button that says you may call about the enquiry, and name it in the consent setting. Ticked means call. Not ticked means save only. The value must arrive as yes, true, 1 or on.",
+          text: "Add a box next to the Submit button that says you may call about the enquiry, and name it in the consent setting. Ticked means call. Not ticked means save only. The answer must be a clear yes, such as yes, true, 1 or on.",
         },
         {
           kind: "p",
@@ -104,6 +104,10 @@ export const page: IntegrationPageCopy = {
         {
           kind: "p",
           text: "Make a source for each form, with its own secret, field names and on and off switch. The Follow-up called Call new leads sets the agent and the number of tries for all of them.",
+        },
+        {
+          kind: "p",
+          text: "A form about one offer can be linked to one campaign instead. Open the campaign, then People, and press Link a form. You get one address to paste in WordPress, Typeform, Tally or your own form, with no header to set, or you pick a Google Form by the sheet it saves to. That campaign alone calls whoever fills it in.",
         },
       ],
     },

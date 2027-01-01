@@ -69,7 +69,8 @@ CAMPAIGN_KINDS = ("standard", "pip")
 #: the healer are named by `paused_by_maintenance_id` / `paused_by_heal_id`.
 #: `account_reopened`: it was calling when the account closed (`tenancy/reopened`).
 AUTO_PAUSE_REASONS = ("complaint_spike", "out_of_credit", "spend_cap", "account_reopened")
-LEFT_OUT_KINDS = ("listed", "added")
+#: `late`: they filled a linked form in and the time to call them passed (`campaigns/forms`).
+LEFT_OUT_KINDS = ("listed", "added", "late")
 
 MESSAGE_SOURCES = ("typed", "recording")
 MESSAGE_STATES = ("making", "ready", "failed")
@@ -167,6 +168,8 @@ class Campaign(PKMixin, TimestampMixin, Base):
             "calling_days <@ ARRAY['mon','tue','wed','thu','fri','sat','sun'])",
             name="calling_days",
         ),
+        # What a linked form's key names (`inbound_webhooks.campaign_id`).
+        UniqueConstraint("tenant_id", "id", name="uq_campaigns_tenant_id_id"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -322,6 +325,8 @@ class Campaign(PKMixin, TimestampMixin, Base):
     )
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="draft")
     schedule: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    #: The end date of a repeat whose last run has begun, when `schedule` no longer says it.
+    ends_at: Mapped[datetime | None]
     concurrency: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
     # {max_attempts, backoff_minutes, windows} — FLOWS §5 per-contact retries.
     retry_policy: Mapped[dict[str, object] | None] = mapped_column(JSONB)
@@ -483,6 +488,13 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
             "list_id",
             postgresql_where=text("list_id IS NOT NULL"),
         ),
+        Index("ix_campaign_contacts_form", "form_id", postgresql_where=text("form_id IS NOT NULL")),
+        Index(
+            "ix_campaign_contacts_call_before",
+            "tenant_id",
+            "call_before",
+            postgresql_where=text("call_before IS NOT NULL AND status = 'pending' AND included"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -514,6 +526,14 @@ class CampaignContact(PKMixin, TimestampMixin, Base):
     list_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("contact_lists.id", ondelete="SET NULL")
     )
+    #: The linked form that brought them, or that they filled in since (D-1416).
+    form_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("inbound_webhooks.id", ondelete="SET NULL")
+    )
+    #: When they last asked to be called on that form, and the last moment they may be for it: none
+    #: for somebody the campaign had already, who may be called without it.
+    form_asked_at: Mapped[datetime | None]
+    call_before: Mapped[datetime | None]
 
 
 class CampaignPeopleMark(PKMixin, TimestampMixin, Base):

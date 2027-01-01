@@ -25,6 +25,8 @@
     "engine_rate_limited": "The phone system asked us to slow down.",
     "engine_number_daily_limit": "The number this campaign calls from has made its calls for today.",
     "engine_unreachable": "The phone system was not answering.",
-    "engine_outage_hold": "The phone system was not answering."
+    "engine_outage_hold": "The phone system was not answering.",
+    "form_day_full": "Their form brought its most people for that day, so they are called the next day.",
+    "form_too_late": "They filled in the form too long ago for your agent to call them."
   }
 }

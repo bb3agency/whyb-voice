@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Megaphone, PhoneCall } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
@@ -18,10 +19,13 @@ import {
 } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
+import { useCampaigns } from "@/lib/api/campaigns";
 import type { useCreateLeadSource } from "@/lib/api/leadSources";
 
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { useOwnWords } from "@/lib/api/ownWords";
+import { PickTiles } from "../campaigns/PickTiles";
+import { PlaceMark } from "../campaigns/formParts";
 import { IssuedSecretNotice, SecretNeverSeen, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
 import {
   META_SOURCE,
@@ -47,14 +51,17 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]["value"];
 
+/** Campaigns that may still call somebody who comes now; the server refuses the rest in words. */
+const MAY_TAKE_PEOPLE = new Set(["draft", "scheduled", "running", "paused"]);
+
 const FORM_NAMES = { phone: "phone", name: "name" };
 /** What Meta calls the two in the answers it hands over (`ingest/recorded.py`). A source told to
  *  read "phone" finds no number in any of them, and every lead is refused. */
 const META_NAMES = { phone: "phone_number", name: "full_name" };
 
 /**
- * ADD A LEAD SOURCE: which kind and (rarely) the form's own field names. Who calls its leads
- * is the "Call new leads" Follow-up's choice, not the source's. The success step is the one
+ * ADD A LEAD SOURCE: which kind, who calls its people (the "Call new leads" Follow-up, or one
+ * campaign), and (rarely) the form's own field names. The success step is the one
  * moment the minted secret exists in plaintext.
  *
  * Every control sits in one `fieldset disabled` for a viewer without `org:manage`, so the
@@ -89,6 +96,10 @@ export function AddSourceDrawer({
   const [nameTyped, setNameField] = useState<string | null>(null);
   const [consentField, setConsentField] = useState("");
   const [appSecret, setAppSecret] = useState("");
+  // Who calls them: the account's own "Call new …", or one campaign and nobody else (D-1416).
+  const [caller, setCaller] = useState<"account" | "campaign">("account");
+  const [campaignId, setCampaignId] = useState("");
+  const campaigns = useCampaigns(session, open && caller === "campaign");
   const [issued, setIssued] = useState<IssuedSecret | null>(null);
   const [addedId, setAddedId] = useState<string | undefined>(undefined);
   const valid = useFormValidation();
@@ -109,6 +120,8 @@ export function AddSourceDrawer({
     setNameField(null);
     setConsentField("");
     setAppSecret("");
+    setCaller("account");
+    setCampaignId("");
     create.reset();
     setAddedId(undefined);
     onClose(toMetaSetup ? undefined : addedId);
@@ -131,6 +144,7 @@ export function AddSourceDrawer({
         source: isMeta ? META_SOURCE : isPush ? pushKind : webhookKind,
         mapping,
         ...(isMeta && appSecret.trim() ? { app_secret: appSecret.trim() } : {}),
+        ...(caller === "campaign" ? { campaign_id: campaignId } : {}),
       },
       {
         onSuccess: (made) => {
@@ -181,7 +195,7 @@ export function AddSourceDrawer({
               status={createStatus}
               successLabel="Added"
               // A refusal for who they are is not cured by pressing again.
-              disabled={!canWrite || (create.error instanceof ApiProblem && create.error.status === 403)}
+              disabled={!canWrite || (caller === "campaign" && campaignId === "") || (create.error instanceof ApiProblem && create.error.status === 403)}
             >
               Save source
             </ActionButton>
@@ -293,10 +307,59 @@ export function AddSourceDrawer({
               </label>
             )}
 
+            <PickTiles
+              legend="Who calls them?"
+              name={`${formId}-caller`}
+              value={caller}
+              onChange={setCaller}
+              options={[
+                {
+                  value: "account",
+                  label: `Call new ${own.people}`,
+                  mark: <PlaceMark place="green" icon={PhoneCall} />,
+                  hint: "For a form about your whole business.",
+                },
+                {
+                  value: "campaign",
+                  label: "One campaign",
+                  mark: <PlaceMark place="rose" icon={Megaphone} />,
+                  hint: "For a form about one offer. Nobody else calls them.",
+                },
+              ]}
+            />
+            {caller === "campaign" ? (
+              campaigns.isError ? (
+                <ProblemNotice what="Your campaigns did not load." error={campaigns.error} onRetry={() => void campaigns.refetch()} />
+              ) : (
+                <label className="block">
+                  <span className={FIELD_LABEL}>Campaign</span>
+                  <select className={FIELD} value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
+                    {campaigns.isPending ? (
+                      <option value="">Loading</option>
+                    ) : (
+                      <>
+                        <option value="">
+                          {campaigns.data.some((each) => MAY_TAKE_PEOPLE.has(each.status)) ? "Choose one" : "You have no campaign for this yet"}
+                        </option>
+                        {campaigns.data
+                          .filter((each) => MAY_TAKE_PEOPLE.has(each.status))
+                          .map((each) => (
+                            <option key={each.id} value={each.id}>
+                              {each.name}
+                            </option>
+                          ))}
+                      </>
+                    )}
+                  </select>
+                  <span className={FIELD_HINT}>Paused: they wait. Ended: “Call new {own.people}” takes them.</span>
+                </label>
+              )
+            ) : null}
+
             {/* Consent is not a formality on this path: a lead that does not affirm it is
                 saved and never dialled (FLOWS §4). The sentence stays visible. */}
             <div className="text-meta text-ink-muted">
-              <p>
+              <p hidden={caller === "campaign"}>
                 Your{" "}
                 <Link href={href(`/c/${session.orgSlug}/follow-ups`)} className="font-emphasis text-brand-strong hover:underline">
                   Call new {own.people}

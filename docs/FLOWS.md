@@ -358,6 +358,15 @@ Trigger: Meta Lead Ads / website form / Sheets/Zoho webhook hits our per-client 
 5. No-answer → retry policy (respecting hours) → after exhaustion: a WhatsApp from the client's own number, when they switched it on (D-1152)
    template + needs_follow_up lead status.
 
+**A form linked to one campaign (D-1416, `campaigns/forms`).** A source belongs to the account's
+own "Call new leads", or to one campaign. Steps 1 and 2 are the same; then the person joins the
+campaign, which alone calls them, by its own script, hours and tries. Filled in again, their newest
+answers replace the old; a day after the last call it is a new request. They are never first called
+later than `inquiry_call_window_days` after they asked, and whoever that leaves out is on Needs
+attention. While a form is linked the campaign waits for people instead of finishing. When it is
+stopped, archived, deleted or its end date comes, the form and whoever it brought that was never
+called go back to the account.
+
 ## 5. Bulk Campaign Lifecycle
 
 Draft (CSV upload → dedupe → validation report) → Compliance gate (SEC-COMP §3; launch

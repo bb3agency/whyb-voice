@@ -26,10 +26,10 @@ from apps.api.agents.dial_through import calls_now, campaign_through, dial_throu
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
 from apps.api.appointments import calls as appointment_calls
 from apps.api.callbacks import service as callbacks
-from apps.api.campaigns import people_moves, played_message
+from apps.api.campaigns import forms, people_moves, played_message
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
-from apps.api.campaigns.waiting import named_reason
+from apps.api.campaigns.waiting import named_reason, waiting_reason
 from apps.api.compliance.optout import DETECTED_POST_CALL, record_call_optout
 from apps.api.compliance.pacing import said_now
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
@@ -318,6 +318,14 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 await callbacks.settle(session, callback.id, status="cancelled", reason=by_hand)
                 if step_call is not None:
                     await follow_up_runner.call_answered_elsewhere(session, step_call)
+                continue
+            if await _asked_too_long_ago(session, callback):
+                await callbacks.settle(
+                    session,
+                    callback.id,
+                    status="missed",
+                    reason=waiting_reason(forms.TOO_LATE_RULE),
+                )
                 continue
             # THE GATE (hard rule 5), per callback, at the moment of dialling. This is the
             # dispatch tick DNC additions must precede, and its DNC read is uncached — so a
@@ -660,6 +668,18 @@ async def _campaign_of(session: AsyncSession, callback: callbacks.DueCallback) -
         text("SELECT campaign_id FROM calls WHERE id = :cid"), {"cid": callback.source_call_id}
     )
     return campaign_id
+
+
+async def _asked_too_long_ago(session: AsyncSession, callback: callbacks.DueCallback) -> bool:
+    """A call somebody asked for by filling a form in again, past the days it may be made in: a
+    long pause of its campaign can outlast them."""
+    key = callback.source_execution_id or ""
+    if not key.startswith(callbacks.AGAIN_FOR_FORM_PREFIX):
+        return False
+    campaign_id = await _campaign_of(session, callback)
+    return campaign_id is not None and await forms.too_late_for(
+        session, campaign_id=campaign_id, phone=callback.phone_e164
+    )
 
 
 class _PlaysAgain:

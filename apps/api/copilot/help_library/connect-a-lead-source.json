@@ -28,11 +28,13 @@
     "A test saves nothing and calls nobody.",
     "Somebody from a Meta form with no consent question is saved, but never called.",
     "Everything that arrived, or was turned away, is under [[Just arrived]].",
+    "Under [[Who calls them?]], pick [[One campaign]] for a form about one offer.",
     "Only an owner can add a source."
   ],
   "screen": "/c/{slug}/lead-sources",
   "permission": "org:manage",
   "related": [
+    "link-a-form-to-a-campaign",
     "new-lead-calling",
     "leads-on-hold",
     "add-a-lead",

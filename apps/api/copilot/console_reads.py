@@ -883,9 +883,14 @@ async def _integrations_status(
     callers = await source_callers(session, sources)
     lines = [f"Lead sources: {len(sources)}."]
     lines.extend(
-        _clean(f"- {s.source} · {'on' if s.active else 'paused'}")
+        _clean(f"- {s.name or s.source} ({s.source}) · {'on' if s.active else 'paused'}")
         + f" [lead_source_id {s.id}]"
-        + _source_caller_line(callers[s.id])
+        + (
+            _clean(f" (its people are called only by the campaign {s.campaign_name})")
+            + f" [campaign_id {s.campaign_id}]"
+            if s.campaign_id
+            else _source_caller_line(callers[s.id])
+        )
         for s in sources
     )
     plan = await lead_policy.load_plan(session)
@@ -1017,6 +1022,33 @@ async def _quality_reports(
 # --- campaign_detail -------------------------------------------------------------------
 
 
+async def _campaign_forms(session: AsyncSession, campaign_id: UUID) -> list[str]:
+    """`GET /v1/campaigns/{id}/forms`: the forms whose people this campaign alone calls."""
+    from apps.api.campaigns import forms
+    from apps.api.ingest.form_sheets import PROBLEMS
+
+    _refusal, linked = await forms.linked(session, campaign_id)
+    lines = []
+    for form in linked:
+        said = (
+            f"Linked form {form.name or form.source}: filled in {form.entries} times, "
+            f"{form.entries_today} today; {form.waiting} of its people wait to be called"
+        )
+        if form.waiting_for_a_day:
+            said += (
+                f", {form.waiting_for_a_day} of them for a later day because it had its "
+                f"{form.daily_limit} new people for today"
+            )
+        if form.late:
+            said += f"; {form.late} were too late to call and are on Needs attention"
+        if not form.active:
+            said += "; it is switched off"
+        if form.problem:
+            said += f"; it cannot be read: {PROBLEMS.get(form.problem, '')}"
+        lines.append(_clean(f"{said}.") + f" [lead_source_id {form.id}]")
+    return lines
+
+
 async def _campaign_detail(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
@@ -1055,6 +1087,11 @@ async def _campaign_detail(
                 "Waiting for its calling hours: "
                 f"{campaigns_service.calling_window_words(progress)}."
             )
+        elif progress["waiting_for_people"]:
+            lines.append(
+                "Everybody on it was called. It stays open for whoever fills in its linked form."
+            )
+    lines.extend(await _campaign_forms(session, campaign_id))
     if progress["recently_called_waiting"]:
         lines.append(
             f"{progress['recently_called_waiting']} people wait because a call reached them in "

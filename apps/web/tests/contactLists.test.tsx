@@ -77,7 +77,7 @@ const at = (place: string, extra = "") => `${LISTS}/l1?place=${place}&limit=50&o
 function show(routes: Record<string, unknown>, { total = 0 }: { total?: number } = {}) {
   return renderClientPage(
     <ToastProvider>
-      <DraftPeople slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(when) => when} canWrite refusal={undefined} total={total} />
+      <DraftPeople slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} maxAttempts={3} nextTry={(when) => when} canWrite refusal={undefined} total={total} status="draft" />
     </ToastProvider>,
     { ...detailRoutes(), "/v1/me": ME, [LISTS]: { lists: [list()] }, ...routes },
   );

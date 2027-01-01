@@ -192,6 +192,36 @@ async def book(
     return Booked(len(people), left_out, min(days), max(days))
 
 
+async def book_one(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    campaign_id: UUID,
+    contact_id: UUID,
+    person: sorted_people.Standing,
+    aim: str,
+    at: datetime,
+    now: datetime,
+) -> None:
+    """One more call to somebody who asked for it themselves (`campaigns/forms`), from `at`. The
+    gate is asked when it rings, as for every call booked here."""
+    hours = await _hours(session, campaign_id)
+    await callbacks.book(
+        session,
+        callback_id=uuid7(),
+        tenant_id=tenant_id,
+        agent_id=person.agent_id,
+        source_call_id=person.call_id,
+        source_execution_id=f"{callbacks.AGAIN_FOR_FORM_PREFIX}{uuid7()}:{contact_id}",
+        lead_id=person.lead_id,
+        phone_e164=person.phone_e164,
+        requested_at=first_dial_not_before(at, hours, await business_holidays(session)),
+        booked_at=now,
+        note=aim,
+        language=None,
+    )
+
+
 async def _hours_or_404(session: AsyncSession, campaign_id: UUID) -> dict[str, Any] | None:
     if not await session.scalar(
         text("SELECT EXISTS (SELECT 1 FROM campaigns WHERE id = :cid)"), {"cid": campaign_id}
@@ -248,4 +278,14 @@ def _said(label: str, words: str | None) -> str | None:
     return None if not said else f"{label}: {said}{'' if said[-1] in '.!?' else '.'}"
 
 
-__all__ = ["AIM_MAX", "AIM_MIN", "MAX_AT_ONCE", "Booked", "When", "book", "clean_aim", "told"]
+__all__ = [
+    "AIM_MAX",
+    "AIM_MIN",
+    "MAX_AT_ONCE",
+    "Booked",
+    "When",
+    "book",
+    "book_one",
+    "clean_aim",
+    "told",
+]

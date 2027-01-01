@@ -1163,7 +1163,7 @@ async def _execute_source_create(
 ) -> Executed:
     """`ingest.service.create_lead_source` — `POST /v1/lead-sources`'s call. The secret
     goes in `detail` only, shown once to the person who confirmed."""
-    from apps.api.ingest.routes import SECRET_HEADER, _ingest_path, _push_path
+    from apps.api.ingest.routes import SECRET_HEADER, ingest_path, push_path
     from apps.api.ingest.service import create_lead_source
 
     parsed = parse_args(_SourceCreateArgs, args)
@@ -1174,12 +1174,12 @@ async def _execute_source_create(
         mapping={},
         supplied_secret=None,
     )
-    push_path = _push_path(webhook_id, parsed.source, minted)
+    address = push_path(webhook_id, parsed.source, minted)
     detail = (
-        f"Added. Paste this address into {parsed.source}: {push_path}. Copy it now; it is "
+        f"Added. Paste this address into {parsed.source}: {address}. Copy it now; it is "
         "not shown again."
-        if push_path
-        else f"Added. Send people to {_ingest_path(webhook_id, parsed.source)} with the header "
+        if address
+        else f"Added. Send people to {ingest_path(webhook_id, parsed.source)} with the header "
         f"{SECRET_HEADER}: {minted}. Copy it now; it is not shown again."
     )
     return Executed(
@@ -1506,7 +1506,7 @@ async def _execute_source_rotate(
 ) -> Executed:
     """`ingest.service.rotate_secret` — `POST /v1/lead-sources/{id}/rotate-secret`'s call,
     with the route's default grace (60 minutes) or none."""
-    from apps.api.ingest.routes import SECRET_HEADER, _push_path
+    from apps.api.ingest.routes import SECRET_HEADER, push_path
     from apps.api.ingest.service import rotate_secret
 
     del actor
@@ -1515,13 +1515,15 @@ async def _execute_source_rotate(
     rotation = await rotate_secret(
         session, webhook_id=parsed.lead_source_id, grace_minutes=grace, supplied_secret=None
     )
-    push_path = _push_path(parsed.lead_source_id, rotation.source, rotation.secret)
+    address = push_path(
+        parsed.lead_source_id, rotation.source, rotation.secret, rotation.entry_kind
+    )
     return Executed(
         applied=True,
         detail=(
-            f"New address to paste where the old one was: {push_path}. Copy it now; it is "
+            f"New address to paste where the old one was: {address}. Copy it now; it is "
             "not shown again."
-            if push_path
+            if address
             else f"New secret for the {SECRET_HEADER} header: {rotation.secret}. Copy it now; "
             "it is not shown again."
         ),

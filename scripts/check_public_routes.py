@@ -164,6 +164,15 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_ingest_secret",
     ),
+    "POST /hooks/v1/form/{webhook_id}": PublicRoute(
+        why=(
+            "The address a website form sends to (D-1416). Form tools cannot set a header, so "
+            "the per-source secret rides in the `token` query parameter and is checked before "
+            "the body is read; an unknown id, a wrong secret and a source of another kind are "
+            "the same 404."
+        ),
+        credential="verify_ingest_secret",
+    ),
     "POST /hooks/v1/ingest/push/{webhook_id}": PublicRoute(
         why=(
             "Lead pushes from IndiaMART, the property portals and LeadSquared (D-942), "

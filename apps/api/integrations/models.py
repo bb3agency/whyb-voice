@@ -5,7 +5,7 @@ outbound_webhooks: us → client tools (D-23; delivery starts M2; table ships no
 webhook_deliveries: forensic log both directions.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Final
 from uuid import UUID
 
@@ -13,11 +13,14 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -38,7 +41,12 @@ INBOUND_SOURCES = (
     "magicbricks",
     "housing",
     "leadsquared",
+    # D-1416: a Google Form, read from the Google Sheet it saves its answers to.
+    "google_form",
 )
+#: How a source's entries reach us: with a secret in a header or a push address's `token`, by one
+#: address that is the whole set-up of a form tool, or from a Google Sheet we read.
+ENTRY_KINDS = ("signed", "address", "sheet")
 #: Where an enquiry came from, as the owner and the agent read it. One we cannot name is only an
 #: enquiry.
 _ENQUIRY_FROM: Final[dict[str, str]] = {
@@ -51,6 +59,7 @@ _ENQUIRY_FROM: Final[dict[str, str]] = {
     "magicbricks": "MagicBricks",
     "housing": "Housing.com",
     "leadsquared": "LeadSquared",
+    "google_form": "a Google Form",
 }
 
 
@@ -76,6 +85,20 @@ class InboundWebhook(PKMixin, TimestampMixin, Base):
         ),
         # Mirrors `compliance.models.LEAD_CONSENT_BASES` (D-943, migration f2a9c4e7d613).
         CheckConstraint("consent_basis IN ('inquiry', 'application')", name="consent_basis_enum"),
+        CheckConstraint(f"entry_kind IN {ENTRY_KINDS!r}", name="entry_kind_enum"),
+        # (tenant_id, campaign_id), so a source cannot point at another tenant's campaign.
+        ForeignKeyConstraint(
+            ["tenant_id", "campaign_id"],
+            ["campaigns.tenant_id", "campaigns.id"],
+            name="fk_inbound_webhooks_campaign_same_tenant",
+            ondelete="SET NULL (campaign_id)",
+            use_alter=True,
+        ),
+        Index(
+            "ix_inbound_webhooks_campaign",
+            "campaign_id",
+            postgresql_where=text("campaign_id IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -95,6 +118,68 @@ class InboundWebhook(PKMixin, TimestampMixin, Base):
     agent_id: Mapped[UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"))
     mapping: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    #: The owner's own name for it ("Farm visit sign-up").
+    name: Mapped[str | None] = mapped_column(Text)
+    #: The one campaign that calls its people (D-1416); NULL is the account's new-people calls.
+    campaign_id: Mapped[UUID | None]
+    entry_kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="signed")
+    #: The field names its entries came with, never a value: what the owner matches to Phone, Name
+    #: and May we call?.
+    seen_fields: Mapped[list[str] | None] = mapped_column(JSONB)
+    #: Entries taken, in all and on `entries_day` (India).
+    entries: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    entries_day: Mapped[date | None] = mapped_column(Date)
+    entries_today: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    last_entry_at: Mapped[datetime | None]
+    #: The newest day new people of this form were given to, and how many it has
+    #: (`campaigns/forms.take_a_day`).
+    calls_day: Mapped[date | None] = mapped_column(Date)
+    calls_that_day: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+
+class FormSheet(PKMixin, TimestampMixin, Base):
+    """The Google Sheet a Google Form saves its answers to, and where reading it stands."""
+
+    __tablename__ = "form_sheets"
+    __table_args__ = (UniqueConstraint("webhook_id"),)
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    webhook_id: Mapped[UUID] = mapped_column(
+        ForeignKey("inbound_webhooks.id", ondelete="CASCADE"), nullable=False
+    )
+    credential_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("integration_credentials.id", ondelete="SET NULL")
+    )
+    spreadsheet_id: Mapped[str] = mapped_column(Text, nullable=False)
+    worksheet: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The header of the column Google stamps each answer's time in: what a row is known by.
+    time_column: Mapped[str] = mapped_column(Text, nullable=False)
+    time_zone: Mapped[str | None] = mapped_column(Text)
+    next_read_at: Mapped[datetime] = mapped_column(server_default=text("now()"), nullable=False)
+    last_read_at: Mapped[datetime | None]
+    #: Somebody is reading it until then.
+    held_until: Mapped[datetime | None]
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    #: Why it cannot be read, as a code `ingest/form_sheets.PROBLEMS` has words for.
+    problem: Mapped[str | None] = mapped_column(Text)
+
+
+class FormSheetRow(PKMixin, Base):
+    """A row of a form's sheet that was taken, or was there when the form was linked."""
+
+    __tablename__ = "form_sheet_rows"
+    __table_args__ = (UniqueConstraint("webhook_id", "row_key"),)
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    webhook_id: Mapped[UUID] = mapped_column(
+        ForeignKey("inbound_webhooks.id", ondelete="CASCADE"), nullable=False
+    )
+    row_key: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(server_default=text("now()"), nullable=False)
 
 
 class OutboundWebhook(PKMixin, TimestampMixin, Base):

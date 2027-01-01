@@ -109,7 +109,7 @@ from apps.api.agents.service import (
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.callbacks import service as callbacks_service
 from apps.api.callbacks.service import DIAL_REFUSED_RULE
-from apps.api.campaigns import cut_short, people_moves, played_message
+from apps.api.campaigns import cut_short, forms, people_moves, played_message
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.call_timing import spread_retry_at
@@ -1209,6 +1209,11 @@ async def _dispatch_for_campaign(
             session, campaign_id, tenant_id=tenant_id, max_attempts=max_attempts
         )
 
+        # A linked form's people who may no longer be called, and the forms of a campaign whose
+        # end date has come, before asking who is left.
+        await forms.leave_out_late(session, tenant_id=tenant_id, campaign_id=campaign_id)
+        await forms.give_back_if_ended(session, tenant_id=tenant_id, campaign_id=campaign_id)
+
         # **FINISHING IS NOT DIALLING, AND IT MUST NOT SIT BEHIND THE DIAL GATE.** This
         # runs BEFORE the two campaign-level gates below, and that ordering is the whole
         # fix: both of them `return` early, so a campaign with nothing left to dial whose
@@ -1312,8 +1317,9 @@ async def _dispatch_for_campaign(
             log.info("campaign_dispatch_held_off", extra={"campaign_id": str(campaign_id)})
             return {"dialled": 0, "blocked": 0, "exhausted": 0}
 
-        # CAS claim: pending → dialing, due-for-retry respected, somebody never called before
-        # anybody's second try (D-1315: everyone is called once first), then oldest first.
+        # CAS claim: pending → dialing, due-for-retry respected, somebody who asked on a linked
+        # form ahead of the list (D-1416), then somebody never called before anybody's second
+        # try (D-1315: everyone is called once first), then oldest first.
         #
         # MATERIALIZED and the `ORDER BY` ending in `id` are both load-bearing, and the
         # concurrency test is what proved it. Written the obvious way —
@@ -1350,9 +1356,11 @@ async def _dispatch_for_campaign(
                     "  FROM campaign_contacts WHERE campaign_id = :cid "
                     "  AND status = 'pending' AND included AND attempts < :max_attempts "
                     "  AND (next_attempt_at IS NULL OR next_attempt_at <= now()) "
+                    "  AND (call_before IS NULL OR call_before > now()) "
                     "  AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id = :cid "
                     "    AND c.status = 'running' AND c.archived_at IS NULL) "
-                    "  ORDER BY attempts > 0, created_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
+                    "  ORDER BY form_asked_at IS NULL, attempts > 0, created_at, id "
+                    "  LIMIT :n FOR UPDATE SKIP LOCKED"
                     ") "
                     ", claimed AS ("
                     "  UPDATE campaign_contacts c SET status = 'dialing', "
@@ -1360,10 +1368,11 @@ async def _dispatch_for_campaign(
                     "  waiting_rule = NULL, waiting_reason = NULL "
                     "  FROM picked WHERE c.id = picked.id "
                     "  RETURNING c.id, c.phone_e164, c.name, c.custom, c.attempts, "
-                    "  picked.prior_at, picked.prior_call, c.created_at"
+                    "  picked.prior_at, picked.prior_call, c.created_at, c.form_asked_at"
                     ") "
-                    "SELECT id, phone_e164, name, custom, attempts, prior_at, prior_call "
-                    "FROM claimed ORDER BY attempts > 1, created_at, id"
+                    "SELECT id, phone_e164, name, custom, attempts, prior_at, prior_call, "
+                    "form_asked_at IS NOT NULL "
+                    "FROM claimed ORDER BY form_asked_at IS NULL, attempts > 1, created_at, id"
                 ),
                 {"cid": campaign_id, "n": slots, "max_attempts": max_attempts},
             )
@@ -1386,7 +1395,7 @@ async def _dispatch_for_campaign(
     # Set once the voice platform's hold-off refuses a dial: the rule and the hold's length,
     # which every contact behind it waits out the same way.
     held: tuple[str, float] | None = None
-    for contact_id, phone, name, custom, attempts, prior_at, prior_call in claimed:
+    for contact_id, phone, name, custom, attempts, prior_at, prior_call, asked in claimed:
         prior = PriorTry(prior_at, prior_call)
         async with tenant_session(tenant_id) as session:
             if held is not None:
@@ -1503,8 +1512,9 @@ async def _dispatch_for_campaign(
                 continue
 
             # The campaign's own "skip people reached recently" (D-1046), after the gate so a
-            # person on the do-not-call list is settled as that rather than held for a week.
-            if skip_recent_days is not None:
+            # person on the do-not-call list is settled as that rather than held for a week. Not
+            # of somebody who asked for this call: a week's wait would outlast their request.
+            if skip_recent_days is not None and not asked:
                 skip_until = await recently_called_opens_at(
                     session,
                     tenant_id=tenant_id,
@@ -1775,6 +1785,10 @@ async def _settle_finished_campaign(
     `campaigns.scheduling`'s question. It is a CAS off `running`, so a campaign somebody
     paused or cancelled between the tick's read and this statement settles nothing and
     returns False.
+
+    One with a linked form waits for whoever fills it in next (D-1416): still `running`, nothing
+    sent and nothing dialled, its engine agent kept so the next person is rung at once. True
+    too, since there is nobody to dial.
     """
     if await _anyone_left(session, campaign_id):
         at = await campaign_round.mark(session, campaign_id=campaign_id)
@@ -1791,6 +1805,13 @@ async def _settle_finished_campaign(
     )
     if await _anyone_left(session, campaign_id):
         return False
+    if await forms.keeps_open(session, campaign_id):
+        at = await campaign_round.mark(session, campaign_id=campaign_id)
+        if at is not None:
+            await campaign_round.queue(
+                session, tenant_id=tenant_id, campaign_id=campaign_id, at=at, over=False
+            )
+        return True
     settled = await complete_or_rearm(session, campaign_id=campaign_id)
     if settled is not None:
         # D-1049, in the same transaction as the status write, as `campaign.completed` is.
@@ -1819,6 +1840,8 @@ async def _settle_finished_campaign(
         # Its engine agent goes with the same write, as on Stop, rather than at the hourly
         # sweep. The deletion is owed through the outbox and waits out a call still on it.
         await end_campaign_agent(session, campaign_id=campaign_id)
+        # A form switched off held it open no longer, and is the account's when it is on again.
+        await forms.give_back(session, tenant_id=tenant_id, campaign_id=campaign_id)
         log.info("campaign_completed", extra={"campaign_id": str(campaign_id)})
     elif settled == "scheduled":
         # Nothing else tells the owner of a run that ended with its first calls.
@@ -2676,15 +2699,17 @@ async def _exhaust_contact(
     return True
 
 
-#: Waiting contacts whose tries are already spent under the campaign's retry policy as it
-#: stands now: the tries can be lowered on a started campaign (`controls.STARTED_EDITABLE`),
-#: and only a failed try compares them. The claim skips these; this ends them, or the
+#: Waiting contacts who may not be tried again: their tries are already spent under the campaign's
+#: retry policy as it stands now. It can be lowered on a started one (`controls.STARTED_EDITABLE`),
+#: and only a failed try compares it. The claim skips these; this ends them, or the
 #: campaign would hold them `pending` and never complete. Bounded per visit, because each
 #: one queues its escalation inside the claiming transaction; the rest wait for the next.
 SPENT_WAITING_PER_VISIT: Final = 100
 _SPENT_WAITING_SQL = text(
     "SELECT id FROM campaign_contacts WHERE campaign_id = :cid AND status = 'pending' "
-    "AND included AND attempts >= :max_attempts ORDER BY id LIMIT :cap FOR UPDATE SKIP LOCKED"
+    # Or the days somebody who asked on a form may be tried in are over (`campaigns/forms`).
+    "AND included AND (attempts >= :max_attempts OR (attempts > 0 AND call_before <= now())) "
+    "ORDER BY id LIMIT :cap FOR UPDATE SKIP LOCKED"
 )
 
 

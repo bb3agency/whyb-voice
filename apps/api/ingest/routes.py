@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
+from apps.api.campaigns import forms
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import check_dispatch
 from apps.api.core.alerting import alert
@@ -41,6 +42,7 @@ from apps.api.core.storable import storable
 from apps.api.db.session import ingest_config_session, tenant_session
 from apps.api.follow_ups.runner import live_follow_ups, matching_new_lead_follow_up
 from apps.api.ingest import meta, portals, service
+from apps.api.ingest.form_entries import says_yes
 from apps.api.ingest.service import (
     STALE_SUBMISSION_RULE,
     IngestConfig,
@@ -83,6 +85,8 @@ META_SOURCE = "meta_lead_ads"
 
 #: The path segment of the receiver for senders that cannot set a header (D-942).
 PUSH_PREFIX: Final = "push"
+#: And of the receiver of a form tool's entries (`form_hook_routes`, D-1416).
+FORM_PREFIX: Final = "form"
 #: Why a verified push that carried no lead record we could read was refused.
 PUSH_UNREADABLE_REASON: Final = "push_not_a_lead"
 #: The client's own LeadSquared, which may also be a destination of ours (D-942).
@@ -166,7 +170,7 @@ _PUSH_FAILURES_MAX: Final = 3
 REPEAT_IS_NEW_AFTER: Final = timedelta(hours=24)
 
 
-async def _submission_key(session: AsyncSession, *, provider: str, digest: str) -> str:
+async def submission_key(session: AsyncSession, *, provider: str, digest: str) -> str:
     """The inbox key of a submission with no id of its own: its body's hash, and the day in India
     beside it where the same body came before and is not being sent again now."""
     today = datetime.now(IST).date()
@@ -199,14 +203,20 @@ async def ingest(webhook_id: UUID, request: Request) -> IngestAckOut:
     # routing key, same shape as engine_agent_routes (see ingest_config_session).
     async with ingest_config_session(webhook_id) as session:
         config = await load_config(session, webhook_id)
-    if config is None or config.source == META_SOURCE or portals.is_push_source(config.source):
+    if (
+        config is None
+        or config.source == META_SOURCE
+        or portals.is_push_source(config.source)
+        or config.entry_kind != "signed"
+    ):
         # 404, not 401: an inactive or unknown endpoint should be indistinguishable
         # from a nonexistent one to a probing sender. A Meta source is unknown HERE for
         # the reason `_meta_config` gives in the other direction: its stored secret is the
         # Meta App Secret, which signs a body and must never also open this
         # bearer-header door — and a Meta lead arrives only signed, at `/ingest/meta/`.
         # A pushed sender's body needs unwrapping and per-lead dedupe that this path does
-        # not do, so it has one receiver, `/ingest/push/`.
+        # not do, so it has one receiver, `/ingest/push/`. A form's own address and a form read
+        # from a sheet have theirs too (`form_hook_routes`, `form_sheets`).
         raise ProblemError.not_found("Source")
 
     if not verify_ingest_secret(config, request.headers.get(SECRET_HEADER)):
@@ -235,7 +245,7 @@ async def ingest(webhook_id: UUID, request: Request) -> IngestAckOut:
             claim = await claim_inbox_event(
                 session,
                 provider=provider,
-                event_key=await _submission_key(session, provider=provider, digest=digest),
+                event_key=await submission_key(session, provider=provider, digest=digest),
                 payload_hash=digest,
                 event_name=config.source,
             )
@@ -255,7 +265,7 @@ async def ingest(webhook_id: UUID, request: Request) -> IngestAckOut:
                 claim = await claim_inbox_event(
                     session,
                     provider=provider,
-                    event_key=await _submission_key(session, provider=provider, digest=digest),
+                    event_key=await submission_key(session, provider=provider, digest=digest),
                     payload_hash=digest,
                     event_name=config.source,
                 )
@@ -1014,6 +1024,10 @@ class LeadSourceDryRunOut(BaseModel):
 # `sm://` credential attachment SEC-COMP §5 will bring, which no client may ever name.
 
 
+#: The most characters of a source's own name.
+SOURCE_NAME_MAX: Final = 80
+
+
 class CreateLeadSourceIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1029,7 +1043,10 @@ class CreateLeadSourceIn(BaseModel):
         "housing",
         "leadsquared",
     ]
-    # No agent: who calls a source's leads is chosen in the "Call new leads" Follow-up.
+    #: The owner's own name for it.
+    name: str | None = Field(default=None, max_length=SOURCE_NAME_MAX)
+    #: The one campaign that calls its people; without one, the "Call new leads" Follow-up does.
+    campaign_id: UUID | None = None
     # `dict[str, str]`, not `dict[str, Any]`: a mapping value is a field NAME, and the
     # loose type is also the shape `scripts/check_redaction_exposure.py` refuses on a
     # response model. Validated in `service.validate_mapping`.
@@ -1064,9 +1081,10 @@ class LeadSourceCallerOut(BaseModel):
     #: The agent that calls them; null when no agent can.
     agent_id: UUID | None
     agent_name: str | None
-    #: Why that agent: the Follow-up's call step names it, the source was set up with it
-    #: before that choice moved to the Follow-up, or it is the account's oldest calling agent.
-    chosen_by: Literal["follow_up", "source", "account"] | None
+    #: Why that agent: it is the linked campaign's, the Follow-up's call step names it, the source
+    #: was set up with it before that choice moved to the Follow-up, or it is the account's oldest
+    #: calling agent.
+    chosen_by: Literal["campaign", "follow_up", "source", "account"] | None
     #: False when no live Follow-up starts a new lead from this source: kept, not called.
     called: bool
     #: Where to change it: the Follow-up its new leads start, else "Call new leads".
@@ -1081,7 +1099,13 @@ class LeadSourceOut(BaseModel):
 
     id: UUID
     source: str
-    # Where the sender posts, built by `_ingest_path` like the create response's, so the
+    #: The owner's own name for it; null when they gave none.
+    name: str | None = None
+    #: The campaign it is linked to, which alone calls its people; both null when the account's
+    #: own "Call new leads" does (D-1416).
+    campaign_id: UUID | None = None
+    campaign_name: str | None = None
+    # Where the sender posts, built by `ingest_path` like the create response's, so the
     # screen can offer it again later without re-deriving the route in the browser.
     ingest_path: str
     caller: LeadSourceCallerOut
@@ -1589,14 +1613,29 @@ async def test_webhook(
             ),
         ),
     ]
+    # A linked campaign calls with its own agent; who the account would call with is not asked.
+    campaign = (
+        (
+            await session.execute(
+                text("SELECT id, name, agent_id, number_id FROM campaigns WHERE id = :cid"),
+                {"cid": config.campaign_id},
+            )
+        ).first()
+        if config.campaign_id is not None
+        else None
+    )
     live = await live_follow_ups(session, "new_lead")
     follow_up = matching_new_lead_follow_up(live, config.id)
     call_step = service.first_call_step(follow_up)
-    caller = await service.new_lead_caller(
-        session,
-        step_agent_id=call_step.agent_id if call_step is not None else None,
-        source_agent_id=config.agent_id,
-        account_agent_id=await service.account_calling_agent(session),
+    caller = (
+        service.NewLeadCaller(campaign.agent_id, "campaign", True)
+        if campaign is not None
+        else await service.new_lead_caller(
+            session,
+            step_agent_id=call_step.agent_id if call_step is not None else None,
+            source_agent_id=config.agent_id,
+            account_agent_id=await service.account_calling_agent(session),
+        )
     )
     if phone is None or caller.agent_id is None:
         if caller.agent_id is None:
@@ -1625,12 +1664,7 @@ async def test_webhook(
         )
         return LeadSourceDryRunOut(would_call=False, steps=steps)
     if isinstance(consent_field, str) and consent_field:
-        affirmed = str(sample.get(consent_field, "")).strip().lower() in (
-            "true",
-            "yes",
-            "1",
-            "on",
-        )
+        affirmed = says_yes(sample.get(consent_field))
         steps.append(
             LeadSourceDryRunStepOut(
                 step="form_consent",
@@ -1669,6 +1703,11 @@ async def test_webhook(
                     "seven days."
                 ),
             )
+        )
+
+    if campaign is not None:
+        return await _would_the_campaign_call(
+            session, tenant_id=principal.tenant_id, campaign=campaign, phone=phone, steps=steps
         )
 
     # Reported on the gate step: the real path records it as a block with this rule.
@@ -1733,13 +1772,47 @@ async def test_webhook(
     return LeadSourceDryRunOut(would_call=decision.allowed, steps=steps)
 
 
-def _ingest_path(webhook_id: UUID, source: str) -> str:
+async def _would_the_campaign_call(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    campaign: Any,
+    phone: str,
+    steps: list[LeadSourceDryRunStepOut],
+) -> LeadSourceDryRunOut:
+    """The last step of a try for a form linked to a campaign: the gate its own dials pass."""
+    decision = await check_dispatch(
+        session,
+        tenant_id=tenant_id,
+        agent_id=campaign.agent_id,
+        phone_e164=phone,
+        campaign_id=campaign.id,
+        number_id=campaign.number_id,
+    )
+    steps.append(
+        LeadSourceDryRunStepOut(
+            step="compliance_gate",
+            ok=decision.allowed,
+            detail=(
+                f"They would join “{campaign.name}”, which calls them."
+                if decision.allowed
+                else decision.reason or "The gate would refuse this dial."
+            ),
+            rule=decision.rule,
+        )
+    )
+    return LeadSourceDryRunOut(would_call=decision.allowed, steps=steps)
+
+
+def ingest_path(webhook_id: UUID, source: str, entry_kind: str = "signed") -> str:
     """The URL the sender posts to, built from the routes above rather than typed out.
 
     A Meta source has a DIFFERENT receiver (signature-verified, `leadgen_id`-deduped),
     and handing a client the shared-secret path for it would produce a source that
     authenticates with a header Meta never sends.
     """
+    if entry_kind == "address":
+        return f"/hooks/v1/{FORM_PREFIX}/{webhook_id}"
     if source == META_SOURCE:
         return f"/hooks/v1/ingest/meta/{webhook_id}"
     if portals.is_push_source(source):
@@ -1747,11 +1820,16 @@ def _ingest_path(webhook_id: UUID, source: str) -> str:
     return f"/hooks/v1/ingest/{webhook_id}"
 
 
-def _push_path(webhook_id: UUID, source: str, secret: str | None) -> str | None:
-    """The address a pushed sender is given, secret included; None for every other kind."""
-    if not secret or not portals.is_push_source(source):
+def push_path(
+    webhook_id: UUID, source: str, secret: str | None, entry_kind: str = "signed"
+) -> str | None:
+    """The address a pushed sender or a form tool is given, secret included; None for every other
+    kind. In the query and never in the path: nginx leaves `token` out of its log and keeps the
+    path (`infra/nginx/00-log-format.conf.template`)."""
+    if not secret or not (portals.is_push_source(source) or entry_kind == "address"):
         return None
-    return f"{_ingest_path(webhook_id, source)}?{urlencode({portals.TOKEN_PARAM: secret})}"
+    path = ingest_path(webhook_id, source, entry_kind)
+    return f"{path}?{urlencode({portals.TOKEN_PARAM: secret})}"
 
 
 @sources_router.get(
@@ -1784,7 +1862,10 @@ async def list_lead_sources(
             LeadSourceOut(
                 id=row.id,
                 source=row.source,
-                ingest_path=_ingest_path(row.id, row.source),
+                name=row.name,
+                campaign_id=row.campaign_id,
+                campaign_name=row.campaign_name,
+                ingest_path=ingest_path(row.id, row.source, row.entry_kind),
                 caller=_caller_out(callers[row.id]),
                 active=row.active,
                 mapping=row.mapping,
@@ -1856,7 +1937,10 @@ async def create_lead_source(
         source=payload.source,
         mapping=payload.mapping,
         supplied_secret=payload.app_secret,
+        name=payload.name,
     )
+    if payload.campaign_id is not None:
+        await forms.link(session, source_id=webhook_id, campaign_id=payload.campaign_id)
     await write_audit(
         session,
         action="lead_source.created",
@@ -1870,10 +1954,10 @@ async def create_lead_source(
     return LeadSourceCreatedOut(
         id=webhook_id,
         source=payload.source,
-        ingest_path=_ingest_path(webhook_id, payload.source),
+        ingest_path=ingest_path(webhook_id, payload.source),
         secret=minted,
         secret_header=SECRET_HEADER,
-        push_path=_push_path(webhook_id, payload.source, minted),
+        push_path=push_path(webhook_id, payload.source, minted),
     )
 
 
@@ -1925,7 +2009,7 @@ async def rotate_lead_source_secret(
         secret=rotation.secret,
         secret_header=SECRET_HEADER,
         previous_secret_expires_at=rotation.previous_secret_expires_at,
-        push_path=_push_path(webhook_id, rotation.source, rotation.secret),
+        push_path=push_path(webhook_id, rotation.source, rotation.secret, rotation.entry_kind),
     )
 
 
@@ -2102,4 +2186,15 @@ async def put_lead_source_consent_basis(
     return LeadSourceConsentBasisOut(id=webhook_id, consent_basis=payload.consent_basis)
 
 
-__all__ = ["META_SOURCE", "PUSH_PREFIX", "SECRET_HEADER", "router", "sources_router"]
+__all__ = [
+    "FORM_PREFIX",
+    "META_SOURCE",
+    "PUSH_PREFIX",
+    "SECRET_HEADER",
+    "SOURCE_NAME_MAX",
+    "ingest_path",
+    "push_path",
+    "router",
+    "sources_router",
+    "submission_key",
+]

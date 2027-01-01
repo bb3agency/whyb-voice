@@ -1,0 +1,13 @@
+{
+  "_about": "How a form's own field names and answers are read (apps/api/ingest/form_entries.py). Matched whole words, lower case. `yes` and `no` are answers to 'May we call you?'; anything that is neither is read as no.",
+  "phone": ["phone", "mobile", "whatsapp", "contact number", "contact no", "number to call", "tel", "telephone", "cell", "ఫోన్", "మొబైల్", "फोन", "फ़ोन", "मोबाइल"],
+  "not_the_phone": ["alternate", "alternative", "second", "other", "landline", "office", "emergency", "parent", "referral"],
+  "full_name": ["name", "full name", "your name", "customer name", "పేరు", "नाम"],
+  "first_name": ["first name", "firstname", "fname", "given name"],
+  "last_name": ["last name", "lastname", "lname", "surname", "family name"],
+  "not_the_name": ["company", "business", "village", "school", "product", "father", "mother", "spouse", "user", "form", "shop", "store"],
+  "consent": ["may we call", "can we call", "ok to call", "okay to call", "agree to be called", "agree to be contacted", "may we contact", "can we contact", "consent", "call me", "permission"],
+  "yes": ["yes", "y", "true", "1", "on", "ok", "okay", "agree", "agreed", "i agree", "i accept", "accept", "accepted", "sure", "checked", "అవును", "సరే", "हाँ", "हां", "जी"],
+  "no": ["no", "not", "don't", "dont", "do not", "never", "n't", "disagree", "decline", "వద్దు", "కాదు", "नहीं", "मत"],
+  "not_details": ["_wpcf7", "_wpnonce", "_wp_http_referer", "g-recaptcha-response", "h-captcha-response", "cf-turnstile-response", "recaptcha", "captcha", "honeypot", "csrf", "form_id", "formid", "form_name", "post_id", "queried_id", "referer_title", "referrer", "user_agent", "remote_ip", "page_url", "page url", "powered_by", "powered by", "token", "timestamp"]
+}

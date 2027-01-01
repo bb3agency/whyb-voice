@@ -47,6 +47,7 @@ from apps.api.billing.service import low_balance_line, plan_tier_of
 from apps.api.billing.trials import trial_billing_active
 from apps.api.campaigns import cut_short
 from apps.api.campaigns.cut_short import WAITING_CALLS_SQL
+from apps.api.campaigns.forms import TOO_LATE_RULE
 from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
 from apps.api.campaigns.scheduling import START_REFUSED_RULE, refused_starts
 from apps.api.campaigns.service import campaigns_stopped_by_their_number
@@ -239,6 +240,8 @@ BLOCK_REMEDIES: dict[str, str] = {
     "the form, or call them yourself.",
     STALE_SUBMISSION_RULE: "This enquiry reached us too long after it was sent to call about "
     "it. Call them yourself if they still expect it.",
+    TOO_LATE_RULE: "They filled in your form too long ago for your agent to call them. Call them "
+    "yourself if they still expect it.",
     NO_FOLLOW_UP_RULE: "Calling new people is switched off. Switch it on under Follow-ups, or "
     "call them yourself.",
     # A Follow-up's own settings, as the owner left them.

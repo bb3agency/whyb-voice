@@ -13,6 +13,7 @@ import {
   type CampaignProgress,
   type usePauseCampaign,
 } from "@/lib/api/campaigns";
+import { useLinkedForms } from "@/lib/api/linkedForms";
 import { useClientRealm } from "@/lib/api/session";
 
 type Confirming = "stop" | "delete" | null;
@@ -202,6 +203,7 @@ export function CampaignHeaderActions({
         >
           <span className="block">Nobody new is called. Calls ringing now finish.</span>
           <span className="block">Start it again any time; it carries on from where it stopped.</span>
+          <FormsWait campaignId={campaignId} />
         </ConfirmDialog>
       )}
       {confirming === "delete" && (
@@ -224,4 +226,12 @@ export function CampaignHeaderActions({
       )}
     </>
   );
+}
+
+/** Read only as the campaign is being stopped, and said only of one that has a form (D-1416). */
+function FormsWait({ campaignId }: { campaignId: string }) {
+  const { session } = useClientRealm();
+  const held = useLinkedForms(session, campaignId).data?.forms.length ?? 0;
+  if (held === 0) return null;
+  return <span className="block">Whoever fills in its {held === 1 ? "form waits" : "forms waits"} until then.</span>;
 }

@@ -50,8 +50,8 @@ export function CampaignRun({
   const now = new Date(serverNow());
   const finish = progress.finish;
   // Its end is said only while it calls: a paused or waiting campaign says that instead.
-  const ends = running && run.hold === undefined && finish.state === "ready" && finish.at ? endWords(finish.at, now) : null;
-  const speeding = running && run.hold === undefined && progress.speed.limited_by !== "not_calling";
+  const ends = running && run.hold === undefined && !progress.waiting_for_people && finish.state === "ready" && finish.at ? endWords(finish.at, now) : null;
+  const speeding = running && run.hold === undefined && !progress.waiting_for_people && progress.speed.limited_by !== "not_calling";
   const roundDone = firstRoundLine(progress, run);
   const fraction = run.callable > 0 ? Math.min(1, run.called / run.callable) : 0;
 

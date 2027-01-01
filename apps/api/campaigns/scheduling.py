@@ -158,6 +158,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words, day_words
 
 from apps.api.agents.lifecycle import hold_agent_for_campaign_start
+from apps.api.campaigns import forms
 from apps.api.campaigns.business_window import day_open, effective_hours_sql
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.service import START_NOT_READY_RULE, launch_campaign, put_live_for_start
@@ -1709,6 +1710,9 @@ async def _rewrite_schedule(
                     "UPDATE campaigns SET schedule = NULL, status = CASE "
                     "  WHEN status <> 'scheduled' THEN status "
                     "  WHEN launched_at IS NULL THEN 'draft' ELSE 'completed' END, "
+                    # A form linked to it stays open until the day the owner chose (D-1416).
+                    "ends_at = CASE WHEN status <> 'scheduled' "
+                    "  THEN CAST(schedule->>'until' AS timestamptz) END, "
                     "updated_at = now() "
                     "WHERE id = :cid AND schedule->>'start_at' = :key RETURNING status"
                 ),
@@ -1719,6 +1723,7 @@ async def _rewrite_schedule(
             await integration_events.emit_campaign_status_changed(
                 session, campaign_ids=[campaign_id], change="completed"
             )
+            await forms.give_back(session, tenant_id=tenant_id, campaign_id=campaign_id)
         from apps.api.compliance.audit import write_audit
 
         await write_audit(
