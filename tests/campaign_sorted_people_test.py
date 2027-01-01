@@ -1056,7 +1056,13 @@ async def _analyzed() -> None:
     engine = create_async_engine(url, isolation_level="AUTOCOMMIT")
     try:
         async with engine.connect() as connection:
-            for table in ("calls", "call_extractions", "campaign_contacts", "leads"):
+            for table in (
+                "calls",
+                "call_extractions",
+                "campaign_contacts",
+                "leads",
+                "appointments",
+            ):
                 await connection.execute(text(f"ANALYZE {table}"))
     finally:
         await engine.dispose()
@@ -1104,6 +1110,16 @@ async def _thousand(made: Sorted) -> None:
                 "campaign_answer) VALUES (:x, :t, :i, 1, '{}', CAST(:w AS jsonb))"
             ),
             calls,
+        )
+        # As a clinic has them: bookings of other people, which no call here made.
+        await session.execute(
+            text(
+                "INSERT INTO appointments (id, tenant_id, phone_e164, starts_at, ends_at, state, "
+                "source) SELECT gen_random_uuid(), :t, '+9166' || lpad(n::text, 8, '0'), "
+                "now() + make_interval(hours => n), now() + make_interval(hours => n + 1), "
+                "'booked', 'typed' FROM generate_series(1, 4000) AS n"
+            ),
+            {"t": made.tenant},
         )
         last = {call["phone"]: call["i"] for call in calls}
         await session.execute(

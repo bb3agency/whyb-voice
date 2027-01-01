@@ -65,10 +65,11 @@ WORDS: Final[dict[str, Any]] = json.loads(
     resources.files(__package__).joinpath("people_words.json").read_text(encoding="utf-8")
 )
 
-#: What the call `k` says by itself, its reading `ce` beside it.
+#: What the call `k` says by itself, its reading `ce` beside it. Bookings are read once for all the
+#: calls: no index leads from a call to its booking, and a clinic has thousands.
 _BOOKED: Final = (
-    "EXISTS (SELECT 1 FROM appointments ap WHERE ap.source_call_id = k.id "
-    "AND ap.state <> 'cancelled')"
+    "(k.id IN (SELECT ap.source_call_id FROM appointments ap "
+    "WHERE ap.source_call_id IS NOT NULL AND ap.state <> 'cancelled'))"
 )
 _STOPPED: Final = (
     "EXISTS (SELECT 1 FROM consent_ledger cl WHERE cl.call_id = k.id "
@@ -185,8 +186,8 @@ _TO_CALL: Final = (
 #: booked since, or on a call with an agent.
 MINE: Final = "(p.held AND p.assigned_to = CAST(:me AS uuid) AND NOT p.stopped)"
 NOT_NOW: Final = (
-    "(p.never OR p.done OR EXISTS (SELECT 1 FROM appointments ap "
-    "  WHERE ap.phone_e164 = p.phone_e164 AND ap.state <> 'cancelled' AND ap.starts_at > now()) "
+    "(p.never OR p.done OR p.phone_e164 IN (SELECT ap.phone_e164 FROM appointments ap "
+    "  WHERE ap.phone_e164 IS NOT NULL AND ap.state <> 'cancelled' AND ap.starts_at > now()) "
     "OR p.status = 'dialing' OR EXISTS (SELECT 1 FROM scheduled_callbacks d "
     "  WHERE d.phone_e164 = p.phone_e164 AND d.status = 'dialing'))"
 )

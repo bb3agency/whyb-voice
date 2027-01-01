@@ -619,7 +619,9 @@ async def carry_over_again(session: AsyncSession, *, now: datetime | None = None
     """Keep the calls of a campaign's people called again that did not get a line in their time, for
     `AGAIN_KEEPS` after it: each waits for the campaign's hours, and its grace counts from there.
     Before `expire_stale`, which ends what this leaves. Returns how many."""
+    # Imported here: both import this module.
     from apps.api.campaigns.scheduling import first_dial_not_before
+    from apps.api.ingest.lead_policy import business_holidays
 
     moment = now or datetime.now(UTC)
     rows = (
@@ -642,13 +644,14 @@ async def carry_over_again(session: AsyncSession, *, now: datetime | None = None
             },
         )
     ).all()
+    holidays = await business_holidays(session) if rows else ()
     for callback_id, hours in rows:
         await session.execute(
             text(
                 "UPDATE scheduled_callbacks SET grace_from = :at, next_attempt_at = :at, "
                 "updated_at = now() WHERE id = :id AND status = 'scheduled'"
             ),
-            {"id": callback_id, "at": first_dial_not_before(moment, hours)},
+            {"id": callback_id, "at": first_dial_not_before(moment, hours, holidays)},
         )
     return len(rows)
 
