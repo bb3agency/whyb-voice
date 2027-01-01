@@ -300,6 +300,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.first_run.routes import router as first_run_router
     from apps.api.flags.routes import router as feature_flags_router
     from apps.api.follow_ups.campaign_routes import router as campaign_whatsapp_router
+    from apps.api.follow_ups.people_routes import router as follow_up_people_router
     from apps.api.follow_ups.routes import router as follow_ups_router
     from apps.api.forwarding.routes import admin_router as admin_forwarding_router
     from apps.api.forwarding.routes import router as forwarding_router
@@ -497,6 +498,8 @@ def _mount_routers(application: FastAPI) -> None:
     # Tell my team (D-904): `/v1/team-alerts/...` and a four-segment agent path.
     application.include_router(team_alerts_router)
     # Follow-ups (D-940): `/v1/follow-ups/...`, `/starters` declared before `/{id}`.
+    # People and situations (D-1418) first: their literal segments before a Follow-up's id.
+    application.include_router(follow_up_people_router)
     application.include_router(follow_ups_router)
     application.include_router(appointments_router)
     application.include_router(calendar_hook_router)

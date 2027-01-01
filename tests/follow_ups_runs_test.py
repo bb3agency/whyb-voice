@@ -450,7 +450,9 @@ async def test_somebody_whose_name_nobody_knows_is_greeted_without_it() -> None:
             )
             run = await runner.load_run(session, run_id)
             assert run is not None
-            return await runner._template_values(session, run, step)
+            return await runner.template_values(
+                session, step, tenant_id=run.tenant_id, lead_id=run.lead_id
+            )
 
     assert await said("Asha") == ["Asha", "Asha", ""]
     assert await said(None) == ["there", "there", ""]

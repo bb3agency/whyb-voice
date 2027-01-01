@@ -598,7 +598,13 @@ async def leave_out_late(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID | None = None
 ) -> int:
     """Leave out whoever was never called and may no longer be, and show each to the owner: the
-    note is what Needs attention lists (`crm/attention.blocked_leads`). Returns how many."""
+    note is what Needs attention lists (`crm/attention.blocked_leads`). Returns how many.
+
+    Not while a call back they asked for is still to come: that one rings them (D-1419). Nor is
+    anybody shown whom the business has talked with since they filled the form in."""
+    # Imported here: it reaches the campaigns through the calls back.
+    from apps.api.follow_ups.standing import ASKED_WAITS_SQL, SPOKE_SQL
+
     rows = (
         await session.execute(
             text(
@@ -607,8 +613,13 @@ async def leave_out_late(
                 "updated_at = now() WHERE cc.tenant_id = :tid AND cc.call_before <= now() "
                 "AND cc.status = 'pending' AND cc.included AND cc.attempts = 0 "
                 "AND (CAST(:cid AS uuid) IS NULL OR cc.campaign_id = CAST(:cid AS uuid)) "
-                "RETURNING cc.campaign_id, cc.phone_e164) "
-                f"SELECT ({_LEAD_OF_SQL}) FROM late x JOIN campaigns c ON c.id = x.campaign_id"
+                "AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks s "
+                f"  WHERE s.phone_e164 = cc.phone_e164 AND {ASKED_WAITS_SQL}) "
+                "RETURNING cc.campaign_id, cc.phone_e164, cc.form_asked_at) "
+                f"SELECT ({_LEAD_OF_SQL}), EXISTS (SELECT 1 FROM calls k WHERE "
+                "(k.to_e164 = x.phone_e164 OR k.from_e164 = x.phone_e164) "
+                f"AND k.created_at >= x.form_asked_at AND {SPOKE_SQL}) "
+                "FROM late x JOIN campaigns c ON c.id = x.campaign_id"
             ),
             {
                 "tid": tenant_id,
@@ -618,8 +629,8 @@ async def leave_out_late(
             },
         )
     ).all()
-    for (lead_id,) in rows:
-        if lead_id is not None:
+    for lead_id, talked in rows:
+        if lead_id is not None and not talked:
             await note_on_lead(
                 session, tenant_id=tenant_id, lead_id=lead_id, kind="blocked", rule=TOO_LATE_RULE
             )

@@ -1,45 +1,59 @@
 "use client";
 
-import Link from "next/link";
+import { useRef } from "react";
 
-import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { EmptyState } from "@/components/console/emptyState";
-import { PageTop } from "@/components/console/pageTop";
+import { PartHead } from "../knowledge/cards";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
-import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
-import { useFollowUps, type FollowUpSummaryOut } from "@/lib/api/followUps";
+import { ReadAgainFailed } from "@/components/readAgainFailed";
+import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { useFollowUpPeople, type FollowUpCounts, type PeopleLens } from "@/lib/api/followUpPeople";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
+import { useKeptState } from "@/lib/keptState";
 import { lookup } from "@/lib/lookup";
+import { useNow } from "@/lib/useNow";
 
-import { STATUS_TONES, STATUS_WORDS } from "./followUpCopy";
+import { FirstDay } from "./FirstDay";
+import { PeopleBand } from "./PeopleBand";
+import { PeoplePart } from "./PeopleList";
+import { OtherFollowUps, SituationCards, StopLine } from "./Situations";
 import { NewFollowUpButton, Starters } from "./Starters";
-import { wordsFor } from "@/lib/plainWords";
-import { useOwnWords } from "@/lib/api/ownWords";
+import { TrialNotice } from "./TrialNotice";
+import { STATUS_WORDS } from "./followUpCopy";
+import { situationName } from "./situationCopy";
+import { useSituationCards } from "./useSituationCards";
+
+const EVERYBODY: PeopleLens = { view: "next" };
+
+const nobodyYet = (counts: FollowUpCounts) =>
+  counts.needs_you + counts.today + counts.later + counts.waiting + counts.finished === 0;
 
 /**
- * FOLLOW-UPS (D-940).
+ * FOLLOW-UPS (D-940, people first D-1418).
  *
- * PRIMARY JOB: see which Follow-ups are on and how many leads each is taking through, and
- * start a new one.
+ * PRIMARY JOB: see who needs you and who is next, and have the rest run by itself.
  *
- * - "New Follow-up" opens Pip with the request written; Pip builds it from a sentence.
- *   There is no builder here (founder decision 3).
- * - The ready-made ones sit under the list as buttons; choosing one makes a draft and
- *   opens it, so nothing calls anybody until the owner publishes.
- * - Loading, failure and empty are three states; "No Follow-ups yet" is said only from a
- *   list the server sent.
+ * - People stand first, then the situations that run by themselves, then every other Follow-up and the
+ *   ready-made ones. Each part has its own read, so one that fails says so in its place.
+ * - Every count opens the list it is the length of.
+ * - "Tell Pip what you want" opens Pip with the request written; there is no builder here (founder
+ *   decision 3). A ready-made one makes a draft, so nothing calls anybody until the owner publishes.
  */
 export function FollowUpsScreen() {
   const own = useOwnWords();
   const { session, href } = useClientRealm();
-  const slug = session.orgSlug;
   const me = useMe(session);
-  const list = useFollowUps(session);
+  const now = useNow();
   const write = useWriteAccess(session, "leads:dispatch", "change Follow-ups");
+  const owner = useWriteAccess(session, "org:manage", `change what goes out about ${own.bookings}`);
+  const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
+  const people = useFollowUpPeople(session, EVERYBODY, !refused);
+  const { read, cards, others, list, trialNotice } = useSituationCards();
+  const [lens, setLens] = useKeptState<PeopleLens>(`follow-ups:${session.orgSlug}`, EVERYBODY);
+  const listTop = useRef<HTMLDivElement>(null);
+  const first = people.data?.pages[0];
   const rows = list.data?.items;
 
   useCopilotSurface({
@@ -58,9 +72,27 @@ export function FollowUpsScreen() {
             {
               key: "follow_ups",
               label: "Follow-ups",
-              value:
-                rows.map((row) => `${row.name} (${lookup(STATUS_WORDS, row.status) ?? row.status})`).join("; ") ||
-                "none",
+              value: rows.map((row) => `${row.name} (${lookup(STATUS_WORDS, row.status) ?? row.status})`).join("; ") || "none",
+            },
+          ]
+        : []),
+      ...(cards
+        ? [
+            {
+              key: "runs_by_itself",
+              label: "What runs by itself",
+              value: cards
+                .map(({ situation, needs }) => `${situationName(situation.key, own)}: ${situation.on ? "on" : situation.state}${needs.length ? ` (needs ${needs.join(", ")})` : ""}`)
+                .join("; "),
+            },
+          ]
+        : []),
+      ...(first
+        ? [
+            {
+              key: "people",
+              label: "How many people",
+              value: `${first.counts.needs_you} need the owner, ${first.counts.today} today, ${first.counts.later} later, ${first.counts.waiting} waited for, ${first.counts.finished} finished in 30 days`,
             },
           ]
         : []),
@@ -70,7 +102,6 @@ export function FollowUpsScreen() {
     apply: () => {},
   });
 
-  const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
   if (refused) {
     return (
       <Panel>
@@ -79,107 +110,70 @@ export function FollowUpsScreen() {
     );
   }
 
-  const columns: DataColumn<FollowUpSummaryOut>[] = [
-    {
-      id: "name",
-      header: "Follow-up",
-      sort: { value: (row) => row.name },
-      cell: (row) => (
-        <div className="min-w-0">
-          <Link
-            href={href(`/c/${slug}/follow-ups/${row.id}`)}
-            className="font-semibold text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            {row.name}
-          </Link>
-          <p className="text-meta font-normal text-ink-muted sm:hidden">{row.starts_when}</p>
-        </div>
-      ),
-    },
-    {
-      id: "trigger",
-      header: "Starts when",
-      hideBelow: "sm", card: "none",
-      cell: (row) => <span className="text-ink-muted">{row.starts_when}</span>,
-    },
-    {
-      id: "status",
-      header: "Status",
-      flash: (row) => row.status,
-      cell: (row) => (
-        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 max-sm:justify-end">
-          <StatusPill tone={lookup(STATUS_TONES, row.status) ?? "neutral"} dot={row.status === "draft" ? STATE_DOT.draft : undefined}>
-            {wordsFor(STATUS_WORDS, row.status)}
-          </StatusPill>
-          {row.has_unpublished_changes && row.status !== "draft" && (
-            <span className="whitespace-nowrap text-meta text-warn">Changes not published</span>
-          )}
-        </span>
-      ),
-    },
-    {
-      id: "running",
-      header: "Going now",
-      align: "right",
-      sort: { value: (row) => row.counts.running + row.counts.waiting, kind: "number" },
-      cell: (row) => (
-        <span className="tabular-nums text-ink">{formatCount(row.counts.running + row.counts.waiting)}</span>
-      ),
-    },
-    {
-      id: "goal",
-      header: "Reached the goal (30 days)",
-      align: "right",
-      sort: { value: (row) => row.counts.goal_30d, kind: "number" },
-      cell: (row) => <span className="tabular-nums text-ink">{formatCount(row.counts.goal_30d)}</span>,
-    },
-  ];
+  const show = (next: PeopleLens) => {
+    setLens(next);
+    // The list is further down, and on a phone out of sight; the keyboard goes there too.
+    requestAnimationFrame(() => {
+      const heading = listTop.current?.querySelector<HTMLElement>("#who-is-next");
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    });
+  };
 
-  const on = (rows ?? []).filter((row) => row.status === "live").length;
-  const running = (rows ?? []).reduce((sum, row) => sum + row.counts.running + row.counts.waiting, 0);
-  const reached = (rows ?? []).reduce((sum, row) => sum + row.counts.goal_30d, 0);
+  const empty = first !== undefined && nobodyYet(first.counts);
+  const anyOn = (cards?.some((card) => card.situation.can_switch && card.situation.on) ?? false) || (others?.some((other) => other.status === "live") ?? false);
 
   return (
     <PageStack>
-      <PageTop
-        // Over a list the page shows what they do; with none yet, it has to be said.
-        summary={rows?.length === 0 ? `Automatic calls and messages for each ${own.person}.` : undefined}
-        // An empty list holds the button itself.
-        actions={write.allowed && rows?.length !== 0 ? <NewFollowUpButton /> : undefined}
-      />
+      <div className="@container">
+        <div className="mb-4 space-y-3 empty:hidden">
+          <RestrictionNote reason={write.reason} />
+          <TrialNotice />
+          {people.data ? <ReadAgainFailed what="Who is next did not load again." read={people} /> : null}
+        </div>
 
-      <div className="empty:hidden">
-        <RestrictionNote reason={write.reason} />
+        {empty ? (
+          <FirstDay cards={cards ?? []} canChange={write.allowed} canChangeBookings={owner.allowed} onTrial={trialNotice !== null} />
+        ) : (
+          <>
+            <PeopleBand read={{ data: first, error: people.error, retry: () => void people.refetch() }} now={now} onShow={show} />
+            {first ? (
+              <div ref={listTop}>
+                <PeoplePart lens={lens} onLens={setLens} canChange={write.allowed} now={now} />
+              </div>
+            ) : null}
+          </>
+        )}
+
+        <PartHead id="runs-by-itself" title={anyOn ? "What runs by itself" : "What can run by itself"} end={write.allowed && !empty ? <NewFollowUpButton /> : undefined}>
+          {anyOn ? "Turn on what fits your business." : "Each says what it does before you turn it on."}
+        </PartHead>
+        {cards && others ? (
+          <>
+            <ReadAgainFailed what="What runs by itself did not load again." read={read} />
+            <SituationCards
+              cards={cards}
+              others={others}
+              canChange={write.allowed}
+              canChangeBookings={owner.allowed}
+              onTrial={trialNotice !== null}
+              onShow={show}
+            />
+            <StopLine />
+            <OtherFollowUps others={others} list={rows} />
+          </>
+        ) : read.error ? (
+          <ProblemNotice what="What runs by itself did not load." error={read.error} onRetry={() => void read.refetch()} />
+        ) : (
+          <Skeleton rows={6} label="Loading what runs by itself" />
+        )}
+
+        {write.allowed && rows ? (
+          <div className="mt-6">
+            <Starters session={session} href={href} taken={new Set(rows.flatMap((row) => (row.starter ? [row.starter] : [])))} />
+          </div>
+        ) : null}
       </div>
-
-      {list.error && (
-        <Panel>
-          <ProblemNotice what="Your Follow-ups did not load." error={list.error} onRetry={() => void list.refetch()} />
-        </Panel>
-      )}
-      {list.isLoading ? (
-        <Panel>
-          <Skeleton rows={4} label="Loading your Follow-ups" />
-        </Panel>
-      ) : !rows ? null : rows.length ? (
-        <Section
-          panel
-          title="Your Follow-ups"
-          description={`${formatCount(on)} on, ${formatCount(running)} going now, ${formatCount(reached)} reached the goal (30 days).`}
-        >
-          <DataTable label="Your Follow-ups" rows={rows} columns={columns} getRowId={(row) => row.id} />
-        </Section>
-      ) : (
-        <EmptyState
-          message="No Follow-ups yet."
-          hint={write.allowed ? "Describe one to Pip, or start from a ready-made one." : undefined}
-          action={write.allowed ? <NewFollowUpButton /> : undefined}
-        />
-      )}
-
-      {write.allowed && rows && (
-        <Starters session={session} href={href} taken={new Set(rows.flatMap((row) => (row.starter ? [row.starter] : [])))} />
-      )}
     </PageStack>
   );
 }

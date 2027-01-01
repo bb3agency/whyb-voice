@@ -649,7 +649,7 @@ describe("the words", () => {
     };
     expect(said({ late: true, state: "coming", next_call: { kind: "late", at: at("16:40"), by: "call" } })).toEqual(["Not here yet", "Late call at 4:40 pm"]);
     expect(said({ next_call: { kind: "reminder", at: at("14:30"), by: "call" } })).toEqual(["Not asked yet", "Reminder at 2:30 pm"]);
-    expect(said({ no_call_reason: "off" })).toEqual(["Not asked yet", "Reminders are off"]);
+    expect(said({ no_call_reason: "off" })).toEqual(["Not asked yet", "No reminder goes out"]);
     expect(said({ state: "no_answer", calls_made: 2, needs_you: true })).toEqual(["No answer, called 2 times", null]);
     expect(said({ last_call: { kind: "reminder", at: at("14:30"), reached: true }, no_call_reason: "answered" })).toEqual(["No clear answer", null]);
     expect(standingOf(booking({ next_call: { kind: "reminder", at: at("19:00"), by: "call" } }), "2026-12-30", DAY).note).toBe("Reminder today at 7:00\u00a0pm");
@@ -657,6 +657,7 @@ describe("the words", () => {
   });
 
   it("keep a step this app does not know", () => {
+    expect(stepLines([step({ kind: "stopped", at: at("10:00") })], DAY)[0]).toMatchObject({ title: "Calls and messages stopped, 10:00\u00a0am" });
     expect(stepLines([step({ kind: "something_new", at: at("10:00") })], DAY)[0]).toMatchObject({ title: "Changed, 10:00\u00a0am" });
   });
 });

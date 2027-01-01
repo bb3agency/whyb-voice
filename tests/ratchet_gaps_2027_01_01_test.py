@@ -62,7 +62,7 @@ async def test_a_test_call_of_a_message_rings_nobody_while_messages_are_off(
         assert await session.scalar(text("SELECT count(*) FROM calls")) == 0
 
 
-async def test_a_follow_ups_call_to_somebody_a_member_has_is_not_made_and_it_moves_on() -> None:
+async def test_a_follow_ups_call_to_somebody_a_member_has_is_not_made_and_it_ends() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await publish(
         tenant_id,
@@ -109,7 +109,8 @@ async def test_a_follow_ups_call_to_somebody_a_member_has_is_not_made_and_it_mov
             )
         ).one()
     assert tuple(row) == ("cancelled", people_moves.WITH_A_COLLEAGUE)
-    assert (await runs._run(tenant_id, follow_up_id))["step_id"] == "s2"
+    run = await runs._run(tenant_id, follow_up_id)
+    assert (run["status"], run["end_reason"]) == ("stopped", "with_colleague")
 
 
 async def test_a_campaign_waits_for_the_next_look_while_the_engine_is_held(

@@ -26,6 +26,7 @@ from apps.api.db.base import uuid7
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner
 from apps.api.follow_ups.definition import Problem
+from apps.api.follow_ups.endings import HOW_SQL, RUN_GOAL_SQL, How
 from apps.api.follow_ups.schemas import ProblemOut
 
 #: The most leads one request starts at once (`POST /v1/follow-ups/{id}/start`).
@@ -226,8 +227,8 @@ async def counts(session: AsyncSession, follow_up_ids: list[UUID]) -> dict[UUID,
                 "SELECT follow_up_id, count(*) FILTER (WHERE status = 'running'), "
                 "count(*) FILTER (WHERE status = 'waiting'), "
                 "count(*) FILTER (WHERE status = 'done' AND ended_at >= :since), "
-                "count(*) FILTER (WHERE goal_reached AND ended_at >= :since) "
-                "FROM follow_up_runs WHERE follow_up_id = ANY(:ids) "
+                f"count(*) FILTER (WHERE ended_at >= :since AND {RUN_GOAL_SQL}) "
+                "FROM follow_up_runs r WHERE follow_up_id = ANY(:ids) "
                 "AND (status IN ('running', 'waiting') OR ended_at >= :since) "
                 "GROUP BY follow_up_id"
             ),
@@ -360,7 +361,13 @@ async def problems_of(
             if not await _exists(
                 session, "SELECT 1 FROM inbound_webhooks WHERE id = :id", {"id": source_id}
             ):
-                problems.append(Problem(None, "source_unknown", "A source was not found."))
+                problems.append(
+                    Problem(
+                        None,
+                        "source_unknown",
+                        "It starts only for a source that was deleted. Choose another one.",
+                    )
+                )
     if isinstance(trigger, d.CallEndedTrigger) and trigger.agent_ids:
         for agent_id in trigger.agent_ids:
             if not await _exists(
@@ -1033,7 +1040,7 @@ class RunView:
 
 _RUN_VIEW_SQL: Final = (
     "SELECT r.id, r.lead_id, l.name, r.status, r.step_id, r.attempt, r.wake_at, r.started_at, "
-    "r.ended_at, r.end_reason, r.goal_reached, (SELECT e.result FROM follow_up_run_events e "
+    f"r.ended_at, r.end_reason, {RUN_GOAL_SQL}, (SELECT e.result FROM follow_up_run_events e "
     "WHERE e.run_id = r.id ORDER BY e.at DESC, e.id DESC LIMIT 1) "
     "FROM follow_up_runs r LEFT JOIN leads l ON l.id = r.lead_id AND l.deleted_at IS NULL "
 )
@@ -1099,13 +1106,23 @@ async def list_runs(
     status: str | None,
     cursor: str | None,
     limit: int,
+    step_id: str | None = None,
+    how: How | None = None,
 ) -> tuple[list[RunView], str | None]:
+    """Newest first. `step_id` and `how` are the lists behind `standing_now`'s numbers: who is at a
+    step now, and who left one way in its days."""
     await get(session, follow_up_id)
     clauses = ["r.follow_up_id = :fid"]
     params: dict[str, Any] = {"fid": follow_up_id, "n": min(limit, RUNS_PAGE_MAX) + 1}
     if status is not None:
         clauses.append("r.status = :status")
         params["status"] = status
+    if step_id is not None:
+        clauses.append("r.step_id = :step AND r.status IN ('running', 'waiting')")
+        params["step"] = step_id
+    if how is not None:
+        clauses.append(f"r.ended_at >= :since AND {HOW_SQL} = :how")
+        params |= {"how": how, "since": last_days(RESULT_DAYS).start_at}
     if cursor:
         at, rid = _decode_cursor(cursor)
         clauses.append("(r.started_at, r.id) < (:at, :rid)")
@@ -1162,6 +1179,36 @@ async def get_run(
 
 
 @dataclass(frozen=True, slots=True)
+class Now:
+    """Who is where in it, and how those who left it lately did."""
+
+    here: dict[str, int]
+    ended: dict[How, int]
+
+
+async def standing_now(session: AsyncSession, follow_up_id: UUID) -> Now:
+    await get(session, follow_up_id)
+    here = await session.execute(
+        text(
+            "SELECT step_id, count(*) FROM follow_up_runs WHERE follow_up_id = :fid "
+            "AND status IN ('running', 'waiting') GROUP BY step_id"
+        ),
+        {"fid": follow_up_id},
+    )
+    ended = await session.execute(
+        text(
+            f"SELECT how, count(*) FROM (SELECT {HOW_SQL} AS how FROM follow_up_runs r "
+            "WHERE r.follow_up_id = :fid AND r.ended_at >= :since) e GROUP BY how"
+        ),
+        {"fid": follow_up_id, "since": last_days(RESULT_DAYS).start_at},
+    )
+    return Now(
+        {str(step): int(n) for step, n in here.all()},
+        {how: int(n) for how, n in ended.all()},
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class StepResults:
     step_id: str
     reached: int
@@ -1214,9 +1261,9 @@ async def results(session: AsyncSession, follow_up_id: UUID, *, window: Window) 
                 "SELECT count(*) FILTER (WHERE started_at >= :since AND started_at < :until), "
                 "count(*) FILTER (WHERE status = 'done' AND ended_at >= :since "
                 "AND ended_at < :until), "
-                "count(*) FILTER (WHERE goal_reached AND ended_at >= :since "
-                "AND ended_at < :until) "
-                "FROM follow_up_runs WHERE follow_up_id = :fid AND started_at < :until "
+                "count(*) FILTER (WHERE ended_at >= :since AND ended_at < :until "
+                f"AND {RUN_GOAL_SQL}) "
+                "FROM follow_up_runs r WHERE follow_up_id = :fid AND started_at < :until "
                 "AND (started_at >= :since OR ended_at >= :since)"
             ),
             dates,
@@ -1273,6 +1320,7 @@ __all__ = [
     "EventView",
     "FollowUpChangedError",
     "FollowUpInvalidError",
+    "Now",
     "Results",
     "Row",
     "RunView",
@@ -1293,6 +1341,7 @@ __all__ = [
     "results",
     "resume",
     "save_draft",
+    "standing_now",
     "start_leads",
     "stop_run",
     "turn_off",

@@ -838,7 +838,7 @@ async def create_template(
         body=payload.body,
         examples=examples,
     )
-    button = template_edit.check_extras(payload)
+    button = template_edit.check_extras(payload, fresh=True)
     count = (
         await session.execute(
             text(

@@ -27,6 +27,7 @@ from apps.api.core.errors import ProblemError, problem_responses
 from apps.api.core.rbac import permission_meta
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import service, starters
+from apps.api.follow_ups.endings import How
 from apps.api.follow_ups.schemas import (
     CountsOut,
     FollowUpCreateIn,
@@ -547,11 +548,19 @@ async def list_follow_up_runs(
     session: Session,
     _: Reader,
     status: RunStatus | None = None,
+    step_id: str | None = Query(None, max_length=16, description="Who is at this step now."),
+    how: How | None = Query(None, description="Who left it this way in the last 30 days."),
     cursor: str | None = Query(None, max_length=120),
     limit: int = Query(50, ge=1, le=service.RUNS_PAGE_MAX),
 ) -> FollowUpRunsOut:
     views, next_cursor = await service.list_runs(
-        session, follow_up_id, status=status, cursor=cursor, limit=limit
+        session,
+        follow_up_id,
+        status=status,
+        cursor=cursor,
+        limit=limit,
+        step_id=step_id,
+        how=how,
     )
     return FollowUpRunsOut(items=await _runs_out(session, views), next_cursor=next_cursor)
 

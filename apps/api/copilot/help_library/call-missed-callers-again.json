@@ -25,7 +25,7 @@
   ],
   "notes": [
     "For one person, open the menu on their row and press [[Call back]].",
-    "To call missed callers back every time, set up a Follow-up for it.",
+    "To call missed callers back every time, switch on [[You missed their call]] under [[Follow-ups]].",
     "Only an owner can call many people at once. Staff can press [[Call back]] for one person when the owner allows it."
   ],
   "screen": "/c/{slug}/calls",
@@ -38,6 +38,7 @@
   ],
   "sources": [
     "apps/web/src/app/c/[slug]/calls/CallAgain.tsx",
+    "apps/web/src/app/c/[slug]/follow-ups/situationCopy.ts",
     "apps/web/src/app/c/[slug]/calls/CallsScreen.tsx",
     "apps/web/src/lib/callFilters.ts",
     "apps/web/src/components/calls/followUpActions.tsx",

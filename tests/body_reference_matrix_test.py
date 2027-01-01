@@ -167,6 +167,13 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         for row in _follow_up({"kind": "manual"}, step)
     ),
     ("POST", "/v1/follow-ups/{own:follow_up_id}/start", {"lead_ids": ["{their:lead_id}"]}),
+    ("GET", "/v1/follow-ups/people?follow_up_id={their:follow_up_id}", None),
+    ("GET", "/v1/follow-ups/{own:follow_up_id}/try?lead_id={their:lead_id}", None),
+    (
+        "PUT",
+        "/v1/follow-ups/situations/deciding",
+        {"messages": [{"after_days": 3, "template_id": "{their:template_id}"}]},
+    ),
     *(("POST", "/v1/follow-ups/{own:follow_up_id}/start", b) for b in _lens({"expected_count": 0})),
     ("POST", "/v1/agents/{own:agent_id}/first-words", {"line_id": "{their:line_id}"}),
     ("POST", "/v1/agents/{own:agent_id}/first-words", {"campaign_id": "{their:campaign_id}"}),

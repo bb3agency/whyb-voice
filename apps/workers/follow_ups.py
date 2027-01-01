@@ -7,7 +7,8 @@
 * `drive_follow_up_run`: `runner.drive` for one run. A step that keeps raising ends the run
   `step_failed` after the retry ladder and raises `follow_up_step_failed`.
 * `follow_up_call_ended`: queued once per finished call by the post-call pipeline. Runs
-  waiting on the call move on and `call_ended` Follow-ups start. Won and lost are not read
+  waiting on the call move on, what the call ended for its person stops in every other one, and
+  `call_ended` Follow-ups start. Won and lost are not read
   here: a call never sets them (the after-call rules stop at `hot`), and every move to
   them goes through `crm.set_lead_status`, which stops the runs itself. Reading the lead's
   status here would stop runs of a lead that was ALREADY won or lost, such as a win-back
@@ -165,6 +166,8 @@ async def follow_up_call_ended(ctx: dict[str, Any], payload: dict[str, Any]) -> 
     call_id = UUID(str(payload["call_id"]))
     async with tenant_session(tenant_id) as session:
         moved = await runner.on_call_ended(session, call_id=call_id)
+        # Before anything new starts: what this call ended is over in every Follow-up (D-1418).
+        await runner.stop_for_call(session, call_id=call_id)
         started = await runner.start_for_call(session, tenant_id=tenant_id, call_id=call_id)
     # A started run is queued by `start_run` itself, through the outbox.
     now = int(datetime.now(UTC).timestamp())

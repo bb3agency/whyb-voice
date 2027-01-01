@@ -40,6 +40,7 @@ import { undoCopilotConfirmation } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import { DNC_DEPENDENT_KEYS } from "./dnc";
+import { PERSON_KEYS } from "./followUpPeople";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -142,6 +143,10 @@ const INVALIDATES: Record<string, readonly (readonly string[])[]> = {
   follow_up_pause: FOLLOW_UP_KEYS,
   follow_up_resume: FOLLOW_UP_KEYS,
   follow_up_turn_off: FOLLOW_UP_KEYS,
+  // D-1418: one person's plan, where their page and the lists refresh what it can change.
+  follow_up_stop_person: PERSON_KEYS,
+  follow_up_change_next: PERSON_KEYS,
+  follow_up_call_now: PERSON_KEYS,
   // A plan: refreshed once it finishes (`refreshAfterPlan`); the leads gain a run.
   follow_up_start: [["follow-ups"], ["leads"], ["lead"]],
 };

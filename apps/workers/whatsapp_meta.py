@@ -376,12 +376,19 @@ async def _apply(
             return "delivery_recorded"
         if event.kind == "reply":
             from apps.api.appointments import messages as booking
+            from apps.api.follow_ups import replies
             from apps.api.follow_ups.runner import stop_for_reply
 
             tap, about = event.detail.get("tap"), event.detail.get("about")
             # By the message alone: who tapped may be somebody Meta gives no number for.
-            taken = not (tap and about) or await booking.tapped(
-                session, tenant_id=tenant_id, ref=str(about), answer=cast(Tap, tap), at=at
+            taken = (
+                not (tap and about)
+                or await booking.tapped(
+                    session, tenant_id=tenant_id, ref=str(about), answer=cast(Tap, tap), at=at
+                )
+                or await replies.tapped(
+                    session, tenant_id=tenant_id, ref=str(about), tap=cast(Tap, tap), at=at
+                )
             )
             if not taken and not last_try:
                 return UNMATCHED
@@ -403,6 +410,10 @@ async def _apply(
             stopped = await stop_for_reply(session, phone_e164=sender, at=at) if sender else 0
             if sender and not tap:
                 await booking.wrote(session, phone_e164=sender, at=at)
+                if stopped:
+                    await replies.tell_they_wrote(
+                        session, tenant_id=tenant_id, phone_e164=sender, at=at
+                    )
             if sender and event.detail.get("stop"):
                 await _withdraw_messages(session, tenant_id, phone_e164=sender, at=at)
             return f"reply_stopped_{stopped}"

@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { JOSEPH, NEEDS_PAGE, NEXT_PAGE, NOW_COUNTS, plan as personPlan, situations } from "./fixtures/followUpPeople";
 import { complaint } from "./fixtures/settingsReads";
 import { CALL_LOOP_TO_DO, CARRIER_BALANCE, SETUP_VOICES } from "./fixtures/callLoop";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
@@ -145,6 +146,7 @@ import AppointmentMessagesPage from "@/app/c/[slug]/appointments/messages/page";
 import AppointmentsPage from "@/app/c/[slug]/appointments/page";
 import FollowUpsPage from "@/app/c/[slug]/follow-ups/page";
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
+import PersonPlanPage from "@/app/c/[slug]/follow-ups/people/[leadId]/page";
 import AssistantPage from "@/app/c/[slug]/assistant/page";
 import AdminAssistantPage from "@/app/admin/assistant/page";
 import PhoneNumberPage from "@/app/c/[slug]/phone-number/page";
@@ -3928,19 +3930,22 @@ const CLIENT_SCREENS: Screen[] = [
     },
   },
   {
-    // One Follow-up of each state a row can show, with the ready-made ones under them.
+    // Somebody who needs the owner, who is next, every card, and the other Follow-ups and ready-made ones.
     file: "c/[slug]/follow-ups/page.tsx",
     realm: "client",
     element: () => <FollowUpsPage />,
     routes: {
       "/v1/me": ME,
+      "/v1/follow-ups/people?view=next": NEXT_PAGE,
+      "/v1/follow-ups/people?view=needs_you": NEEDS_PAGE,
+      "/v1/follow-ups/situations": situations({}, [{ id: "fu-1", name: "Qualify new leads", status: "live", starter: "qualify_new_leads", starts_when: "Somebody new is saved, from any source", situation: "new" }]),
       "/v1/follow-ups": {
         items: [{ id: "fu-1", name: "Qualify new leads", status: "live", starter: "qualify_new_leads", starts_when: "Somebody new is saved, from any source", trigger: { kind: "new_lead", source_ids: null }, has_unpublished_changes: true, counts: { running: 2, waiting: 1, done_30d: 9, goal_30d: 4 }, updated_at: "2026-10-30T05:00:00Z" }],
       } satisfies FollowUpListOut,
       // One the account can make and one it cannot yet: both card shapes are scanned.
       "/v1/follow-ups/starters": {
         items: [
-          { key: "missed_call_callback", name: "Call back missed calls", description: "Ring back anyone whose call you missed.", starts_when: "An incoming call is missed", trigger: { kind: "call_ended", calls: "inbound", outcomes: ["missed"] }, steps: [], settings: FOLLOW_UP_SETTINGS, available: true, needs: [] },
+          { key: "win_back", name: "Win back", description: "Call people you have not heard from in a while.", starts_when: "You start it for people", trigger: { kind: "manual" }, steps: [], settings: FOLLOW_UP_SETTINGS, available: true, needs: [] },
           { key: "payment_reminder", name: "Payment reminder", description: "Remind them before a payment is due, then call.", starts_when: "2 days before the lead's due date", trigger: { kind: "lead_date", field: "due_date", offset_days: -2, at: "11:00" }, steps: [], settings: FOLLOW_UP_SETTINGS, available: false, needs: ["outbound_agent", "whatsapp_template"] },
         ],
       } satisfies FollowUpStartersOut,
@@ -3953,6 +3958,9 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <FollowUpPage params={Promise.resolve({ slug: "acme", followUpId: "fu-1" })} />,
     routes: {
       "/v1/me": ME,
+      "/v1/follow-ups/situations": situations(),
+      "/v1/follow-ups/people?view=next": NEXT_PAGE,
+      "/v1/follow-ups/fu-1/now": NOW_COUNTS,
       "/v1/follow-ups/fu-1": {
         id: "fu-1",
         name: "Qualify new leads",
@@ -3975,6 +3983,17 @@ const CLIENT_SCREENS: Screen[] = [
         updated_at: "2026-10-30T05:00:00Z",
         day_limit: 30,
       } satisfies FollowUpOut,
+    },
+  },
+  {
+    // A call they asked for, all that has happened, and every branch of what comes after.
+    file: "c/[slug]/follow-ups/people/[leadId]/page.tsx",
+    realm: "client",
+    element: () => <PersonPlanPage params={Promise.resolve({ slug: "acme", leadId: "lead-ravi" })} />,
+    routes: {
+      "/v1/me": ME,
+      "/v1/follow-ups/people/lead-ravi": personPlan({ held: [JOSEPH.next!] }),
+      "/v1/leads/lead-ravi/captured": { fields: [] },
     },
   },
   {

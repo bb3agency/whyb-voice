@@ -33,6 +33,7 @@ from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.whatsapp import accounts, graph, template_users, templates, token_health
 from apps.api.whatsapp.models import DETAIL_EXAMPLE_MAX, DETAIL_LABEL_MAX, TEMPLATE_BODY_MAX
+from apps.api.whatsapp.webhooks import Tap
 
 #: Meta's own lengths (templates/components, updated 14 Dec 2026, read 20 Dec 2026).
 TITLE_MAX: Final = 60
@@ -76,7 +77,8 @@ ReplyText = Annotated[str, StringConstraints(min_length=1, max_length=REPLY_TEXT
 
 
 class ReplyButtons(Strict):
-    """The answers a customer can tap, on a message WHYB Voice sends by itself."""
+    """The answers a customer can tap: the ones a booking's message came with, or the two of a
+    message a Follow-up sends."""
 
     kind: Literal["replies"]
     #: In their order: a button's place, not its words, says what a tap on it does.
@@ -119,8 +121,14 @@ class Edited(Strict):
     agents: list[UUID] = Field(default_factory=list)
 
 
+#: The reply buttons a client may put on a message of its own, by place, as what a tap on each asks
+#: (`webhooks.Tap`): the first has the agent call them, the second ends the Follow-up that sent it
+#: (`follow_ups/replies`, D-1418). Meta's approval covers them with the message.
+FOLLOW_UP_REPLIES: Final[tuple[Tap, ...]] = ("call_me", "no")
+
+
 def _check_replies(
-    texts: tuple[str, ...], held: tuple[str, ...], *, others: bool
+    texts: tuple[str, ...], held: tuple[str, ...], *, others: bool, fresh: bool
 ) -> dict[str, Any] | None:
     """The reply buttons with new words, or None for a message that has none.
 
@@ -128,13 +136,14 @@ def _check_replies(
     to where "I'm coming" stood would keep a booking its owner meant to let go."""
     if not held and not texts:
         return None
-    if not held:
+    if not held and not (fresh and len(texts) == len(FOLLOW_UP_REPLIES)):
         raise templates.template_refusal(
             "whatsapp_template_replies_new",
-            "Reply buttons work only on the messages that came with them.",
-            "Use a button that calls you or opens a web page.",
+            "A new message can have two reply buttons: one that asks you to call, one that says "
+            "not now.",
+            "Use both, or a button that calls you or opens a web page.",
         )
-    if others or len(texts) != len(held):
+    if held and (others or len(texts) != len(held)):
         raise templates.template_refusal(
             "whatsapp_template_replies_kept",
             "This message needs all of its reply buttons. You can change their words.",
@@ -157,10 +166,11 @@ def _check_replies(
 
 
 def check_extras(
-    extras: MessageExtras, *, held: dict[str, Any] | None = None
+    extras: MessageExtras, *, held: dict[str, Any] | None = None, fresh: bool = False
 ) -> dict[str, Any] | None:
     """Refuse what Meta refuses around the body, and reply buttons that are not the ones the
-    message has (`held`, its stored button); the button as it is stored."""
+    message has (`held`, its stored button) or, on a message being made (`fresh`), the two of a
+    Follow-up; the button as it is stored."""
     for part in (extras.header, extras.footer):
         if part and ("{{" in part or "}}" in part):
             raise templates.template_refusal(
@@ -180,7 +190,9 @@ def check_extras(
         if isinstance(button, ReplyButtons)
         else ()
     )
-    replies = _check_replies(texts, graph.replies(held), others=isinstance(button, MessageButton))
+    replies = _check_replies(
+        texts, graph.replies(held), others=isinstance(button, MessageButton), fresh=fresh
+    )
     if not isinstance(button, MessageButton):
         return replies
     value = button.value.strip()
@@ -501,6 +513,7 @@ __all__ = [
     "EDITABLE",
     "EDITS_A_MONTH",
     "FILLED_BY_US",
+    "FOLLOW_UP_REPLIES",
     "NEEDED",
     "REPLIES_MAX",
     "REPLY_TEXT_MAX",

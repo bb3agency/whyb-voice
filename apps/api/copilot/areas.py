@@ -493,6 +493,9 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry("follow_up_turn_off", "leads", "turn a Follow-up off; its leads stop"),
     AreaEntry("follow_up_start", "leads", "put leads on a Follow-up, by `lens` or lead_ids"),
     AreaEntry("follow_up_campaign_whatsapp", "leads", "campaign WhatsApp follow-up"),
+    AreaEntry("follow_up_stop_person", "leads", "stop all that goes out to one person"),
+    AreaEntry("follow_up_change_next", "leads", "another time, or a call, for one person's next"),
+    AreaEntry("follow_up_call_now", "leads", "call one person of the Follow-ups now"),
     AreaEntry(
         "script_draft",
         "agents",

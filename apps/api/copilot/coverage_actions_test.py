@@ -28,6 +28,7 @@ from apps.api.copilot.coverage_actions import (
     JOB_ALERT_ACTIONS,
 )
 from apps.api.copilot.follow_up_actions import FOLLOW_UP_ACTIONS
+from apps.api.copilot.follow_up_people_actions import FOLLOW_UP_PEOPLE_ACTIONS
 from apps.api.copilot.help import GLOSSARY
 from apps.api.copilot.pin_actions import PIN_ACTIONS
 from apps.api.copilot.script_actions import SCRIPT_DRAFT_ACTIONS
@@ -86,6 +87,7 @@ def test_the_coverage_actions_are_appended_last_and_each_has_an_area() -> None:
             *JOB_ALERT_ACTIONS,
             *APPOINTMENT_ACTIONS,
             *CAMPAIGN_PEOPLE_ACTIONS,
+            *FOLLOW_UP_PEOPLE_ACTIONS,
         )
     ]
     later = len(after)

@@ -1,12 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
-import FollowUpsPage from "@/app/c/[slug]/follow-ups/page";
-import { newFollowUpPrompt } from "@/app/c/[slug]/follow-ups/Starters";
-import { resultWords, stepLines } from "@/app/c/[slug]/follow-ups/followUpCopy";
+import { eventWords, resultWords, stepLines } from "@/app/c/[slug]/follow-ups/followUpCopy";
 import type { BulkSelection } from "@/app/c/[slug]/leads/BulkActionBar";
 import {
   StartFollowUp,
@@ -22,20 +20,20 @@ import type {
   FollowUpResultsOut,
   FollowUpRunsOut,
   FollowUpSettings,
-  FollowUpStartersOut,
   FollowUpStep,
 } from "@/lib/api/followUps";
+import type { FollowUpNow } from "@/lib/api/followUpPeople";
 import type { WhatsAppTemplate } from "@/lib/api/whatsapp";
-import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
 
 import { expectNoA11yViolations } from "./a11y";
 import { problem, renderClientPage } from "./harness";
 import { askedFor } from "./fixtures/dates";
+import { peoplePage } from "./fixtures/followUpPeople";
 
 /**
- * Follow-ups (D-940): the list, the ready-made ones, one Follow-up's steps with their
- * small edits, publishing with problems, the leads in it and its results. Built against
- * the HTTP contract in docs/FOLLOW-UPS.md.
+ * One Follow-up (D-940): its steps with their small edits, publishing with problems, the leads in
+ * it and its results. Built against the HTTP contract in docs/FOLLOW-UPS.md. The page of people and
+ * situations is `followUpPeople.test.tsx`; one situation's own page `followUpSituation.test.tsx`.
  */
 
 function me(role: "owner" | "staff", permissions: string[]): Me {
@@ -138,44 +136,6 @@ const LIST: FollowUpListOut = {
   ],
 };
 
-const STARTERS: FollowUpStartersOut = {
-  items: [
-    {
-      key: "qualify_new_leads",
-      name: "Qualify new leads",
-      description: "Call each new lead and pass the interested ones on.",
-      starts_when: "Somebody new is saved",
-      trigger: { kind: "new_lead", source_ids: null },
-      steps: STEPS,
-      settings: SETTINGS,
-      available: true,
-      needs: [],
-    },
-    {
-      key: "missed_call_callback",
-      name: "Call back missed calls",
-      description: "Ring back anyone whose call you missed.",
-      starts_when: "An incoming call is missed",
-      trigger: { kind: "call_ended", agent_ids: null, calls: "inbound", outcomes: ["missed"] },
-      steps: [STEPS[3]],
-      settings: SETTINGS,
-      available: true,
-      needs: [],
-    },
-    {
-      key: "appointment_reminder",
-      name: "Visit reminder",
-      description: "Message the lead the day before their visit.",
-      starts_when: "1 day before the lead's visit date",
-      trigger: { kind: "lead_date", field: "visit_date", offset_days: -1, at: "10:00" },
-      steps: [STEPS[4]],
-      settings: SETTINGS,
-      available: false,
-      needs: ["whatsapp_template"],
-    },
-  ],
-};
-
 const TEMPLATES: WhatsAppTemplate[] = [
   {
     id: "t1",
@@ -221,12 +181,26 @@ const TEMPLATES: WhatsAppTemplate[] = [
   },
 ];
 
+const NOBODY_IN_IT: FollowUpNow = {
+  in_it: 0,
+  here: [],
+  ended: { booked: 0, said_no: 0, asked_for_person: 0, goal: 0, no_answer: 0, stopped: 0, with_colleague: 0, other: 0 },
+  days: 30,
+};
+
 function detail(routes: Record<string, unknown>, client?: QueryClient) {
   return renderClientPage(
     <ToastProvider>
       <FollowUpPage params={Promise.resolve({ slug: "acme", followUpId: ID })} />
     </ToastProvider>,
-    { "/v1/me": OWNER, [PATH]: followUp(), ...routes },
+    {
+      "/v1/me": OWNER,
+      [PATH]: followUp(),
+      [`${PATH}/now`]: NOBODY_IN_IT,
+      "/v1/follow-ups/situations": { items: [], others: [], enquiry_call_days: 7 },
+      "/v1/follow-ups/people?view=next": peoplePage([]),
+      ...routes,
+    },
     "acme",
     client,
   );
@@ -282,7 +256,9 @@ describe("the step tree", () => {
     expect(resultWords("not_sent:whatsapp_http_400")).toBe("Not sent");
     expect(resultWords("failed:http_500")).toBe("Did not work");
     expect(resultWords("skipped:lead_assignee_unknown")).toBe("Skipped");
-    expect(resultWords("refused:engine_rejected")).toBe("Call not allowed");
+    expect(resultWords("refused:engine_rejected")).toBe("The phone system did not place it");
+    expect(resultWords("refused:a_rule_of_tomorrow")).toBe("Call not allowed");
+    expect(resultWords("status:hot")).toBe("Moved to Goal reached");
     expect(resultWords("do_not_call")).toBe("On do-not-call");
     expect(resultWords("replied")).toBe("They replied on WhatsApp");
     expect(resultWords("lead_won")).toBe("Marked won");
@@ -303,118 +279,13 @@ describe("the step tree", () => {
     expect(resultWords("not_sent:no_address")).toBe("Not sent: nobody to tell");
     expect(resultWords("not_sent:no_lead")).toBe("Not sent: nobody saved yet");
     expect(resultWords("skipped:no_lead")).toBe("Skipped: nobody saved yet");
-    // A refusal names a compliance rule; the owner reads that the call was not allowed.
-    expect(resultWords("blocked:no_consent_record")).toBe("Call not allowed");
-    expect(resultWords("blocked:trial_ended")).toBe("Call not allowed");
-  });
-});
-
-describe("the Follow-ups list", () => {
-  it("lists each one with what starts it, its state and its counts, and is accessible", async () => {
-    const { container } = await renderClientPage(<FollowUpsPage />, {
-      "/v1/me": OWNER,
-      "/v1/follow-ups": LIST,
-      "/v1/follow-ups/starters": STARTERS,
-    });
-    const table = await screen.findByRole("table", { name: "Your Follow-ups" });
-    const first = within(table).getByRole("link", { name: "Qualify new leads" }).closest("tr");
-    // The server's own line, not one this screen composes.
-    expect(first?.textContent).toContain("Somebody new is saved from any source");
-    expect(first?.textContent).toContain("On");
-    expect(first?.textContent).toContain("5");
-    const second = within(table).getByRole("link", { name: "Win back" }).closest("tr");
-    expect(second?.textContent).toContain("Paused");
-    expect(second?.textContent).toContain("Changes not published");
-    await expectNoA11yViolations(container, "follow-ups-list");
-  });
-
-  it("says so when there are none, and only from a list the server sent", async () => {
-    await renderClientPage(<FollowUpsPage />, {
-      "/v1/me": OWNER,
-      "/v1/follow-ups": { items: [] },
-      "/v1/follow-ups/starters": STARTERS,
-    });
-    expect(await screen.findByText("No Follow-ups yet.")).toBeTruthy();
-  });
-
-  it("does not claim none on a failed read", async () => {
-    await renderClientPage(<FollowUpsPage />, {
-      "/v1/me": OWNER,
-      "/v1/follow-ups": problem(500, { title: "Down", detail: "We could not load that." }),
-      "/v1/follow-ups/starters": STARTERS,
-    });
-    expect(await screen.findByText(/Your Follow-ups did not load/)).toBeTruthy();
-    expect(screen.queryByText("No Follow-ups yet.")).toBeNull();
-  });
-
-  it("opens Pip with the request written, and sends nothing", async () => {
-    const asked: AssistantRequest[] = [];
-    function Listener() {
-      useAssistantRequests((request) => asked.push(request));
-      return null;
-    }
-    render(<Listener />);
-    const { calls } = await renderClientPage(<FollowUpsPage />, {
-      "/v1/me": OWNER,
-      "/v1/follow-ups": LIST,
-      "/v1/follow-ups/starters": STARTERS,
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "New Follow-up" }));
-    expect(asked).toEqual([{ prompt: newFollowUpPrompt("a lead") }]);
-    expect(calls.some((call) => call.method === "POST")).toBe(false);
-  });
-
-  it("offers the ready-made ones the account does not have, and makes a draft from one", async () => {
-    const { calls } = await renderClientPage(<FollowUpsPage />, {
-      "/v1/me": OWNER,
-      "/v1/follow-ups": LIST,
-      "/v1/follow-ups/starters": STARTERS,
-      "POST /v1/follow-ups": followUp({ id: "new-1", status: "draft", live_version: null }),
-    });
-    const starter = await screen.findByRole("button", { name: "Use ready-made: Call back missed calls" });
-    // Already made from this starter, so not offered twice.
-    expect(screen.queryByRole("button", { name: "Use ready-made: Qualify new leads" })).toBeNull();
-    await act(async () => {
-      fireEvent.click(starter);
-    });
-    await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
-    const sent = JSON.parse(calls.find((call) => call.method === "POST")?.body ?? "{}");
-    expect(sent.starter).toBe("missed_call_callback");
-    expect(sent.name).toBe("Call back missed calls");
-    expect(sent.trigger.kind).toBe("call_ended");
-    // The server refuses a step that carries its display line back.
-    expect(sent.steps.length).toBeGreaterThan(0);
-    expect(sent.steps.some((step: Record<string, unknown>) => "summary" in step)).toBe(false);
-    // Made, and the page is moving to it: a second press must not make a second draft.
-    await waitFor(() => expect(starter.getAttribute("aria-disabled")).toBe("true"));
-    await act(async () => {
-      fireEvent.click(starter);
-    });
-    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
-  });
-
-  it("offers a ready-made one the account cannot use yet only as the fix for what it needs", async () => {
-    const { calls } = await renderClientPage(<FollowUpsPage />, {
-      "/v1/me": OWNER,
-      "/v1/follow-ups": LIST,
-      "/v1/follow-ups/starters": STARTERS,
-    });
-    expect(await screen.findByText("Visit reminder")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Use ready-made: Visit reminder" })).toBeNull();
-    const fix = screen.getByRole("link", { name: "Connect WhatsApp" });
-    expect(fix.getAttribute("href")).toBe("/c/acme/integrations#whatsapp");
-    expect(calls.some((call) => call.method === "POST")).toBe(false);
-  });
-
-  it("shows a role without leads:dispatch no button that would be refused", async () => {
-    const { calls } = await renderClientPage(<FollowUpsPage />, {
-      "/v1/me": STAFF,
-      "/v1/follow-ups": LIST,
-    });
-    expect(await screen.findByRole("table", { name: "Your Follow-ups" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "New Follow-up" })).toBeNull();
-    expect(screen.queryByText("Ready-made")).toBeNull();
-    expect(calls.some((call) => call.path === "/v1/follow-ups/starters")).toBe(false);
+    expect(resultWords("blocked:no_consent_record")).toBe("No permission to call on file");
+    expect(resultWords("blocked:trial_ended")).toBe("Your free trial has ended");
+    expect(resultWords("their_time")).toBe("Waiting for the time they named");
+    expect(resultWords("goal")).toBe("Reached the goal");
+    expect(eventWords({ kind: "start", result: "form_back" })).toBe("Started: back from a campaign");
+    // A date starts one with the key of the business's own field, which nobody reads as a result.
+    expect(eventWords({ kind: "start", result: "visit_date" })).toBe("Started: a date of theirs came");
   });
 });
 
@@ -761,7 +632,8 @@ describe("the leads in it", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "Leads" }));
     const table = await screen.findByRole("table", { name: "Leads in this Follow-up" });
     const anil = within(table).getByRole("link", { name: "Anil Kumar" });
-    expect(anil.getAttribute("href")).toBe("/c/acme/leads/lead-1");
+    // What comes next for them, which leads on to their own page.
+    expect(anil.getAttribute("href")).toBe("/c/acme/follow-ups/people/lead-1");
     expect(anil.closest("tr")?.textContent).toContain("Wait 2 days");
     expect(anil.closest("tr")?.textContent).toContain("Next:");
     expect(anil.closest("tr")?.textContent).toContain("Went: Call back");
@@ -810,7 +682,7 @@ describe("the leads in it", () => {
     });
     fireEvent.click(await screen.findByRole("tab", { name: "Leads" }));
     const table = await screen.findByRole("table", { name: "Leads in this Follow-up" });
-    expect(within(table).getByRole("link", { name: "No name yet" }).getAttribute("href")).toBe("/c/acme/leads/lead-3");
+    expect(within(table).getByRole("link", { name: "No name yet" }).getAttribute("href")).toBe("/c/acme/follow-ups/people/lead-3");
     expect(within(table).getAllByText("Being added")).toHaveLength(1);
   });
 

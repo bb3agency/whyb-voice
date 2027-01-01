@@ -1675,6 +1675,14 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/follow-ups/{follow_up_id}/runs/{run_id}", {}, {}),
     ("POST", "/v1/follow-ups/{follow_up_id}/runs/{run_id}/stop", {}, {}),
     ("GET", "/v1/follow-ups/{follow_up_id}/results", {}, {}),
+    ("GET", "/v1/follow-ups/{follow_up_id}/now", {}, {}),
+    ("GET", "/v1/follow-ups/{follow_up_id}/try?lead_id={lead_id}", {}, {}),
+    # D-1418: a neighbour's person read, rung, and their plan changed or stopped.
+    ("GET", "/v1/follow-ups/people/{lead_id}", {}, {}),
+    ("POST", "/v1/follow-ups/people/{lead_id}/next", {"token": "x", "by": "call"}, {}),
+    ("POST", "/v1/follow-ups/people/{lead_id}/call-now", {}, {"Idempotency-Key": "idor-plan"}),
+    ("POST", "/v1/follow-ups/people/{lead_id}/stop", {}, {}),
+    ("POST", "/v1/follow-ups/people/{lead_id}/handled", {}, {}),
     # D-943: stretching a neighbour's form consent from seven days to three months.
     ("PUT", "/v1/lead-sources/{webhook_id}/consent-basis", {"consent_basis": "application"}, {}),
     # D-1326: a neighbour's offer answered, and their request to talk taken back.
@@ -1847,7 +1855,9 @@ async def test_the_idor_sweep_is_driving_routes_that_exist() -> None:
     from apps.api.core.rbac import iter_api_routes
 
     mounted = {(method, route.path) for route in iter_api_routes(app) for method in route.methods}
-    missing = [f"{m} {t}" for m, t, _b, _h in _IDOR_ROUTES if (m, t) not in mounted]
+    missing = [
+        f"{m} {t}" for m, t, _b, _h in _IDOR_ROUTES if (m, t.partition("?")[0]) not in mounted
+    ]
     assert not missing, f"the sweep addresses routes that no longer exist: {missing}"
     assert len(_IDOR_ROUTES) >= 30, f"only {len(_IDOR_ROUTES)} routes swept"
 
@@ -1862,6 +1872,10 @@ _PUBLIC_API_SWEPT_BY_KEY = (
     "`/api/v1/` id route the same way."
 )
 _NOT_AN_OBJECT_REFERENCE: dict[str, str] = {
+    "PUT /v1/follow-ups/situations/{key}": (
+        "one of the six names in `follow_ups/people.SITUATIONS`, the same for every client; the "
+        "message a body names is driven by `body_reference_matrix_test`"
+    ),
     "PUT /v1/whatsapp/caller-messages/{message}": (
         "one of the two names in `caller_messages.CALLER_MESSAGES`, the same for every client"
     ),
@@ -1949,7 +1963,7 @@ async def test_every_id_route_in_the_client_space_is_swept() -> None:
     """
     from apps.api.core.rbac import PUBLIC_PREFIXES, iter_api_routes
 
-    swept = {(method, path) for method, path, _b, _h in _IDOR_ROUTES}
+    swept = {(method, path.partition("?")[0]) for method, path, _b, _h in _IDOR_ROUTES}
     unswept = []
     for route in iter_api_routes(app):
         if any(route.path.startswith(prefix) for prefix in PUBLIC_PREFIXES):

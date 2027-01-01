@@ -80,6 +80,7 @@ from apps.api.engine.outage import ENGINE_DOWN_CODES
 from apps.api.follow_ups import runner as follow_up_runner
 from apps.api.follow_ups.definition import CallStep, first_step
 from apps.api.follow_ups.runner import CallbackRef, LiveFollowUp
+from apps.api.follow_ups.standing import HELD_RULE, hold_until
 from apps.api.ingest import portals
 from apps.api.ingest.form_entries import details_of, says_yes
 from apps.api.ingest.lead_policy import align, hold_lead, load_plan, when_to_call
@@ -922,6 +923,24 @@ async def ingest_lead(
         )
         record_speed_to_lead(time.time() - received_at, outcome="held_for_release")
         return {"lead_id": resolved_lead, "dispatched": False, "blocked": HELD_FOR_RELEASE_RULE}
+    # 3c. Somebody waiting for a call at a time they named is not rung before it because they filled
+    # the form in again; another request of theirs is another matter (D-1419). Read without a lock,
+    # and asked again when this call falls due.
+    first = await hold_until(
+        session, run_id=run.id, phone_e164=phone, now=datetime.now(UTC), they_came=True
+    )
+    if decision.allowed and first is not None:
+        return await _defer_to_callback(
+            session,
+            config=config,
+            agent_id=agent_id,
+            lead_id=resolved_lead,
+            phone=phone,
+            rule=HELD_RULE,
+            due=align(plan, max(first.until, timing.at or first.until)) or first.until,
+            source_execution_id=run_key,
+            received_at=received_at,
+        )
     if decision.allowed and timing.kind == "later" and timing.at is not None:
         return await _defer_to_callback(
             session,

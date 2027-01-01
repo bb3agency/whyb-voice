@@ -191,7 +191,7 @@ The five failure-state and compliance events carry a `phone` masked like a lead'
   `lead_id` (may be null), `phone`, `campaign_id` (may be null), `reason` (`no_answer`,
   `busy`, `voicemail`, `failed`, `refused` or `deferred`), `rule` (the dial rule behind a
   `refused` or `deferred`, e.g. `dnc`, `no_consent`, `person_contact_pacing`,
-  `recently_called`; else null), `opens_at` (when a `deferred` person can be rung; else
+  `recently_called`, `their_time_first`, `quiet_time`; else null), `opens_at` (when a `deferred` person can be rung; else
   null) and `occurred_at`.
 - `call.inbound_missed`: `call_id`, `lead_id` (may be null), `phone` (the caller),
   `inbound_line_id`, `status` (the call's), `call_back` (`{"follow_up_id": …}` or null) and

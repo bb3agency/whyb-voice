@@ -61,6 +61,19 @@ async def release(session: AsyncSession, lead_id: UUID) -> None:
     await _stamp(session, [lead_id], handed=False)
 
 
+async def _leave_to_them(session: AsyncSession, lead_ids: Sequence[UUID]) -> None:
+    """No Follow-up goes on with somebody a colleague now has to call (D-1418)."""
+    # Imported here: the runner reads this module's rule.
+    from apps.api.follow_ups.runner import stop_runs
+
+    await stop_runs(
+        session,
+        where="r.phone_e164 IN (SELECT phone_e164 FROM leads WHERE id = ANY(:leads))",
+        params={"leads": list(lead_ids)},
+        reason="with_colleague",
+    )
+
+
 async def give(
     session: AsyncSession,
     *,
@@ -84,6 +97,8 @@ async def give(
                 moved.append(lead_id)
         # Also those who were already theirs to look after: they are now theirs to call.
         await _stamp(session, sorted(people), handed=user_id is not None)
+        if user_id is not None:
+            await _leave_to_them(session, sorted(people))
         if moved:
             await crm_service.emit_lead_updated(session, moved)
         changed += len(moved)

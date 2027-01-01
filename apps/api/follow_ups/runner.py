@@ -52,7 +52,8 @@ from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.engine.number_gone import met_no_such_number
 from apps.api.follow_ups import definition as d
-from apps.api.follow_ups.models import MISSED, MISSED_CALL_STARTER
+from apps.api.follow_ups import standing
+from apps.api.follow_ups.models import DECIDING_STARTER, MISSED, MISSED_CALL_STARTER
 from apps.api.ingest import lead_policy
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.api.tenancy.own_words import words_for
@@ -110,6 +111,9 @@ def parse_callback_key(key: str | None) -> CallbackRef | None:
 
 
 def end_reason_for_refusal(rule: str) -> EndReason:
+    if rule == "consent_expired":
+        # An enquiry allows calls for some days only; nobody said no (D-1418).
+        return "permission_over"
     return "do_not_call" if rule in DO_NOT_CALL_RULES else f"refused:{rule}"[:64]
 
 
@@ -407,7 +411,7 @@ class Started:
     queued: bool = True
 
 
-async def _matches_only_if(
+async def matches_only_if(
     session: AsyncSession, only_if: d.OnlyIf | None, lead_id: UUID | None, source_id: UUID | None
 ) -> bool:
     if only_if is None:
@@ -442,7 +446,7 @@ async def _matches_only_if(
     return True
 
 
-async def _again_refused(
+async def again_refused(
     session: AsyncSession, follow_up_id: UUID, lead_id: UUID | None, again: str
 ) -> bool:
     if lead_id is None or again == "after_last":
@@ -511,11 +515,11 @@ async def start_run(
     """
     moment = now or datetime.now(UTC)
     first = d.first_step(follow_up.steps)
-    if first is None or not await _matches_only_if(
+    if first is None or not await matches_only_if(
         session, follow_up.trigger.only_if, lead_id, source_id
     ):
         return Started("not_matched")
-    if await _again_refused(session, follow_up.id, lead_id, follow_up.settings.again):
+    if await again_refused(session, follow_up.id, lead_id, follow_up.settings.again):
         return Started("not_again")
     # The lead first: an erasure holds it to its end, and one that finished meanwhile left nobody
     # to follow up. A run written past it would keep the number the certificate says is gone.
@@ -758,7 +762,45 @@ async def stop_for_phones(session: AsyncSession, *, phones: Sequence[str], reaso
     )
 
 
-async def stop_for_reply(session: AsyncSession, *, phone_e164: str, at: datetime) -> int:
+async def stop_everywhere(
+    session: AsyncSession, *, phone_e164: str, reason: str, but_of_call: UUID | None = None
+) -> int:
+    """Something ended it for this person, whichever Follow-up heard it: every run of theirs ends
+    (D-1418). One that placed or waits on the call `but_of_call` goes on to its own answer to that
+    call, and ends before it would wait, call or write again (`_ended_for_them`)."""
+    return await stop_runs(
+        session,
+        where=(
+            "r.phone_e164 = :phone AND (CAST(:call AS uuid) IS NULL "
+            "OR (r.waiting_call_id IS DISTINCT FROM CAST(:call AS uuid) "
+            "AND r.last_call_id IS DISTINCT FROM CAST(:call AS uuid)))"
+        ),
+        params={"phone": phone_e164, "call": but_of_call},
+        reason=reason,
+    )
+
+
+async def stop_for_call(session: AsyncSession, *, call_id: UUID) -> int:
+    """End the Follow-ups this finished call is over for, but for the one that heard it."""
+    reason = await standing.ended_by_call(session, call_id)
+    if reason is None:
+        return 0
+    phone = await session.scalar(
+        text(
+            "SELECT coalesce((SELECT l.phone_e164 FROM leads l WHERE l.id = c.lead_id), "
+            "CASE WHEN c.caller_id_hidden THEN NULL WHEN c.direction = 'outbound' "
+            "THEN c.to_e164 ELSE c.from_e164 END) FROM calls c WHERE c.id = :cid"
+        ),
+        {"cid": call_id},
+    )
+    if phone is None:
+        return 0
+    return await stop_everywhere(session, phone_e164=str(phone), reason=reason, but_of_call=call_id)
+
+
+async def stop_for_reply(
+    session: AsyncSession, *, phone_e164: str, at: datetime, reason: str = "replied"
+) -> int:
     """A lead wrote on WhatsApp at `at`: runs of Follow-ups that stop on a reply end. Not one that
     began after it: Meta may hand a message over days late. Meta's times are whole seconds."""
     return await stop_runs(
@@ -768,7 +810,7 @@ async def stop_for_reply(session: AsyncSession, *, phone_e164: str, at: datetime
             "second' AND coalesce((v.settings->>'stop_on_reply')::boolean, true)"
         ),
         params={"phone": phone_e164, "at": at},
-        reason="replied",
+        reason=reason,
     )
 
 
@@ -987,7 +1029,7 @@ async def call_answered_elsewhere(session: AsyncSession, ref: CallbackRef) -> No
 
 #: `being_written`: they were just on a call with the business, and whether they talked on it is
 #: known within minutes.
-CallbackVerdict = Literal["dial", "stale", "being_written"]
+CallbackVerdict = Literal["dial", "stale", "with_colleague", "being_written"]
 
 
 async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> CallbackVerdict:
@@ -996,7 +1038,7 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     row = (
         await session.execute(
             text(
-                "SELECT r.status, r.step_id, f.status FROM follow_up_runs r "
+                "SELECT r.status, r.step_id, f.status, r.phone_e164 FROM follow_up_runs r "
                 "JOIN follow_ups f ON f.id = r.follow_up_id WHERE r.id = :rid"
             ),
             {"rid": ref.run_id},
@@ -1004,14 +1046,16 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     ).first()
     if row is None or row[0] != "waiting" or row[1] != ref.step_id or row[2] != "live":
         return "stale"
-    if await _booked_since_they_enquired(session, ref.run_id):
-        await call_answered_elsewhere(session, ref)
-        return "stale"
+    # Until the dial is over, so a message of another Follow-up of theirs waits for it.
+    await standing.hold_person(session, str(row[3]))
     if await _new_leads_once(session, ref.run_id) and (
         ref.attempt > 0 or await _nobody_picked_up(session, ref.run_id)
     ):
         await _call_no_more(session, ref)
         return "stale"
+    ended = await _ended_for_them(session, ref.run_id)
+    if ended is not None:
+        return "with_colleague" if ended == "with_colleague" else "stale"
     if ref.attempt > 0:
         return "dial"
     talked = (
@@ -1022,6 +1066,80 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
         await call_answered_elsewhere(session, ref)
         return "stale"
     return "being_written" if False in talked else "dial"
+
+
+async def _ended_for_them(session: AsyncSession, run_id: UUID) -> str | None:
+    """End this run where something has ended it for its person since it began, and say what.
+    Read without a lock: the dial that may follow links the run to its call in a transaction of
+    its own, and would wait for this one."""
+    run = await load_run(session, run_id)
+    if run is None:
+        return "gone"
+    trigger = (await version(session, run.version_id)).trigger
+    reason = await standing.why_leave_alone(session, run.id, for_a_result=_for_a_result(trigger))
+    if reason is not None:
+        await end_run(session, run.id, reason=reason)
+    return reason
+
+
+def _for_a_result(trigger: d.AnyTrigger) -> bool:
+    return isinstance(trigger, d.CallEndedTrigger) and trigger.outcomes is not None
+
+
+async def _they_came(session: AsyncSession, run: Run, trigger: d.AnyTrigger) -> bool:
+    """Is this the first contact with somebody who has just turned to the business, by an enquiry or
+    by a call it missed?"""
+    came = isinstance(trigger, d.NewLeadTrigger) or (
+        isinstance(trigger, d.CallEndedTrigger) and trigger.outcomes == [MISSED]
+    )
+    return came and not await session.scalar(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM follow_up_run_events WHERE run_id = :rid "
+            "AND ((kind = 'call' AND result = 'answered') OR (kind = 'whatsapp' "
+            "AND result = 'sent')))"
+        ),
+        {"rid": run.id},
+    )
+
+
+async def callback_held_until(
+    session: AsyncSession, ref: CallbackRef, *, now: datetime | None = None
+) -> standing.Hold | None:
+    """What comes before a call of a Follow-up that has fallen due, or None when it is dialled."""
+    run = await load_run(session, ref.run_id)
+    if run is None:
+        return None
+    trigger = (await version(session, run.version_id)).trigger
+    return await standing.hold_until(
+        session,
+        run_id=run.id,
+        phone_e164=run.phone_e164,
+        now=now or datetime.now(UTC),
+        they_came=await _they_came(session, run, trigger),
+    )
+
+
+async def _comes_first(
+    session: AsyncSession, run: Run, step: d.CallStep | d.WhatsAppStep, now: datetime
+) -> StepResult | None:
+    """What a call or message of this run waits for, or None when it may go now."""
+    # The message that follows the run's own call is about that talk; any other contact counts.
+    after_call = run.last_call_id if isinstance(step, d.WhatsAppStep) else None
+    hold = await standing.hold_until(
+        session,
+        run_id=run.id,
+        phone_e164=run.phone_e164,
+        now=now,
+        # A call is only booked here: quiet time is asked about when it falls due to be dialled.
+        they_came=isinstance(step, d.CallStep),
+        after_call=after_call,
+    )
+    if hold is None:
+        return None
+    await record(
+        session, run, step_id=step.id, kind="held_back", result=hold.why, attempt=run.attempt
+    )
+    return StepResult.wait_until(hold.until)
 
 
 async def when_open_again(
@@ -1122,23 +1240,6 @@ async def _spoken_since_they_enquired(session: AsyncSession, run_id: UUID) -> bo
         {"rid": run_id, "missed": MISSED},
     )
     return talked
-
-
-async def _booked_since_they_enquired(session: AsyncSession, run_id: UUID) -> bool:
-    """Has a new person been given a booking since their enquiry, by whoever took it? Then the
-    call that asks what they came for has nothing left to ask."""
-    return bool(
-        await session.scalar(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM follow_up_runs r "
-                "JOIN follow_up_versions v ON v.id = r.version_id "
-                "JOIN appointments a ON a.phone_e164 = r.phone_e164 "
-                "AND a.created_at >= r.started_at AND a.state <> 'cancelled' "
-                "WHERE r.id = :rid AND v.trigger->>'kind' = 'new_lead')"
-            ),
-            {"rid": run_id},
-        )
-    )
 
 
 async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool | None:
@@ -1436,6 +1537,9 @@ async def _book_call_step(
         return StepResult.go("answered", "answered")
     if promised is not None:
         return StepResult.wait_until(promised)
+    held = await _comes_first(session, run, step, now)
+    if held is not None:
+        return held
     agent_id = await _calling_agent(session, step, run)
     if agent_id is None:
         await _tell_nobody_calls(session, run, now)
@@ -1737,7 +1841,10 @@ async def _wait(session: AsyncSession, run: Run, step: d.WaitStep, now: datetime
     return StepResult.wait_until(now + timedelta(minutes=minutes))
 
 
-async def _template_values(session: AsyncSession, run: Run, step: d.WhatsAppStep) -> list[str]:
+async def template_values(
+    session: AsyncSession, step: d.WhatsAppStep, *, tenant_id: UUID, lead_id: UUID | None
+) -> list[str]:
+    """What fills each blank of this message for this person."""
     from apps.api.actions.whatsapp import UNKNOWN_NAME
 
     lead = (
@@ -1747,12 +1854,12 @@ async def _template_values(session: AsyncSession, run: Run, step: d.WhatsAppStep
                 "LEFT JOIN agents a ON a.id = l.agent_id "
                 "WHERE l.id = :lid"
             ),
-            {"lid": run.lead_id},
+            {"lid": lead_id},
         )
     ).first()
     business = (
         await session.execute(
-            text("SELECT name FROM organizations WHERE id = :tid"), {"tid": run.tenant_id}
+            text("SELECT name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
         )
     ).scalar()
     # A message to the caller says their own words, not our English for them.
@@ -1775,11 +1882,37 @@ async def _template_values(session: AsyncSession, run: Run, step: d.WhatsAppStep
     return values
 
 
+async def already_had(
+    session: AsyncSession, follow_up_id: UUID, lead_id: UUID, template_id: UUID
+) -> bool:
+    """Has "Still deciding" sent them this message before, on an earlier way through it? It writes
+    to somebody who has not answered, and the same words twice are worse than none. Any other
+    Follow-up may say one thing each month."""
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM lead_events e JOIN whatsapp_templates t "
+                "ON t.name = e.payload ->> 'template' AND t.id = :template "
+                "JOIN follow_ups f ON f.id = :fid AND f.starter = :deciding "
+                "WHERE e.lead_id = :lid AND e.type = 'notification' "
+                "AND e.payload ->> 'status' = 'sent' AND e.actor = 'follow-up:' || f.id::text)"
+            ),
+            {
+                "template": template_id,
+                "fid": follow_up_id,
+                "lid": lead_id,
+                "deciding": DECIDING_STARTER,
+            },
+        )
+    )
+
+
 async def _tell_team(session: AsyncSession, run: Run, step: d.TellTeamStep) -> StepResult:
     from apps.api.team_alerts import service as team_alerts
 
     if run.last_call_id is None:
         return StepResult.go("next", "not_sent:no_call")
+    await _tell_undecided(session, run)
     agent = (
         await session.execute(
             text("SELECT agent_id FROM calls WHERE id = :cid"), {"cid": run.last_call_id}
@@ -1799,6 +1932,36 @@ async def _tell_team(session: AsyncSession, run: Run, step: d.TellTeamStep) -> S
     if told == "nobody":
         return StepResult.go("next", "not_sent:no_address")
     return StepResult.go("next", "sent" if told == "queued" else "already_told")
+
+
+async def _tell_undecided(session: AsyncSession, run: Run) -> None:
+    """The end of "Still deciding" on the bell as well: a team already mailed about the call it
+    began on is not mailed about that call again, and nobody would hear that it is over."""
+    # Imported here: both are reached from the alert workers.
+    from apps.api.crm.attention import who_is
+    from apps.api.notifications.preferences import post_bell
+
+    row = (
+        await session.execute(
+            text(
+                "SELECT l.name FROM follow_ups f JOIN leads l ON l.id = :lid "
+                "WHERE f.id = :fid AND f.starter = :deciding"
+            ),
+            {"fid": run.follow_up_id, "lid": run.lead_id, "deciding": DECIDING_STARTER},
+        )
+    ).first()
+    if row is None:
+        return
+    await post_bell(
+        session,
+        tenant_id=run.tenant_id,
+        kind="follow_up_undecided",
+        dedupe_key=f"follow-up-undecided:{run.id}",
+        title=f"{await who_is(session, row.name)} has not decided yet",
+        detail="They had every message. Ring them if you want to.",
+        href=f"/leads/{run.lead_id}",
+        at=datetime.now(UTC),
+    )
 
 
 async def _set_status(session: AsyncSession, run: Run, step: d.SetStatusStep) -> StepResult:
@@ -1977,7 +2140,9 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
             session, run.follow_up_id
         ):
             return StepResult.go("not_sent", f"not_sent:{SWITCHED_OFF}")
-        values = await _template_values(session, run, step)
+        if await already_had(session, run.follow_up_id, run.lead_id, step.template_id):
+            return StepResult.go("not_sent", "not_sent:already_had")
+        values = await template_values(session, step, tenant_id=run.tenant_id, lead_id=run.lead_id)
         try:
             out = await send_lead_whatsapp(
                 session,
@@ -2099,6 +2264,11 @@ async def drive(tenant_id: UUID, run_id: UUID) -> int:
     taken = 0
     for _ in range(MAX_STEPS_PER_DRIVE):
         async with tenant_session(tenant_id) as session:
+            phone = await session.scalar(
+                text("SELECT phone_e164 FROM follow_up_runs WHERE id = :rid"), {"rid": run_id}
+            )
+            if phone is not None:
+                await standing.hold_person(session, str(phone))
             run = await _claim(session, run_id)
             if run is None:
                 return taken
@@ -2107,6 +2277,23 @@ async def drive(tenant_id: UUID, run_id: UUID) -> int:
             if step is None:
                 await _finish(session, run, status="stopped", reason="step_missing")
                 return taken
+            if isinstance(step, d.WaitStep | d.CallStep | d.WhatsAppStep) and await _ended_for_them(
+                session, run.id
+            ):
+                return taken + 1
+            if isinstance(step, d.WhatsAppStep):
+                waits = await _comes_first(session, run, step, datetime.now(UTC))
+                if waits is not None:
+                    await apply(session, run, follow.steps, step, waits)
+                    return taken + 1
+                await record(
+                    session,
+                    run,
+                    step_id=step.id,
+                    kind="contacting",
+                    result="contacting",
+                    attempt=run.attempt,
+                )
             if not isinstance(step, d.WhatsAppStep | d.ActionStep):
                 outcome = await execute_in_session(
                     session, run, step, follow.settings, datetime.now(UTC)
@@ -2208,6 +2395,13 @@ async def start_for_call(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
             continue
         if trigger.outcomes is not None and not keys & set(trigger.outcomes):
             continue
+        if trigger.answers is not None and not (
+            await standing.undecided(session, call_id)
+            and await standing.may_start_deciding(
+                session, tenant_id=tenant_id, phone_e164=str(phone), now=datetime.now(UTC)
+            )
+        ):
+            continue
         result = await start_run(
             session,
             tenant_id=tenant_id,
@@ -2256,7 +2450,7 @@ def _date_start_filter(follow_up: LiveFollowUp, now: datetime) -> tuple[list[str
     Checked in Python after the read instead, a page of refused leads would be read again
     every tick and the leads after it would never start. `start_run` still checks both;
     this only chooses the page. A lead keeps no source id, so a source condition (refused
-    at publish for this trigger) matches nobody, as `_matches_only_if` would answer."""
+    at publish for this trigger) matches nobody, as `matches_only_if` would answer."""
     clauses: list[str] = []
     params: dict[str, Any] = {}
     only_if = follow_up.trigger.only_if
@@ -2496,6 +2690,8 @@ __all__ = [
     "Run",
     "StepResult",
     "advance",
+    "again_refused",
+    "already_had",
     "apply",
     "at_ist",
     "book_next_try",
@@ -2505,6 +2701,7 @@ __all__ = [
     "call_called_off",
     "call_plan",
     "call_refused",
+    "callback_held_until",
     "callback_key",
     "callback_still_wanted",
     "drive",
@@ -2520,6 +2717,7 @@ __all__ = [
     "link_run_to_call",
     "live_follow_ups",
     "load_run",
+    "matches_only_if",
     "matching_new_lead_follow_up",
     "new_lead_follow_up",
     "new_lead_steps",
@@ -2530,10 +2728,13 @@ __all__ = [
     "start_for_call",
     "start_for_dates",
     "start_run",
+    "stop_everywhere",
+    "stop_for_call",
     "stop_for_phones",
     "stop_for_reply",
     "stop_for_won_lost",
     "stop_runs",
+    "template_values",
     "version",
     "wait_on_call",
     "when_open_again",

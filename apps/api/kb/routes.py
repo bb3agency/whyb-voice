@@ -695,7 +695,13 @@ async def download_original(
         "Only a picture a browser can draw (JPEG, PNG, WebP or AVIF); any other upload is "
         "refused, and its file is at `/original`."
     ),
-    responses={200: {"content": {"application/octet-stream": {}}}},
+    responses={
+        200: {
+            "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+            }
+        }
+    },
 )
 async def show_photo(
     upload_id: UUID, session: Session, _: Principal = Depends(requires("agents:read"))

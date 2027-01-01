@@ -661,6 +661,20 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "form_entries_per_phone_per_hour": AppliesRule(LIVE),
     "form_sheet_minutes": AppliesRule(LIVE),
     "form_sheet_rows_at_once": AppliesRule(LIVE),
+    # D-1418: each read where a Follow-up is about to call or write, where a call nobody picked up
+    # is settled, and where "Still deciding" is set up, which then keeps the client's own days.
+    "follow_up_quiet_hours": AppliesRule(LIVE),
+    "asked_call_retries": AppliesRule(LIVE),
+    "asked_call_retry_minutes": AppliesRule(LIVE),
+    "still_deciding_first_days": AppliesRule(
+        LIVE, "a client's own days are kept once it is set up"
+    ),
+    "still_deciding_second_days": AppliesRule(
+        LIVE, "a client's own days are kept once it is set up"
+    ),
+    "still_deciding_third_days": AppliesRule(
+        LIVE, "a client's own days are kept once it is set up"
+    ),
     # D-1403: each read through `get_settings()` where its feature acts and is shown. Planned calls
     # of bookings are worked out again within ten minutes (`workers/appointments`), and none is
     # placed meanwhile.

@@ -34,6 +34,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import moment_words
 
 from apps.api.copilot import plans
 from apps.api.copilot.actions import (
@@ -54,8 +55,9 @@ from apps.api.copilot.set_actions import LEAD_IDS_SCHEMA, chosen_leads
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
+from apps.api.db.session import session_tenant
 from apps.api.follow_ups import definition as d
-from apps.api.follow_ups import runner, service, starters
+from apps.api.follow_ups import people, runner, service, starters
 from apps.api.tenancy.own_words import words_here
 from apps.api.whatsapp.templates import TEMPLATE_PERMISSION
 
@@ -80,7 +82,7 @@ _NEEDS: Final = {
 _FORMAT: Final = (
     "How to write one (follow_up_draft):\n"
     'trigger: {"kind":"new_lead","source_ids":null} | {"kind":"call_ended","agent_ids":null,'
-    '"campaign_ids":null,"calls":"inbound|outbound|both","outcomes":["missed"]} | '
+    '"campaign_ids":null,"calls":"inbound|outbound|both","outcomes":["missed"],"answers":null} | '
     '{"kind":"manual"} | '
     '{"kind":"lead_date","field":"visit_date","offset_days":-1,"at":"10:00"}; any may add '
     '"only_if":{"lead_status":[...],"source_ids":[...] (new_lead only),'
@@ -100,6 +102,11 @@ _FORMAT: Final = (
     "needs a call before it\n"
     "- action: action_id; next {done, failed}; needs a call before it\n"
     "- end: goal true|false\n"
+    'answers: ["undecided"] starts only for somebody the call left undecided, whatever the outcome '
+    "is called.\n"
+    "By itself, whatever the steps say: it ends for somebody who books, says no, asks for a "
+    "person or is given to a colleague, waits for a call they asked for, and leaves quiet hours "
+    "between two contacts.\n"
     "settings: goal (an outcome key a decide checks), stop_on_reply, stop_on_won_lost, again "
     "never|after_last|after_30_days, max_days 1-{days}, starts_per_hour. A wait, and a "
     "lead_date offset_days either side, reach at most {days} days.\n"
@@ -213,6 +220,47 @@ async def _ingredients(session: AsyncSession) -> list[str]:
     return lines
 
 
+#: How many people of each kind the list names; the page has them all.
+_PEOPLE_SHOWN: Final = 5
+_NEED_WORDS: Final[dict[people.NeedKind, str]] = {
+    "call": "a call needs you",
+    "booking": "their booking needs you",
+    "wrote": "answered on WhatsApp",
+    "undecided": "had every message and has not decided",
+    "not_reached": "asked for a call and did not pick up",
+}
+
+
+async def _people_lines(session: AsyncSession) -> list[str]:
+    """`GET /v1/follow-ups/people`: the page's own numbers, and the first of who needs the owner and
+    of who is next."""
+    found = await people.read(session, tenant_id=await session_tenant(session))
+    counts = people.counted(found)
+    lines = [
+        f"People: {counts.needs_you} need the owner, {counts.today} are next today "
+        f"({counts.today_calls} calls, {counts.today_messages} messages), {counts.later} later, "
+        f"{counts.waiting} waited for, {counts.finished} finished in {people.FINISHED_DAYS} days."
+    ]
+    for row in found.of("needs_you")[:_PEOPLE_SHOWN]:
+        if row.need is not None:
+            lines.append(f"- needs you: {_who(row)} · {_NEED_WORDS[row.need.kind]}")
+    for row in found.of("next")[:_PEOPLE_SHOWN]:
+        if row.next is not None:
+            what = (
+                "a call"
+                if row.next.by == "call"
+                else f'WhatsApp "{_clean(row.next.message or "a message")}"'
+            )
+            by = "" if row.next.follow_up is None else f" · {_clean(row.next.follow_up.name)}"
+            lines.append(f"- next: {_who(row)} · {what} {moment_words(row.next.at)}{by}")
+    return lines
+
+
+def _who(row: people.Row) -> str:
+    lead = "" if row.lead_id is None else f"[{row.lead_id}] "
+    return lead + (_clean(row.name) if row.name else "somebody with no name")
+
+
 async def _follow_ups_list(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
@@ -220,7 +268,8 @@ async def _follow_ups_list(
     del context, args
     rows = await service.list_all(session)
     counts = await service.counts(session, [r.id for r in rows])
-    lines = [f"{len(rows)} Follow-up(s), each [id]:" if rows else "No Follow-ups yet."]
+    lines = await _people_lines(session)
+    lines.append(f"{len(rows)} Follow-up(s), each [id]:" if rows else "No Follow-ups yet.")
     for row in rows:
         c = counts[row.id]
         lines.append(
@@ -245,8 +294,9 @@ async def _follow_ups_list(
 FOLLOW_UPS_LIST: Final = ReadTool(
     name="follow_ups_list",
     description=(
-        "The account's Follow-ups with ids, the ready-made ones, the agents, WhatsApp messages "
-        "and actions steps may name, and how to write steps."
+        "Who needs the owner and who is called or messaged next, the account's Follow-ups with "
+        "ids, the ready-made ones, the agents, WhatsApp messages and actions steps may name, and "
+        "how to write steps."
     ),
     parameters={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
     permission="leads:read",

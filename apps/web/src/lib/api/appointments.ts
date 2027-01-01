@@ -128,8 +128,9 @@ export function useAppointmentPeople(session: Session): UseQueryResult<{ with_wh
   });
 }
 
-export function useAppointmentSettings(session: Session): UseQueryResult<AppointmentSettings> {
+export function useAppointmentSettings(session: Session, enabled = true): UseQueryResult<AppointmentSettings> {
   return useQuery({
+    enabled,
     queryKey: appointmentKeys.settings(session.orgSlug),
     queryFn: () => apiRequest<AppointmentSettings>(session, `${ROOT}/settings`),
     // Every screen's menu asks it, and a change is announced (`lib/live/topics`).

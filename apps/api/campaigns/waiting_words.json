@@ -5,6 +5,8 @@
     "recently_called": "Called recently, so this campaign waits before ringing them again.",
     "person_contact_pacing": "They have had as many calls from you as allowed for now.",
     "person_on_a_call": "They were on another call with you.",
+    "their_time_first": "They asked for a call at another time, so this one waits for that.",
+    "quiet_time": "They heard from you a short while ago, so this call waits a little.",
     "just_spoken": "They were just on a call with you.",
     "calling_hours": "Outside calling hours (9am to 9pm India time).",
     "campaign_window_closed": "Outside this campaign's calling hours.",

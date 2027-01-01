@@ -56,6 +56,7 @@ from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.engine.outage import ENGINE_DOWN_CODES
 from apps.api.engine.vendor_http import DialsQueuedError
 from apps.api.follow_ups import runner as follow_up_runner
+from apps.api.follow_ups import standing as follow_up_standing
 from apps.api.ingest.lead_policy import (
     RetryVerdict,
     book_retry,
@@ -175,7 +176,10 @@ async def _talking_at_its_time(
         session,
         lead_id=callback.lead_id,
         phone_e164=callback.phone_e164,
-        booked_at=max(promised, callback.requested_at - TALKED_AT_ITS_TIME),
+        booked_at=promised
+        # A later try of one they did not pick up: any talk since that try is the one it was for.
+        if (callback.source_execution_id or "").startswith(callbacks.ASKED_AGAIN_PREFIX)
+        else max(promised, callback.requested_at - TALKED_AT_ITS_TIME),
     )
 
 
@@ -233,12 +237,14 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 if step_call is not None
                 else "dial"
             )
-            if wanted == "stale":
+            if wanted in ("stale", "with_colleague"):
                 await callbacks.settle(
                     session,
                     callback.id,
                     status="cancelled",
-                    reason=follow_up_runner.STALE_CALLBACK_REASON,
+                    reason=people_moves.WITH_A_COLLEAGUE
+                    if wanted == "with_colleague"
+                    else follow_up_runner.STALE_CALLBACK_REASON,
                 )
                 continue
             if wanted == "being_written":
@@ -246,6 +252,17 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     session, callback.id, rule=JUST_SPOKEN_RULE, reason=JUST_SPOKEN_REASON
                 )
                 continue
+            if step_call is not None:
+                aside = await follow_up_runner.callback_held_until(session, step_call)
+                if aside is not None:
+                    await callbacks.wait_until_open(
+                        session,
+                        callback.id,
+                        at=aside.until,
+                        rule=follow_up_standing.HELD_RULE,
+                        reason=follow_up_standing.HELD_REASONS[aside.why],
+                    )
+                    continue
             if (
                 attempt is not None
                 and attempt[0] > 0
