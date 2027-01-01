@@ -18,7 +18,7 @@
   "steps": [
     "Your hours were closed. Open [[{People}]], [[Sources and hours]], then look at [[When we call them]]. What happens after them is under [[How new {people} are called]].",
     "They are on hold. Look under [[Waiting for you]] on the same screen.",
-    "Calling is switched off. The source then says [[{People} arrive but nobody calls them]]. Press [[Switch on calling]] under it.",
+    "Calling is switched off. The source then says [[Nobody calls them]]. Press [[Switch on calling]] under it.",
     "The form did not ask for permission to call, or the person said no.",
     "You are out of credit, still on a free trial, or your business is not verified.",
     "The number is on a do-not-call list or is outside India.",
