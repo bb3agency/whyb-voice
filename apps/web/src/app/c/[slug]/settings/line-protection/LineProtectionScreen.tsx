@@ -440,7 +440,7 @@ function Past({ session, dates, above }: { session: Realm["session"]; dates: Dat
   const items = past.data?.items.filter((item) => item.state !== "open" && !above.has(item.id)) ?? [];
   const [open, setOpen] = useState(false);
   const count = past.data
-    ? `${formatCount(items.length)}${past.data.complete ? "" : "+"} ${items.length === 1 ? "problem" : "problems"} fixed`
+    ? `${formatCount(items.length)}${past.data.complete === false ? "+" : ""} ${items.length === 1 ? "problem" : "problems"} fixed`
     : "Problems fixed";
   return (
     <SentenceRow

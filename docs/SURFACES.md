@@ -583,7 +583,7 @@ Admin realm (`/admin/…`)
   stayed stopped until they acted themselves or the IST month rolled over. The response
   reports the counters and the effective ceiling next to the flag, so "it did not work"
   becomes "the ceiling is 2 and they have used 3".
-- **Voice response time** (`/admin/ops/reply-times`; `GET /v1/ops/reply-times?days=`,
+- **Voice response time** (`/admin/ops/reply-times`; `GET /v1/ops/reply-times?days=&to=`,
   `ops:manage`, D-770). How long callers waited for the agent to start answering, from the
   voice platform's own per-call `quality` (`calls.engine_quality`) and its live
   `slow_reply` problems, across every client: calls measured, typical reply (median of each
@@ -594,6 +594,14 @@ Admin realm (`/admin/…`)
   20 slowest calls opening through view-as. An empty window says whether no call finished or
   the platform sent no figures. Read cross-client through `call_reply_scan` (each tenant
   under its own RLS context); no audit row, a read of numbers and names only.
+- **Dates on Response time, Alerts, Pip quality and Reply speed** (D-1412). Each takes `days` (1 to
+  366) and `to`, an IST day not after today. Left without `to`, the first three are the last `days`
+  days to the minute, as the alerts bell and the menu counts read them. Alerts and Pip quality
+  answer `kept_from`, the first day still whole, and the calendar starts there: cleared alarms and
+  the admin Pip's answers are kept 90 days, the client Pip's 180
+  (`compliance/retention_defaults.py`). An alarm belongs to the dates it was seen in; where they end
+  today, every open one is listed as well. `GET /v1/ops/reply-speed-by-language` still answers
+  `weeks` for a page opened before.
 - **Global do-not-call** (`/admin/ops/dnc`; `GET`/`POST /v1/ops/dnc/global`,
   `DELETE /v1/ops/dnc/global/{entry_id}`, `ops:manage`, both writes step-up confirmed and
   audited). The writer for `dnc_list.scope='global'` (D-107) — an ABSOLUTE platform-wide
