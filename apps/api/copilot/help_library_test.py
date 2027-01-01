@@ -29,8 +29,8 @@ REPO = Path(__file__).resolve().parents[3]
 CLIENT_PAGES = REPO / "apps" / "web" / "src" / "app" / "c" / "[slug]"
 
 #: Businesses that carry calls, speech or answers for us, and our own words for the inside of the
-#: product. An app the client connects itself (Google Sheets or Forms, WhatsApp) is not one: `identity`
-#: reads a bare "Google" as a vendor, so those two words are taken out before it looks.
+#: product. An app the client connects itself (Google Sheets or Forms, WhatsApp) is not one:
+#: `identity` reads a bare "Google" as a vendor, so those two words are taken out before it looks.
 _OWN_APPS = re.compile(
     r"Google (?:Sheets?|Forms?|Calendar|account|Drive)|Meta (?:lead|account)", re.I
 )
