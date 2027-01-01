@@ -13,9 +13,10 @@
  *   PUT  /v1/leads/{lead}/with                             `leads:write`, one person to somebody else
  */
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -39,7 +40,6 @@ export type Chosen = { contact_ids: string[] } | { group: PeopleGroup; reason?: 
 const PAGE = 50;
 const base = (campaignId: string) => `/v1/campaigns/${campaignId}`;
 const key = (session: Session, campaignId: string) => ["campaign", session.orgSlug, campaignId, "sorted"] as const;
-const post = (body: object = {}) => ({ method: "POST" as const, body });
 
 export function useSortedPeople(session: Session, campaignId: string, enabled = true) {
   return useQuery({
@@ -77,12 +77,12 @@ export function useMyCalls(session: Session, campaignId: string, enabled: boolea
 }
 
 /** What the agent might do this time; asked again while it is being written. */
-export function useSuggestedAim(session: Session, campaignId: string, group: PeopleGroup, enabled: boolean) {
+export function useSuggestedAim(session: Session, campaignId: string, group: PeopleGroup, enabled: boolean): UseQueryResult<Schemas["AimOut"]> {
   return useQuery({
     queryKey: [...key(session, campaignId), "aim", group],
-    queryFn: () => apiRequest<Schemas["AimOut"]>(session, `${base(campaignId)}/sorted/aim`, post({ group })),
+    queryFn: () => apiRequest<Schemas["AimOut"]>(session, `${base(campaignId)}/sorted/aim`, { method: "POST", body: { group } }),
     enabled,
-    refetchInterval: (query) => (query.state.data?.state === "making" ? 3000 : false),
+    refetchInterval: untilRefused((query) => (query.state.data?.state === "making" ? 3000 : false)),
   });
 }
 
@@ -99,25 +99,25 @@ function useChange<TVars, TData>(session: Session, campaignId: string, send: (va
 }
 
 export const useCallAgainSorted = (session: Session, campaignId: string) =>
-  useChange(session, campaignId, (asked: AgainIn) => apiRequest<Schemas["AgainOut"]>(session, `${base(campaignId)}/sorted/again`, post(asked)));
+  useChange(session, campaignId, (asked: AgainIn) => apiRequest<Schemas["AgainOut"]>(session, `${base(campaignId)}/sorted/again`, { method: "POST", body: asked }));
 
 export const useSharePeople = (session: Session, campaignId: string) =>
   useChange(session, campaignId, (asked: Chosen & { user_ids: string[] }) =>
-    apiRequest<Schemas["ShareOut"]>(session, `${base(campaignId)}/sorted/share`, post(asked)),
+    apiRequest<Schemas["ShareOut"]>(session, `${base(campaignId)}/sorted/share`, { method: "POST", body: asked }),
   );
 
 export const useMovePerson = (session: Session, campaignId: string) =>
   useChange(session, campaignId, ({ person, to }: { person: string; to: Schemas["MoveIn"]["to"] }) =>
-    apiRequest<Schemas["MarkOut"]>(session, `${base(campaignId)}/sorted/people/${person}/move`, post({ to })),
+    apiRequest<Schemas["MarkOut"]>(session, `${base(campaignId)}/sorted/people/${person}/move`, { method: "POST", body: { to } }),
   );
 
 export const useWriteResult = (session: Session, campaignId: string) =>
   useChange(session, campaignId, ({ person, ...result }: { person: string } & Schemas["ResultIn"]) =>
-    apiRequest<Schemas["WrittenOut"]>(session, `${base(campaignId)}/sorted/people/${person}/result`, post(result)),
+    apiRequest<Schemas["WrittenOut"]>(session, `${base(campaignId)}/sorted/people/${person}/result`, { method: "POST", body: result }),
   );
 
 export const useUndoMark = (session: Session, campaignId: string) =>
-  useChange(session, campaignId, (mark: string) => apiRequest<void>(session, `${base(campaignId)}/sorted/marks/${mark}/undo`, post()));
+  useChange(session, campaignId, (mark: string) => apiRequest<void>(session, `${base(campaignId)}/sorted/marks/${mark}/undo`, { method: "POST", body: {} }));
 
 export const useReassign = (session: Session, campaignId: string) =>
   useChange(session, campaignId, ({ lead, to }: { lead: string; to: string | null }) =>

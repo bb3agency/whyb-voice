@@ -293,7 +293,7 @@ export function sortedFixture({ groups = {}, ...over }: { groups?: Partial<Recor
     team: [{ id: "u1", name: "Meera Rao", doing: 0, you: true }],
     results: [],
     mine: 0,
-    groups: Object.fromEntries(PEOPLE_GROUPS.map((group) => [group, { ...NO_GROUP, ...groups[group] }])) as SortedPeople["groups"],
+    groups: Object.fromEntries(PEOPLE_GROUPS.map((group) => [group, { ...NO_GROUP, ...groups[group] }])),
     ...over,
   };
 }

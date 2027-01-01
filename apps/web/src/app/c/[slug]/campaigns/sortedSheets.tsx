@@ -279,9 +279,12 @@ function Reassign({ campaignId, person, sorted }: { campaignId: string; person: 
             <button
               key={to.id ?? "nobody"}
               type="button"
-              disabled={give.isPending}
-              className="press min-h-11 rounded-xl bg-brand-soft px-4 text-body font-semibold text-brand-strong disabled:opacity-50"
-              onClick={() => giving.run({ lead, to: to.id })}
+              className="press min-h-11 rounded-xl bg-brand-soft px-4 text-body font-semibold text-brand-strong"
+              onClick={() => {
+                // The choices go with the press, so one person is handed over once.
+                setOpen(false);
+                giving.run({ lead, to: to.id });
+              }}
             >
               {to.label}
             </button>
@@ -411,12 +414,11 @@ export function TheirWords({
                   key={each}
                   type="button"
                   data-place={MOVES[each].place}
-                  disabled={move.isPending}
                   onClick={() => {
                     moving.run({ person: person.id, to: each });
                     onClose();
                   }}
-                  className="press min-h-11 rounded-xl bg-(--place-tint) px-4 text-body font-semibold text-(--place) disabled:opacity-50"
+                  className="press min-h-11 rounded-xl bg-(--place-tint) px-4 text-body font-semibold text-(--place)"
                 >
                   {MOVES[each].label}
                 </button>

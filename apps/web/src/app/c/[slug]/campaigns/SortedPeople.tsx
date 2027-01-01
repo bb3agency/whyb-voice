@@ -168,7 +168,12 @@ export function AfterTheCalls({ slug, campaignId, onOpen }: { slug: string; camp
   const group = chosen ?? "not_reached";
   const people = useSortedGroup(session, campaignId, group, reason, chosen !== null);
   const act = useGroupActions(slug, campaignId, sorted.data, group, reason);
-  // The rest of the page says how the calls went; without this answer it is whole.
+  if (sorted.error && !sorted.data)
+    return (
+      <Panel>
+        <ProblemNotice what="Your people did not load." error={sorted.error} onRetry={() => void sorted.refetch()} />
+      </Panel>
+    );
   if (!sorted.data || sorted.data.called === 0) return null;
   const here = chosen ? sorted.data.groups[chosen] : undefined;
   const interested = sorted.data.groups.interested?.count ?? 0;
