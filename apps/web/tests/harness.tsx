@@ -17,6 +17,7 @@ import type { OwnWordsRead } from "@/lib/api/ownWords";
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
+import { LEAD_CALLING_DEFAULT } from "./fixtures/leadCalling";
 import { NO_BOOKINGS_PAGE } from "./fixtures/appointments";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 import { requestOf } from "./requestPath";
@@ -388,6 +389,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         // WHAT THE BUSINESS CALLS ITS PEOPLE AND ITS BOOKINGS (D-1334), answered "leads" by default.
         // A test about the words names the route itself (`ownWordsRead`).
         if (scoped === "GET /v1/own-words") return jsonResponse(ownWordsRead());
+        // THE CALLING PLAN, whose days off the opening hours name, answered "none set" by default.
+        // A test about the plan or its holidays names the route itself.
+        if (scoped === "GET /v1/lead-calling") return jsonResponse(LEAD_CALLING_DEFAULT);
         // WHAT THE ACCOUNT ASKED US FOR (D-1225), answered "nothing" by default: every "Ask us" reads
         // it. The operators' list of the same is empty. A test about one names the route.
         if (scoped === "GET /v1/client-requests") return jsonResponse({ requests: [] });

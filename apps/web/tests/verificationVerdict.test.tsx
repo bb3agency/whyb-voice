@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import VerifyBusinessPage from "@/app/c/[slug]/verify-business/page";
@@ -146,8 +146,9 @@ describe("business verification verdict", () => {
     );
 
     await screen.findByText(SCREEN);
-    expect(container.textContent).toContain("Your business is verified.");
     expect(screen.queryByText("Outgoing calls are open")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See it: the owner's identity" }));
+    expect(container.textContent).toContain("Your business is verified.");
     // Never the code itself (e2e audit OB-28): the record says it in plain words, and the
     // file reference beside it is what a client quotes to us.
     expect(container.textContent).not.toContain("verified_by_operator");

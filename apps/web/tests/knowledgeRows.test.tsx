@@ -5,13 +5,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import ImprovePage from "@/app/c/[slug]/improve/page";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
-import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/BusinessProfileScreen";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
 import type { Me } from "@/lib/api/client";
 import type { KbUpload } from "@/lib/api/kb";
 import { ClientRealmProvider } from "@/lib/api/session";
 
-import { expectNoA11yViolations } from "./a11y";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { FULL_ACCOUNT_IMPROVE, WEEKLY_SUMMARY } from "./fixtures/accountImprove";
 import { problem, renderClientPage, type Routes } from "./harness";
@@ -159,38 +157,6 @@ describe("a link followed while Knowledge is open", () => {
     expect(screen.getByRole("tab", { name: /^Questions/, selected: true })).toBeTruthy();
     expect(window.location.search).toBe("?tab=questions");
     expect(screen.getByRole("textbox", { name: "What should your agents know?" })).toHaveProperty("value", "We close at 8.");
-  });
-});
-
-describe("Business details, as rows", () => {
-  const screenAt = (over: Parameters<typeof businessProfileFixture>[0] = {}) =>
-    renderClientPage(<BusinessProfileScreen />, { "/v1/me": ME, "/v1/business-profile": businessProfileFixture(over), "/v1/agents": [] });
-
-  it("says each answer on its line, and what one still lacks", async () => {
-    await screenAt();
-    expect((await row("Opening hours")).line()).toBe("6 days not set");
-    expect((await row("What you offer")).line()).toBe("Consultation");
-    expect((await row("Common questions")).line()).toBe("None yet");
-    expect((await row("Business name")).line()).toBe("Sri ClinicNo legal name yet");
-    fireEvent.click((await row("Business name")).button);
-    expect(screen.getByRole("link", { name: "Verify your business" }).getAttribute("href")).toBe("/c/acme/verify-business");
-  });
-
-  it("marks the answer an agent needs before it takes calls", async () => {
-    await screenAt({ contacts: [], blockers: [{ code: "no_contact", step: "contacts", message: "Add somebody callers can reach." }] });
-    expect((await row("People who take calls")).line()).toBe("None yetNeeded");
-  });
-
-  it("says on a folded row that what is typed in it is not saved", async () => {
-    const { container } = await screenAt();
-    const branches = await row("Branches and address");
-    fireEvent.click(branches.button);
-    fireEvent.change(await screen.findByDisplayValue("1 Test Road, Hyderabad"), { target: { value: "2 Test Road, Hyderabad" } });
-    fireEvent.click(branches.button);
-    expect(branches.open()).toBe(false);
-    expect(branches.line()).toBe("MainNot saved");
-    fireEvent.click(screen.getByRole("button", { name: "Open all" }));
-    await expectNoA11yViolations(container, "Business details, every row open");
   });
 });
 

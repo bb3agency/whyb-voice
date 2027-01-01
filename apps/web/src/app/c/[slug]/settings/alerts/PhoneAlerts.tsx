@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
+import { ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatIST } from "@/components/ui";
 import {
   usePausePhoneDevice,
   usePushStatus,
@@ -25,66 +27,84 @@ import {
 import { thisDeviceId } from "@/lib/phoneDevice";
 
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useNamedPart } from "@/lib/useNamedPart";
 
 import { DeviceRow } from "./DeviceRow";
-import { LINK, type DeviceLinkProps } from "./deviceLink";
 
 /**
- * PHONE ALERTS (D-1054): the same urgent alerts as the Computer column, on a phone, even with
- * WHYB Voice closed. Which alerts is the Phone column of the table above; this part turns a
- * device on, pauses it and sends it a test. On iPhone the app must be on the Home Screen first,
- * and the screen says so rather than "not supported".
+ * PHONE ALERTS (D-1054): the same urgent alerts as a computer's, on a phone, even with WHYB Voice
+ * closed. Which alerts is on the pills of the Phone card; this part turns a device on, pauses it
+ * and sends it a test. On iPhone the app must be on the Home Screen first, and the screen says so
+ * rather than "not supported".
  */
-export function PhoneAlerts() {
+export function usePhoneWord(): "On" | "Paused" | "Off" | null {
   const status = usePushStatus(useClientSession());
-  if (!status.data) {
-    return status.error != null ? (
-      <ProblemNotice error={status.error} what="Phone alerts did not load." onRetry={() => void status.refetch()} />
-    ) : (
-      <Skeleton rows={1} label="Loading your phone alerts" />
-    );
-  }
-  return <PhoneAlertRows status={status.data} />;
+  if (!status.data) return null;
+  const { devices } = status.data;
+  return devices.some((device) => pausedWords(device) === null) ? "On" : devices.length > 0 ? "Paused" : "Off";
 }
 
 /**
- * On a phone that can have them and has none, one press turns them on; everywhere else it opens this
- * account's devices, or why this browser cannot. A computer is never called "this phone".
+ * The foot of the Phone card. On a phone that can have them and has none, one press turns them on;
+ * everywhere else a press opens this account's devices, or why this browser cannot. A computer is
+ * never called "this phone".
  */
-export function PhoneAlertsLink({ open, onPress }: DeviceLinkProps) {
+export function PhonePart() {
   const session = useClientSession();
   const status = usePushStatus(session);
   const onPhone = useMediaQuery("(pointer: coarse)");
-  // What one press will do is not known yet.
+  const [open, setOpen] = useState(false);
+  useNamedPart(true, (id) => {
+    if (id === "on-your-phone") setOpen(true);
+  });
   if (!status.data) {
-    // The part it opens says what did not load, and reads it again.
-    return status.isError ? (
-      <button type="button" className={LINK} aria-expanded={open} onClick={onPress}>
-        Phone alerts
-      </button>
-    ) : null;
+    return (
+      <div className="mt-auto pt-4">
+        {status.error != null ? (
+          <ProblemNotice error={status.error} what="Phone alerts did not load." onRetry={() => void status.refetch()} />
+        ) : (
+          <Skeleton rows={1} label="Loading your phone alerts" />
+        )}
+      </div>
+    );
   }
-  const { devices } = status.data;
-  const mine = devices.find((device) => device.id === thisDeviceId(session.orgSlug));
-  const key = status.data.available && phoneAlertSupport() === "supported" && notificationPermission() !== "denied" ? status.data.public_key : null;
-  const words = mine
-    ? pausedWords(mine)
-      ? "Phone alerts paused"
-      : "Phone alerts are on"
-    : devices.length > 0
-      ? "Phones with alerts"
-      : onPhone
-        ? "Turn on for this phone"
-        : "Turn on for your phone";
+  const { devices, available } = status.data;
+  const [first] = devices;
+  const mine = devices.some((device) => device.id === thisDeviceId(session.orgSlug));
+  const key = available && phoneAlertSupport() === "supported" && notificationPermission() !== "denied" ? status.data.public_key : null;
+  const here = onPhone && !mine ? key : null;
   return (
-    <>
-      {onPhone && !mine && key ? <TurnOn publicKey={key} link /> : null}
-      {onPhone && !mine && key && devices.length === 0 ? null : (
-        <button type="button" className={LINK} aria-expanded={open} onClick={onPress}>
-          {words}
+    <div className="mt-auto space-y-3 pt-4">
+      {first ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{first.label ?? "Another device"}</span>
+            <StatusPill tone={pausedWords(first) ? "warn" : "ok"}>{pausedWords(first) ? "Paused" : "On"}</StatusPill>
+            {devices.length > 1 ? <span className="text-meta text-ink-muted">and {formatCount(devices.length - 1)} more</span> : null}
+          </p>
+          <button type="button" className={`${TEXT_ACTION} mx-0 -mr-2`} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Close" : "Manage"}
+            <span className="sr-only">: phones with alerts</span>
+          </button>
+        </div>
+      ) : (
+        <p className="text-meta text-ink-muted">{available ? "No phone is on yet." : "Not switched on yet. Nothing for you to do."}</p>
+      )}
+      {here ? <TurnOn publicKey={here} onCard /> : null}
+      {first || here || !available ? null : (
+        <button type="button" className={`${SECONDARY_BUTTON} max-sm:w-full`} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {onPhone ? "Turn on for this phone" : "Turn on for your phone"}
         </button>
       )}
-    </>
+      {open && available ? (
+        <div className="rounded-card bg-surface p-3.5">
+          {onPhone ? null : <p className="border-b border-line pb-3 text-body text-ink">Open this page on your phone and turn it on there.</p>}
+          <div className={onPhone ? "" : "pt-3"}>
+            <PhoneAlertRows status={status.data} />
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -124,7 +144,7 @@ function PhoneAlertRows({ status }: { status: PushStatus }) {
   );
 }
 
-function TurnOn({ publicKey, link = false }: { publicKey: string; /** One of the quiet actions under the cards. */ link?: boolean }) {
+function TurnOn({ publicKey, onCard = false }: { publicKey: string; /** On the Phone card itself, on a phone. */ onCard?: boolean }) {
   const session = useClientSession();
   const turnOn = useTurnOnPhoneAlerts(session);
   const feedback = useActionFeedback(turnOn, {
@@ -138,15 +158,15 @@ function TurnOn({ publicKey, link = false }: { publicKey: string; /** One of the
   });
   return (
     <ActionButton
-      variant={link ? "text" : "secondary-sm"}
-      className={link ? "mx-0" : ""}
+      variant={onCard ? "secondary" : "secondary-sm"}
+      className={onCard ? "max-sm:w-full" : ""}
       status={feedback.status}
       successLabel="On"
       retryable={feedback.retryable}
       // The permission prompt starts inside the tap itself (Safari's rule); the rest follows.
       onClick={() => feedback.run({ permission: askNotificationPermission(), publicKey })}
     >
-      {link ? "Turn on for this phone" : "Switch on phone alerts"}
+      {onCard ? "Turn on for this phone" : "Switch on phone alerts"}
     </ActionButton>
   );
 }

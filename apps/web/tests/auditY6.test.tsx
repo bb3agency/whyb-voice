@@ -15,7 +15,7 @@ import type { KbUpload, KbUploadText } from "@/lib/api/kb";
 import { NEUTRAL_WORDING, businessProfileFixture } from "./businessProfileFixture";
 import { OWNER_ME, teamAlertReads } from "./fixtures/sharedReads";
 import { problem, renderClientPage, type ApiCall, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, everyRowOpen, openAnswer, teachingOpen } from "./rows";
 
 everyRowOpen();
 teachingOpen();
@@ -313,6 +313,7 @@ describe("Y6-05 switching how to answer the business profile keeps unsaved typin
       "/v1/me": PROFILE_OWNER,
       "/v1/business-profile": profile(),
     });
+    await openAnswer("branches");
     const address = (await screen.findByDisplayValue("12 MG Road, Hyderabad")) as HTMLTextAreaElement;
     // Nothing to save until something is typed; then the topic offers it.
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();

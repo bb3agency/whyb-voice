@@ -1,3 +1,4 @@
+import { fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
 /**
@@ -23,3 +24,14 @@ export function teachingOpen(): void {
 
 /** The scripts row counts the account's lines and campaigns. */
 export const SCRIPT_COUNTS = { "/v1/inbound-lines": { lines: [] }, "/v1/campaigns": [] };
+
+/** One card of Business details, opened by its own button ("Change", or "Add one" where it is empty). */
+export async function openAnswer(id: string): Promise<HTMLElement> {
+  const card = await waitFor(() => {
+    const found = document.getElementById(`answers-${id}`);
+    if (!found) throw new Error(`No card answers-${id}`);
+    return found;
+  });
+  fireEvent.click(card.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!);
+  return card;
+}

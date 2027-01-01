@@ -1,12 +1,15 @@
 "use client";
 
+import { Inbox } from "lucide-react";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { RowMenu } from "@/components/arc/menu";
-import { ListCard, RowEnds, SentenceList, ThingRow } from "@/components/callSentence";
+import { RowEnds, SentenceList, ThingRow } from "@/components/callSentence";
+import { InfoTip } from "@/components/console/infoTip";
+import { CardName, LightBand, LightTile } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FormFoot } from "@/components/formFoot";
@@ -121,19 +124,21 @@ export function RightsDesk({
   const desk = useRightsDesk(session, { waitsOn });
 
   return (
-    <ListCard
-      heading="h2"
-      title={COPY.heading}
-      info={
-        <>
+    <LightBand light="sea">
+      <LightTile>
+      <section aria-label={COPY.heading}>
+      <div className="flex items-center justify-between gap-3">
+        <CardName icon={Inbox} place="sea" heading="h2">
+          {COPY.heading}
+        </CardName>
+        <InfoTip label={COPY.heading.toLowerCase()} align="end">
           <p>
             {DATA_RIGHTS_COPY.roleWhy} You are the <Term id="dataFiduciary" />.
           </p>
           <p>{COPY.why}</p>
           <p>{COPY.codeWhy}</p>
-        </>
-      }
-    >
+        </InfoTip>
+      </div>
       {/* A later read that fails keeps the rows, and the dialog open on one of them. */}
       {desk.error ? (
         <div className="py-3">
@@ -152,7 +157,7 @@ export function RightsDesk({
         <p className="py-3 text-body text-ink-muted">{COPY.empty}</p>
       ) : (
         <SentenceList bare label={COPY.heading}>
-          {desk.data.items.map((request) => (
+          {soonestFirst(desk.data.items).map((request) => (
             <DeskRow
               key={request.id}
               session={session}
@@ -166,8 +171,16 @@ export function RightsDesk({
           ))}
         </SentenceList>
       )}
-    </ListCard>
+      </section>
+      </LightTile>
+    </LightBand>
   );
+}
+
+/** What is still owed first, the most overdue at the top; then the closed ones, as the server gives them. */
+export function soonestFirst(items: readonly RightsRequest[]): RightsRequest[] {
+  const open = items.filter((request) => request.status === "open");
+  return [...open.sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at)), ...items.filter((request) => request.status !== "open")];
 }
 
 function clockTone(request: RightsRequest): NoticeTone {

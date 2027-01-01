@@ -3,7 +3,8 @@
 import { useActionFeedback } from "@/components/arc/feedback";
 import { UserCheck } from "lucide-react";
 
-import { OpenUnder, RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
+import { InfoTip } from "@/components/console/infoTip";
+import { TintCard } from "@/components/console/lightCards";
 import { Panel } from "@/components/console/panel";
 import { ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import { type Session } from "@/lib/api/client";
@@ -48,37 +49,41 @@ export function ConsentPosture({
       </Panel>
     );
   return (
-    <SentenceCard heading="h2" title={COPY.postureHeading}>
-      <SentenceRow
-        icon={UserCheck}
-        place="green"
-        plain
-        end={
-          <ToggleSwitch
-            label={<span className="sr-only">{COPY.postureLabel}</span>}
-            checked={enabled}
-            disabled={!write.allowed}
-            status={setFeedback.status}
-            onChange={(next) => setFeedback.run(next)}
-          />
-        }
-      >
-        <span aria-hidden>{COPY.postureLabel}</span>
-        <RowInfo about="the opt-in setting">
+    <TintCard
+      icon={UserCheck}
+      place="garden"
+      title={COPY.postureHeading}
+      end={
+        <InfoTip label="the opt-in setting" align="end">
           <p>{COPY.postureHint}</p>
           <p>{enabled ? COPY.postureOnWhy : COPY.postureOffWhy}</p>
-        </RowInfo>
-        <span className="mt-0.5 block text-meta text-ink-muted">
-          {enabled ? KEPT.postureOn : KEPT.postureOff} {KEPT.notPermission}
-        </span>
-        {!saidAbove && write.reason ? <span className="mt-0.5 block text-meta text-ink-muted">{write.reason}</span> : null}
-        <OpenUnder open={policy.error != null || set.error != null}>
+        </InfoTip>
+      }
+    >
+      <div className="mt-3 flex items-start justify-between gap-4">
+        <p aria-hidden className="text-body font-semibold text-ink">
+          {COPY.postureLabel}
+        </p>
+        <ToggleSwitch
+          label={<span className="sr-only">{COPY.postureLabel}</span>}
+          checked={enabled}
+          disabled={!write.allowed}
+          status={setFeedback.status}
+          onChange={(next) => setFeedback.run(next)}
+        />
+      </div>
+      <p className="mt-1 text-body text-ink">
+        {enabled ? KEPT.postureOn : KEPT.postureOff} {KEPT.notPermission}
+      </p>
+      {!saidAbove && write.reason ? <p className="mt-1 text-meta text-ink-muted">{write.reason}</p> : null}
+      {policy.error != null || set.error != null ? (
+        <div className="mt-3 space-y-3">
           {policy.error != null ? (
             <ProblemNotice error={policy.error} what="This setting did not load." onRetry={() => void policy.refetch()} />
           ) : null}
           {set.error != null ? <ProblemNotice error={set.error} /> : null}
-        </OpenUnder>
-      </SentenceRow>
-    </SentenceCard>
+        </div>
+      ) : null}
+    </TintCard>
   );
 }

@@ -259,7 +259,6 @@ describe("tap targets", () => {
       ["app/c/[slug]/campaigns/OnTheCall.tsx", /touch:min-h-11 sm:px-3\.5/],
       ["app/c/[slug]/campaigns/CampaignsListScreen.tsx", /aria-label=\{`\$\{fix\.label\}[\s\S]{0,200}touch:after:-inset-y-4/],
       ["app/c/[slug]/leads/useLeadRowKit.tsx", /calls\/\$\{lead\.last_call_id\}[\s\S]{0,350}touch:py-3/],
-      ["app/c/[slug]/settings/alerts/AlertTable.tsx", /touch:after:-top-2 touch:after:-bottom-4[^>]*onClick=\{whatsAppWaits\.onSetUp\}/],
     ];
     expect(REACH.filter(([file, wanted]) => !wanted.test(read(join(SRC, file)))).map(([file]) => file)).toEqual([]);
     const words = read(join(SRC, "components/console/textAction.ts")).match(/touch:min-h-11 touch:min-w-11"/g) ?? [];

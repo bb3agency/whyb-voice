@@ -19,7 +19,7 @@
   "answer": "Business details holds your hours, address, what you offer and more. Every agent answers from it.",
   "steps": [
     "Open [[Knowledge]], then [[Business details]].",
-    "Open a row, such as [[Opening hours]], [[Branches and address]] or [[What you offer]].",
+    "Each card shows your answer. Press [[Change]] on one, such as [[Opening hours]], [[Branches and address]] or [[What you offer]].",
     "Fill it in and press [[Save]].",
     "To be asked in order, press [[One at a time]] at the top. You can skip a question."
   ],
@@ -38,7 +38,7 @@
   ],
   "sources": [
     "apps/web/src/app/c/[slug]/settings/business/BusinessProfileScreen.tsx",
-    "apps/web/src/app/c/[slug]/settings/business/ProfileSection.tsx",
+    "apps/web/src/app/c/[slug]/settings/business/AnswerCard.tsx",
     "apps/web/src/app/c/[slug]/settings/business/SetupWizard.tsx",
     "apps/web/src/lib/api/businessProfile.ts",
     "apps/web/src/lib/clientNav.ts",

@@ -1,6 +1,7 @@
 "use client";
 
 import { BellOff, BellRing, Lock } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 
@@ -32,7 +33,7 @@ export function GrantControl({
 }) {
   return (
     <div className="space-y-3">
-      <blockquote className="border-l-2 border-brand pl-4 text-body text-ink">{notice}</blockquote>
+      <blockquote className="text-body text-ink">{notice}</blockquote>
       {/* The accessible name stays "I agree…" through the write, so a screen reader never
           loses the control while it shows pending, then on or failed. */}
       <ActionButton type="button" variant="secondary" status={status} successLabel="On" disabled={!allowed} onClick={onGrant} className="max-sm:w-full max-[22.4375rem]:[&_span]:whitespace-normal">
@@ -50,53 +51,39 @@ export function GrantControl({
 }
 
 /**
- * Withdrawing — offered whenever alerts are on, and never gated on the channel working.
- *
- * The asymmetry with the grant is deliberate: consent that can be given more easily than
- * it can be taken back is not consent, and "our vendor connection is down" is our problem
- * rather than a reason to keep messaging somebody who has asked us to stop.
+ * Withdrawing: offered whenever alerts are on, and never gated on the channel working, because
+ * consent that is easier to give than to take back is not consent. It is a button of the grant's own
+ * weight, never the red of what cannot be undone: red is a deterrent, and this is the
+ * privacy-protective choice.
  */
 export function WithdrawControl({
   allowed,
   status,
   onWithdraw,
+  since,
+  beside,
 }: {
   allowed: boolean;
   status: FeedbackStatus;
   onWithdraw: () => void;
+  /** When they agreed, in words. */
+  since: string | null;
+  /** What else can be done while they are on. */
+  beside: ReactNode;
 }) {
   return (
-    <div className="space-y-3">
-      {/*
-       * `SECONDARY_BUTTON`, NOT `DANGER_BUTTON` — and the docstring above is why.
-       *
-       * This button used to be the only red one on the screen while GRANTING consent was
-       * a friendly brand-green primary, which inverts the principle this component states
-       * in its own header: consent that can be given more easily than it can be taken
-       * back is not consent. Red is a deterrent signal, and pointing it at the
-       * privacy-protective choice makes the safe answer look like the dangerous one.
-       *
-       * It also broke `DANGER_BUTTON`'s stated contract (`components/ui.tsx`): that
-       * constant is reserved for "something a person cannot undo", and the sentence
-       * directly below this button says the opposite — you can turn WhatsApp back on here
-       * whenever you like. Grant and withdraw now sit in the same weight class, which is
-       * what makes them an equal pair of choices rather than a nudge; nothing is hidden,
-       * collapsed or made harder to reach.
-       */}
-      <ActionButton
-        type="button"
-        variant="secondary"
-        status={status}
-        successLabel="Stopped"
-        disabled={!allowed}
-        onClick={onWithdraw}
-      >
-        <BellOff aria-hidden className="h-4 w-4" />
-        Stop sending me WhatsApp alerts
-      </ActionButton>
+    <>
       <p className="text-meta text-ink-muted">
+        {since ? <span>{since} </span> : null}
         Email alerts continue. Turn back on any time.
       </p>
-    </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {beside}
+        <ActionButton type="button" variant="secondary-sm" status={status} successLabel="Stopped" disabled={!allowed} onClick={onWithdraw}>
+          <BellOff aria-hidden className="h-4 w-4" />
+          Stop sending me WhatsApp alerts
+        </ActionButton>
+      </div>
+    </>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type Ref } from "react";
-import { Download } from "lucide-react";
+import { Download, FileCheck } from "lucide-react";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { ListCard, OpenUnder, SentenceList, ThingRow } from "@/components/callSentence";
+import { OpenUnder, SentenceList, ThingRow } from "@/components/callSentence";
+import { PlainCard } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import {
   MonoValue,
@@ -74,10 +75,15 @@ export function Register({
     );
 
   return (
-    <ListCard
-      heading="h2"
+    <PlainCard
+      icon={FileCheck}
+      place="evening"
       title={COPY.registerHeading}
-      info={<p>{COPY.registerTip}</p>}
+      end={
+        <InfoTip label={COPY.registerHeading.toLowerCase()} align="end">
+          <p>{COPY.registerTip}</p>
+        </InfoTip>
+      }
     >
       {requests.isPending && (
         <div className="py-3">
@@ -121,7 +127,7 @@ export function Register({
             )}
           </>
         ))}
-    </ListCard>
+    </PlainCard>
   );
 }
 

@@ -41,7 +41,7 @@
     "apps/web/src/app/c/[slug]/knowledge/OwnWords.tsx",
     "apps/web/src/app/c/[slug]/knowledge/sourceActions.tsx",
     "apps/web/src/app/c/[slug]/knowledge/[sourceId]/UploadPage.tsx",
-    "apps/web/src/app/c/[slug]/settings/business/ProfileSection.tsx",
+    "apps/web/src/app/c/[slug]/settings/business/AnswerCard.tsx",
     "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
     "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentHeader.tsx",
     "apps/web/src/app/c/[slug]/agents/[agentId]/sections/tryOn.tsx",

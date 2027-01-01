@@ -7,7 +7,8 @@ import { useId, useState, type ReactNode } from "react";
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { OpenUnder, RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
+import { OpenUnder, RowInfo, SettingLine } from "@/components/callSentence";
+import { LightBand, LightTile } from "@/components/console/lightCards";
 import {
   ANY_LENGTH_LABEL,
   ProblemNotice,
@@ -38,7 +39,7 @@ import { IntroducedOpeningFix, OPENING_INTRODUCES } from "../../agents/panels/op
  * `org:manage` is the owner's; an operator in "view as client" can flip them too (D-587),
  * and every flip is audited. With a switch on, each opening says the notice in its own words
  * (D-971), so no sentence is quoted. "Off" never makes the agent lie: the server's
- * truthful-answer promise is the row above the switches, in its own words.
+ * truthful-answer promise stands over the switches, in its own words.
  *
  * A refusal names the one agent whose opening already says who is calling, with a button
  * to it, so the owner has one thing to fix rather than a paragraph to read.
@@ -77,6 +78,7 @@ export function CallNoticesScreen() {
       <ProblemNotice error={save.error} />
     );
 
+  const heading = useId();
   const promise = notices.data ? splitPromise(notices.data.truthful_answer_rule) : null;
 
   return (
@@ -93,22 +95,38 @@ export function CallNoticesScreen() {
         </Panel>
       ) : null}
       {notices.data && promise ? (
-        <SentenceCard heading="h2" title="Said at the start of a call">
+        <section aria-labelledby={heading}>
+          <h2 id={heading} className="mb-3 text-heading text-ink">
+            Said at the start of a call
+          </h2>
           {/* Above the switches, so two "off" positions are never read as "it may pass for human". */}
-          <SentenceRow icon={ShieldCheck} place="green" plain>
-            <span>{promise.lead}</span>
-            {promise.rest ? (
-              <RowInfo about="the truthful answers">
-                <p>{promise.rest}</p>
-              </RowInfo>
-            ) : null}
-            <span className={UNDER}>This cannot be switched off.</span>
-          </SentenceRow>
-          <NoticeRow
+          <LightBand light="green">
+            <LightTile className="sm:px-5.5! sm:py-5!">
+              <SettingLine
+                className="leading-snug!"
+                before={
+                  <span aria-hidden className="grid size-11.5 shrink-0 place-items-center self-start rounded-full bg-brand-strong text-white">
+                    <ShieldCheck className="size-6" />
+                  </span>
+                }
+              >
+                <span className="text-[1.125rem] leading-6.5 font-semibold sm:text-[1.25rem]">{promise.lead}</span>
+                {promise.rest ? (
+                  <RowInfo about="the truthful answers">
+                    <p>{promise.rest}</p>
+                  </RowInfo>
+                ) : null}
+                <span className="mt-0.5 block text-body text-ink-muted">This cannot be switched off.</span>
+              </SettingLine>
+            </LightTile>
+          </LightBand>
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          <NoticeCard
             icon={MessageCircle}
             place="evening"
             label="Say it is an AI assistant"
             checked={notices.data.ai_disclosure_enabled}
+            said={notices.data.ai_disclosure_enabled}
             locked={!write.allowed}
             held={save.isPending}
             status={statusOf("ai")}
@@ -125,12 +143,13 @@ export function CallNoticesScreen() {
               </p>
               <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
             </RowInfo>
-          </NoticeRow>
-          <NoticeRow
+          </NoticeCard>
+          <NoticeCard
             icon={Mic}
             place="sea"
             label="Say the call is being recorded"
             checked={notices.data.recording_notice_enabled}
+            said={notices.data.recording_notice_enabled && notices.data.calls_recorded}
             locked={!write.allowed}
             held={save.isPending}
             status={statusOf("recording")}
@@ -151,15 +170,13 @@ export function CallNoticesScreen() {
               </p>
               <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>
             </RowInfo>
-          </NoticeRow>
-        </SentenceCard>
+          </NoticeCard>
+          </div>
+        </section>
       ) : null}
     </PageStack>
   );
 }
-
-/** A second line of a row, under its sentence. */
-const UNDER = "mt-0.5 block text-meta text-ink-muted";
 
 /**
  * A switch refused because one agent's opening line already says who is calling: that
@@ -198,16 +215,18 @@ function BlockedAgent({
 }
 
 /**
- * One notice, as a switch and one line saying what its current position does.
+ * One notice: its switch, the start of a call with the notice in it or without, and one line saying
+ * what the switch does as it stands.
  *
  * While either is saving, neither takes a press: the two write one row, and a second click
  * before the first response would race it. What refused it opens under it, never above.
  */
-function NoticeRow({
-  icon,
+function NoticeCard({
+  icon: Icon,
   place,
   label,
   checked,
+  said,
   locked,
   held,
   status,
@@ -222,6 +241,8 @@ function NoticeRow({
   place: Place;
   label: string;
   checked: boolean;
+  /** Calls do say it: the switch can be on while there is nothing to say. */
+  said: boolean;
   locked: boolean;
   held: boolean;
   status: FeedbackStatus;
@@ -237,33 +258,44 @@ function NoticeRow({
   const lineId = useId();
   const warn = !checked && offIsWarning;
   return (
-    <SentenceRow
-      icon={icon}
-      place={place}
-      plain
-      end={
-        <ToggleSwitch
-          label={<span className="sr-only">{label}</span>}
-          checked={checked}
-          disabled={locked}
-          held={held}
-          status={status}
-          onChange={onChange}
-          describedBy={lineId}
-        />
-      }
-    >
-      <span aria-hidden>{label}</span>
-      {children}
-      <span
-        id={lineId}
-        data-notice={warn ? "warn" : undefined}
-        className={`mt-0.5 flex items-start gap-1.5 text-meta ${warn ? "text-ink" : "text-ink-muted"}`}
+    <div data-place={place} className="min-w-0 rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.75">
+      <SettingLine
+        className="leading-snug!"
+        before={
+          <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[0.6875rem] bg-surface text-(--place)">
+            <Icon className="size-5.25" />
+          </span>
+        }
+        end={
+          <ToggleSwitch
+            label={<span className="sr-only">{label}</span>}
+            checked={checked}
+            disabled={locked}
+            held={held}
+            status={status}
+            onChange={onChange}
+            describedBy={lineId}
+          />
+        }
       >
-        {warn && <TriangleAlert aria-hidden className="mt-[3px] h-3.5 w-3.5 shrink-0 text-warn" />}
+        <span aria-hidden className="text-heading">
+          {label}
+        </span>
+        {children}
+        <OpenUnder open={refusal !== null}>{refusal}</OpenUnder>
+      </SettingLine>
+      {/* The start of a call, and the rest of it: a picture, so it has no figure and no scale. */}
+      <div aria-hidden className="mt-4 flex gap-0.75">
+        <span
+          data-said={said || undefined}
+          className={`h-3 w-[22%] rounded-l-full rounded-r-[2px] ${said ? "bg-(--place)" : "border border-dashed border-ink-faint bg-surface"}`}
+        />
+        <span className="h-3 flex-1 rounded-l-[2px] rounded-r-full bg-surface" />
+      </div>
+      <p id={lineId} data-notice={warn ? "warn" : undefined} className="mt-3 flex items-start gap-1.75 border-0! p-0! text-body text-ink">
+        {warn && <TriangleAlert aria-hidden className="mt-0.75 size-4 shrink-0 text-warn" />}
         <span>{checked ? onLine : offLine}</span>
-      </span>
-      <OpenUnder open={refusal !== null}>{refusal}</OpenUnder>
-    </SentenceRow>
+      </p>
+    </div>
   );
 }

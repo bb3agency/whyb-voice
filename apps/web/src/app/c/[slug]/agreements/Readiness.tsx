@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { ArrowRight, FileText, ListChecks, Phone, ShieldCheck, type LucideIcon } from "lucide-react";
 
-import { ListCard, RowInfo, SentenceList, SentenceRow } from "@/components/callSentence";
+import { RowInfo, SentenceList, SentenceRow } from "@/components/callSentence";
+import { InfoTip } from "@/components/console/infoTip";
+import { LightBand, LightTile, TintCard } from "@/components/console/lightCards";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -18,7 +20,7 @@ import { useFromHere, useWayBack } from "@/lib/useWayBack";
 
 import { AcceptPanel } from "./AcceptPanel";
 import { AGREEMENTS_COPY as COPY } from "./copy";
-import { DocumentRows } from "./documents";
+import { DocumentSheets } from "./documents";
 
 /** Whose move a blocker is, in the words its status says. */
 const ACTOR_STATUS: Record<ReadinessBlocker["actor"], { label: string; tone: NoticeTone }> = {
@@ -54,10 +56,11 @@ type NextAction = { href: string; label: string };
 /**
  * The whole screen, over an answer that has already arrived.
  *
- * Top: a status chip, the server's verdict and the first thing the owner can do elsewhere. Then,
+ * On the light: a status chip, the server's verdict and the first thing the owner can do elsewhere. Then,
  * while anything is left, a short "Before calls can start" list: one row per blocker with the
  * server's reason behind its ⓘ, and the owner's way to it or whose move it is.
- * With nothing left the list is not drawn: the head already says so.
+ * With nothing left the list is not drawn: the light already says so. Then the documents as sheets,
+ * and the acceptance under them.
  *
  * Inbound is said once, under the list, in one line: it is the reassurance a blocked owner
  * needs, so it is not behind a tap.
@@ -114,29 +117,29 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
 
   return (
     <PageStack>
-      <PageTop
-        back={wayBack}
-        status={
-          <StatusPill tone={readiness.may_operate ? "ok" : "stop"}>
-            {readiness.may_operate ? COPY.ready : COPY.blocked}
-          </StatusPill>
-        }
-        summary={readiness.verdict}
-        // A jump on this page stays quiet: the filled button it leads to is the act.
-        actions={
-          !outstanding && wayBack ? (
-            <Link href={wayBack.href} className={PRIMARY_BUTTON}>
+      {wayBack ? <PageTop back={wayBack} /> : null}
+      {/* The server's verdict, and the first thing the owner can do elsewhere. */}
+      <LightBand light="green">
+        <LightTile className="gap-x-5 gap-y-4 sm:flex-row! sm:items-center sm:px-6! sm:py-5!">
+          <div className="min-w-0 flex-1 space-y-2">
+            <StatusPill tone={readiness.may_operate ? "ok" : "stop"}>{readiness.may_operate ? COPY.ready : COPY.blocked}</StatusPill>
+            <p className="max-w-prose text-[1.25rem] leading-7 font-semibold text-ink [text-wrap:pretty]">{readiness.verdict}</p>
+          </div>
+          {/* A jump on this page stays quiet: the filled button it leads to is the act. */}
+          {!outstanding && wayBack ? (
+            <Link href={wayBack.href} className={`${PRIMARY_BUTTON} max-sm:w-full`}>
               {wayBack.onward}
             </Link>
           ) : primary && !outstanding ? (
-            <ActionLink action={primary} className={PRIMARY_BUTTON} />
-          ) : undefined
-        }
-      />
+            <ActionLink action={primary} className={`${PRIMARY_BUTTON} max-sm:w-full`} />
+          ) : null}
+        </LightTile>
+      </LightBand>
 
       {/* What stops calls is read before the documents. */}
       {left.length + readiness.upcoming.length > 0 && (
-        <ListCard heading="h2" title={COPY.todoHeading}>
+        <TintCard icon={ListChecks} place="festival" title={COPY.todoHeading}>
+          <div className="[&_li_[data-place]]:bg-surface">
           <SentenceList
             bare
             label={COPY.todoHeading}
@@ -149,7 +152,8 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
             {rows(left, false)}
             {rows(readiness.upcoming, true)}
           </SentenceList>
-        </ListCard>
+          </div>
+        </TintCard>
       )}
 
       {/* What other pages link to, and where the focus lands after accepting. */}
@@ -161,26 +165,36 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
         aria-label={sectionTitle}
         className="scroll-mt-4 focus:outline-none"
       >
-        <ListCard
-          heading="h2"
-          title={sectionTitle}
-          info={outstanding && !readiness.can_accept ? undefined : <p>{outstanding ? COPY.sectionAccept : COPY.sectionReadAgain}</p>}
-        >
-          {readiness.provisional_notice && (
-            <NoticeBox tone="warn" className="my-3">
-              {readiness.provisional_notice}
-            </NoticeBox>
+        <div className="mb-3 flex items-center gap-1">
+          <h2 className="text-heading text-ink">{sectionTitle}</h2>
+          {outstanding && !readiness.can_accept ? null : (
+            <InfoTip label={sectionTitle.toLowerCase()}>
+              <p>{outstanding ? COPY.sectionAccept : COPY.sectionReadAgain}</p>
+            </InfoTip>
           )}
-          <DocumentRows docs={blocking} label={sectionTitle} />
-          <AcceptPanel readiness={readiness} onAccepted={arrive} />
-          {readiness.may_operate && <p className="-mt-2 pb-3 text-meta text-ink-muted">{COPY.campaignChecks}</p>}
-        </ListCard>
+        </div>
+        {readiness.provisional_notice && (
+          <NoticeBox tone="warn" className="mb-3">
+            {readiness.provisional_notice}
+          </NoticeBox>
+        )}
+        <DocumentSheets docs={blocking} label={sectionTitle} />
+        <AcceptPanel readiness={readiness} onAccepted={arrive} />
+        {readiness.may_operate && <p className="mt-1 text-meta text-ink-muted">{COPY.campaignChecks}</p>}
       </div>
 
       {readable.length > 0 && (
-        <ListCard heading="h2" title={COPY.alsoTitle} info={<p>{COPY.alsoNote}</p>}>
-          <DocumentRows docs={readable} label={COPY.alsoTitle} />
-        </ListCard>
+        <section aria-labelledby="also-published">
+          <div className="mb-3 flex items-center gap-1">
+            <h2 id="also-published" className="text-heading text-ink">
+              {COPY.alsoTitle}
+            </h2>
+            <InfoTip label={COPY.alsoTitle.toLowerCase()}>
+              <p>{COPY.alsoNote}</p>
+            </InfoTip>
+          </div>
+          <DocumentSheets docs={readable} label={COPY.alsoTitle} />
+        </section>
       )}
     </PageStack>
   );
@@ -222,14 +236,16 @@ function BlockerRow({
         action && canAct ? (
           <ActionLink action={action} className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`} />
         ) : (
-          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+          <StatusPill tone={status.tone} className="bg-surface!">
+            {status.label}
+          </StatusPill>
         )
       }
     >
       {row.title}
       {/* With a way to it at the end, only its title says that it does not stop calls yet. */}
       {upcoming && action && canAct ? (
-        <StatusPill tone="neutral" className="ml-2.5 align-middle">
+        <StatusPill tone="neutral" className="ml-2.5 bg-surface! align-middle">
           {status.label}
         </StatusPill>
       ) : null}
