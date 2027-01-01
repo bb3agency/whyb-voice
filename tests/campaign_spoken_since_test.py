@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from apps.api.core.settings import get_settings
 from tests.campaign_cut_short_test import Cut, _another_call, _cut, _daytime
 from tests.played_message_test import _tick, engine
 
