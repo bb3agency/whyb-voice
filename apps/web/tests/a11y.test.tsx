@@ -477,6 +477,7 @@ const LEAD_FIELDS = {
       ],
       digest: "d1",
       untouched: true,
+      plays_message: false,
     },
   ],
 };
@@ -4279,7 +4280,7 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       "/v1/lead-fields": LEAD_FIELDS,
-      "/v1/inbound-lines/l1/notes": LINE_NOTES,
+      "/v1/inbound-lines": { lines: [] },
       "/v1/call-outcomes": {
         max_outcomes: 8,
         jobs: [

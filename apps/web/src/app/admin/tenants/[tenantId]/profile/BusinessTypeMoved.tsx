@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ApplyToJobs, appliedSentence, useJobPicks } from "@/components/leadFields/ApplyToJobs";
-import { keptDraft } from "@/components/leadFields/LeadDetailsView";
+import { keptDraft } from "@/components/leadFields/StartingSet";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useAdminLeadFields, useAdminReplaceLeadFields, type LeadFieldsJob } from "@/lib/api/leadFields";
 import { businessTypeOption, useBusinessTypes, type BusinessType } from "@/lib/businessTypes";

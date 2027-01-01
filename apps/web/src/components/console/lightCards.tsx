@@ -39,7 +39,7 @@ export function CardName({
   place: Place;
   /** On a card of the same tint, where the mark's own ground is white. */
   tinted?: boolean;
-  heading?: "h3" | "h4";
+  heading?: "h2" | "h3" | "h4";
   info?: ReactNode;
   children: ReactNode;
 }) {

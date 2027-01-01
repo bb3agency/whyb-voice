@@ -359,6 +359,36 @@ async def test_a_custom_business_is_drafted_once_and_kept_by_its_owner(
 
 
 @pytest.mark.rls
+async def test_a_campaign_that_plays_a_message_says_nobody_is_asked_anything() -> None:
+    """FAILS IF the screen would say a campaign asks for its details when no agent is on its
+    calls, or would hide what a talking campaign or a line asks."""
+    tenant_id, token = await _tenant("clinic")
+    await _line(tenant_id, "Front desk")
+    async with tenant_session(tenant_id) as session:
+        for name, plays in (("Reminder", True), ("Check-in", False)):
+            await session.execute(
+                text(
+                    "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, "
+                    "plays_message) VALUES (:id, :t, :a, :n, 'service', 'draft', :p)"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "t": tenant_id,
+                    "a": await _agent_id(tenant_id),
+                    "n": name,
+                    "p": plays,
+                },
+            )
+    code, body = await _call("GET", "/v1/lead-fields", token)
+    assert code == 200, body
+    assert {job["name"]: job["plays_message"] for job in body["jobs"]} == {
+        "Reminder": True,
+        "Check-in": False,
+        "Front desk": False,
+    }
+
+
+@pytest.mark.rls
 async def test_a_discarded_draft_reaches_no_line_and_new_ones_start_from_the_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
