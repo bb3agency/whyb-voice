@@ -82452,6 +82452,10 @@
       "SituationsOut": {
         "additionalProperties": false,
         "properties": {
+          "enquiry_call_days": {
+            "title": "Enquiry Call Days",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/SituationOut"
@@ -82469,7 +82473,8 @@
         },
         "required": [
           "items",
-          "others"
+          "others",
+          "enquiry_call_days"
         ],
         "title": "SituationsOut",
         "type": "object"

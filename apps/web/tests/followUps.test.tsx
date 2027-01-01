@@ -197,7 +197,7 @@ function detail(routes: Record<string, unknown>, client?: QueryClient) {
       "/v1/me": OWNER,
       [PATH]: followUp(),
       [`${PATH}/now`]: NOBODY_IN_IT,
-      "/v1/follow-ups/situations": { items: [], others: [] },
+      "/v1/follow-ups/situations": { items: [], others: [], enquiry_call_days: 7 },
       "/v1/follow-ups/people?view=next": peoplePage([]),
       ...routes,
     },

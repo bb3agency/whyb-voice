@@ -29,7 +29,6 @@ from apps.api.campaigns import routes as campaign_routes
 from apps.api.campaigns import service as campaigns
 from apps.api.campaigns import weekly_summary, workspace_routes
 from apps.api.compliance import consent, dnc, kyc_documents, preference_scrub
-from apps.api.compliance.models import INQUIRY_CONSENT_WINDOW_DAYS
 from apps.api.copilot import attachments, routine_schemas
 from apps.api.copilot import schemas as copilot_schemas
 from apps.api.copilot.schemas import MAX_HISTORY, CopilotAskIn, CopilotScreen
@@ -123,11 +122,6 @@ MIRRORS: list[tuple[str, str, Any]] = [
         f"{CLIENT}/campaigns/contactList.ts",
         "MAX_FILE_BYTES",
         workspace_routes.CONTACT_SHEET_MAX_BYTES,
-    ),
-    (
-        f"{CLIENT}/follow-ups/[followUpId]/SideCards.tsx",
-        "ENQUIRY_CALL_DAYS",
-        INQUIRY_CONSENT_WINDOW_DAYS,
     ),
     (
         f"{CLIENT}/follow-ups/[followUpId]/SimpleSteps.tsx",

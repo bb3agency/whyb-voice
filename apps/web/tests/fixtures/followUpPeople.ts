@@ -239,6 +239,7 @@ export const OFF = { state: "off", on: false, people: 0 } as const;
 export const situations = (over: Partial<Record<SituationKey, Partial<Situation>>> = {}, others: Situations["others"] = []): Situations => ({
   items: (["new", "asked", "missed", "booked", "after", "deciding"] as const).map((key) => situation(key, over[key])),
   others,
+  enquiry_call_days: 7,
 });
 
 export const NOW_COUNTS: FollowUpNow = {

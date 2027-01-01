@@ -18,7 +18,7 @@ import { FOR_WHOM, SITUATION_LOOK, fixOf, situationLine, situationName } from ".
 import { useSituationCards } from "../useSituationCards";
 import { FollowUpScreen } from "./FollowUpScreen";
 import { NeedRow } from "../NeedRow";
-import { SevenDays } from "./SideCards";
+import { EnquiryDays } from "./SideCards";
 import { SimpleSteps } from "./SimpleSteps";
 
 /** The situations that are Follow-ups, by the word in their address (`/follow-ups/deciding`). */
@@ -103,7 +103,7 @@ export function SituationScreen({ name }: { name: SituationKey }) {
             <h2 className="mb-3 text-heading text-ink">What happens</h2>
             <SimpleSteps situation={card.situation} followUp={null} canEdit={write.allowed} here={NOBODY} onHere={() => {}} />
           </section>
-          <SevenDays calls={name !== "deciding"} />
+          <EnquiryDays calls={name !== "deciding"} />
         </div>
       </div>
     </PageStack>

@@ -517,9 +517,9 @@ tick, `check_dispatch` and `dispatch_call`, and every message through `send_lead
   back on it, and a campaign's answer is `undecided`; for a call of no campaign, its outcome is one the
   business lets move somebody to `interested` and no further, or they put it off (`busy_now`). Never
   the outcome's name. Somebody who has not agreed to WhatsApp is not started.
-* An enquiry allows calls for seven days (TCCCPR 2026 cl. 2(bb)(ii), `INQUIRY_CONSENT_WINDOW_DAYS`): on
-  day 8 the gate refuses `consent_expired`, and such a call is never shown as next. "Call me" records a
-  consent for that one call and lapses with it.
+* An enquiry allows calls for seven days at most (TCCCPR 2026 cl. 2(bb)(ii); the console may shorten it,
+  `compliance/inquiry_window`): after them the gate refuses `consent_expired`, and such a call is never
+  shown as next. "Call me" records a consent for that one call and lapses with it.
 * A new enquiry of somebody who has a call back waiting is still rung at once: that first call is placed
   by `ingest_lead` itself, before any of this is asked.
 * A call back they asked for that nobody picks up is tried again `asked_call_retries` times,
@@ -540,7 +540,7 @@ Times are instants; the page shows India time. Today is the India day.
 | POST | `/v1/follow-ups/people/{lead_id}/call-now` | `{token?}` with `Idempotency-Key` → `{status: "moved" \| "queued" \| "blocked", reason, call_id}` |
 | POST | `/v1/follow-ups/people/{lead_id}/stop` | → `{follow_ups, calls, bookings}`, how many of each stopped |
 | POST | `/v1/follow-ups/people/{lead_id}/handled` | takes them off Needs you → the plan |
-| GET | `/v1/follow-ups/situations` | `{items: [six], others: [...]}` |
+| GET | `/v1/follow-ups/situations` | `{items: [six], others: [...], enquiry_call_days}` |
 | PUT | `/v1/follow-ups/situations/{key}` | `{on?, tries?, retry_minutes?, wait_minutes?, messages?: [{after_days, template_id, values?}]}`; for `booked` and `after` only `{on}` → the situation |
 | GET | `/v1/follow-ups/{id}/try` | `lead_id` → `{person, starts, steps}`; writes nothing |
 | GET | `/v1/follow-ups/{id}/now` | `{in_it, here: [{step_id, people}], ended: {booked, said_no, asked_for_person, goal, no_answer, stopped, with_colleague, other}, days}` |

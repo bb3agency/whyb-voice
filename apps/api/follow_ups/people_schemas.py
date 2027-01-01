@@ -249,6 +249,8 @@ class OtherFollowUpOut(_Strict):
 class SituationsOut(_Strict):
     items: list[SituationOut]
     others: list[OtherFollowUpOut]
+    #: How many days somebody may be called about what they asked (`compliance/inquiry_window`).
+    enquiry_call_days: int
 
 
 class SituationMessageIn(_Strict):

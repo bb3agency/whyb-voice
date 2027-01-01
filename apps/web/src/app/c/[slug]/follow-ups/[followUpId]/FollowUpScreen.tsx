@@ -35,7 +35,7 @@ import { STATUS_TONES, STATUS_WORDS } from "../followUpCopy";
 import { TrialNotice } from "../TrialNotice";
 import { FOR_WHOM, SITUATION_LOOK } from "../situationCopy";
 import { IN_IT_NOW, NowBand, type PeopleOf } from "./NowBand";
-import { SevenDays, StopsWhen } from "./SideCards";
+import { EnquiryDays, StopsWhen } from "./SideCards";
 import { SimpleSteps, isSimple } from "./SimpleSteps";
 import { TryIt } from "./TryIt";
 import { isFollowUpConflict, useConflictToast } from "./conflict";
@@ -298,7 +298,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
                   <div className="space-y-4">
                     <StopsWhen followUp={data} canEdit={write.allowed} />
                     <TryIt followUpId={data.id} hasDraft={data.has_unpublished_changes} />
-                    <SevenDays calls={data.steps.some((step) => step.kind === "call")} />
+                    <EnquiryDays calls={data.steps.some((step) => step.kind === "call")} />
                   </div>
                 </div>
               )

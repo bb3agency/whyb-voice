@@ -280,6 +280,16 @@ describe("calls", () => {
     await waitFor(() => expect(puts(calls)).toEqual([{ tries: 1 }]));
   });
 
+  it("says the days an enquiry allows calls as the server has them", async () => {
+    await open("fu-new", {
+      "/v1/follow-ups/fu-new": CALLS,
+      "/v1/follow-ups/fu-new/now": { ...NOW_COUNTS, here: [] },
+      "/v1/follow-ups/situations": { ...situations(), enquiry_call_days: 1 },
+    });
+    expect(await screen.findByRole("region", { name: "Calls for 1 day" })).toBeTruthy();
+    expect(screen.queryByText(/7 days/)).toBeNull();
+  });
+
   it("offers no second try where the console gives none", async () => {
     await open("fu-new", {
       "/v1/follow-ups/fu-new": CALLS,

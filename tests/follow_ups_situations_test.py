@@ -132,6 +132,16 @@ async def test_the_consoles_switch_for_trying_again_is_on_the_card(
     assert len(card.steps) == 1 and card.choices.tries is None
 
 
+async def test_the_days_an_enquiry_allows_calls_are_the_consoles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mine = await _tenant("owner")
+    monkeypatch.setattr(get_settings(), "inquiry_call_window_days", 3)
+    async with _client() as http:
+        answer = await http.get("/v1/follow-ups/situations", headers=mine.headers)
+    assert answer.json()["enquiry_call_days"] == 3
+
+
 async def test_missed_calls_are_called_back_from_one_press() -> None:
     tenant_id, _agent = await _dialable_tenant()
     off = await _card(tenant_id, "missed")

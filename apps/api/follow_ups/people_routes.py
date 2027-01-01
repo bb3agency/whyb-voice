@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.inquiry_window import inquiry_window_days
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -433,6 +434,7 @@ async def _one_situation(
 async def list_situations(session: Session, principal: Reader) -> s.SituationsOut:
     board = await _board(session, principal)
     return s.SituationsOut(
+        enquiry_call_days=inquiry_window_days(),
         items=[_situation(card) for card in board.cards],
         others=[
             s.OtherFollowUpOut(

@@ -48845,6 +48845,8 @@ export interface components {
         };
         /** SituationsOut */
         SituationsOut: {
+            /** Enquiry Call Days */
+            enquiry_call_days: number;
             /** Items */
             items: components["schemas"]["SituationOut"][];
             /** Others */

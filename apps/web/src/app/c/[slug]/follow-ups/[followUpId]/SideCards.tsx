@@ -5,15 +5,13 @@ import { Check, Hand, ShieldCheck } from "lucide-react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { TintCard } from "@/components/console/lightCards";
 import { PressPill } from "@/components/console/pressPill";
-import { useStopOnReply } from "@/lib/api/followUpPeople";
+import { formatCountOf } from "@/components/ui";
+import { useSituations, useStopOnReply } from "@/lib/api/followUpPeople";
 import type { FollowUpOut } from "@/lib/api/followUps";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientSession } from "@/lib/api/session";
 
 import { isFollowUpConflict, useConflictToast } from "./conflict";
-
-/** How long an enquiry lets a business call (`compliance/models.INQUIRY_CONSENT_WINDOW_DAYS`). */
-export const ENQUIRY_CALL_DAYS = 7;
 
 /** What ends it for a person. Three are so for every Follow-up; a reply is the owner's choice. */
 export function StopsWhen({ followUp, canEdit }: { followUp: FollowUpOut; canEdit: boolean }) {
@@ -52,14 +50,18 @@ export function StopsWhen({ followUp, canEdit }: { followUp: FollowUpOut; canEdi
   );
 }
 
-/** The law on calls after an enquiry, said as what it means for the steps on this page. */
-export function SevenDays({ calls }: { calls: boolean }) {
+/** How long an enquiry lets a business call, said as what it means for the steps on this page. The
+ *  days are the server's, so nothing is said until it has answered. */
+export function EnquiryDays({ calls }: { calls: boolean }) {
+  const limit = useSituations(useClientSession()).data?.enquiry_call_days;
+  if (limit === undefined) return null;
+  const days = formatCountOf(limit, "day");
   return (
-    <TintCard icon={ShieldCheck} place="festival" title={calls ? `Calls for ${ENQUIRY_CALL_DAYS} days` : "Messages, not calls"}>
+    <TintCard icon={ShieldCheck} place="festival" title={calls ? `Calls for ${days}` : "Messages, not calls"}>
       <p className="mt-2.5 text-body text-ink">
         {calls
-          ? `An enquiry lets you call for ${ENQUIRY_CALL_DAYS} days. After that a call goes only to people who agreed or asked for it.`
-          : `An enquiry lets you call for ${ENQUIRY_CALL_DAYS} days. After that we write, and call only people who agreed or asked for it.`}
+          ? `An enquiry lets you call for ${days}. After that a call goes only to people who agreed or asked for it.`
+          : `An enquiry lets you call for ${days}. After that we write, and call only people who agreed or asked for it.`}
       </p>
     </TintCard>
   );
