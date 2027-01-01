@@ -117,6 +117,7 @@ export function CampaignFlow({
   onDirty,
   ask = null,
 }: {
+  /** A press elsewhere on the page that the flow answers. */
   ask?: FlowAsk | null;
   /** Whether steps are changed and not saved, so the page keeps them on screen. */
   onDirty?: (dirty: boolean) => void;
@@ -168,7 +169,7 @@ export function CampaignFlow({
   // The part of the chosen box's editor something outside it needs: an unfinished field, a finding.
   const [part, setPart] = useState<PartAsk | null>(null);
   const openPart = (section: string, field: string) =>
-    setPart((was) => ({ section, part: partOfField(field), tag: tagOfField(field), seq: (was?.seq ?? 0) + 1 }));
+    setPart({ section, part: partOfField(field), tag: tagOfField(field) });
   const choose = (id: string | null) => {
     setSelected(id);
     setPart(null);
@@ -474,13 +475,7 @@ export function CampaignFlow({
     if (!issue.section) return;
     setSelected(issue.section);
     openPart(issue.section, issue.field);
-    window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() =>
-        Array.from(document.querySelectorAll<HTMLElement>("[aria-invalid='true']"))
-          .find((field) => field.closest("aside, [role=dialog]") && !field.closest("[hidden]"))
-          ?.focus(),
-      ),
-    );
+    focusUnfinished();
   };
   const discard = () => {
     base.current = { expectedDigest: stamp, editedFrom: script };
@@ -707,34 +702,48 @@ function FullScreen({
         tabIndex={-1}
         className="relative flex h-full flex-col overflow-hidden rounded-card bg-app p-5 shadow-card"
       >
-        <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-          <h2 className="flex items-center gap-1.5 text-heading text-ink">
-            <Workflow aria-hidden className="h-5 w-5 text-ink-muted" />
-            {title}
-          </h2>
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            onClick={onClose}
-            aria-label="Close full screen"
-          >
-            <X aria-hidden className="h-3.5 w-3.5" />
-            Close
-          </button>
-        </div>
-        <ScrollRegion
-          label={title}
-          edgeCue={false}
-          className="min-h-0 flex-1 overflow-y-auto"
-        >
-          <PanelHost.Provider value={host}>
-            <BesidePanel open={editing}>{children}</BesidePanel>
-          </PanelHost.Provider>
-        </ScrollRegion>
+        <PanelHost.Provider value={host}>
+          {/* The head makes way too, or the editor would stand over its Close. */}
+          <BesidePanel open={editing} className="flex min-h-0 flex-1 flex-col">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+              <h2 className="flex items-center gap-1.5 text-heading text-ink">
+                <Workflow aria-hidden className="h-5 w-5 text-ink-muted" />
+                {title}
+              </h2>
+              <button
+                type="button"
+                className={SECONDARY_BUTTON_SM}
+                onClick={onClose}
+                aria-label="Close full screen"
+              >
+                <X aria-hidden className="h-3.5 w-3.5" />
+                Close
+              </button>
+            </div>
+            <ScrollRegion
+              label={title}
+              edgeCue={false}
+              className="min-h-0 flex-1 overflow-y-auto"
+            >
+              {children}
+            </ScrollRegion>
+          </BesidePanel>
+        </PanelHost.Provider>
       </div>
     </div>,
     document.body,
   );
+}
+
+/** Puts the cursor in the unfinished field once the editor has opened on its part. */
+function focusUnfinished(frames = 20): void {
+  window.requestAnimationFrame(() => {
+    const field = Array.from(document.querySelectorAll<HTMLElement>("[aria-invalid='true']")).find(
+      (each) => each.closest("aside, [role=dialog]") && !each.closest("[hidden]"),
+    );
+    if (field) field.focus();
+    else if (frames > 0) focusUnfinished(frames - 1);
+  });
 }
 
 /** How to read the picture, in each of its two shapes. */

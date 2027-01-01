@@ -184,6 +184,47 @@ describe("a campaign's What it notes", () => {
     expect(screen.getByRole("button", { name: "Change Preferred day" })).toBeTruthy();
   });
 
+  it("says in words what an answer is where there is no list, and asks only what must be asked", async () => {
+    const fields = [
+      { ...FIELD, key: "n", label: "Acres", type: "number" as const },
+      { ...FIELD, key: "b", label: "Has a car", type: "bool" as const },
+      { ...FIELD, key: "t", label: "Village" },
+    ];
+    await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields }),
+    });
+    const text = async (name: string) => (await screen.findByRole("region", { name })).textContent;
+    expect(await text("Acres")).toContain("A number");
+    expect(await text("Has a car")).toContain("Yes or no");
+    expect(await text("Village")).toContain("In their words");
+    expect(screen.queryByText("Always asks")).toBeNull();
+  });
+
+  it("stands suggestions over the list while there are some, and one line under it when there are none", async () => {
+    const suggestion = {
+      id: "s1", callers: 6, field_key: "visit_day", field_label: "Visit day", field_type: "enum", kind: "add_choices",
+      reason: "Callers asked.", source: "calls", values: ["Sunday"],
+    };
+    const given = (suggestions: unknown[]) => ({
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields: [FIELD] }),
+      [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/lead-suggestions`]: { state: "done", suggestions, checked_at: "2026-12-02T07:46:00Z" },
+    });
+    const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const some = await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, given([suggestion]));
+    const accept = await screen.findByRole("button", { name: "Accept: Add to Visit day" });
+    expect(after(accept, screen.getByRole("list", { name: "Details its calls note" }))).toBe(true);
+    some.unmount();
+    await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, given([]));
+    const line = await screen.findByText(/^Nothing to change, checked/);
+    expect(after(screen.getByRole("list", { name: "Details its calls note" }), line)).toBe(true);
+    expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+    expect(screen.queryByText("Suggestions")).toBeNull();
+  });
+
   it("imports another active campaign's list as an unsaved change, saved only by Save", async () => {
     const { calls } = await renderClientPage(
       <CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} status="draft" canWrite />,

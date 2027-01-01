@@ -145,8 +145,9 @@ export const PICK_NEXT = "Pick where it goes next";
 /** The parts of a reply's editor, a tab each. */
 export type EditorPart = "does" | "talk" | "next";
 
-/** Opens one part of a box's editor from outside it: an unfinished field, or a line "Show me" is for. */
-export type PartAsk = { section: string; part: EditorPart; /** The language whose line it is. */ tag?: string; seq: number };
+/** Opens one part of a box's editor from outside it: an unfinished field, or a line "Show me" is for.
+ *  `tag`: the language whose line it is. */
+export type PartAsk = { section: string; part: EditorPart; tag?: string };
 
 /** The part that holds a field, by the name `validate` or a finding's path gives it. */
 export function partOfField(field: string): EditorPart {

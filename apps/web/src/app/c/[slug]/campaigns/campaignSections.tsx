@@ -74,12 +74,21 @@ export const ALERTS_SECTION = "campaign-alerts";
 /** `jobIntegrationsAnchor("campaign")`. */
 export const INTEGRATIONS_SECTION = "campaign-integrations";
 
+/** How its calls can end: the id `JobCallOutcomes` gives a campaign's. */
+export const ENDINGS_SECTION = "campaign-endings";
+
 /** The tab that holds `sectionId`, or `null` for an id this page does not know. */
 export function campaignTabFor(sectionId: string, campaignId: string, launched: boolean): CampaignTab | null {
   if (
-    [MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION, MESSAGE_SECTION, CAMPAIGN_TEST_ANCHOR, agentSectionId(campaignId)].includes(
-      sectionId,
-    ) ||
+    [
+      MAIN_TASK_SECTION,
+      MATERIALS_SECTION,
+      SCRIPT_SECTION,
+      MESSAGE_SECTION,
+      ENDINGS_SECTION,
+      CAMPAIGN_TEST_ANCHOR,
+      agentSectionId(campaignId),
+    ].includes(sectionId) ||
     sectionId === `campaign-notes-${campaignId}`
   )
     return "script";

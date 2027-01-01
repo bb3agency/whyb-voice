@@ -27,7 +27,8 @@
   "notes": [
     "Only this campaign's calls use it. The agent's own script stays as it is.",
     "On a campaign that is calling, a saved change is used from the next calls.",
-    "To reuse a script, press [[Start from another script]]."
+    "To reuse a script, press [[Start from another script]]. Once there is a script it is in the menu beside [[Edit script]].",
+    "To have the replies planned for you, press [[Ask Pip]] over the steps, then [[Plan what callers might say]]."
   ],
   "screen": "/c/{slug}/campaigns",
   "permission": "leads:dispatch",
@@ -42,6 +43,7 @@
     "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
     "apps/web/src/app/c/[slug]/campaigns/PipGenerateBand.tsx",
     "apps/web/src/app/c/[slug]/campaigns/CampaignFlow.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ScriptHead.tsx",
     "apps/web/src/app/c/[slug]/campaigns/CopyScript.tsx",
     "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
     "apps/web/src/components/scriptDraft/ScriptDraftView.tsx",

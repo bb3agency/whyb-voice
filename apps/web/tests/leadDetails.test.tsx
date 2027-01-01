@@ -17,7 +17,7 @@ import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launc
 
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
-import { problem, renderClientPage } from "./harness";
+import { PLATFORM_LEAD_STAGES, problem, renderClientPage } from "./harness";
 import { openRows } from "./listTools";
 
 /** The page's parts are rows, closed at first; these tests are about what is in them. */
@@ -439,6 +439,44 @@ describe("how calls end (D-836)", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Campaign or line" }), { target: { value: "c1" } });
     expect(screen.getByRole("button", { name: "Change Will pay today" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Change Wants to buy or book" })).toBeNull();
+  });
+
+  it("says your goal only on an ending that reaches the goal stage, by the business's own name for it", async () => {
+    const [buy, not] = STARTING_LINE.outcomes;
+    await renderOpen(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields(),
+      "/v1/lead-stages": {
+        ...PLATFORM_LEAD_STAGES,
+        stages: PLATFORM_LEAD_STAGES.stages.map((stage) => (stage.key === "hot" ? { ...stage, label: "Visit booked", named: true } : stage)),
+      },
+      "/v1/call-outcomes": callOutcomes({
+        jobs: [{ ...STARTING_LINE, outcomes: [{ ...buy!, lead_status: "hot" as const }, { ...not!, lead_status: "contacted" as const }] }],
+      }),
+    });
+    const cards = within(await screen.findByRole("list", { name: "How its calls can end" })).getAllByRole("listitem");
+    await waitFor(() => expect(cards[0]?.textContent).toContain("Visit booked"));
+    expect(cards.map((each) => each.textContent?.includes("Your goal"))).toEqual([true, false]);
+    // Nothing is held over the list: what saving did is in the page's own flow.
+    expect(screen.getByText(/Changes save on their own/).closest(".sticky")).toBeNull();
+  });
+
+  it("moves an ending from its drawer, and closing puts the focus back on its card", async () => {
+    await renderOpen(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields(),
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
+      "PUT /v1/call-outcomes/line/l1": STARTING_LINE,
+    });
+    const opener = await card("Not interested");
+    opener.focus();
+    const ending = await openEnding("Not interested");
+    fireEvent.click(ending.getByRole("button", { name: "Move Not interested up" }));
+    const names = () => within(screen.getByRole("list", { name: "How its calls can end", hidden: true })).getAllByRole("heading", { hidden: true }).map((each) => each.textContent);
+    expect(names()).toEqual(["Not interested", "Wants to buy or book"]);
+    fireEvent.click(ending.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Change Not interested");
   });
 
   it("keeps the AI draft of the outcomes from an operator viewing the account", async () => {

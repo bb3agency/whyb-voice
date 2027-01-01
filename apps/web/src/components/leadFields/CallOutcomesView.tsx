@@ -574,7 +574,7 @@ function OutcomesEditor({
       </div>
     ) : null;
   const state = (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3" role="status" aria-live="polite">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 max-sm:basis-full" role="status" aria-live="polite">
       <SavedTick at={save.isSuccess && !dirty ? save.submittedAt : 0} />
       <span className="text-meta text-ink-muted">
         {conflict
