@@ -392,7 +392,6 @@ function EndingCard({ row, stage, onOpen }: { row: OutcomeRow; stage: string; on
         icon={icon}
         place={place}
         title={name}
-        heading="h4"
         end={
           // The whole card is the button.
           <button

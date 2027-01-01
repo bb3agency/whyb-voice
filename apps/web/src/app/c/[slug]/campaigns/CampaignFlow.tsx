@@ -496,9 +496,9 @@ export function CampaignFlow({
       </ActionButton>
     );
     const drop = (
-      <button type="button" className={SECONDARY_BUTTON_SM} disabled={saving} onClick={discard}>
+      <ActionButton variant="secondary-sm" disabled={saving} onClick={discard}>
         Discard changes
-      </button>
+      </ActionButton>
     );
     const unfinished = issues.length > 0 ? <p className="text-meta text-danger">{issues[0].message}</p> : null;
     return foot ? (

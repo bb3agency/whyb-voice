@@ -2094,7 +2094,7 @@ function ScenarioEditor({
             <p key={i.field} className="mt-1 text-meta text-danger">{i.message}</p>
           ))}
           {loose.length > 0 ? (
-            <ul aria-label="Other ways out" className="mt-2 flex flex-col items-start gap-1.5">
+            <ul aria-label="Also goes to" className="mt-2 flex flex-col items-start gap-1.5">
               {loose.map((way) => (
                 <ExitChip
                   key={`${way.via}-${way.target}`}

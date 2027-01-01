@@ -61,7 +61,6 @@ function DetailCard({ row, index, named, onOpen }: { row: DraftRow; index: numbe
         icon={Icon}
         place={turnOf(index)}
         title={named}
-        heading="h4"
         end={
           <button
             type="button"
