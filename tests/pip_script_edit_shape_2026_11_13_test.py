@@ -29,7 +29,7 @@ from apps.workers.script_assist import (
     ScriptBrief,
     ask_json,
 )
-from tests.gemini_serving import gemini_serves
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 from whyb_shared.call_script import CallScript, ConversationStage
 
 CURRENT = CallScript(
@@ -120,7 +120,12 @@ async def test_a_reading_that_trips_is_sent_back_whole(monkeypatch: pytest.Monke
         return "".join(["said: ", data["line"]])
 
     answer = await ask_json(
-        "Say thanks.", "Answer in JSON.", task="business_copy", parse=parse, trace=AskTrace()
+        "Say thanks.",
+        "Answer in JSON.",
+        task="business_copy",
+        parse=parse,
+        trace=AskTrace(),
+        tenant_leg=GEMINI_LEG,
     )
     assert answer.value == "said: Thank you."
     assert model.sarvam == 0

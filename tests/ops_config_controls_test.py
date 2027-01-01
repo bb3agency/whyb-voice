@@ -209,7 +209,7 @@ def test_the_old_list_price_does_not_claim_to_charge_anybody() -> None:
 
 
 def test_model_options_read_as_names() -> None:
-    assert controls.model_label("gpt-4.1-mini") == "GPT-4.1 mini"
+    assert controls.model_label("gemini-3.1-flash-lite") == "Gemini 3.1 Flash Lite"
     assert controls.model_label("gemini-2.5-flash-lite") == "Gemini 2.5 Flash Lite"
 
 

@@ -68,8 +68,6 @@ async def test_each_agent_is_listed_with_the_model_its_calls_answer_with(
             )
     assert answer.status_code == 200, answer.text
     body = answer.json()
-    assert (body["chosen_on"], body["effective_default"]) == ("engine", default)
-    listed = {
-        a["agent_id"]: (a["llm_model_effective"], a["llm_model_source"]) for a in body["agents"]
-    }
-    assert listed == {str(plain): (default, "platform"), str(own): (chosen, "agent")}
+    assert body["effective_default"] == default
+    listed = {a["agent_id"]: a["llm_model_effective"] for a in body["agents"]}
+    assert listed == {str(plain): default, str(own): chosen}

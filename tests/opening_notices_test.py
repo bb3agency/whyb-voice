@@ -321,6 +321,7 @@ async def test_the_writer_is_told_to_say_it_and_a_line_without_it_is_sent_back(
                 }
             ),
             capability=None,  # type: ignore[arg-type]
+            model="fake",
         )
 
     monkeypatch.setattr(opening_line, "ask_json", fake_ask)
