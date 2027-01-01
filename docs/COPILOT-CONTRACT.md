@@ -726,8 +726,7 @@ lived in a route body it moved into a service both doors call.
 * **`agent_settings_set` takes `changes: [{setting, value}]`**, values as words (`on`/`off`,
   numbers, `default` to follow the account or the voice). Each value is parsed and checked by
   the writer's own range check while the card is drawn; volume and emotion are refused on a
-  voice that is not Studio. AI model is a tier, so only `offerable_models()` can be chosen
-  (`resolve_tier_choice`).
+  voice that is not Studio. No setting chooses a model (D-1411).
 * **Never through Pip:** connecting an account (keys, OAuth), and switching caller memory on
   before the owner has confirmed its statement on the Settings tab — the planner refuses and
   sends the person there; `set_caller_memory` is always called with `attested_by=None`.

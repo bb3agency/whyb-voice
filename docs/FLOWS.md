@@ -1022,7 +1022,7 @@ credit again (D-1375).
   once the engine's minute rate for its rate key is attested (`billing/engine_minutes.
   engine_minute_is_billable`), and a Studio voice also needs the Cartesia price attested and
   our key installed. Until then the picker marks the voice unavailable with its named
-  reason — the rule `offerable_models()` already applies to an LLM.
+  reason — the rule `agents/llm_models` already applies to a language model.
 - **A refunded pack takes its bonus back** (D-672): `payments.credit_refund` writes, in the
   refund's transaction, a negative `bonus` row sized so that partial refunds summing to the
   payment take back exactly the bonus, and it may take the balance below zero. Moot for a
