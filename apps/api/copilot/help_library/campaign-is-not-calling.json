@@ -22,7 +22,7 @@
     "[[Not calling anyone right now]] lists what stopped it, such as a business check, terms, the agent or your number. Fix that and it restarts by itself.",
     "[[Waiting for the phone service]]: calls go on by themselves.",
     "[[Lines are busy now. It speeds up when they free.]] You do not need to do anything.",
-    "People you reached lately outside this campaign wait, if you chose that in [[Skip recent calls]]."
+    "People you reached lately outside this campaign wait, if you chose that under [[Who it skips]]."
   ],
   "notes": [
     "If it says Paused, somebody or something stopped it. Look for the reason at the top."

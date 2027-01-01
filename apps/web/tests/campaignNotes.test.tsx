@@ -64,7 +64,7 @@ describe("a campaign's What it notes", () => {
     const row = await screen.findByRole("button", { name: "Endings" });
     expect((await screen.findAllByText("Will pay today")).length).toBeGreaterThan(0);
     if (row.getAttribute("aria-expanded") === "false") fireEvent.click(row);
-    fireEvent.click(screen.getByRole("button", { name: /^Will pay today/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Change Will pay today" }));
     fireEvent.change(await screen.findByDisplayValue("Will pay today"), { target: { value: "Pays today" } });
     await waitFor(() => expect(calls.some((call) => call.method === "PUT" && call.path === path)).toBe(true), { timeout: 4000 });
     expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}")).toMatchObject({

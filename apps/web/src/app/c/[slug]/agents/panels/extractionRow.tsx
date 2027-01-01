@@ -31,10 +31,10 @@ import {
   SECONDARY_BUTTON_SM,
   ToggleSwitch,
 } from "@/components/ui";
+import { TintCard, turnOf } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { FormValidation } from "@/components/formValidation";
 import { hasKey } from "@/lib/lookup";
-import { cardPlace } from "@/lib/places";
 
 import { FIELD_TYPE_COPY, parseEnumValues, type DraftRow, type FieldType } from "./extractionDraft";
 import type { VerticalExamples } from "@/lib/verticalExamples";
@@ -56,21 +56,23 @@ function DetailCard({ row, index, named, onOpen }: { row: DraftRow; index: numbe
   const answers = row.type === "enum" ? [...new Set(parseEnumValues(row.enumText))] : null;
   const { words, icon: Icon } = answers ? { words: "No answers yet", icon: ListChecks } : answerOf(row.type);
   return (
-    <li data-place={cardPlace(index)} className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5">
-      <div className="flex items-center gap-2.5">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
-          <Icon className="size-4.5" />
-        </span>
-        <b className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{named}</b>
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`Change ${named}`}
-          className="press -my-1.5 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-(--place) hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-11"
-        >
-          <Pencil aria-hidden className="size-4" />
-        </button>
-      </div>
+    <li className="grid min-w-0">
+      <TintCard
+        icon={Icon}
+        place={turnOf(index)}
+        title={named}
+        heading="h4"
+        end={
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Change ${named}`}
+            className="press -my-1.5 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-(--place) hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-11"
+          >
+            <Pencil aria-hidden className="size-4" />
+          </button>
+        }
+      >
       {answers && answers.length > 0 ? (
         <ul aria-label={`Answers for ${named}`} className="mt-3 flex flex-wrap gap-1.5">
           {answers.map((answer) => (
@@ -88,6 +90,7 @@ function DetailCard({ row, index, named, onOpen }: { row: DraftRow; index: numbe
           Always asks
         </p>
       ) : null}
+      </TintCard>
     </li>
   );
 }

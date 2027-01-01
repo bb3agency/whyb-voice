@@ -42733,6 +42733,11 @@ export interface components {
             /** Goal */
             goal: string | null;
             /**
+             * Hangs Up On Machines
+             * @default false
+             */
+            hangs_up_on_machines: boolean;
+            /**
              * Holiday Today
              * @default false
              */

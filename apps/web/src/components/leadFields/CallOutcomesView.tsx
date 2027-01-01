@@ -33,6 +33,7 @@ import { FilterSelect } from "@/components/arc/filter-toolbar";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
+import { TintCard } from "@/components/console/lightCards";
 import { SavedTick } from "@/components/console/savedTick";
 import { useFormValidation } from "@/components/formValidation";
 import { useStageLabel } from "@/lib/api/leadStages";
@@ -382,36 +383,43 @@ const ENDING_LOOK: Record<LeadMove, { place: Place; icon: LucideIcon }> = {
 };
 
 function EndingCard({ row, stage, onOpen }: { row: OutcomeRow; stage: string; onOpen: () => void }) {
-  const { place, icon: Icon } = ENDING_LOOK[row.lead_status];
+  const { place, icon } = ENDING_LOOK[row.lead_status];
+  const name = row.label.trim() || UNNAMED;
   const meaning = row.meaning.trim();
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      data-place={place}
-      onClick={onOpen}
-      className="press flex h-full w-full flex-col rounded-[1.125rem] bg-(--place-tint) p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:p-4.5"
-    >
-      <span className="flex w-full items-center gap-2.5">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
-          <Icon className="size-4.5" />
-        </span>
-        <span className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{row.label.trim() || UNNAMED}</span>
-        <ChevronRight aria-hidden className="size-4 shrink-0 text-(--place)" />
-      </span>
-      {meaning ? <span className="mt-2.5 block text-body text-ink [overflow-wrap:anywhere]">{meaning}</span> : null}
-      <span className="mt-auto flex w-full items-center gap-1.5 pt-3 text-meta text-ink-muted">
-        <ArrowRight aria-hidden className="size-3.5 shrink-0" />
-        <span className="sr-only">Moves them to </span>
-        <span className="min-w-0 rounded-full bg-surface px-2.5 py-0.5 font-semibold text-ink [overflow-wrap:anywhere]">{stage}</span>
-        {row.lead_status === GOAL_STAGE ? (
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 pl-2 font-semibold text-(--place)">
-            <Flag aria-hidden className="size-3.5" />
-            Your goal
-          </span>
-        ) : null}
-      </span>
-    </button>
+    <li className="press relative grid min-w-0">
+      <TintCard
+        icon={icon}
+        place={place}
+        title={name}
+        heading="h4"
+        end={
+          // The whole card is the button.
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`Change ${name}`}
+            onClick={onOpen}
+            className="shrink-0 text-(--place) after:absolute after:inset-0 after:rounded-[1.125rem] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand"
+          >
+            <ChevronRight aria-hidden className="size-4" />
+          </button>
+        }
+      >
+        {meaning ? <p className="mt-2.5 text-body text-ink [overflow-wrap:anywhere]">{meaning}</p> : null}
+        <div className="mt-auto flex items-center gap-1.5 pt-3 text-meta text-ink-muted">
+          <ArrowRight aria-hidden className="size-3.5 shrink-0" />
+          <span className="sr-only">Moves them to </span>
+          <span className="min-w-0 rounded-full bg-surface px-2.5 py-0.5 font-semibold text-ink [overflow-wrap:anywhere]">{stage}</span>
+          {row.lead_status === GOAL_STAGE ? (
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 pl-2 font-semibold text-(--place)">
+              <Flag aria-hidden className="size-3.5" />
+              Your goal
+            </span>
+          ) : null}
+        </div>
+      </TintCard>
+    </li>
   );
 }
 
@@ -609,9 +617,7 @@ function OutcomesEditor({
       ) : (
         <ul aria-label="How its calls can end" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {rows.map((each) => (
-            <li key={each.uid}>
-              <EndingCard row={each} stage={moveWords[each.lead_status]} onOpen={() => setOpened(each.uid)} />
-            </li>
+            <EndingCard key={each.uid} row={each} stage={moveWords[each.lead_status]} onOpen={() => setOpened(each.uid)} />
           ))}
         </ul>
       )}

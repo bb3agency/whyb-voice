@@ -66618,6 +66618,11 @@
             ],
             "title": "Goal"
           },
+          "hangs_up_on_machines": {
+            "default": false,
+            "title": "Hangs Up On Machines",
+            "type": "boolean"
+          },
           "holiday_today": {
             "default": false,
             "title": "Holiday Today",

@@ -10,8 +10,8 @@ import { BookOpen, ChevronRight, Flag, ListChecks, MessageCircleQuestion, Pencil
 import { useId, useState, type ReactNode } from "react";
 
 import { AgentMark } from "@/components/console/agentMark";
+import { LightBand, LightTile, TintCard } from "@/components/console/lightCards";
 import type { CallScript } from "@/lib/api/script";
-import { lightGround } from "@/lib/light/palettes";
 import type { Place } from "@/lib/places";
 
 import { sectionsOf } from "../agents/[agentId]/script/scriptModel";
@@ -38,6 +38,7 @@ function stepNames(script: CallScript): { id: string; label: string; name: strin
   return (script.steps ?? []).map((step, i) => ({ id: String(i), label: String(i + 1), name: step.instruction }));
 }
 
+/** One of the three things it is made of: its figure, and the way to it, which is the whole tile. */
 function Tile({
   place,
   icon: Icon,
@@ -59,44 +60,36 @@ function Tile({
   controls?: string;
   onPress?: () => void;
 }) {
-  const body = (
-    <>
-      <span className="flex items-center justify-between gap-2">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.625rem] bg-(--place-tint) text-(--place)">
-          <Icon className="size-4" />
+  return (
+    <LightTile className="group relative max-sm:px-3!">
+      <div className="flex items-center justify-between gap-2">
+        <span aria-hidden data-place={place} className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-(--place-tint) text-(--place)">
+          <Icon className="size-4.5" />
         </span>
-        <span className="text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums text-ink">{value}</span>
-      </span>
-      <span className="mt-2 flex items-center gap-0.5 text-body font-semibold text-ink">
-        <span className="min-w-0 truncate">{label}</span>
-        {onPress ? (
+        <span aria-hidden className="text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums text-ink">{value}</span>
+      </div>
+      {onPress ? (
+        <button
+          type="button"
+          aria-label={spoken}
+          aria-expanded={expanded}
+          aria-controls={expanded ? controls : undefined}
+          onClick={onPress}
+          className="mt-2 flex items-center gap-0.5 text-left text-body font-semibold text-ink after:absolute after:inset-0 after:rounded-[0.9375rem] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand"
+        >
+          <span className="min-w-0 truncate">{label}</span>
           <ChevronRight
             aria-hidden
             className={`size-4 shrink-0 text-ink-faint transition-transform motion-reduce:transition-none ${expanded ? "rotate-90" : expanded === undefined ? "group-hover:translate-x-0.5" : ""}`}
           />
-        ) : null}
-      </span>
-    </>
-  );
-  const face = "flex min-w-0 flex-col rounded-[0.9375rem] bg-surface p-3 text-left sm:px-4";
-  if (!onPress)
-    return (
-      <div data-place={place} role="group" aria-label={spoken} className={face}>
-        {body}
-      </div>
-    );
-  return (
-    <button
-      type="button"
-      data-place={place}
-      aria-label={spoken}
-      aria-expanded={expanded}
-      aria-controls={expanded ? controls : undefined}
-      onClick={onPress}
-      className={`press group ${face} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand`}
-    >
-      {body}
-    </button>
+        </button>
+      ) : (
+        <p className="mt-2 text-body font-semibold text-ink">
+          <span aria-hidden>{label}</span>
+          <span className="sr-only">{spoken}</span>
+        </p>
+      )}
+    </LightTile>
   );
 }
 
@@ -149,12 +142,13 @@ export function ScriptHead({
   const goal = script.goal.trim();
   return (
     <div className="space-y-3">
-      <div style={lightGround("evening")} className="space-y-2 rounded-[1.375rem] p-2 sm:p-2.5">
+      <LightBand light="evening">
         {openings.map((key, at) => {
           const line = (script[key] ?? "").trim();
           const label = OPENING_LABEL[key];
           return (
-            <section key={key} aria-label={label} className="rounded-[0.9375rem] bg-surface p-4 sm:px-5">
+            <LightTile key={key}>
+              <section aria-label={label}>
               <div className="flex items-center gap-2.5">
                 {agent && at === 0 ? <AgentMark id={agent.id} name={agent.name} size="md" /> : null}
                 <p className="min-w-0 flex-1 text-meta font-semibold text-ink-muted">{label}</p>
@@ -163,7 +157,8 @@ export function ScriptHead({
               <p className={`mt-2.5 text-body leading-relaxed [overflow-wrap:anywhere] sm:text-[1.0625rem] ${line ? "text-ink" : "text-ink-muted"}`}>
                 {line || NOT_WRITTEN}
               </p>
-            </section>
+              </section>
+            </LightTile>
           );
         })}
         <div className="grid grid-cols-3 gap-2">
@@ -194,7 +189,7 @@ export function ScriptHead({
             onPress={onAnswers}
           />
         </div>
-      </div>
+      </LightBand>
       {listed && !goTo && steps > 0 ? (
         <ol id={listId} aria-label="Steps" className="space-y-1.5 rounded-[1.125rem] border border-line bg-surface p-4 text-body text-ink">
           {stepNames(script).map(({ id, label, name }) => (
@@ -205,16 +200,10 @@ export function ScriptHead({
           ))}
         </ol>
       ) : null}
-      <section aria-label="The goal" data-place="green" className="flex gap-3 rounded-[1.125rem] bg-(--place-tint) p-4">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
-          <Flag className="size-4.5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-body font-semibold text-(--place)">The goal</p>
-          <p className={`mt-0.5 text-body [overflow-wrap:anywhere] ${goal ? "text-ink" : "text-ink-muted"}`}>{goal || NOT_WRITTEN}</p>
-        </div>
-        {onGoal ? <Change label="Change the goal" onPress={onGoal} /> : null}
-      </section>
+      <TintCard icon={Flag} place="green" title="The goal" end={onGoal ? <Change label="Change the goal" onPress={onGoal} /> : null}>
+        {/* Under the name, past the mark. */}
+        <p className={`pl-10.5 text-body [overflow-wrap:anywhere] ${goal ? "text-ink" : "text-ink-muted"}`}>{goal || NOT_WRITTEN}</p>
+      </TintCard>
       {/* On a phone they share the width, so none falls to a line of its own. A ⋯ at the end keeps
           inside it: it stands on its own box here, not on a row's empty padding. */}
       <div className="flex flex-wrap items-stretch gap-2 max-sm:flex-nowrap max-sm:[&>button:not([aria-haspopup])]:min-w-0! max-sm:[&>button:not([aria-haspopup])]:flex-1 max-sm:[&>button:not([aria-haspopup])]:justify-center max-sm:[&>button:not([aria-haspopup])]:px-0! [&>button[aria-haspopup]]:mr-0!">

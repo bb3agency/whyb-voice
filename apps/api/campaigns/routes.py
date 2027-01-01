@@ -792,6 +792,9 @@ class ProgressOut(Strict):
     calling_days: list[Weekday] | None = None
     #: The business's hours and days, which a campaign without its own follows.
     business_hours: BusinessHoursOut | None = None
+    #: A machine that answers is hung up on, so it counts as nobody and is tried again. Off, the
+    #: agent talks to it and the call counts as answered.
+    hangs_up_on_machines: bool = False
     number_e164: str | None = None
     #: Skip people another campaign or call reached in this many days (D-1046); None is off.
     skip_recent_days: int | None = None

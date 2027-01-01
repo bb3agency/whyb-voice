@@ -413,7 +413,7 @@ describe("the core in the business's own words", () => {
 
 describe("how calls end (D-836)", () => {
   /** An ending's card on the list, and the drawer it is changed in. */
-  const card = (name: string) => screen.findByRole("button", { name: new RegExp(`^${name}`), hidden: true });
+  const card = (name: string) => screen.findByRole("button", { name: `Change ${name}`, hidden: true });
   const openEnding = async (name: string) => {
     fireEvent.click(await card(name));
     return within(await screen.findByRole("dialog", { name }));
@@ -435,10 +435,10 @@ describe("how calls end (D-836)", () => {
       "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE, reminders] }),
     });
     await screen.findByRole("heading", { name: "How calls end" });
-    expect(screen.queryByRole("button", { name: /^Will pay today/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change Will pay today" })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Campaign or line" }), { target: { value: "c1" } });
-    expect(screen.getByRole("button", { name: /^Will pay today/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Wants to buy or book/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change Will pay today" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change Wants to buy or book" })).toBeNull();
   });
 
   it("keeps the AI draft of the outcomes from an operator viewing the account", async () => {

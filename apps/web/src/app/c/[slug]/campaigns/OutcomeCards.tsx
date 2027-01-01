@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { TintCard, turnOf } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import { formatCount, shareText } from "@/components/ui";
 import { ENOUGH_TO_COMPARE, standingOf, type Answer } from "@/lib/campaignAnswers";
@@ -22,7 +23,7 @@ import { OUTCOMES } from "@/lib/callFilters";
 import { outcomeLabel } from "@/lib/callReview";
 import { lightGround } from "@/lib/light/palettes";
 import { lookup } from "@/lib/lookup";
-import { cardPlace, type Place } from "@/lib/places";
+import type { Place } from "@/lib/places";
 
 type Look = { icon: LucideIcon; tone: string; one?: string; many?: string };
 
@@ -102,11 +103,14 @@ export function AnswerCards({ questions }: { questions: readonly Question[] }) {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {questions.map((question, at) => (
-        <AnswerCard key={question.key} question={question} place={cardPlace(at)} />
+        <AnswerCard key={question.key} question={question} place={turnOf(at)} />
       ))}
     </div>
   );
 }
+
+/** The mark of what a card is of, the same wherever the same question is asked about. */
+export const ABOUT_ICON: Record<Question["about"], LucideIcon> = { ending: Flag, answer: MessageCircle };
 
 /** Answers named under the bar before the rest wait behind a button. */
 const NAMED = 4;
@@ -118,7 +122,6 @@ const shade = (at: number): string =>
 function AnswerCard({ question, place }: { question: Question; place: Place }) {
   const [all, setAll] = useState(false);
   const { said, leading, others } = standingOf(question.answers);
-  const Icon = question.about === "ending" ? Flag : MessageCircle;
   const named = all || others.length <= NAMED + 1 ? others : others.slice(0, NAMED);
   const waiting = others.slice(named.length);
   const parts = [
@@ -128,17 +131,7 @@ function AnswerCard({ question, place }: { question: Question; place: Place }) {
       : []),
   ];
   return (
-    <section
-      aria-label={question.title}
-      data-place={place}
-      className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5"
-    >
-      <h4 className="flex items-center gap-2.5 text-body font-semibold text-(--place)">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface">
-          <Icon className="size-4.5" />
-        </span>
-        <span className="min-w-0 [overflow-wrap:anywhere]">{question.title}</span>
-      </h4>
+    <TintCard icon={ABOUT_ICON[question.about]} place={place} title={question.title} heading="h4">
       <div className="mt-3 text-[1.25rem] leading-[1.6875rem] font-semibold text-ink">
         {leading.length > 0 ? (
           leading.map((answer) => (
@@ -182,7 +175,7 @@ function AnswerCard({ question, place }: { question: Question; place: Place }) {
           {formatCount(question.silent.count)} {question.silent.words}
         </p>
       ) : null}
-    </section>
+    </TintCard>
   );
 }
 
