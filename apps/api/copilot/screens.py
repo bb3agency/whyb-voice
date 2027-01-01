@@ -378,8 +378,8 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         route="/c/{slug}/settings/lead-details",
         name="What is noted",
         group=PEOPLE,
-        summary="What every call writes down for a person: the standard details and this "
-        "business's own, which the owner can add, rename or remove.",
+        summary="What calls write down for a person: the details every call takes, which the owner "
+        "can rename, and what each campaign and line adds, which is changed on its own page.",
         aliases=(
             "lead details",
             "lead fields",

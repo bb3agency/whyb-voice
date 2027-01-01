@@ -9,7 +9,7 @@
  * here, so one changed meanwhile is refused rather than overwritten.
  */
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { CampaignStatusPill } from "@/app/c/[slug]/campaigns/campaignStatus";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
@@ -28,6 +28,8 @@ export function JobStatusPill({ job }: { job: Pick<LeadFieldsJob, "kind" | "stat
   );
 }
 
+export type JobStateMark = (job: LeadFieldsJob) => ReactNode;
+
 /** The ticked jobs, starting from those nobody customised. */
 export function useJobPicks(jobs: LeadFieldsJob[]) {
   const [picked, setPicked] = useState<Set<string>>(
@@ -42,12 +44,15 @@ export function ApplyToJobs({
   picks,
   disabled,
   legend,
+  state = (job) => <JobStatusPill job={job} />,
 }: {
   jobs: LeadFieldsJob[];
   picks: ReturnType<typeof useJobPicks>;
   disabled: boolean;
   /** What the ticks are for, read before the list ("Add them to"). */
   legend: string;
+  /** A job's state, where the page around the list says it in its own pill. */
+  state?: JobStateMark;
 }) {
   const { picked, setPicked } = picks;
   const legendId = useId();
@@ -98,7 +103,7 @@ export function ApplyToJobs({
                   </span>
                 </span>
                 <span className="shrink-0">
-                  <JobStatusPill job={job} />
+                  {state(job)}
                 </span>
               </label>
             </li>

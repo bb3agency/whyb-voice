@@ -1,14 +1,17 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import type { ComponentProps } from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
 import TenantLeadDetailsPage from "@/app/admin/tenants/[tenantId]/lead-details/page";
 import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
+import { JobNotes, lineNotesTakeEffect } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
 import { ToastProvider } from "@/components/arc/toast";
-import { DRAFT_REQUEST } from "@/components/leadFields/LeadDetailsView";
-import { followServer, ontoLatest, toWire, type OutcomeRow } from "@/components/leadFields/CallOutcomesView";
+import { DRAFT_REQUEST } from "@/components/leadFields/StartingSet";
+import { JobCallOutcomes, followServer, ontoLatest, toWire, type OutcomeRow } from "@/components/leadFields/CallOutcomesView";
+import { JOBS_SHOWN } from "@/components/leadFields/WhatIsNoted";
 import type { CallOutcomes } from "@/lib/api/callOutcomes";
 import type { LeadFields, LeadFieldsJob } from "@/lib/api/leadFields";
 import { businessTypeLabel } from "@/lib/businessTypes";
@@ -18,20 +21,18 @@ import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launc
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
 import { PLATFORM_LEAD_STAGES, problem, renderClientPage } from "./harness";
-import { openRows } from "./listTools";
 
-/** The page's parts are rows, closed at first; these tests are about what is in them. */
-async function renderOpen(...page: Parameters<typeof renderClientPage>): ReturnType<typeof renderClientPage> {
-  const rendered = await renderClientPage(...page);
-  await openRows();
-  return rendered;
-}
+/** A line's list and its endings on the line's own page, the one place either is changed. */
+const LineNotes = ({ offered }: { offered?: ComponentProps<typeof JobNotes>["offered"] }) => (
+  <JobNotes kind="line" jobId="l1" canWrite takeEffect={lineNotesTakeEffect} offered={offered} />
+);
+const LineEndings = ({ id = "l1" }: { id?: string }) => <JobCallOutcomes kind="line" jobId={id} canWrite />;
 
 /**
- * Lead details (founder decision 15; per campaign and line since D-1029): the fixed core shown
- * as always-on, one What it notes card per campaign and Inbound line, the business's starting
- * set with "Use on campaigns and lines", and the one AI draft — offered when there is nothing,
- * kept onto the ticked jobs, and described as drafted once after.
+ * What is noted (founder decision 15; redrawn 1 Jan 2027): the details of every call, a card for
+ * each campaign and Inbound line to read, the business's starting set with "Use on campaigns and
+ * lines", and the one AI draft: offered when there is nothing, kept onto the ticked jobs, and
+ * described as drafted once after. Each list and its endings are changed on the job's own page.
  */
 
 const OWNER = {
@@ -66,6 +67,7 @@ function line(over: Partial<LeadFieldsJob> = {}): LeadFieldsJob {
     fields: [],
     digest: "d1",
     untouched: true,
+    plays_message: false,
     ...over,
   };
 }
@@ -121,12 +123,6 @@ const DRAFTED: NonNullable<LeadFields["draft"]> = {
   error_code: null,
   reviewed: false,
 };
-
-/** The Lead details card of line l1. */
-async function card(): Promise<HTMLElement> {
-  await screen.findByRole("button", { name: "Front desk" });
-  return document.getElementById("line-notes-l1") as HTMLElement;
-}
 
 const SHOP = {
   business_type: "retail",
@@ -192,13 +188,13 @@ describe("the lead details screen", () => {
       return null;
     }
     render(<Listener />);
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),
-      "/v1/inbound-lines/l1/notes": notes(),
+      "/v1/inbound-lines": { lines: [] },
     });
-    await screen.findByRole("heading", { name: "Always captured" });
+    await screen.findByRole("heading", { name: "Written down after every call" });
     expect(screen.getByText("What they want")).toBeTruthy();
     expect(screen.getByText("Nothing here yet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Let Pip draft them: / }));
@@ -208,12 +204,11 @@ describe("the lead details screen", () => {
 
   it("keeps the drafted details onto the ticked jobs, ticking only lists nobody chose", async () => {
     const own = line({ id: "l2", name: "After hours", digest: "d2", fields: [field("flavour", "Flavour")], untouched: false });
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({ can_draft: false, draft: DRAFTED, jobs: [line(), own] }),
-      "/v1/inbound-lines/l1/notes": notes(),
-      "/v1/inbound-lines/l2/notes": notes([field("flavour", "Flavour")], "d2"),
+      "/v1/inbound-lines": { lines: [] },
       "POST /v1/lead-fields/draft/review": { fields_kept: 1, jobs_changed: 1, jobs_waiting: 0 },
     });
     await screen.findByRole("heading", { name: "2 drafted details" });
@@ -232,7 +227,7 @@ describe("the lead details screen", () => {
   });
 
   it("says a reviewed draft was made once and is the owner's to edit", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({
@@ -241,7 +236,7 @@ describe("the lead details screen", () => {
         starting_fields: [field("produce", "Produce", true)],
         jobs: [line({ fields: [field("produce", "Produce", true)] })],
       }),
-      "/v1/inbound-lines/l1/notes": notes([field("produce", "Produce", true)]),
+      "/v1/inbound-lines": { lines: [] },
     });
     await screen.findByText(/Drafted from your business profile/);
     // The reason is behind its "Why?", one tap away.
@@ -252,79 +247,207 @@ describe("the lead details screen", () => {
     expect(screen.queryByRole("heading", { name: /drafted details/ })).toBeNull();
   });
 
-  it("shows one card per job, named, with its state and a link to its page", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+  const PRODUCT = field("product", "Product", true);
+  const own = { ...STARTING_LINE, starting: false, draft: "done" as const };
+  const job = (over: Partial<LeadFieldsJob>) => line({ kind: "campaign", id: "c1", name: "Diwali offer", status: "paused", live: false, ...over });
+  const live = { lines: [{ id: "l1", name: "Front desk", live: true, script: null, awaits_put_live: false, agent_id: "a1", numbers: [] }] };
+  const cardOf = async (name: string) => (await screen.findByRole("heading", { level: 3, name })).closest("li") as HTMLElement;
+  const names = () => screen.getAllByRole("heading", { level: 3 }).map((each) => each.textContent);
+
+  it("says what each campaign and line adds and how its calls end, and opens the list on its own page", async () => {
+    const page = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ fields: [field("product", "Product", true)] })] }),
-      "/v1/inbound-lines/l1/notes": notes([field("product", "Product", true)]),
+      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [job({ fields: [] }), line({ fields: [PRODUCT] })] }),
+      "/v1/call-outcomes": callOutcomes({ jobs: [own] }),
+      "/v1/inbound-lines": live,
+      "/v1/inbound-lines/l1/notes": notes([PRODUCT]),
     });
-    expect(await screen.findByRole("button", { name: "Front desk" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open the line" }).getAttribute("href")).toContain("/inbound/l1");
-    expect(screen.getByText("In Anjali's voice.")).toBeTruthy();
-    // No campaign yet: one plain line and the button that makes one.
-    expect(screen.getByText("No campaigns yet")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "New campaign" }).getAttribute("href")).toContain("/campaigns/new");
+    const desk = within(await cardOf("Front desk"));
+    expect(desk.getByText("Inbound line, Anjali answers")).toBeTruthy();
+    expect(await desk.findByText("Live")).toBeTruthy();
+    expect(within(desk.getByRole("list", { name: "It also asks" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Product"]);
+    // The stage of each ending is in words as well as in its dot, and nothing is counted.
+    const ends = within(desk.getByRole("list", { name: "A call can end as" })).getAllByRole("listitem");
+    expect(ends.map((li) => li.textContent)).toEqual([
+      "Wants to buy or book, moves them to Interested",
+      "Not interested, moves them to Contacted",
+    ]);
+    expect(ends.map((li) => li.querySelector("[data-kind]")?.getAttribute("data-kind"))).toEqual(["interested", "said_no"]);
+    const change = desk.getByRole("link", { name: "Change these: Front desk" }).getAttribute("href") ?? "";
+    expect(change).toBe("/c/acme/inbound/l1#line-notes-l1");
+
+    const offer = within(await cardOf("Diwali offer"));
+    expect(offer.getByText("Campaign, Anjali calls")).toBeTruthy();
+    expect(offer.getByText("Paused")).toBeTruthy();
+    expect(offer.getByText("Nothing more than the details above.")).toBeTruthy();
+    // Its endings were not in the answer: never read as having none.
+    expect(offer.queryByText("No endings of its own.")).toBeNull();
+    expect(offer.getByText("How its calls can end is on its own page.")).toBeTruthy();
+    // Nothing is edited here.
+    expect(screen.queryByRole("button", { name: "Add a detail" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add an outcome" })).toBeNull();
+
+    // The link's target is the list's own row on that page.
+    page.unmount();
+    await renderClientPage(<LineNotes />, { "/v1/me": OWNER, "/v1/inbound-lines/l1/notes": notes([PRODUCT]) });
+    expect(document.querySelector(`section#${change.split("#")[1]}`)).toBeTruthy();
   });
 
-  it("says on a closed row what the line notes, and how many changes wait inside", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+  it("says a line's state in one way wherever the page names it", async () => {
+    const waiting = { ...live.lines[0], live: false, script: {} };
+    await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ status: "draft", live: false })] }),
       "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ fields: [field("product", "Product", true), field("flavour", "Flavour")] })] }),
-      "/v1/inbound-lines/l1/notes": notes([field("product", "Product", true), field("flavour", "Flavour")]),
+      "/v1/inbound-lines": { lines: [waiting] },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Close all" }));
-    const row = screen.getByRole("button", { name: "Front desk" });
-    expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(row.closest("section")?.textContent).toContain("Product, Flavour");
-    expect(screen.queryByRole("link", { name: "Open the line" })).toBeNull();
-    fireEvent.click(row);
-    expect(screen.getByRole("link", { name: "Open the line" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Use on campaigns and lines" }));
+    await waitFor(() => expect(screen.getAllByText("Not live yet")).toHaveLength(2));
+    expect(screen.queryByText("Draft")).toBeNull();
   });
 
-  it("saves an added detail through the job's own notes write, with the digest it read", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+  it("does not say a campaign that plays a message asks anything or ends in a stage", async () => {
+    await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ fields: [field("product", "Product", true)] })] }),
-      "/v1/inbound-lines/l1/notes": notes([field("product", "Product", true)]),
-      "PUT /v1/inbound-lines/l1/notes": notes([field("product", "Product", true), field("pack_size", "Pack size")], "d2"),
+      "/v1/lead-fields": leadFields({ jobs: [job({ plays_message: true, fields: [PRODUCT] })] }),
+      "/v1/call-outcomes": callOutcomes({ jobs: [{ ...own, kind: "campaign", id: "c1" }] }),
     });
-    expect((await within(await card()).findAllByText("Product")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Add a detail" }));
-    fireEvent.change(screen.getAllByLabelText(/^Name/).at(-1) as HTMLElement, {
-      target: { value: "Pack size" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      const put = calls.find((c) => c.method === "PUT" && c.path === "/v1/inbound-lines/l1/notes");
-      const sent = JSON.parse(put?.body ?? "{}") as { fields: { label: string }[]; expected_digest: string };
-      expect(sent.fields.map((f) => f.label)).toEqual(["Product", "Pack size"]);
-      expect(sent.expected_digest).toBe("d1");
-    });
+    const card = within(await cardOf("Diwali offer"));
+    expect(card.getByText("Campaign, plays a message")).toBeTruthy();
+    expect(card.getByText("Nobody talks on its calls, so it asks nothing.")).toBeTruthy();
+    expect(card.queryByText("Product")).toBeNull();
+    expect(card.queryByText("A call can end as")).toBeNull();
+    expect(card.getByRole("link", { name: "Open the campaign: Diwali offer" }).getAttribute("href")).toBe("/c/acme/campaigns/c1#campaign-message");
   });
 
-  it("loads the standard set into a card as an unsaved change from Import", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+  it("shows the live ones first and keeps the rest behind one button", async () => {
+    const jobs = [
+      job({ id: "c1", name: "Over", status: "completed" }),
+      job({ id: "c2", name: "Stopped", status: "cancelled" }),
+      job({ id: "c3", name: "Waiting", status: "draft" }),
+      job({ id: "c4", name: "On hold", status: "paused" }),
+      job({ id: "c5", name: "Calling", status: "running", live: true }),
+      line(),
+    ];
+    await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields({ ...SHOP, jobs }),
       "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ untouched: false, fields: [field("flavour", "Flavour")] })] }),
-      "/v1/inbound-lines/l1/notes": notes([field("flavour", "Flavour")]),
-      "/v1/inbound-lines": { lines: [] },
+      "/v1/inbound-lines": live,
     });
-    fireEvent.click(await screen.findByRole("button", { name: /^Import/ }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Standard shop, food or produce details/ }));
-    expect(await screen.findByText(/Save to keep it\./)).toBeTruthy();
-    expect(within(await card()).getByText("Product")).toBeTruthy();
+    await cardOf("Calling");
+    expect(names()).toEqual(["Calling", "Front desk", "Waiting", "On hold"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 6" }));
+    expect(names()).toEqual(["Calling", "Front desk", "Waiting", "On hold", "Over", "Stopped"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(names()).toHaveLength(JOBS_SHOWN);
+  });
+
+  it("lands a link on the part it names, and on a card past the first few", async () => {
+    const landed: string[] = [];
+    // jsdom has none to spy on.
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      landed.push(this.id);
+    });
+    const jobs = Array.from({ length: 7 }, (_, n) => job({ id: `c${n}`, name: `Campaign ${n}`, status: "completed" }));
+    const routes = { "/v1/me": OWNER, "/v1/lead-fields": leadFields({ ...SHOP, jobs }), "/v1/call-outcomes": callOutcomes() };
+    for (const part of ["always-captured", "how-calls-end", "new-ones-start-with", "campaign-notes-c6"]) {
+      window.history.replaceState(null, "", `/c/acme/settings/lead-details#${part}`);
+      const page = await renderClientPage(<LeadDetailsScreen />, routes);
+      await waitFor(() => expect(landed).toEqual([part]));
+      landed.length = 0;
+      page.unmount();
+    }
+    window.history.replaceState(null, "", "/");
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("says that how calls end did not load, and never that there are none", async () => {
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields({ jobs: [line({ fields: [PRODUCT] })] }),
+      "/v1/call-outcomes": () => problem(503, { title: "Not available", detail: "Not now.", kind: "transient" }),
+      "/v1/inbound-lines": live,
+    });
+    expect(await screen.findByText("How calls end did not load.")).toBeTruthy();
+    const card = within(await cardOf("Front desk"));
+    expect(card.getByText("Product")).toBeTruthy();
+    expect(card.queryByText("A call can end as")).toBeNull();
+  });
+
+  it("counts the suggestions waiting on a job's own page, and says when its endings are the general ones", async () => {
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields({ jobs: [line()] }),
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
+      "/v1/inbound-lines": live,
+      "/v1/inbound-lines/l1/lead-suggestions": {
+        state: "done",
+        checked_at: null,
+        suggestions: [{ id: "0123456789abcdef", kind: "new_field", field_key: "facing", field_label: "Facing", values: [], field_type: "text", reason: "", source: "script", callers: 0 }],
+      },
+    });
+    const card = within(await cardOf("Front desk"));
+    expect(await card.findByText("1 suggestion")).toBeTruthy();
+    expect(card.getByText(/Until then, the general ones apply/)).toBeTruthy();
+  });
+
+  it("offers a campaign and a line where there are none, to the person who may make them", async () => {
+    const page = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields(SHOP),
+      "/v1/call-outcomes": callOutcomes(),
+    });
+    expect(await screen.findByText("No campaigns or lines yet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "New campaign" }).getAttribute("href")).toBe("/c/acme/campaigns/new");
+    expect(screen.getByRole("link", { name: "New line" }).getAttribute("href")).toBe("/c/acme/inbound");
+    // Nothing to put the starting set on.
+    expect(screen.queryByRole("button", { name: "Use on campaigns and lines" })).toBeNull();
+    page.unmount();
+
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": { ...OWNER, permissions: ["org:read", "agents:read"] },
+      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line()] }),
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/inbound-lines": live,
+    });
+    expect(await screen.findByRole("link", { name: "Open the line: Front desk" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Use on campaigns and lines" })).toBeNull();
+  });
+
+  it("counts the details the server sent, and explains each without inventing an answer", async () => {
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields({ core_fields: [field("name", "Farmer"), field("need", "Crop issue"), field("plot", "Plot")] }),
+      "/v1/call-outcomes": callOutcomes(),
+    });
+    expect(await screen.findByText("Your agent listens for these 3, whoever it talks to.")).toBeTruthy();
+    const details = within(screen.getByRole("list", { name: "Details of every call" })).getAllByRole("listitem");
+    expect(details.map((li) => li.textContent)).toEqual(["FarmerWho was on the call", "Crop issueWhat they want, or why they called", "Plot"]);
+  });
+
+  it("points the owner at a draft that waits for them, and nobody else", async () => {
+    const routes = {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields({ can_draft: false, draft: DRAFTED }),
+      "/v1/call-outcomes": callOutcomes(),
+    };
+    const page = await renderClientPage(<LeadDetailsScreen />, routes);
+    expect(await screen.findByText("2 drafted details wait for you.")).toBeTruthy();
+    const target = screen.getByRole("link", { name: "Check them" }).getAttribute("href") ?? "";
+    expect(within(document.querySelector(target) as HTMLElement).getByRole("button", { name: "Keep all 2" })).toBeTruthy();
+    page.unmount();
+    await renderClientPage(<LeadDetailsScreen />, { ...routes, "/v1/me": { ...OWNER, permissions: ["org:read", "agents:read"] } });
+    await screen.findByRole("heading", { name: "2 drafted details" });
+    expect(screen.queryByText(/wait for you/)).toBeNull();
   });
 
   it("puts the starting set onto the ticked jobs after a confirm", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line()] }),
-      "/v1/inbound-lines/l1/notes": notes(),
+      "/v1/inbound-lines": { lines: [] },
       "POST /v1/lead-fields/replace": { jobs_changed: 1, jobs_unchanged: 0, jobs_waiting: 0 },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Use on campaigns and lines" }));
@@ -338,9 +461,43 @@ describe("the lead details screen", () => {
   });
 });
 
+describe("what a line notes, on its own page", () => {
+  it("saves an added detail through the job's own notes write, with the digest it read", async () => {
+    const { calls } = await renderClientPage(<LineNotes />, {
+      "/v1/me": OWNER,
+      "/v1/inbound-lines/l1/notes": notes([field("product", "Product", true)]),
+      "PUT /v1/inbound-lines/l1/notes": notes([field("product", "Product", true), field("pack_size", "Pack size")], "d2"),
+    });
+    expect((await screen.findAllByText("Product")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Add a detail" }));
+    fireEvent.change(screen.getAllByLabelText(/^Name/).at(-1) as HTMLElement, {
+      target: { value: "Pack size" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      const put = calls.find((c) => c.method === "PUT" && c.path === "/v1/inbound-lines/l1/notes");
+      const sent = JSON.parse(put?.body ?? "{}") as { fields: { label: string }[]; expected_digest: string };
+      expect(sent.fields.map((f) => f.label)).toEqual(["Product", "Pack size"]);
+      expect(sent.expected_digest).toBe("d1");
+    });
+  });
+
+  it("loads a set it is offered as an unsaved change from Import", async () => {
+    await renderClientPage(<LineNotes offered={{ label: "Standard shop, food or produce details", fields: SHOP.starting_fields }} />, {
+      "/v1/me": OWNER,
+      "/v1/inbound-lines/l1/notes": notes([field("flavour", "Flavour")]),
+      "/v1/inbound-lines": { lines: [] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Import/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Standard shop, food or produce details/ }));
+    expect(await screen.findByText(/Save to keep it\./)).toBeTruthy();
+    expect(screen.getByText("Product")).toBeTruthy();
+  });
+});
+
 describe("the core in the business's own words", () => {
   it("renames a core detail and sends the usual name back as blank", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),
@@ -368,7 +525,7 @@ describe("the core in the business's own words", () => {
       core_labels_digest: "n2",
     });
     let elsewhere = false;
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": () => (elsewhere ? theirs : leadFields()),
@@ -401,12 +558,12 @@ describe("the core in the business's own words", () => {
   });
 
   it("offers no rename to someone who may not change the details", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": { ...OWNER, permissions: ["org:read", "agents:read"] },
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),
     });
-    await screen.findByRole("heading", { name: "Always captured" });
+    await screen.findByRole("heading", { name: "Written down after every call" });
     expect(screen.queryByRole("button", { name: /Rename/ })).toBeNull();
   });
 });
@@ -420,32 +577,10 @@ describe("how calls end (D-836)", () => {
   };
   const nameBox = (ending: ReturnType<typeof within>) => ending.getByRole("textbox", { name: "Outcome name" });
 
-  it("shows one campaign's or line's endings at a time, and the chosen one's", async () => {
-    const reminders = {
-      ...STARTING_LINE,
-      kind: "campaign" as const,
-      id: "c1",
-      name: "Payment reminders",
-      starting: false,
-      outcomes: [{ ...STARTING_LINE.outcomes[0]!, key: "will_pay", label: "Will pay today" }],
-    };
-    await renderOpen(<LeadDetailsScreen />, {
-      "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE, reminders] }),
-    });
-    await screen.findByRole("heading", { name: "How calls end" });
-    expect(screen.queryByRole("button", { name: "Change Will pay today" })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Campaign or line" }), { target: { value: "c1" } });
-    expect(screen.getByRole("button", { name: "Change Will pay today" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Change Wants to buy or book" })).toBeNull();
-  });
-
   it("says your goal only on an ending that reaches the goal stage, by the business's own name for it", async () => {
     const [buy, not] = STARTING_LINE.outcomes;
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/lead-stages": {
         ...PLATFORM_LEAD_STAGES,
         stages: PLATFORM_LEAD_STAGES.stages.map((stage) => (stage.key === "hot" ? { ...stage, label: "Visit booked", named: true } : stage)),
@@ -462,9 +597,8 @@ describe("how calls end (D-836)", () => {
   });
 
   it("moves an ending from its drawer, and closing puts the focus back on its card", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
       "PUT /v1/call-outcomes/line/l1": STARTING_LINE,
     });
@@ -481,9 +615,8 @@ describe("how calls end (D-836)", () => {
 
   it("keeps the AI draft of the outcomes from an operator viewing the account", async () => {
     window.history.replaceState(null, "", "/c/acme/settings/lead-details?view=admin");
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LineEndings />, {
       "/v1/me": { ...OWNER, impersonating: true, withheld_acts: ["billing.ai_assist"] },
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [{ ...STARTING_LINE, draft: null }] }),
     });
     const ask = await screen.findByRole("button", { name: "Write them for me" });
@@ -493,12 +626,11 @@ describe("how calls end (D-836)", () => {
   });
 
   it("says the general outcomes are in use while the line's own are written", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
     });
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     expect(screen.getByText(/Writing yours now/)).toBeTruthy();
     // How far it moves the lead, in the owner's words, never Won or Lost.
     const moves = (await openEnding("Wants to buy or book")).getByRole<HTMLSelectElement>("combobox", { name: "Moves them to" });
@@ -506,13 +638,12 @@ describe("how calls end (D-836)", () => {
   });
 
   it("saves the owner's list on its own, known keys kept and a new one without a key", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [{ ...STARTING_LINE, starting: false, draft: "done" }] }),
       "PUT /v1/call-outcomes/line/l1": { ...STARTING_LINE, starting: false, draft: "done" },
     });
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
     fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name" }).at(-1) as HTMLElement, {
       target: { value: "Asked price only" },
@@ -535,13 +666,12 @@ describe("how calls end (D-836)", () => {
 
   it("asks before an outcome is deleted, and Cancel keeps it", async () => {
     const owned = { ...STARTING_LINE, starting: false, draft: "done" as const };
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [owned] }),
       "PUT /v1/call-outcomes/line/l1": owned,
     });
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     await openEnding("Not interested");
     const bin = () => screen.getByRole("button", { name: /^Delete .*Not interested/, hidden: true });
     fireEvent.click(bin());
@@ -564,13 +694,12 @@ describe("how calls end (D-836)", () => {
 
   it("saves the other outcomes while a new one still has no name", async () => {
     const owned = { ...STARTING_LINE, starting: false, draft: "done" as const };
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [owned] }),
       "PUT /v1/call-outcomes/line/l1": owned,
     });
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
     // Left without a name: it waits on the list and says so.
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -595,16 +724,15 @@ describe("how calls end (D-836)", () => {
       outcomes: [...owned.outcomes, { key: "asked_price", label: "Asked price only", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" as const }],
     };
     let saves = 0;
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": () => callOutcomes({ jobs: [saves > 0 ? stored : owned] }),
       "PUT /v1/call-outcomes/line/l1": () => {
         saves += 1;
         return stored;
       },
     });
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
     const box = screen.getAllByRole("textbox", { name: "Outcome name" }).at(-1) as HTMLInputElement;
     fireEvent.change(box, { target: { value: "Asked price only" } });
@@ -635,12 +763,11 @@ describe("how calls end (D-836)", () => {
     };
     let saves = 0;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    await renderOpen(
-      <LeadDetailsScreen />,
+    await renderClientPage(
+      <LineEndings />,
       {
         "/v1/me": OWNER,
-        "/v1/lead-fields": leadFields(),
-        "/v1/call-outcomes": () => callOutcomes({ jobs: [saves > 0 ? stored : owned] }),
+          "/v1/call-outcomes": () => callOutcomes({ jobs: [saves > 0 ? stored : owned] }),
         "PUT /v1/call-outcomes/line/l1": () => {
           saves += 1;
           return problem(502, { title: "Bad gateway", detail: "No answer.", kind: "unavailable" });
@@ -649,7 +776,7 @@ describe("how calls end (D-836)", () => {
       "acme",
       client,
     );
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
     fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name" }).at(-1) as HTMLInputElement, { target: { value: "Asked price only" } });
     expect(await screen.findByText("Not saved. Change it to try again.", {}, { timeout: 4000 })).toBeTruthy();
@@ -670,9 +797,8 @@ describe("how calls end (D-836)", () => {
       outcomes: [{ ...buy, meaning: "Their meaning." }, { ...not, key: "asked_price", label: "Asked price" }],
     };
     let elsewhere = false;
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": () => callOutcomes({ jobs: [elsewhere ? theirs : owned] }),
       "PUT /v1/call-outcomes/line/l1": () => {
         if (elsewhere) return theirs;
@@ -689,7 +815,7 @@ describe("how calls end (D-836)", () => {
     const name = async (value: string) => {
       fireEvent.change(await screen.findByRole("textbox", { name: "Outcome name" }), { target: { value } });
     };
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     await openEnding("Wants to buy or book");
     await name("Wants an order");
     // Said in the drawer that is open, where the typing is.
@@ -724,12 +850,11 @@ describe("how calls end (D-836)", () => {
   });
 
   it("refuses two outcomes with one name before asking the server", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
     });
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     fireEvent.change(nameBox(await openEnding("Not interested")), { target: { value: "wants to buy or book" } });
     expect(screen.getByText(/Two outcomes have the same name./)).toBeTruthy();
     // Past the autosave pause: a list with a problem is never sent.
@@ -754,13 +879,12 @@ describe("how calls end (D-836)", () => {
 describe("write them for me (D-841)", () => {
   it("offers the draft again after it failed, and asks the server for it", async () => {
     const failed = { ...STARTING_LINE, draft: "failed" as const };
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineEndings />, {
       "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ jobs: [failed] }),
       "POST /v1/call-outcomes/line/l1/draft": { ...STARTING_LINE, draft: "queued" },
     });
-    await screen.findByRole("heading", { name: "How calls end" });
+    await screen.findByRole("heading", { name: "Endings" });
     expect(screen.getByText(/could not be written/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Write them for me" }));
     await waitFor(() => {
@@ -771,16 +895,16 @@ describe("write them for me (D-841)", () => {
   });
 
   it("does not offer it while a draft is being written or once the outcomes are the owner's", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
-      "/v1/me": OWNER,
-      "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({
-        jobs: [STARTING_LINE, { ...STARTING_LINE, id: "l2", name: "Own list", starting: false, draft: "done" }],
-      }),
-    });
-    await screen.findByRole("heading", { name: "How calls end" });
-    expect(screen.queryByRole("button", { name: "Write them for me" })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Campaign or line" }), { target: { value: "l2" } });
+    const jobs = [STARTING_LINE, { ...STARTING_LINE, id: "l2", name: "Own list", starting: false, draft: "done" as const }];
+    await renderClientPage(
+      <>
+        <LineEndings />
+        <LineEndings id="l2" />
+      </>,
+      { "/v1/me": OWNER, "/v1/call-outcomes": callOutcomes({ jobs }) },
+    );
+    expect(await screen.findAllByRole("heading", { name: "Endings" })).toHaveLength(2);
+    expect(screen.getByText(/Writing yours now/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Write them for me" })).toBeNull();
   });
 });
@@ -794,7 +918,6 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     required: false,
     enum_values: ["1BHK", "2BHK", "3BHK", "4BHK", "5BHK+"],
   };
-  const withBhk = () => leadFields({ can_draft: false, jobs: [line({ name: "Flats desk", fields: [BHK] })] });
   const BHK_NOTES = { ...notes(), fields: [BHK] };
   const ADD = {
     id: "0123456789abcdef",
@@ -827,10 +950,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   const BASE = "/v1/inbound-lines/l1/lead-suggestions";
 
   it("says when it last checked as every other time on the screen", async () => {
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions({ suggestions: [] }),
     });
@@ -844,10 +965,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       .map((why) => (why.closest("li")?.querySelector("p")?.textContent ?? "").replace(/\s+/g, " ").replace(/ ,/g, ",").trim());
 
   it("shows each change with why, and accepting one asks the server and re-reads the list", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions(),
       [`POST ${BASE}/0123456789abcdef/accept`]: {
@@ -886,10 +1005,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       source: "purpose" as const,
       callers: 0,
     };
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions({ suggestions: [GONE, NEW] }),
     });
@@ -913,10 +1030,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       source: "purpose" as const,
       callers: 0,
     });
-    await renderOpen(<LeadDetailsScreen />, {
+    await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions({
         suggestions: [
@@ -934,10 +1049,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
 
   it("says when the suggestions could not be read, and reads them again on Retry", async () => {
     let failed = false;
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: () => {
         if (failed) return suggestions();
@@ -963,14 +1076,12 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     const NOTES_PATH = "/v1/inbound-lines/l1/notes";
     const SAVED = { ...BHK_NOTES, fields: [{ ...BHK, enum_values: [...BHK.enum_values, "6BHK"] }], digest: "d2" };
     let list = BHK_NOTES;
-    const { calls } = await renderOpen(
+    const { calls } = await renderClientPage(
       <ToastProvider>
-        <LeadDetailsScreen />
+        <LineNotes />
       </ToastProvider>,
       {
         "/v1/me": OWNER,
-        "/v1/call-outcomes": callOutcomes(),
-        "/v1/lead-fields": withBhk(),
         [NOTES_PATH]: () => list,
         [`PUT ${NOTES_PATH}`]: () => (list = { ...BHK_NOTES, digest: "d3" }),
         [BASE]: suggestions(),
@@ -993,10 +1104,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
 
   it("accepts all of them in one request", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions(),
       [`POST ${BASE}/accept`]: { accepted: [ADD, NEW], remaining: suggestions({ suggestions: [] }) },
@@ -1012,10 +1121,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     let accepted = false;
     const NOTES_PATH = "/v1/inbound-lines/l1/notes";
     const SAVED = { ...notes(), fields: [{ ...BHK, enum_values: [...BHK.enum_values, "6BHK"] }], digest: "d2" };
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       [NOTES_PATH]: () => (accepted ? SAVED : BHK_NOTES),
       [`PUT ${NOTES_PATH}`]: SAVED,
       [BASE]: () => (accepted ? suggestions({ suggestions: [NEW] }) : suggestions()),
@@ -1055,10 +1162,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
 
   it("turns one down, and holds Accept while the owner has unsaved edits", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions(),
       [`POST ${BASE}/fedcba9876543210/dismiss`]: {
@@ -1077,10 +1182,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
 
   it("says when it is checking, when the allowance stopped it, and checks again on request", async () => {
-    const { calls } = await renderOpen(<LeadDetailsScreen />, {
+    const { calls } = await renderClientPage(<LineNotes />, {
       "/v1/me": OWNER,
-      "/v1/call-outcomes": callOutcomes(),
-      "/v1/lead-fields": withBhk(),
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions({ state: "skipped", suggestions: [] }),
       [`POST ${BASE}/check`]: suggestions({ state: "queued", suggestions: [] }),

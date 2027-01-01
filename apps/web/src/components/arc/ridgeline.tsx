@@ -41,6 +41,8 @@ export type RidgelineProps = ChartStateProps & {
   /** Heading of the 90th-percentile column, used when every row carries `p90`. */
   p90Column?: string;
   countColumn?: string;
+  /** A row alone takes the whole width: whoever draws it says its name in `description`. */
+  aloneFills?: boolean;
   className?: string;
 };
 
@@ -80,6 +82,7 @@ export function Ridgeline({
   middleColumn = "Middle half",
   p90Column = "9 in 10 under",
   countColumn = "Calls",
+  aloneFills = false,
   className,
   ...state
 }: RidgelineProps) {
@@ -97,7 +100,8 @@ export function Ridgeline({
   const exact = rows.length > 0 && rows.every((r) => r.p90 !== undefined);
   const all = rows.flatMap((r) => r.sorted);
   const domainMax = maxValue ?? (all.length ? quantile([...all].sort((a, b) => a - b), 0.98) : 0);
-  const labelW = Math.min(112, width * 0.3);
+  const alone = aloneFills && rows.length === 1;
+  const labelW = alone ? 0 : Math.min(112, width * 0.37);
   const plotW = Math.max(40, width - labelW);
   const overlap = 1.6;
   const height = rowHeight * (rows.length - 1) + rowHeight * overlap + 22;
@@ -144,10 +148,12 @@ export function Ridgeline({
             const dim = hover !== null && hover !== i;
             return (
               <g key={r.label} opacity={dim ? 0.35 : 1} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
-                <text x={0} y={base - 4} className="fill-ink-muted text-[0.75rem]">
-                  {/* The full label is in the table; code points, so a character is never split. */}
-                  {Array.from(r.label).length > 16 ? `${Array.from(r.label).slice(0, 15).join("")}…` : r.label}
-                </text>
+                {alone ? null : (
+                  <text x={0} y={base - 4} className="fill-ink-muted text-[0.75rem]">
+                    {/* The full label is in the table; code points, so a character is never split. */}
+                    {Array.from(r.label).length > 16 ? `${Array.from(r.label).slice(0, 15).join("")}…` : r.label}
+                  </text>
+                )}
                 <line x1={labelW} x2={labelW + plotW} y1={base} y2={base} stroke="var(--line)" strokeWidth={1} />
                 {d ? <path d={d} fill={r.color ?? "var(--series-1)"} fillOpacity={0.18} stroke={r.color ?? "var(--series-1)"} strokeWidth={1.5} strokeLinejoin="round" /> : null}
                 {median !== null ? (

@@ -47,6 +47,8 @@ CONNECTED_SQL = (
     "(status = 'completed' OR (duration_s IS NOT NULL AND duration_s > 0 "
     f"AND status NOT IN {DIAL_ONLY_STATUSES!r}))"
 )
+#: A call that has not ended is neither answered nor missed yet.
+UNENDED_SQL = f"(status IN ('queued', 'ringing', 'in_progress') AND NOT {CONNECTED_SQL})"
 
 # `started_at` is `timestamptz`; EXTRACT renders one in the SESSION's TimeZone, so
 # shifting by a fixed interval only yields IST on a database that happens to be set to
@@ -121,22 +123,37 @@ async def performance(
     since, until = window if window else (last_days_start(datetime.now(UTC), days), None)
     params = {"since": since, "until": until, "test": test_calls}
 
-    funnel_row = (
+    # How every call ended, each ending split by whether somebody picked up: an outcome tag does not
+    # say (a call-back can be booked on a missed call). The counts beside it are summed from these
+    # rows, so how calls ended always adds up to how many there were and how many were answered.
+    endings = (
         await session.execute(
             text(
-                "SELECT count(*) AS calls, "
-                f"  count(*) FILTER (WHERE {CONNECTED_SQL}) AS connected, "
+                "SELECT COALESCE(outcome_tag, status) AS key, "
+                f"  CASE WHEN {CONNECTED_SQL} THEN 'answered' WHEN {UNENDED_SQL} THEN 'running' "
+                "    ELSE 'not_answered' END AS pickup, count(*) AS calls, "
                 "  count(*) FILTER (WHERE direction = 'inbound') AS inbound, "
-                "  count(*) FILTER (WHERE direction = 'outbound') AS outbound, "
-                "  avg(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) "
-                "    AS avg_duration "
-                f"FROM calls WHERE {_CALLS_IN_WINDOW}"
+                "  count(*) FILTER (WHERE direction = 'outbound') AS outbound "
+                f"FROM calls WHERE {_CALLS_IN_WINDOW} GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2"
             ),
             params,
         )
-    ).first()
-    calls = int(funnel_row[0] or 0) if funnel_row else 0
-    connected = int(funnel_row[1] or 0) if funnel_row else 0
+    ).all()
+    calls = sum(int(row.calls) for row in endings)
+    connected = sum(int(row.calls) for row in endings if row.pickup == "answered")
+    outcomes: dict[str, int] = {}
+    for row in endings:
+        outcomes[str(row.key)] = outcomes.get(str(row.key), 0) + int(row.calls)
+
+    average = (
+        await session.execute(
+            text(
+                "SELECT avg(duration_s) FROM calls "
+                f"WHERE status = 'completed' AND played_s IS NULL AND {_CALLS_IN_WINDOW}"
+            ),
+            params,
+        )
+    ).scalar()
 
     # The funnel's last step is drawn from its middle one: a lead counts when one of ITS
     # connected calls is in the window. Counting qualified leads by `updated_at` instead
@@ -155,15 +172,6 @@ async def performance(
         )
     ).scalar()
 
-    outcomes = (
-        await session.execute(
-            text(
-                "SELECT COALESCE(outcome_tag, status), count(*) FROM calls "
-                f"WHERE {_CALLS_IN_WINDOW} GROUP BY 1 ORDER BY 2 DESC"
-            ),
-            params,
-        )
-    ).all()
     # The same calls by the business's own outcome (D-836), the platform's word standing in
     # for a call that has none: one grouping rule with the durations chart's.
     group = OUTCOME_GROUP_SQL.format(platform=_PLATFORM_OUTCOME)
@@ -207,10 +215,14 @@ async def performance(
         },
         "connect_rate_pct": connect_rate,
         "qualify_rate_pct": qualify_rate,
-        "inbound": int(funnel_row[2] or 0) if funnel_row else 0,
-        "outbound": int(funnel_row[3] or 0) if funnel_row else 0,
-        "avg_duration_s": rounded_seconds(funnel_row[4]) if funnel_row else None,
-        "outcomes": {str(k): int(v) for k, v in outcomes},
+        "inbound": sum(int(row.inbound) for row in endings),
+        "outbound": sum(int(row.outbound) for row in endings),
+        "avg_duration_s": rounded_seconds(average),
+        "outcomes": outcomes,
+        "endings": [
+            {"key": str(row.key), "pickup": str(row.pickup), "calls": int(row.calls)}
+            for row in endings
+        ],
         "business_outcomes": [
             {"key": str(k), "source": str(src), "calls": int(n)} for k, src, n in by_business
         ],
@@ -230,6 +242,7 @@ __all__ = [
     "LAST_DAYS",
     "OUTCOME_GROUP_SQL",
     "OUTCOME_SOURCE_SQL",
+    "UNENDED_SQL",
     "last_days_start",
     "performance",
 ]
