@@ -180,6 +180,40 @@
        "was": "How far a follow-up may reach"
       },
       {
+       "key": "follow_up_quiet_hours",
+       "label": "Quiet time between follow-ups",
+       "description": "Hours after a call they picked up, or a message, with no other follow-up.",
+       "details": "What they asked for and what a booking sends still go. 0 leaves no gap."
+      },
+      {
+       "key": "asked_call_retries",
+       "label": "Asked for a call and did not pick up",
+       "description": "How many more times a call they asked for is tried.",
+       "details": "0 calls once. Calls a client sets up by hand are always made once."
+      },
+      {
+       "key": "asked_call_retry_minutes",
+       "label": "Between those tries",
+       "description": "How long to wait before calling somebody who asked for it again.",
+       "details": "One that falls after closing is made when the client opens next."
+      },
+      {
+       "key": "still_deciding_first_days",
+       "label": "Still deciding: first message",
+       "description": "Days after the call. Each client can change its own.",
+       "details": "Clients turn Still deciding on themselves. This is what it starts with."
+      },
+      {
+       "key": "still_deciding_second_days",
+       "label": "Still deciding: second message",
+       "description": "Days after the call. Each client can change its own."
+      },
+      {
+       "key": "still_deciding_third_days",
+       "label": "Still deciding: third message",
+       "description": "Days after the call. Then the client is told, and it stops."
+      },
+      {
        "key": "campaign_delete_started",
        "label": "Clients may delete finished campaigns",
        "description": "On: an archived campaign that has made calls can be deleted for good.",

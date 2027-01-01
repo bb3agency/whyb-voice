@@ -26,9 +26,9 @@ StarterKey = Literal[
     "payment_reminder",
     "win_back",
 ]
-#: What a Follow-up was made from: a starter, or a campaign's WhatsApp card, which only
-#: `follow_ups/campaign_whatsapp` makes (it is not a starter a person can pick).
-MadeFrom = StarterKey | Literal["campaign_whatsapp"]
+#: What a Follow-up was made from: a starter, or a card of its own that makes it
+#: (`follow_ups/campaign_whatsapp`, `follow_ups/deciding`), which is no starter a person can pick.
+MadeFrom = StarterKey | Literal["campaign_whatsapp", "still_deciding"]
 
 
 # Every step in an answer also carries `summary`, one plain line the screen and Pip show.

@@ -54,6 +54,7 @@ from apps.api.crm.service import lead_phone
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.whatsapp import accounts, graph, sends, template_users, templates
+from apps.api.whatsapp.template_edit import FOLLOW_UP_REPLIES
 from apps.api.whatsapp.webhooks import message_ref
 
 log = get_logger(__name__)
@@ -467,6 +468,8 @@ class WhatsAppTemplateChoiceOut(BaseModel):
     body: str
     #: One `{label, example}` per blank, in order — what the screen asks the person to fill.
     variables: list[dict[str, str]]
+    #: The words on its two reply buttons, when it has them: call me, and not now.
+    replies: list[str] = Field(default_factory=list)
 
 
 class WhatsAppOptionsOut(BaseModel):
@@ -514,7 +517,9 @@ async def connected_account(session: AsyncSession) -> accounts.Account | None:
 
 
 _APPROVED_SQL: Final = (
-    "SELECT id, name, language, category, body, variables FROM whatsapp_templates "
+    "SELECT id, name, language, category, body, variables, "
+    # Only a message the client made: the buttons of ours belong to a booking, not to a person.
+    "CASE WHEN origin = 'client' THEN button END AS button FROM whatsapp_templates "
     "WHERE account_id = :aid AND status = 'approved' ORDER BY name, language LIMIT :n"
 )
 
@@ -533,6 +538,7 @@ async def _approved(session: AsyncSession, account_id: UUID) -> list[WhatsAppTem
             category=r.category,
             body=r.body,
             variables=[{str(k): str(v) for k, v in item.items()} for item in (r.variables or [])],
+            replies=list(graph.replies(r.button)),
         )
         for r in rows
     ]
@@ -723,6 +729,8 @@ async def send_whatsapp_follow_up(
         recipient_e164=gate,
         header_value=None,
         body_values=values,
+        # What a tap sends back (`follow_ups/replies`); without one Meta sends the button's words.
+        reply_payloads=FOLLOW_UP_REPLIES if len(chosen.replies) == len(FOLLOW_UP_REPLIES) else (),
     )
     answer = await _send(request)
     if answer is None:

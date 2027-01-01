@@ -1111,6 +1111,17 @@ class Settings(BaseSettings):
     #: in the ready-made Follow-ups (D-1401); each client can change its own.
     new_lead_retries: int = Field(default=2, ge=0, le=3)
     new_lead_retry_minutes: int = Field(default=60, ge=10, le=1440)
+    #: After a call somebody picked up, or a message that went to them, no Follow-up calls or writes
+    #: to them for this many hours, unless they asked for it or a booking needs it (D-1418).
+    follow_up_quiet_hours: int = Field(default=3, ge=0, le=72)
+    #: How a call back somebody asked for is tried again when they do not pick up (D-1418).
+    asked_call_retries: int = Field(default=2, ge=0, le=3)
+    asked_call_retry_minutes: int = Field(default=120, ge=10, le=1440)
+    #: When "Still deciding" writes, in days from the call: what each client starts with, and may
+    #: change (D-1418).
+    still_deciding_first_days: int = Field(default=3, ge=1, le=60)
+    still_deciding_second_days: int = Field(default=7, ge=1, le=120)
+    still_deciding_third_days: int = Field(default=14, ge=1, le=240)
     #: CLIENT FEATURES (D-1403): one master switch each, on the console's Client features page
     #: (`ops/client_features`). Off stops the feature for every client at once and takes it out of
     #: their console, with their own choices kept for when it is on again. On, each client chooses.

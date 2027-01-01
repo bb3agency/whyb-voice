@@ -46,12 +46,15 @@ STARTER_KEYS = (
     "win_back",
     # Made by a campaign's "Follow up on WhatsApp" card (`follow_ups/campaign_whatsapp`).
     "campaign_whatsapp",
+    # Messages to people a call left undecided, made by its card (`follow_ups/deciding`, D-1418).
+    "still_deciding",
 )
 MAX_NAME_CHARS = 80
 #: The platform outcome of a call that never connected (`crm/outcomes`, rule 1), and the
 #: ready-made Follow-up that rings such a caller back.
 MISSED = "missed"
 MISSED_CALL_STARTER = "missed_call_callback"
+DECIDING_STARTER = "still_deciding"
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -268,6 +271,7 @@ class FollowUpRunEvent(PKMixin, Base):
 
 
 __all__ = [
+    "DECIDING_STARTER",
     "FOLLOW_UP_STATUSES",
     "LIVE_RUN_STATUSES",
     "MAX_NAME_CHARS",

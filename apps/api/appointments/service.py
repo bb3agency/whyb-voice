@@ -871,6 +871,7 @@ async def create(
         talked=new.just_booked,
     )
     row = await get(session, appointment_id)
+    await _ends_what_was_asked(session, row, now=moment)
     if new.source in _ONE_AT_A_TIME:
         await _in_writing(session, row, settings, tenant_id=tenant_id, now=moment)
     await replan(session, row, settings, now=moment)
@@ -878,6 +879,28 @@ async def create(
         await tell_calendar(session, row, tenant_id=tenant_id)
     await _move_lead(session, lead_id, "booked", tenant_id=tenant_id, by=by)
     return await get(session, appointment_id), True
+
+
+#: What a call somebody asked for says once they have booked instead.
+BOOKED_SINCE_REASON: Final = "They have a booking since, so this call was not needed."
+
+
+async def _ends_what_was_asked(session: AsyncSession, row: Row, *, now: datetime) -> None:
+    """Somebody with a time to come has arranged what every Follow-up was after, and what an earlier
+    call was promised for (D-1418): from here only the booking speaks to them."""
+    # Imported here: the runner reaches this package.
+    from apps.api.callbacks.service import call_off_asked
+    from apps.api.follow_ups.runner import stop_everywhere
+
+    if row.phone_e164 is None or row.starts_at <= now:
+        return
+    on_call = row.source_call_id
+    await stop_everywhere(session, phone_e164=row.phone_e164, reason="booked", but_of_call=on_call)
+    if row.source in _ONE_AT_A_TIME:
+        # A list or a calendar brought in may hold a booking older than what they asked since.
+        await call_off_asked(
+            session, phone_e164=row.phone_e164, reason=BOOKED_SINCE_REASON, but_of_call=on_call
+        )
 
 
 #: Bookings whose people hear of them from us as they are made.
