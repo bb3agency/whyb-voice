@@ -7,7 +7,7 @@
  * screen is what is kept with the name of whoever ticked it.
  */
 
-import { CircleCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -95,18 +95,18 @@ export function useNotColdCallingTick(
 export function NotColdCallingRecord({ confirmed }: { confirmed: NotColdCalling }) {
   const day = confirmed.confirmed_at ? formatDateShort(new Date(confirmed.confirmed_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })) : null;
   return (
-    <div className="flex items-start gap-3">
-      <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-brand-strong" />
-      <div className="min-w-0">
-        <p className="text-body font-semibold text-ink">Not cold calling</p>
-        {day ? (
-          <p className="text-body text-ink-muted">
-            {confirmed.confirmed_by
-              ? `Confirmed by ${confirmed.confirmed_by}, ${day}`
-              : `Confirmed ${day}`}
-          </p>
-        ) : null}
-      </div>
+    <div className="min-w-0 rounded-[0.8125rem] bg-success-soft px-4 py-3">
+      <p className="flex items-center gap-2 text-body font-semibold text-success">
+        <ShieldCheck aria-hidden className="size-4.5 shrink-0" />
+        Not cold calling
+      </p>
+      {day ? (
+        <p className="mt-0.5 text-body text-ink-muted [overflow-wrap:anywhere]">
+          {confirmed.confirmed_by
+            ? `Confirmed by ${confirmed.confirmed_by}, ${day}`
+            : `Confirmed ${day}`}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -207,8 +207,3 @@ export function atOnceNote(
   if (accountLines === allowed) return `Your account's limit. ${set}`;
   return `${set} Up to ${formatCount(allowed)} can run right now.`;
 }
-
-/** The figure on the campaign's settings: how many it will dial at once now. */
-export function atOnceValue(progress: Pick<CampaignProgress, "effective_concurrency">): string {
-  return `Up to ${formatCount(progress.effective_concurrency)} at a time`;
-}

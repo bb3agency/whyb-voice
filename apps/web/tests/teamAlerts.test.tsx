@@ -203,10 +203,10 @@ const lookAgain = () =>
     focusManager.setFocused(true);
   });
 
-/** Opens one sentence's ticks. */
-const openTicks = async (name: string) => fireEvent.click(await screen.findByRole("button", { name: `Change: ${name}` }));
-const ENDINGS = "After a call that ends with";
-const DETAIL = "After a call where Setup progress is";
+/** The card of one question, once the rule has come. */
+const card = (name: string) => screen.findByRole("region", { name });
+const ENDINGS = "How it ended";
+const DETAIL = "Setup progress";
 
 describe("a campaign's and a line's own alerts", () => {
   afterEach(() => focusManager.setFocused(undefined));
@@ -224,20 +224,21 @@ describe("a campaign's and a line's own alerts", () => {
             : jobTeamAlert("campaign", "camp-1"),
       }),
     );
-    // Said as a sentence before anything is opened.
-    expect((await screen.findByRole("button", { name: `Change: ${ENDINGS}` })).textContent).toBe("Ready to buy");
+    // Every answer is on its card, and its count, before anything is pressed.
+    expect(within(await card(ENDINGS)).getByText("1 on")).toBeTruthy();
+    expect(within(await card(DETAIL)).getByText("None on")).toBeTruthy();
+    expect(screen.getByText("Only you are told")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add your team" }).getAttribute("href")).toBe("/c/acme/settings/alerts");
     expect(screen.queryByRole("button", { name: "Save alerts" })).toBeNull();
-    await openTicks(ENDINGS);
     const goal = screen.getByLabelText(/Ready to buy/) as HTMLInputElement;
     expect(goal.checked).toBe(true);
     expect(screen.queryByLabelText(/Message my team while the caller is on the line/)).toBeNull();
     fireEvent.click(goal);
     fireEvent.click(screen.getByLabelText("Booked"));
-    expect(screen.getByRole("button", { name: `Close: ${ENDINGS}` }).textContent).toBe("Booked");
-    await openTicks(DETAIL);
+    expect(within(await card(ENDINGS)).getByText("1 on")).toBeTruthy();
     expect(screen.getAllByLabelText("Stuck")).toHaveLength(1);
     fireEvent.click(screen.getByLabelText("Stuck"));
-    // One Save for all of them, in whichever row is open.
+    // One Save for all of them.
     fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const put = calls.find((c) => c.method === "PUT");
@@ -274,9 +275,9 @@ describe("a campaign's and a line's own alerts", () => {
         },
       }),
     );
-    await openTicks(ENDINGS);
+    await card(ENDINGS);
     fireEvent.click(screen.getByLabelText(/Ready to buy/));
-    await openTicks(DETAIL);
+    await card(DETAIL);
     fireEvent.click(screen.getByLabelText("Stuck"));
     fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
     expect(await screen.findByText(/Someone else changed these alerts/)).toBeTruthy();
@@ -308,13 +309,13 @@ describe("a campaign's and a line's own alerts", () => {
       </FoldGroup>,
       routes({ [path]: () => now }),
     );
-    await openTicks(ENDINGS);
+    await card(ENDINGS);
     const booked = screen.getByLabelText("Booked") as HTMLInputElement;
     now = { ...now, digest: "alerts-2", on_outcomes: ["booked"] };
     lookAgain();
     await waitFor(() => expect(booked.checked).toBe(true));
 
-    await openTicks(DETAIL);
+    await card(DETAIL);
     fireEvent.click(screen.getByLabelText("Done"));
     now = { ...now, digest: "alerts-3", on_outcomes: [] };
     const reads = () => calls.filter((c) => c.path === path).length;
@@ -334,7 +335,7 @@ describe("a campaign's and a line's own alerts", () => {
       </FoldGroup>,
       routes({ [path]: () => jobTeamAlert("line", "line-1") }),
     );
-    await openTicks(DETAIL);
+    await card(DETAIL);
     fireEvent.click(screen.getByLabelText("Done"));
     fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
