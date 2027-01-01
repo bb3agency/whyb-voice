@@ -578,8 +578,8 @@ def _options(field: ConfigField) -> list[ConfigOptionOut]:
     catalogue model id, so a new model-typed setting is covered with no list here to extend.
     """
     models = bool(field.options) and all(option in LLM_MODELS for option in field.options)
-    # The assistant's two settings are judged by the assistant's rule (D-786), so a Gemini 3
-    # model refused on calls is not shown as unavailable there.
+    # The assistant's settings are judged by the assistant's rule (D-786), the others by what our
+    # own calls may run (D-817), which is how the write is judged too.
     off_call = field.key in ASSISTANT_MODEL_SETTINGS
     return [
         ConfigOptionOut(
@@ -588,7 +588,9 @@ def _options(field: ConfigField) -> list[ConfigOptionOut]:
             hint=choice.hint,
             provider=LLM_MODELS[choice.value].provider if models else None,
             unavailable_reason=(
-                unofferable_reason(choice.value, off_call=off_call) if models else None
+                unofferable_reason(choice.value, off_call=off_call, own_model_call=not off_call)
+                if models
+                else None
             ),
         )
         for choice in choices_for(field)
