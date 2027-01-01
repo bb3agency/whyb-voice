@@ -34,7 +34,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.callback_campaign_hold_test import _book, _campaign, _row
 from tests.callback_dispatch_test import _dialable_tenant
-from tests.llm_model_selection_test import _tenant
+from tests.live_apply_support import client_with_owner
 from whyb_shared.calling_window import IST
 
 WEEKDAYS_ONLY = ["mon", "tue", "wed", "thu", "fri"]
@@ -292,7 +292,7 @@ def _lead_calling_app() -> FastAPI:
 
 @pytest.mark.anyio
 async def test_the_call_back_settings_are_saved_and_an_hours_save_keeps_them() -> None:
-    _tenant_id, _agent_id, bearer = await _tenant()
+    _tenant_id, _agent_id, bearer = await client_with_owner()
     headers = {"Authorization": f"Bearer {bearer}"}
     async with AsyncClient(
         transport=ASGITransport(app=_lead_calling_app()), base_url="http://api"

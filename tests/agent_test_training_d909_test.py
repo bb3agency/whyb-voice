@@ -205,7 +205,6 @@ async def test_the_ladder_answers_none_offered_not_unusable(
 ) -> None:
     """FAILS IF a model that writes the founder's suggestion twice reaches the owner as "the
     AI answered, but not in a form we could use" (`assist_answer_unusable`)."""
-    settings = get_settings()
     gemini_serves(monkeypatch)
     asked: list[str] = []
 
