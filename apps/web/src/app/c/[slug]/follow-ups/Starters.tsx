@@ -8,7 +8,7 @@ import { LoaderCircle, Lock, Plus } from "lucide-react";
 import { useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { PipMark } from "@/components/illustration/pip";
-import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
   useCreateFollowUp,
@@ -21,8 +21,9 @@ import { lookup } from "@/lib/lookup";
 import { useOwnWords } from "@/lib/api/ownWords";
 
 import { NEED_FIXES } from "./followUpCopy";
+import { CARD_STARTERS } from "./situationCopy";
 
-/** What "New Follow-up" puts in Pip's ask box. Prefilled, never sent. */
+/** What "Tell Pip what you want" puts in Pip's ask box. Prefilled, never sent. */
 export const newFollowUpPrompt = (aPerson: string) => `Make a new Follow-up. Describe what should happen to ${aPerson}: `;
 
 function withoutSummary(
@@ -34,16 +35,16 @@ function withoutSummary(
 }
 
 /** Opens Pip with the request written; the owner finishes the sentence and presses Ask. */
-export function NewFollowUpButton() {
+export function NewFollowUpButton({ quiet = true }: { /** Beside the page's filled button. */ quiet?: boolean }) {
   const own = useOwnWords();
   return (
     <button
       type="button"
-      className={`${PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
+      className={`${quiet ? SECONDARY_BUTTON : PRIMARY_BUTTON} inline-flex items-center gap-1.5`}
       onClick={() => openAssistant({ prompt: newFollowUpPrompt(own.aPerson) })}
     >
       <PipMark plain size={16} className="shrink-0" />
-      New Follow-up
+      Tell Pip what you want
     </button>
   );
 }
@@ -54,7 +55,7 @@ const TILE = "flex size-9 shrink-0 items-center justify-center rounded-md border
 /**
  * The ready-made Follow-ups, filled in for this account by the server. Choosing one makes
  * a DRAFT and opens it: nothing runs until the owner publishes it there. A starter the
- * account already has is not offered twice.
+ * account already has, and one that is a card of its own, is not offered twice.
  */
 export function Starters({
   session,
@@ -93,7 +94,7 @@ export function Starters({
       );
     });
 
-  const offered = starters.data?.items.filter((starter) => !taken.has(starter.key));
+  const offered = starters.data?.items.filter((starter) => !taken.has(starter.key) && !CARD_STARTERS.has(starter.key));
   if (offered && offered.length === 0) return null;
 
   return (

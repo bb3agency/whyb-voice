@@ -215,7 +215,7 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
 
 
 async def _whatsapp_connected(session: AsyncSession) -> bool:
-    """As the screen asks before it takes a choice of WhatsApp (`routes._whatsapp_can_go`)."""
+    """As the screen asks before it takes a choice of WhatsApp (`change._whatsapp_can_go`)."""
     # Imported here: connecting a WhatsApp reaches this module.
     from apps.api.whatsapp import booking_messages as wa
 

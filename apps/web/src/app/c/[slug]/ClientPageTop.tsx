@@ -93,7 +93,7 @@ function CallsRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
 export function recordTabTitle(words: readonly string[], own: OwnWords): string | null {
   const [list = "", id] = words;
   if (id === undefined || NOT_A_RECORD.has(id)) return null;
-  if (list === "leads") return say("One {person}", { person: own.person });
+  if (list === "leads" || isPersonsPlan(words)) return say("One {person}", { person: own.person });
   return lookup(RECORD_TITLES, list) ?? null;
 }
 
@@ -143,7 +143,11 @@ type RecordList = keyof typeof RECORDS | "leads";
 /** Under `/agents` these are screens of their own, not one agent. */
 const NOT_A_RECORD: ReadonlySet<string> = new Set(["new", "first", "actions"]);
 
+/** `/follow-ups/people/{id}`: one person's plan, a record of Follow-ups one step further down. */
+const isPersonsPlan = (words: readonly string[]) => words.length === 3 && words[0] === "follow-ups" && words[1] === "people";
+
 function recordList(words: readonly string[]): RecordList | null {
+  if (isPersonsPlan(words)) return "follow-ups";
   const [list = "", id, ...deeper] = words;
   if (id === undefined || deeper.length > 0 || NOT_A_RECORD.has(id)) return null;
   return list === "leads" || Object.hasOwn(RECORDS, list) ? (list as RecordList) : null;

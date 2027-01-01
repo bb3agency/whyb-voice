@@ -10,7 +10,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.actions import in_call
-from apps.api.appointments import messages, routes, rules, service
+from apps.api.appointments import change, messages, routes, rules, service
 from apps.api.appointments import settings as own
 from apps.api.db.session import tenant_session
 from apps.api.follow_ups import runner
@@ -448,7 +448,7 @@ async def test_a_new_person_booked_between_the_tries_is_not_rung(meta: Meta) -> 
 def test_a_wait_that_leaves_no_time_for_the_call_is_refused() -> None:
     short = replace(FIGURES, reminder_by="both", reminder_minutes=30, reply_wait_minutes=30)
     with pytest.raises(Exception, match="no time for the call"):
-        routes._the_call_still_fits(short)
+        change.the_call_still_fits(short)
     for minutes in own.choices()["reminder_minutes"]:
         for wait in own.choices()["reply_wait_minutes"]:
             figures = replace(short, reminder_minutes=minutes, reply_wait_minutes=wait)

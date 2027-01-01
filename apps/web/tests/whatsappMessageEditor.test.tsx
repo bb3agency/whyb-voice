@@ -73,6 +73,7 @@ describe("a message as its owner writes it", () => {
     expect(link("lakshmi.example")).toContain("https://");
     expect(buttonProblem({ kind: "replies", texts: ["Yes", "No"] })).toBeNull();
     expect(buttonProblem({ kind: "replies", texts: ["Yes", " yes "] })).toContain("own words");
+    expect(buttonProblem({ kind: "replies", texts: ["Call {{1}}", "No"] })).toContain("detail");
   });
 
   it("puts styles around the chosen words and takes them off again", () => {
@@ -141,7 +142,9 @@ describe("changing a message", () => {
     expect(send(drawer).disabled).toBe(true);
     fireEvent.change(within(drawer).getByLabelText("Title (optional)"), { target: { value: "Visit fixed" } });
     fireEvent.change(words, { target: { value: "Come at *[Visit time]*, [Customer's name]. Thanks!" } });
-    fireEvent.change(within(drawer).getByLabelText("Button"), { target: { value: "call" } });
+    // The server gives reply buttons to a new message only, so they are not offered here.
+    expect(within(drawer).queryByRole("radio", { name: "Two reply buttons" })).toBeNull();
+    fireEvent.click(within(drawer).getByRole("radio", { name: "Call us" }));
     const preview = within(drawer).getByText("Your customer will read").closest("figure")!;
     expect(preview.textContent).toContain("Come at Friday, 4 pm, Ravi. Thanks!");
     expect(preview.textContent).toContain("Call us");
@@ -158,9 +161,9 @@ describe("changing a message", () => {
   });
 
   it("changes the words on reply buttons, and neither their number nor their order", async () => {
-    const asking = { ...VISIT, button: { kind: "replies" as const, texts: ["I'm coming", "Cancel it"] } };
+    const asking = { ...VISIT, origin: "whyb" as const, button: { kind: "replies" as const, texts: ["I'm coming", "Cancel it"] } };
     const { calls, drawer } = await editor([asking], { [`PATCH /v1/whatsapp/templates/${VISIT.id}`]: asking });
-    expect(within(drawer).queryByLabelText("Button")).toBeNull();
+    expect(within(drawer).queryByRole("radio")).toBeNull();
     const second = within(drawer).getByLabelText("Button 2");
     fireEvent.change(second, { target: { value: "I'm coming" } });
     expect(within(drawer).getByText("Give each button its own words.")).toBeTruthy();
@@ -172,6 +175,19 @@ describe("changing a message", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     const sent = calls.find((c) => c.method === "PATCH");
     expect(JSON.parse(sent?.body ?? "{}").button).toEqual({ kind: "replies", texts: ["I'm coming", "Can't come"] });
+  });
+
+  it("keeps the two a Follow-up's message has, each with its job", async () => {
+    const nudge = { ...VISIT, button: { kind: "replies" as const, texts: ["Call me", "Not now"] } };
+    const { calls, drawer } = await editor([nudge], { [`PATCH /v1/whatsapp/templates/${VISIT.id}`]: nudge });
+    expect(within(drawer).queryByRole("radio")).toBeNull();
+    const second = within(drawer).getByLabelText(/^Second button/) as HTMLInputElement;
+    expect(second.value).toBe("Not now");
+    expect(second.maxLength).toBe(25);
+    fireEvent.change(second, { target: { value: "Maybe later" } });
+    fireEvent.click(send(drawer));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}").button).toEqual({ kind: "replies", texts: ["Call me", "Maybe later"] });
   });
 
   it("lets any detail go, says so, and puts it back with one tap", async () => {
@@ -363,5 +379,30 @@ describe("writing a new message", () => {
       body: "Order {{1}} is ready. Thank you.",
       variables: [{ label: "Order number", example: "A-1042" }],
     });
+  });
+
+  it("can carry the two reply buttons of a Follow-up, in their order and in the owner's words", async () => {
+    const { calls } = await list([VISIT], { "POST /v1/whatsapp/templates": VISIT });
+    const add = await screen.findByRole("button", { name: "Add a message" });
+    await waitFor(() => expect(add.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(add);
+    const drawer = await screen.findByRole("dialog", { name: "New message" });
+    expect((within(drawer).getByRole("radio", { name: "No button" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.change(within(drawer).getByLabelText("What is this message for?"), { target: { value: "Still interested" } });
+    fireEvent.change(within(drawer).getByLabelText("The message"), { target: { value: "Are you still looking? Tell us." } });
+    fireEvent.click(within(drawer).getByRole("radio", { name: "Two reply buttons" }));
+    const first = within(drawer).getByLabelText(/^First button/);
+    expect(first.getAttribute("aria-describedby")).toBeTruthy();
+    expect(within(drawer).getByText("Books a call for them, as they asked.")).toBeTruthy();
+    expect(within(drawer).getByText("Ends the Follow-up for them, kindly.")).toBeTruthy();
+    fireEvent.change(first, { target: { value: " not now" } });
+    expect(send(drawer).disabled).toBe(true);
+    fireEvent.change(first, { target: { value: "Ring me" } });
+    const preview = within(drawer).getByText("Your customer will read").closest("figure")!;
+    expect(preview.textContent).toContain("Ring meNot now");
+    fireEvent.click(send(drawer));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/whatsapp/templates")).toBe(true));
+    const sent = calls.find((c) => c.method === "POST" && c.path === "/v1/whatsapp/templates");
+    expect(JSON.parse(sent?.body ?? "{}").button).toEqual({ kind: "replies", texts: ["Ring me", "Not now"] });
   });
 });

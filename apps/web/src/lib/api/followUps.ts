@@ -253,14 +253,21 @@ export function useStartFollowUp(
   });
 }
 
-export function useFollowUpRuns(session: Session, id: string) {
+/** Which of the people to list: those in one state, at one step now, or who left it one way lately. */
+export type FollowUpRunsFilter =
+  | { status: "running" | "waiting" }
+  | { step_id: string }
+  | { how: keyof Schemas["FollowUpEndedOut"] };
+
+export function useFollowUpRuns(session: Session, id: string, filter?: FollowUpRunsFilter) {
   return useInfiniteQuery({
-    queryKey: followUpKeys.runs(session.orgSlug, id),
-    queryFn: ({ pageParam }) =>
-      apiRequest<FollowUpRunsOut>(
-        session,
-        `${PATH}/${id}/runs${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`,
-      ),
+    queryKey: [...followUpKeys.runs(session.orgSlug, id), filter ?? "all"],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams(filter);
+      if (pageParam) params.set("cursor", pageParam);
+      const query = params.toString();
+      return apiRequest<FollowUpRunsOut>(session, `${PATH}/${id}/runs${query ? `?${query}` : ""}`);
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (last: FollowUpRunsOut) => last.next_cursor,
   });

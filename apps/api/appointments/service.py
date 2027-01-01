@@ -392,7 +392,7 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
                 "SELECT kind, count(*), max(at) FROM appointment_steps WHERE appointment_id = :id "
                 "AND kind IN ('reminder_tried', 'reminder_answered', 'reminder_missed', "
                 "'reminder_refused', 'late_answered', 'late_missed', 'late_refused', "
-                "'after_answered', 'after_missed', 'after_refused') "
+                "'after_answered', 'after_missed', 'after_refused', 'stopped') "
                 "AND at >= coalesce((SELECT max(at) FROM appointment_steps "
                 "WHERE appointment_id = :id AND kind IN ('booked', 'moved', 'new_number')), "
                 "'-infinity') GROUP BY kind"
@@ -473,7 +473,7 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
             planned = "not_agreed" if planned == "answered" else planned
         elif by is None:
             planned = "not_agreed"
-    if isinstance(planned, rules.Planned) and not resolved.shown:
+    if isinstance(planned, rules.Planned) and ("stopped" in ended or not resolved.shown):
         planned = "off"
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"
@@ -871,6 +871,7 @@ async def create(
         talked=new.just_booked,
     )
     row = await get(session, appointment_id)
+    await _ends_what_was_asked(session, row, now=moment)
     if new.source in _ONE_AT_A_TIME:
         await _in_writing(session, row, settings, tenant_id=tenant_id, now=moment)
     await replan(session, row, settings, now=moment)
@@ -878,6 +879,28 @@ async def create(
         await tell_calendar(session, row, tenant_id=tenant_id)
     await _move_lead(session, lead_id, "booked", tenant_id=tenant_id, by=by)
     return await get(session, appointment_id), True
+
+
+#: What a call somebody asked for says once they have booked instead.
+BOOKED_SINCE_REASON: Final = "They have a booking since, so this call was not needed."
+
+
+async def _ends_what_was_asked(session: AsyncSession, row: Row, *, now: datetime) -> None:
+    """Somebody with a time to come has arranged what every Follow-up was after, and what an earlier
+    call was promised for (D-1418): from here only the booking speaks to them."""
+    # Imported here: the runner reaches this package.
+    from apps.api.callbacks.service import call_off_asked
+    from apps.api.follow_ups.runner import stop_everywhere
+
+    if row.phone_e164 is None or row.starts_at <= now:
+        return
+    on_call = row.source_call_id
+    await stop_everywhere(session, phone_e164=row.phone_e164, reason="booked", but_of_call=on_call)
+    if row.source in _ONE_AT_A_TIME:
+        # A list or a calendar brought in may hold a booking older than what they asked since.
+        await call_off_asked(
+            session, phone_e164=row.phone_e164, reason=BOOKED_SINCE_REASON, but_of_call=on_call
+        )
 
 
 #: Bookings whose people hear of them from us as they are made.
@@ -1449,6 +1472,14 @@ async def wants_time(
         },
     )
     return await get(session, row.id)
+
+
+async def stop_contact(session: AsyncSession, row: Row, *, tenant_id: UUID, by: Actor) -> None:
+    """Somebody of the business stopped everything that goes out to this person by itself (D-1418):
+    the booking stands, and nothing more is said of the time it holds. Another time starts anew."""
+    await note(session, row.id, "stopped", by, tenant_id=tenant_id)
+    if row.call_booked_at is None:
+        await _set_plan(session, row.id, "off")
 
 
 async def steps(session: AsyncSession, appointment_id: UUID) -> list[dict[str, Any]]:

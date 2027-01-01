@@ -172,6 +172,22 @@ _FOLLOW_UP = BoundedByConstruction(
         "a decide step's branches at most `definition.MAX_OUTCOMES`."
     )
 )
+#: One person's plan, and the six situations (D-1418).
+_FOLLOW_UP_PLAN = BoundedByConstruction(
+    by=(
+        "ONE person: what has happened by LIMIT `follow_ups/plan.HAPPENED_MAX` (twenty), what "
+        "follows a call at most five ways of a few lines, and what else is planned at most one "
+        "thing per Follow-up (`follow_ups/service.LIST_MAX`), booking and waiting call."
+    )
+)
+_SITUATIONS = BoundedByConstruction(
+    by=(
+        "the SIX situations of one account (`follow_ups/people.SITUATIONS`), each with a line of "
+        "at most `definition.MAX_STEPS` steps and the approved messages by LIMIT "
+        "`whatsapp/templates.MAX_TEMPLATES_PER_ACCOUNT`; the Follow-ups beside them by LIMIT "
+        "`follow_ups/service.LIST_MAX`."
+    )
+)
 _CAMPAIGN_WHATSAPP = BoundedByConstruction(
     by=(
         "ONE campaign's WhatsApp follow-up: its outcomes are its trigger's, at most "
@@ -520,6 +536,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one file's rows; more than `appointments/lists.MAX_BOOKINGS` are refused."
     ),
     "POST /v1/follow-ups": _FOLLOW_UP,
+    "GET /v1/follow-ups/people/{lead_id}": _FOLLOW_UP_PLAN,
+    "POST /v1/follow-ups/people/{lead_id}/next": _FOLLOW_UP_PLAN,
+    "POST /v1/follow-ups/people/{lead_id}/handled": _FOLLOW_UP_PLAN,
+    "GET /v1/follow-ups/situations": _SITUATIONS,
+    "PUT /v1/follow-ups/situations/booked": _SITUATIONS,
+    "PUT /v1/follow-ups/situations/after": _SITUATIONS,
+    "PUT /v1/follow-ups/situations/{key}": _SITUATIONS,
+    "GET /v1/follow-ups/{follow_up_id}/try": _FOLLOW_UP,
+    "GET /v1/follow-ups/{follow_up_id}/now": _FOLLOW_UP,
     "GET /v1/follow-ups/{follow_up_id}": _FOLLOW_UP,
     # D-1041: the campaign card's one Follow-up; its list is the trigger's outcomes.
     "GET /v1/campaigns/{campaign_id}/whatsapp-follow-up": _CAMPAIGN_WHATSAPP,

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "lucide-react";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -15,22 +16,66 @@ import {
   useStopFollowUpRun,
   type FollowUpOut,
   type FollowUpRunOut,
+  type FollowUpRunsFilter,
 } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
 import { useOwnWords } from "@/lib/api/ownWords";
 
-import { resultWords, runStatusWords } from "../followUpCopy";
+import { endWords, resultWords, runStatusWords } from "../followUpCopy";
+import type { PeopleOf } from "./NowBand";
 import { RunSteps } from "./RunSteps";
 
 /**
  * The people going through this Follow-up, newest first, a page at a time. Somebody still in
  * it can be stopped; stopping is confirmed because the next step will not happen.
  */
-export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop: boolean }) {
+export function RunsTab({
+  followUp,
+  canStop,
+  who,
+  onEverybody,
+}: {
+  followUp: FollowUpOut;
+  canStop: boolean;
+  /** Only those one figure or step counts; null for everybody. */
+  who: PeopleOf | null;
+  onEverybody: () => void;
+}) {
+  if (!who) return <Runs followUp={followUp} canStop={canStop} />;
+  return (
+    <div className="space-y-4">
+      <button
+        type="button"
+        onClick={onEverybody}
+        aria-label={`Only: ${who.words}. Show everybody`}
+        className="press inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-meta font-semibold text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+      >
+        <span className="min-w-0 truncate">{`Only: ${who.words}`}</span>
+        <X aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
+      </button>
+      {who.filters.map((filter) => (
+        <Runs key={JSON.stringify(filter)} followUp={followUp} canStop={canStop} filter={filter} many={who.filters.length > 1} />
+      ))}
+    </div>
+  );
+}
+
+function Runs({
+  followUp,
+  canStop,
+  filter,
+  many = false,
+}: {
+  followUp: FollowUpOut;
+  canStop: boolean;
+  filter?: FollowUpRunsFilter;
+  /** One of several lists that are one figure together: an empty one is not worth a line. */
+  many?: boolean;
+}) {
   const own = useOwnWords();
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
-  const runs = useFollowUpRuns(session, followUp.id);
+  const runs = useFollowUpRuns(session, followUp.id, filter);
   const stop = useStopFollowUpRun(session, followUp.id);
   const feedback = useActionFeedback(stop, {
     errorDisplay: "inline",
@@ -54,7 +99,7 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
       cell: (run) =>
         run.lead_id ? (
           <Link
-            href={href(`/c/${slug}/leads/${run.lead_id}`)}
+            href={href(`/c/${slug}/follow-ups/people/${run.lead_id}`)}
             className="font-semibold text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {leadName(run)}
@@ -84,7 +129,7 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
     {
       id: "last",
       header: "Last result",
-      cell: (run) => <span className="text-ink-muted">{resultWords(run.last_result)}</span>,
+      cell: (run) => <span className="text-ink-muted">{run.end_reason ? endWords(run.end_reason, own) : resultWords(run.last_result)}</span>,
     },
     {
       id: "started",
@@ -150,14 +195,16 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
   if (runs.isLoading) return <Skeleton rows={4} label="Loading who is in this Follow-up" />;
   if (!rows) return <ProblemNotice what="Who is in this Follow-up did not load." error={runs.error} onRetry={() => void runs.refetch()} />;
 
+  if (many && rows.length === 0) return null;
+
   return (
     <div className="space-y-3">
       {rows.length === 0 ? (
-        <EmptyState message="Nobody is in it yet." align="start" />
+        <EmptyState message={filter ? "Nobody is here now." : "Nobody is in it yet."} align="start" />
       ) : (
         <div>
           <DataTable
-            label={`${own.People} in this Follow-up`}
+            label={filter && "status" in filter ? `${own.People} ${filter.status === "waiting" ? "waiting" : "going"} in it` : `${own.People} in this Follow-up`}
             rows={rows}
             columns={columns}
             getRowId={(run) => run.id}

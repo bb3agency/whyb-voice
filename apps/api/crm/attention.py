@@ -1317,6 +1317,13 @@ def _who(name: str | None, words: CallerWords | None) -> str:
     )
 
 
+async def who_is(session: AsyncSession, name: str | None) -> str:
+    """Their name, or what this business calls somebody it has no name of; never the number."""
+    return _who(
+        name, None if name else await caller_words_for(session, await session_tenant(session))
+    )
+
+
 def goal_title(
     name: str | None,
     outcome_label: str | None,
@@ -2154,4 +2161,5 @@ __all__ = [
     "save_number_message",
     "stalled_campaigns",
     "whatsapp_stopped",
+    "who_is",
 ]

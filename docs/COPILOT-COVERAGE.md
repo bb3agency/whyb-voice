@@ -184,11 +184,14 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | lead | Edit a captured detail value (on the lead's page) | (none) | confirm | MISSING |
 | leads | Start picked or filtered leads on a Follow-up | leads_do:follow_up_start | confirm | BUILT (D-940) |
 
-### Follow-ups `/follow-ups`, detail `/follow-ups/[followUpId]` (D-940)
+### Follow-ups `/follow-ups`, one person `/follow-ups/people/[leadId]`, detail `/follow-ups/[followUpId]` (D-940, D-1418)
 
 | Screen | Action or question | Pip tool:action | Tier | Status |
 |---|---|---|---|---|
 | follow-ups | "Which Follow-ups are on?" / the ready-made ones | leads_find:follow_ups_list | read | BUILT (D-940) |
+| follow-ups | "Who needs me, who is next?" | leads_find:follow_ups_list | read | BUILT (D-1418) |
+| follow-ups | Switch one of the six situations, or its choices | leads_do:follow_up_draft, follow_up_publish, follow_up_turn_off | confirm | BUILT (D-940), the three that are Follow-ups |
+| one person | Call now, change what is next, stop everything, done with them | (none) | confirm | MISSING |
 | follow-up | "What does this one do / who is in it?" | leads_find:follow_up_read | read | BUILT (D-940) |
 | follow-ups | New Follow-up from a sentence | leads_do:follow_up_draft | confirm | BUILT (D-940) |
 | follow-ups | New from a ready-made one (explains what is missing) | leads_do:follow_up_draft (starter) | confirm | BUILT (D-940) |

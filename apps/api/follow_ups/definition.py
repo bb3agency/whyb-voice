@@ -106,6 +106,9 @@ class CallEndedTrigger(_Strict):
     #: The call's outcome (`missed`, `answered`, ...) or one of the agent's business
     #: outcomes. Null: any outcome.
     outcomes: list[OutcomeKey] | None = Field(default=None, min_length=1, max_length=MAX_OUTCOMES)
+    #: What the call meant for the person, whatever the business calls its outcomes
+    #: (`standing.undecided`, D-1418). Null: any.
+    answers: list[Literal["undecided"]] | None = Field(default=None, min_length=1, max_length=1)
     only_if: OnlyIf | None = None
 
 
@@ -318,7 +321,12 @@ def dump_steps(steps: list[AnyStep]) -> list[dict[str, Any]]:
 
 
 def dump_trigger(trigger: AnyTrigger) -> dict[str, Any]:
-    return trigger.model_dump(mode="json")
+    raw = trigger.model_dump(mode="json")
+    if raw.get("answers", True) is None:
+        # Left out where it says nothing: the release before D-1418 refuses a key it does not know,
+        # and a rollback must still read every Follow-up saved since.
+        del raw["answers"]
+    return raw
 
 
 def dump_settings(settings: Settings) -> dict[str, Any]:
@@ -614,6 +622,8 @@ def _event(trigger: AnyTrigger) -> str:
             call += " of the chosen agent" + ("" if len(trigger.agent_ids) == 1 else "s")
         if trigger.outcomes == ["missed"]:
             return f"{call} is missed"
+        if trigger.answers is not None:
+            return f"{call} leaves them undecided"
         return f"{call} ends" + ("" if trigger.outcomes is None else " with a chosen result")
     if isinstance(trigger, LeadDateTrigger):
         field = trigger.field.replace("_", " ")

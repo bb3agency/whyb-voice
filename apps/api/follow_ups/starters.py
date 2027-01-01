@@ -77,7 +77,7 @@ class _Account:
     date_fields: tuple[DateField, ...] = ()
     #: The account keeps bookings and reminds of them itself (`appointments`).
     bookings_remind: bool = False
-    #: What fills each blank of `template`, in order (`_template_values`).
+    #: What fills each blank of `template`, in order (`template_values`).
     template_values: tuple[dict[str, str], ...] = ()
 
 
@@ -92,7 +92,7 @@ _TEMPLATE_SQL: Final = (
 )
 
 
-def _template_values(
+def template_values(
     variables: list[dict[str, Any]],
     body: str,
     fields: tuple[DateField, ...],
@@ -131,7 +131,7 @@ def interested_keys(outcomes: tuple[BusinessOutcome, ...]) -> list[str]:
     return keys if "interested" in keys else [*keys, "interested"]
 
 
-def _date_fields(fields: list[ExtractionField]) -> tuple[DateField, ...]:
+def date_fields(fields: list[ExtractionField]) -> tuple[DateField, ...]:
     return tuple(
         DateField(key=f.key, label=" ".join(f.label.split())) for f in fields if f.type == "date"
     )
@@ -188,7 +188,7 @@ async def _account(session: AsyncSession) -> _Account:
     raw_outcomes, language, phone = agent_row if agent_row is not None else (None, None, None)
     bookings = await booking_settings.resolve(session, tenant_id=await session_tenant(session))
     # The dates the account's campaigns and lines note (D-1028).
-    date_fields = _date_fields(await account_fields(session))
+    dates = date_fields(await account_fields(session))
     template = (
         await session.execute(
             text(_TEMPLATE_SQL), {"lang": language or "", "by_us": list(templates.SENT_BY_US)}
@@ -197,13 +197,13 @@ async def _account(session: AsyncSession) -> _Account:
     return _Account(
         agent=agent,
         outcomes=tuple(outcomes_in_use(raw_outcomes)[0]),
-        date_fields=date_fields,
+        date_fields=dates,
         # Off for every client counts as well: this one would be the same reminder by another door.
         bookings_remind=bookings.shown
         and (bookings.figures.reminder_on or not bookings.offered.reminder),
         template=UUID(str(template[0])) if template is not None else None,
         template_values=(
-            _template_values(list(template[1] or []), str(template[2]), date_fields, phone)
+            template_values(list(template[1] or []), str(template[2]), dates, phone)
             if template is not None
             else ()
         ),

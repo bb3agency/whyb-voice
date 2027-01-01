@@ -273,6 +273,22 @@ AGAIN_TAKES_OVER_REASON: Final = "You set up another call to them, which takes i
 AFTER_CALL_PREFIX: Final = "after-call:"
 AFTER_CALL_DEFAULT_PREFIX: Final = "after-call-default:"
 
+#: `source_execution_id` prefix of a call-back somebody asked for by pressing "Call me" on a
+#: WhatsApp (`follow_ups/replies`): `asked:whatsapp:<message_ref>`, so a tap told twice is one.
+TAPPED_PREFIX: Final = "asked:whatsapp:"
+#: And of the next try of a call-back they asked for and did not pick up: `asked-again:<try>:<id of
+#: the one first promised>` (`_try_asked_again`).
+ASKED_AGAIN_PREFIX: Final = "asked-again:"
+
+#: The call-back aliased `s` is one the person asked for: on a call, in its after-call reading, when
+#: nobody could take them, or by a tap. Every other kind names itself in its key.
+ASKED_SQL: Final = (
+    "(left(s.source_execution_id, 10) <> 'follow-up:' "
+    "AND left(s.source_execution_id, 16) <> 'client-schedule:' "
+    "AND left(s.source_execution_id, 12) <> 'appointment:' "
+    "AND left(s.source_execution_id, 5) <> 'lead-')"
+)
+
 #: Who booked a call-back ON a call, read from its key: the call itself (the agent's action,
 #: or a hand-over that reached nobody; both key on the engine's call id), the after-call
 #: reading, or a person in the account.
@@ -395,9 +411,21 @@ async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing
     if await _promised_by_us(session, callback.id):
         # Nobody could take them when they asked for a person, and we said we would ring.
         return WhyWeRing("follow_up", " ".join(filter(None, (callback.note, told))))
-    asked = context_note(callback.requested_at, callback.note, source=source)
+    first = await _first_promised_for(session, source) or callback.requested_at
+    asked = context_note(first, callback.note, source=source)
     asked = asked if asked[-1] in ".!?" else f"{asked}."
     return WhyWeRing("asked", " ".join(filter(None, (asked, told))))
+
+
+async def _first_promised_for(session: AsyncSession, key: str | None) -> datetime | None:
+    """The time they asked for, of a later try of it; None for any other call-back."""
+    if key is None or not key.startswith(ASKED_AGAIN_PREFIX):
+        return None
+    at = await session.scalar(
+        text("SELECT requested_at FROM scheduled_callbacks WHERE id::text = :id"),
+        {"id": key.rsplit(":", 1)[1]},
+    )
+    return at if isinstance(at, datetime) else None
 
 
 async def _of_their_date(session: AsyncSession, field: str, day: date) -> str:
@@ -988,7 +1016,8 @@ async def settle_dialled(
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
             "  AND c.status IN ('completed', 'failed', 'no_answer', 'busy', 'voicemail') "
-            "RETURNING s.id, s.status"
+            f"RETURNING s.id, s.status, c.status IN ('no_answer', 'busy', 'voicemail') "
+            f"  AND {ASKED_SQL}"
         ),
         {
             "nobody_there": NOBODY_THERE_REASON,
@@ -1015,6 +1044,9 @@ async def settle_dialled(
     )
     ended = settled.all()
     never_ended = stuck.scalars().all()
+    for row in ended:
+        if row[2]:
+            await _try_asked_again(session, UUID(str(row[0])), now=moment)
     await on_call.restate(session, [*never_ended, *(row[0] for row in ended if row[1] == "failed")])
     return (
         len(suppressed)
@@ -1022,6 +1054,101 @@ async def settle_dialled(
         + len(never_ended)
         + sum(rowcount_of(done) for done in (retried, given_back))
     )
+
+
+async def _try_asked_again(session: AsyncSession, callback_id: UUID, *, now: datetime) -> None:
+    """Somebody asked for this call and did not pick up: book the next try, as the console says
+    (`asked_call_retries`), inside the account's hours. It stands down by itself once they have
+    talked with the business (`workers/callbacks`). None for a number no phone has, nor while
+    another call they asked for waits."""
+    # Imported here: all three reach this module.
+    from apps.api.compliance.consent import record_callback_request_consent
+    from apps.api.compliance.service import latest_call_consent
+    from apps.api.core.settings import get_settings
+    from apps.api.db.base import uuid7
+    from apps.api.engine.number_gone import met_no_such_number
+    from apps.api.ingest.lead_policy import align, load_plan
+
+    row = (
+        await session.execute(
+            text(
+                "SELECT s.tenant_id, s.agent_id, s.source_call_id, s.source_execution_id, "
+                "s.lead_id, s.phone_e164, s.note, s.language, s.last_call_id, EXISTS (SELECT 1 "
+                f"FROM scheduled_callbacks w WHERE w.phone_e164 = s.phone_e164 AND w.id <> s.id "
+                f"AND w.status IN ('scheduled', 'dialing') AND {ASKED_SQL.replace('s.', 'w.')}) "
+                "AS waits FROM scheduled_callbacks s WHERE s.id = :id"
+            ),
+            {"id": callback_id},
+        )
+    ).one()
+    key = str(row.source_execution_id)
+    made, root = 0, str(callback_id)
+    if key.startswith(ASKED_AGAIN_PREFIX):
+        _, tried, root = key.split(":")
+        made = int(tried)
+    platform = get_settings()
+    if row.waits or made >= platform.asked_call_retries:
+        return
+    if await met_no_such_number(session, row.last_call_id):
+        return
+    plan = await load_plan(session)
+    due = align(plan, now + timedelta(minutes=platform.asked_call_retry_minutes))
+    full = due and await over_the_cap(
+        session, tenant_id=row.tenant_id, phone_e164=row.phone_e164, at=due
+    )
+    if due is not None and full and full.opens_at is not None:
+        # They have had their calls of the day: the first minute they may be rung again.
+        due = align(plan, max(due, full.opens_at))
+    if due is None:
+        return
+    booked = await book(
+        session,
+        callback_id=uuid7(),
+        tenant_id=row.tenant_id,
+        agent_id=row.agent_id,
+        source_call_id=row.source_call_id,
+        source_execution_id=f"{ASKED_AGAIN_PREFIX}{made + 1}:{root}",
+        lead_id=row.lead_id,
+        phone_e164=row.phone_e164,
+        requested_at=due,
+        booked_at=now,
+        note=row.note,
+        language=row.language,
+    )
+    consent = await latest_call_consent(session, tenant_id=row.tenant_id, phone_e164=row.phone_e164)
+    if booked is not None and consent is not None and str(consent[0]) == "granted":
+        # Their request covered that call; this is the same one, made later. Never over a no.
+        tapped = None if row.source_call_id is not None else f"callback:{root}"
+        await record_callback_request_consent(
+            session,
+            tenant_id=row.tenant_id,
+            phone_e164=row.phone_e164,
+            call_id=row.source_call_id,
+            callback_id=booked[0],
+            callback_at=due,
+            tapped=tapped,
+        )
+
+
+async def call_off_asked(
+    session: AsyncSession, *, phone_e164: str, reason: str, but_of_call: UUID | None = None
+) -> int:
+    """They have arranged something since they asked for these calls. One asked for on the call
+    `but_of_call`, where they arranged it, stands. Returns how many."""
+    result = await session.execute(
+        text(
+            "UPDATE scheduled_callbacks s SET status = 'cancelled', settled_at = now(), "
+            "last_refusal_reason = :reason, updated_at = now() WHERE s.status = 'scheduled' "
+            f"AND s.phone_e164 = :phone AND {ASKED_SQL} "
+            "AND (CAST(:call AS uuid) IS NULL OR s.source_call_id IS DISTINCT FROM :call) "
+            "AND s.source_execution_id IS DISTINCT FROM (SELECT k.engine_call_id FROM calls k "
+            "WHERE k.id = CAST(:call AS uuid)) RETURNING s.id"
+        ),
+        {"phone": phone_e164, "reason": reason, "call": but_of_call},
+    )
+    gone = result.scalars().all()
+    await on_call.restate(session, gone)
+    return len(gone)
 
 
 async def claim_due(
@@ -1617,6 +1744,8 @@ __all__ = [
     "AGAIN_FOR_FORM_PREFIX",
     "AGAIN_PREFIX",
     "AGAIN_TAKES_OVER_REASON",
+    "ASKED_AGAIN_PREFIX",
+    "ASKED_SQL",
     "CAMPAIGN_ARCHIVED_REASON",
     "CAMPAIGN_ARCHIVED_RULE",
     "CAMPAIGN_ENDED_RULES",
@@ -1633,6 +1762,7 @@ __all__ = [
     "REPLACED_BY_CALLER_REASON",
     "RETRY_AFTER",
     "STUCK_DIALING_AFTER",
+    "TAPPED_PREFIX",
     "TERMINAL_STATUSES",
     "UNATTEMPTED_REASON",
     "CallbackBookedBy",
@@ -1642,6 +1772,7 @@ __all__ = [
     "WhyWeRing",
     "book",
     "booked_by",
+    "call_off_asked",
     "call_off_for_ended_campaigns",
     "cancel_for_phones",
     "cancel_for_phones_fleet_wide",

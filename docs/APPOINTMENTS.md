@@ -102,6 +102,11 @@ gate's, exactly as for a call back. `calls.still_wanted` stands a call down when
 the state no longer asks for it, the time has passed for a reminder, or calls of its kind or the
 whole page were switched off. While the page is off nobody is called.
 
+**What a booking ends** (D-1418). Somebody with a time to come is in no Follow-up any more, whichever
+one they were in, and a call back they asked for on an earlier call is called off: from here only the
+booking speaks to them (`service._ends_what_was_asked`). "Stop everything" on their plan writes the
+step `stopped`: the booking stands, and nothing goes out about the time it holds until it is moved.
+
 ## 4. What the agent may say
 
 It asks for the person by name first. Until they say it is them it says only that it is calling

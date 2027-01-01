@@ -38,7 +38,7 @@ from apps.api.compliance.retention_defaults import (
     DEFAULT_RETENTION_POLICIES,
 )
 from apps.api.follow_ups import definition as follow_ups
-from apps.api.follow_ups.service import RESULT_DAYS
+from apps.api.follow_ups.people import FINISHED_DAYS
 from apps.api.forwarding.models import DEFAULT_RING_SECONDS, RING_SECONDS
 from apps.api.forwarding.quiet import QUIET_AFTER
 from apps.api.healer.status import HISTORY_DAYS
@@ -233,7 +233,8 @@ SAID: list[tuple[str, str]] = [
         f"{CLIENT}/phone-number/ExistingNumber.tsx",
         f"No calls in {_word(QUIET_AFTER.days)} days",
     ),
-    (f"{CLIENT}/follow-ups/FollowUpsScreen.tsx", f"Reached the goal ({RESULT_DAYS} days)"),
+    (f"{CLIENT}/follow-ups/PeopleBand.tsx", f"in {FINISHED_DAYS} days"),
+    (f"{CLIENT}/follow-ups/PeopleList.tsx", f"in the last {FINISHED_DAYS} days"),
     # What an agent does on a call
     (f"{PUBLIC}/at-a-glance/page.tsx", f"{_word(len(ACTION_KINDS)).capitalize()} actions"),
     ("lib/marketing/compare.ts", f"The {_word(len(ACTION_KINDS))} actions"),

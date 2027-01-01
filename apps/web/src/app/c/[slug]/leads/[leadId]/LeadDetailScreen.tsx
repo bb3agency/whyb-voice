@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { MessageSquareText } from "lucide-react";
+import { ChevronRight, MessageSquareText } from "lucide-react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
 import { problemToast, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -25,7 +25,7 @@ import { CopyButton } from "@/components/interior/copy-button";
 import { RingButton } from "@/components/ringButton";
 import { PAGE_NAME, PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { canDialOut } from "@/lib/agentState";
 import { useLeadCallPermission } from "@/lib/api/callConsent";
 import { useAgents } from "@/lib/api/agents";
@@ -453,6 +453,11 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
                         )}
                       </dl>
                     ) : null}
+                    {/* What is planned for them, and its changes, are their plan's. */}
+                    <Link href={href(`/c/${slug}/follow-ups/people/${leadId}`)} className={TEXT_ACTION}>
+                      See what comes next
+                      <ChevronRight aria-hidden className="size-4 shrink-0" />
+                    </Link>
                     <div className="flex flex-col gap-1">
                       <FieldHead label="Owner" status={editingField === "owner" ? editing.status : "idle"} />
                       <AssigneeSelect

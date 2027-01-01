@@ -2835,6 +2835,128 @@
         "title": "AdminWhatsAppOut",
         "type": "object"
       },
+      "AfterLineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "boolean"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "does": {
+            "enum": [
+              "message",
+              "call",
+              "remind",
+              "try_again",
+              "tell_you",
+              "stop",
+              "nothing"
+            ],
+            "title": "Does",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          }
+        },
+        "required": [
+          "does",
+          "by",
+          "at",
+          "minutes",
+          "days",
+          "message",
+          "address"
+        ],
+        "title": "AfterLineOut",
+        "type": "object"
+      },
+      "AfterOut": {
+        "additionalProperties": false,
+        "properties": {
+          "does": {
+            "items": {
+              "$ref": "#/components/schemas/AfterLineOut"
+            },
+            "title": "Does",
+            "type": "array"
+          },
+          "when": {
+            "enum": [
+              "books",
+              "undecided",
+              "no_answer",
+              "wants_person",
+              "says_no"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "when",
+          "does"
+        ],
+        "title": "AfterOut",
+        "type": "object"
+      },
       "AgainIn": {
         "additionalProperties": false,
         "properties": {
@@ -11438,6 +11560,20 @@
         "title": "BookingMessageSentOut",
         "type": "object"
       },
+      "BookingSituationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "BookingSituationIn",
+        "type": "object"
+      },
       "BookingWhatsAppOut": {
         "additionalProperties": false,
         "description": "The WhatsApp these go out from: the client's own.",
@@ -14061,6 +14197,23 @@
             ],
             "title": "Agent Ids"
           },
+          "answers": {
+            "anyOf": [
+              {
+                "items": {
+                  "const": "undecided",
+                  "type": "string"
+                },
+                "maxItems": 1,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answers"
+          },
           "calls": {
             "default": "both",
             "enum": [
@@ -15743,6 +15896,69 @@
           "limit"
         ],
         "title": "CallNotesOut",
+        "type": "object"
+      },
+      "CallNowIn": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "CallNowIn",
+        "type": "object"
+      },
+      "CallNowOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "moved",
+              "queued",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "call_id"
+        ],
+        "title": "CallNowOut",
         "type": "object"
       },
       "CallOutcomeIn": {
@@ -32472,7 +32688,7 @@
           "next": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NextOut"
+                "$ref": "#/components/schemas/apps__api__appointments__schemas__NextOut"
               },
               {
                 "type": "null"
@@ -35330,6 +35546,67 @@
           "summary"
         ],
         "title": "EndStepOut",
+        "type": "object"
+      },
+      "EndedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "how": {
+            "enum": [
+              "booked",
+              "said_no",
+              "asked_for_person",
+              "goal",
+              "no_answer",
+              "stopped",
+              "with_colleague",
+              "other"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "asked",
+                  "missed",
+                  "booked",
+                  "after",
+                  "deciding"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation"
+          }
+        },
+        "required": [
+          "how",
+          "at",
+          "follow_up",
+          "situation"
+        ],
+        "title": "EndedOut",
         "type": "object"
       },
       "EndpointOptionsOut": {
@@ -38886,6 +39163,42 @@
         "title": "FinishAccuracyOut",
         "type": "object"
       },
+      "FirstOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "enum": [
+              "call",
+              "whatsapp"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "name"
+        ],
+        "title": "FirstOut",
+        "type": "object"
+      },
       "FirstRunOut": {
         "additionalProperties": false,
         "properties": {
@@ -40781,6 +41094,55 @@
         "title": "FollowUpEditIn",
         "type": "object"
       },
+      "FollowUpEndedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asked_for_person": {
+            "title": "Asked For Person",
+            "type": "integer"
+          },
+          "booked": {
+            "title": "Booked",
+            "type": "integer"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "integer"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "other": {
+            "title": "Other",
+            "type": "integer"
+          },
+          "said_no": {
+            "title": "Said No",
+            "type": "integer"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "integer"
+          },
+          "with_colleague": {
+            "title": "With Colleague",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "booked",
+          "said_no",
+          "asked_for_person",
+          "goal",
+          "no_answer",
+          "stopped",
+          "with_colleague",
+          "other"
+        ],
+        "title": "FollowUpEndedOut",
+        "type": "object"
+      },
       "FollowUpInvalid": {
         "allOf": [
           {
@@ -40820,6 +41182,37 @@
           "items"
         ],
         "title": "FollowUpListOut",
+        "type": "object"
+      },
+      "FollowUpNowOut": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "ended": {
+            "$ref": "#/components/schemas/FollowUpEndedOut"
+          },
+          "here": {
+            "items": {
+              "$ref": "#/components/schemas/StepPeopleOut"
+            },
+            "title": "Here",
+            "type": "array"
+          },
+          "in_it": {
+            "title": "In It",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "in_it",
+          "here",
+          "ended",
+          "days"
+        ],
+        "title": "FollowUpNowOut",
         "type": "object"
       },
       "FollowUpOut": {
@@ -40898,7 +41291,10 @@
                 "type": "string"
               },
               {
-                "const": "campaign_whatsapp",
+                "enum": [
+                  "campaign_whatsapp",
+                  "still_deciding"
+                ],
                 "type": "string"
               },
               {
@@ -41022,6 +41418,336 @@
         "title": "FollowUpOut",
         "type": "object"
       },
+      "FollowUpPeopleCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "title": "Finished",
+            "type": "integer"
+          },
+          "finished_booked": {
+            "title": "Finished Booked",
+            "type": "integer"
+          },
+          "later": {
+            "title": "Later",
+            "type": "integer"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "today": {
+            "title": "Today",
+            "type": "integer"
+          },
+          "today_calls": {
+            "title": "Today Calls",
+            "type": "integer"
+          },
+          "today_messages": {
+            "title": "Today Messages",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "needs_you",
+          "today",
+          "today_calls",
+          "today_messages",
+          "later",
+          "waiting",
+          "finished",
+          "finished_booked"
+        ],
+        "title": "FollowUpPeopleCountsOut",
+        "type": "object"
+      },
+      "FollowUpPeopleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/FollowUpPeopleCountsOut"
+          },
+          "first_later": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpPersonOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts",
+          "first_today",
+          "first_later",
+          "total",
+          "items",
+          "next_cursor"
+        ],
+        "title": "FollowUpPeopleOut",
+        "type": "object"
+      },
+      "FollowUpPersonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "booking_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking At"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/apps__api__follow_ups__people_schemas__NeedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/apps__api__follow_ups__people_schemas__NextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone_e164": {
+            "title": "Phone E164",
+            "type": "string"
+          },
+          "talked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Talked At"
+          },
+          "view": {
+            "enum": [
+              "next",
+              "needs_you",
+              "waiting",
+              "finished"
+            ],
+            "title": "View",
+            "type": "string"
+          },
+          "waits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "lead_id",
+          "name",
+          "phone_e164",
+          "view",
+          "next",
+          "needs",
+          "waits",
+          "ended",
+          "words",
+          "talked_at",
+          "booking_at"
+        ],
+        "title": "FollowUpPersonOut",
+        "type": "object"
+      },
+      "FollowUpPlanOut": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "items": {
+              "$ref": "#/components/schemas/AfterOut"
+            },
+            "title": "After",
+            "type": "array"
+          },
+          "happened": {
+            "items": {
+              "$ref": "#/components/schemas/HappenedOut"
+            },
+            "title": "Happened",
+            "type": "array"
+          },
+          "held": {
+            "items": {
+              "$ref": "#/components/schemas/apps__api__follow_ups__people_schemas__NextOut"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/apps__api__follow_ups__people_schemas__NextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpPersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone_e164": {
+            "title": "Phone E164",
+            "type": "string"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/apps__api__follow_ups__people_schemas__SaidOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "person",
+          "lead_id",
+          "name",
+          "phone_e164",
+          "next",
+          "held",
+          "said",
+          "happened",
+          "after"
+        ],
+        "title": "FollowUpPlanOut",
+        "type": "object"
+      },
       "FollowUpPublishIn": {
         "additionalProperties": false,
         "properties": {
@@ -41035,6 +41761,26 @@
           "expected_updated_at"
         ],
         "title": "FollowUpPublishIn",
+        "type": "object"
+      },
+      "FollowUpRefOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FollowUpRefOut",
         "type": "object"
       },
       "FollowUpResultsOut": {
@@ -41525,7 +42271,10 @@
                 "type": "string"
               },
               {
-                "const": "campaign_whatsapp",
+                "enum": [
+                  "campaign_whatsapp",
+                  "still_deciding"
+                ],
                 "type": "string"
               },
               {
@@ -41592,6 +42341,60 @@
           "updated_at"
         ],
         "title": "FollowUpSummaryOut",
+        "type": "object"
+      },
+      "FollowUpTryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "starts_not": {
+            "anyOf": [
+              {
+                "enum": [
+                  "already_in",
+                  "not_again",
+                  "not_matched",
+                  "with_colleague",
+                  "stands_in_the_way"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts Not"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TryStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lead_id",
+          "name",
+          "starts_not",
+          "steps"
+        ],
+        "title": "FollowUpTryOut",
         "type": "object"
       },
       "ForJobIn": {
@@ -43754,6 +44557,145 @@
           "text"
         ],
         "title": "HandoffWhatsappNotice",
+        "type": "object"
+      },
+      "HappenedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up"
+          },
+          "for_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For At"
+          },
+          "kind": {
+            "enum": [
+              "arrived",
+              "called",
+              "rang",
+              "message",
+              "asked",
+              "booking",
+              "ended"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "reached": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "what": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "call_id",
+          "by_name",
+          "reached",
+          "seconds",
+          "words",
+          "message",
+          "for_at",
+          "what",
+          "follow_up"
+        ],
+        "title": "HappenedOut",
         "type": "object"
       },
       "HealerActionOut": {
@@ -57800,122 +58742,6 @@
         "title": "NeedNumberOut",
         "type": "object"
       },
-      "NeedOut": {
-        "additionalProperties": false,
-        "description": "One thing that waits for the owner; only what its `kind` has is not null.",
-        "properties": {
-          "holder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NeedHolderOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "kind": {
-            "enum": [
-              "ready",
-              "callbacks",
-              "question",
-              "draft",
-              "pip_off",
-              "number"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "mistake": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mistake"
-          },
-          "mistakes": {
-            "title": "Mistakes",
-            "type": "integer"
-          },
-          "names": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Names",
-            "type": "array"
-          },
-          "next_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next At"
-          },
-          "now": {
-            "title": "Now",
-            "type": "boolean"
-          },
-          "number": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NeedNumberOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "people": {
-            "title": "People",
-            "type": "integer"
-          },
-          "question": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NeedQuestionOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "stage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stage"
-          }
-        },
-        "required": [
-          "kind",
-          "people",
-          "now",
-          "names",
-          "stage",
-          "next_at",
-          "question",
-          "mistake",
-          "mistakes",
-          "holder",
-          "number"
-        ],
-        "title": "NeedOut",
-        "type": "object"
-      },
       "NeedQuestionOut": {
         "additionalProperties": false,
         "properties": {
@@ -57940,7 +58766,7 @@
         "properties": {
           "cards": {
             "items": {
-              "$ref": "#/components/schemas/NeedOut"
+              "$ref": "#/components/schemas/apps__api__campaigns__account_improve_routes__NeedOut"
             },
             "title": "Cards",
             "type": "array"
@@ -58326,49 +59152,63 @@
         "title": "NextCallPreviewOut",
         "type": "object"
       },
-      "NextOut": {
+      "NextCanOut": {
         "additionalProperties": false,
         "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
+          "call_instead": {
+            "title": "Call Instead",
+            "type": "boolean"
           },
-          "name": {
+          "time": {
+            "title": "Time",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "time",
+          "call_instead"
+        ],
+        "title": "NextCanOut",
+        "type": "object"
+      },
+      "NextChangeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
             "anyOf": [
               {
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Name"
+            "title": "At"
           },
-          "phone_e164": {
+          "by": {
             "anyOf": [
               {
+                "const": "call",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Phone E164"
+            "title": "By"
           },
-          "starts_at": {
-            "format": "date-time",
-            "title": "Starts At",
+          "token": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Token",
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "name",
-          "phone_e164",
-          "starts_at"
+          "token"
         ],
-        "title": "NextOut",
+        "title": "NextChangeIn",
         "type": "object"
       },
       "NotColdCallingIn": {
@@ -59390,6 +60230,49 @@
           "studio_inr_per_min"
         ],
         "title": "OfferIn",
+        "type": "object"
+      },
+      "OfferedMessageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "fills_itself": {
+            "title": "Fills Itself",
+            "type": "boolean"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "replies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "template_id": {
+            "format": "uuid",
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "name",
+          "language",
+          "body",
+          "replies",
+          "fills_itself"
+        ],
+        "title": "OfferedMessageOut",
         "type": "object"
       },
       "OfferedPartsOut": {
@@ -61038,6 +61921,89 @@
           "status"
         ],
         "title": "OrganizationOut",
+        "type": "object"
+      },
+      "OtherFollowUpOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "asked",
+                  "missed",
+                  "booked",
+                  "after",
+                  "deciding"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation"
+          },
+          "starter": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call_new_leads",
+                  "qualify_new_leads",
+                  "missed_call_callback",
+                  "appointment_reminder",
+                  "payment_reminder",
+                  "win_back"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "campaign_whatsapp",
+                  "still_deciding"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starter"
+          },
+          "starts_when": {
+            "title": "Starts When",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "live",
+              "paused",
+              "off"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "starter",
+          "starts_when",
+          "situation"
+        ],
+        "title": "OtherFollowUpOut",
         "type": "object"
       },
       "OtpConfirmIn": {
@@ -74469,7 +75435,7 @@
       },
       "ReplyButtons": {
         "additionalProperties": false,
-        "description": "The answers a customer can tap, on a message WHYB Voice sends by itself.",
+        "description": "The answers a customer can tap: the ones a booking's message came with, or the two of a\nmessage a Follow-up sends.",
         "properties": {
           "kind": {
             "const": "replies",
@@ -76926,32 +77892,6 @@
           "names"
         ],
         "title": "SaidNamesIn",
-        "type": "object"
-      },
-      "SaidOut": {
-        "additionalProperties": false,
-        "properties": {
-          "at_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At Ms"
-          },
-          "words": {
-            "title": "Words",
-            "type": "string"
-          }
-        },
-        "required": [
-          "words",
-          "at_ms"
-        ],
-        "title": "SaidOut",
         "type": "object"
       },
       "SaidSoFarOut": {
@@ -81103,6 +82043,437 @@
         "title": "SiteReadIn",
         "type": "object"
       },
+      "SituationChoicesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SituationMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "offered": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedMessageOut"
+            },
+            "title": "Offered",
+            "type": "array"
+          },
+          "retry_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Minutes"
+          },
+          "tries": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tries"
+          },
+          "wait_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Minutes"
+          }
+        },
+        "required": [
+          "tries",
+          "retry_minutes",
+          "wait_minutes",
+          "messages",
+          "offered"
+        ],
+        "title": "SituationChoicesOut",
+        "type": "object"
+      },
+      "SituationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SituationMessageIn"
+                },
+                "maxItems": 5,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messages"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On"
+          },
+          "retry_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Minutes"
+          },
+          "tries": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tries"
+          },
+          "wait_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait Minutes"
+          }
+        },
+        "title": "SituationIn",
+        "type": "object"
+      },
+      "SituationMessageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "after_days": {
+            "maximum": 400.0,
+            "minimum": 1.0,
+            "title": "After Days",
+            "type": "integer"
+          },
+          "template_id": {
+            "format": "uuid",
+            "title": "Template Id",
+            "type": "string"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TemplateValue"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          }
+        },
+        "required": [
+          "after_days",
+          "template_id"
+        ],
+        "title": "SituationMessageIn",
+        "type": "object"
+      },
+      "SituationMessageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "after_days": {
+            "title": "After Days",
+            "type": "integer"
+          },
+          "template_id": {
+            "format": "uuid",
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "after_days",
+          "template_id"
+        ],
+        "title": "SituationMessageOut",
+        "type": "object"
+      },
+      "SituationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "can_switch": {
+            "title": "Can Switch",
+            "type": "boolean"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/SituationChoicesOut"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "enum": [
+              "new",
+              "asked",
+              "missed",
+              "booked",
+              "after",
+              "deciding"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "managed_in": {
+            "enum": [
+              "follow_ups",
+              "appointments",
+              "calls"
+            ],
+            "title": "Managed In",
+            "type": "string"
+          },
+          "needs": {
+            "items": {
+              "enum": [
+                "outbound_agent",
+                "whatsapp",
+                "whatsapp_message",
+                "fix",
+                "account"
+              ],
+              "type": "string"
+            },
+            "title": "Needs",
+            "type": "array"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "paused",
+              "needs",
+              "not_offered"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SituationStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "key",
+          "state",
+          "on",
+          "can_switch",
+          "managed_in",
+          "steps",
+          "needs",
+          "problems",
+          "follow_up",
+          "updated_at",
+          "choices",
+          "people"
+        ],
+        "title": "SituationOut",
+        "type": "object"
+      },
+      "SituationStepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "boolean"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "if_no_answer": {
+            "title": "If No Answer",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "when": {
+            "enum": [
+              "now",
+              "after",
+              "their_time",
+              "before_visit",
+              "after_visit",
+              "told"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "when",
+          "by",
+          "minutes",
+          "days",
+          "if_no_answer",
+          "template_id",
+          "message",
+          "address"
+        ],
+        "title": "SituationStepOut",
+        "type": "object"
+      },
+      "SituationsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SituationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/OtherFollowUpOut"
+            },
+            "title": "Others",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "others"
+        ],
+        "title": "SituationsOut",
+        "type": "object"
+      },
       "SlowCall": {
         "description": "One of the window's slowest calls, by its p90 answer time (its first sound's when the\nanswer was not measured).",
         "properties": {
@@ -81672,7 +83043,7 @@
           },
           "said": {
             "items": {
-              "$ref": "#/components/schemas/SaidOut"
+              "$ref": "#/components/schemas/apps__api__campaigns__sorted_routes__SaidOut"
             },
             "title": "Said",
             "type": "array"
@@ -83564,6 +84935,25 @@
         "title": "StepOutcome",
         "type": "object"
       },
+      "StepPeopleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id",
+          "people"
+        ],
+        "title": "StepPeopleOut",
+        "type": "object"
+      },
       "StepResultOut": {
         "additionalProperties": false,
         "properties": {
@@ -83642,6 +85032,30 @@
           "code"
         ],
         "title": "StepUpVerifyIn",
+        "type": "object"
+      },
+      "StopOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bookings": {
+            "title": "Bookings",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "follow_ups": {
+            "title": "Follow Ups",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "follow_ups",
+          "calls",
+          "bookings"
+        ],
+        "title": "StopOut",
         "type": "object"
       },
       "StudioVoicesOut": {
@@ -91269,6 +92683,151 @@
         "title": "TryChatOut",
         "type": "object"
       },
+      "TryStepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "after_exit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Exit"
+          },
+          "after_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Step"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "enum": [
+                  "their_time",
+                  "quiet",
+                  "hours"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          },
+          "tries": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Tries",
+            "type": "array"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "enum": [
+                  "do_not_call",
+                  "no_permission",
+                  "permission_over",
+                  "not_agreed",
+                  "not_connected",
+                  "not_approved",
+                  "already_had",
+                  "never_open",
+                  "too_late",
+                  "no_date",
+                  "off_for_now"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "step_id",
+          "kind",
+          "at",
+          "by",
+          "why_not",
+          "moved",
+          "tries",
+          "after_step",
+          "after_exit",
+          "message",
+          "words",
+          "line"
+        ],
+        "title": "TryStepOut",
+        "type": "object"
+      },
       "TtsPlanFeeAttestIn": {
         "additionalProperties": false,
         "description": "What a voice vendor BILLED US for one month, as an operator types it off the invoice.\n\n`TtsPriceAttestIn`'s three rules \u2014 money as a decimal string, `effective_from` optional\nbut timezone-aware when given, evidence required \u2014 with the subject changed. THE FIGURE\nIS THE WHOLE MONTH, not a rate: the division by the allotment is the OTHER\nattestation's, and asking for it twice is how the two come to disagree.",
@@ -95956,6 +97515,63 @@
         "title": "WaitingMistakeOut",
         "type": "object"
       },
+      "WaitsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "colleague",
+              "visit",
+              "date",
+              "paused",
+              "release"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "by_name",
+          "follow_up"
+        ],
+        "title": "WaitsOut",
+        "type": "object"
+      },
       "WaiverIn": {
         "additionalProperties": false,
         "properties": {
@@ -98357,6 +99973,13 @@
             "title": "Name",
             "type": "string"
           },
+          "replies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
           "variables": {
             "items": {
               "additionalProperties": {
@@ -99517,6 +101140,167 @@
         "title": "TestTurnOut",
         "type": "object"
       },
+      "apps__api__appointments__schemas__NextOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone_e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone E164"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone_e164",
+          "starts_at"
+        ],
+        "title": "NextOut",
+        "type": "object"
+      },
+      "apps__api__campaigns__account_improve_routes__NeedOut": {
+        "additionalProperties": false,
+        "description": "One thing that waits for the owner; only what its `kind` has is not null.",
+        "properties": {
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedHolderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "ready",
+              "callbacks",
+              "question",
+              "draft",
+              "pip_off",
+              "number"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mistake": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mistake"
+          },
+          "mistakes": {
+            "title": "Mistakes",
+            "type": "integer"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "now": {
+            "title": "Now",
+            "type": "boolean"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedNumberOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "kind",
+          "people",
+          "now",
+          "names",
+          "stage",
+          "next_at",
+          "question",
+          "mistake",
+          "mistakes",
+          "holder",
+          "number"
+        ],
+        "title": "NeedOut",
+        "type": "object"
+      },
       "apps__api__campaigns__account_improve_routes__PutBackIn": {
         "additionalProperties": false,
         "properties": {
@@ -99580,6 +101364,32 @@
           "contact_ids"
         ],
         "title": "PutBackIn",
+        "type": "object"
+      },
+      "apps__api__campaigns__sorted_routes__SaidOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "at_ms"
+        ],
+        "title": "SaidOut",
         "type": "object"
       },
       "apps__api__compliance__kyc_routes__KycRecordOut": {
@@ -99906,6 +101716,249 @@
           "digilocker_consent"
         ],
         "title": "KycRecordOut",
+        "type": "object"
+      },
+      "apps__api__follow_ups__people_schemas__NeedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "appointment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "kind": {
+            "enum": [
+              "call",
+              "booking",
+              "wrote",
+              "undecided",
+              "not_reached"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "words",
+          "call_id",
+          "appointment_id"
+        ],
+        "title": "NeedOut",
+        "type": "object"
+      },
+      "apps__api__follow_ups__people_schemas__NextOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "appointment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "enum": [
+              "call",
+              "whatsapp"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "can": {
+            "$ref": "#/components/schemas/NextCanOut"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "enum": [
+                  "their_time",
+                  "quiet",
+                  "hours"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved"
+          },
+          "purpose": {
+            "enum": [
+              "first_call",
+              "try_again",
+              "asked",
+              "arranged",
+              "step",
+              "reminder",
+              "late",
+              "after",
+              "new_time",
+              "campaign"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "asked",
+                  "missed",
+                  "booked",
+                  "after",
+                  "deciding"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation"
+          },
+          "source": {
+            "enum": [
+              "follow_up",
+              "call_back",
+              "booking",
+              "campaign"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "by",
+          "purpose",
+          "at",
+          "moved",
+          "agent_name",
+          "message",
+          "follow_up",
+          "situation",
+          "appointment_id",
+          "can",
+          "token"
+        ],
+        "title": "NextOut",
+        "type": "object"
+      },
+      "apps__api__follow_ups__people_schemas__SaidOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
+          },
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "call_id",
+          "at_ms"
+        ],
+        "title": "SaidOut",
         "type": "object"
       },
       "apps__api__teach__routes__TestTurnOut": {
@@ -135117,6 +137170,547 @@
         "x-whyb-permission": "leads:dispatch"
       }
     },
+    "/v1/follow-ups/people": {
+      "get": {
+        "operationId": "list_people_v1_follow_ups_people_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "next",
+              "enum": [
+                "next",
+                "needs_you",
+                "waiting",
+                "finished"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "when",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "today",
+                    "later"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "When"
+            }
+          },
+          {
+            "in": "query",
+            "name": "situation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "asked",
+                    "missed",
+                    "booked",
+                    "after",
+                    "deciding"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Situation"
+            }
+          },
+          {
+            "in": "query",
+            "name": "follow_up_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Follow Up Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "how",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "booked",
+                    "said_no",
+                    "asked_for_person",
+                    "goal",
+                    "no_answer",
+                    "stopped",
+                    "with_colleague",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "How"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpPeopleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Who needs the owner, who is next and when, who is waited for, and who is done",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/follow-ups/people/{lead_id}": {
+      "get": {
+        "operationId": "read_person_v1_follow_ups_people__lead_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpPlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One person's plan: what is next and why, what has happened, what follows",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/follow-ups/people/{lead_id}/call-now": {
+      "post": {
+        "operationId": "call_now_v1_follow_ups_people__lead_id__call_now_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallNowIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallNowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Have them called at once",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/follow-ups/people/{lead_id}/handled": {
+      "post": {
+        "operationId": "person_handled_v1_follow_ups_people__lead_id__handled_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpPlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Somebody has seen to them: off Needs you",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/follow-ups/people/{lead_id}/next": {
+      "post": {
+        "operationId": "change_next_v1_follow_ups_people__lead_id__next_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NextChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpPlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Give what is next another time, or make a call of a message",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/follow-ups/people/{lead_id}/stop": {
+      "post": {
+        "operationId": "stop_person_v1_follow_ups_people__lead_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Stop everything that goes out to this person by itself",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/follow-ups/situations": {
+      "get": {
+        "operationId": "list_situations_v1_follow_ups_situations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The six situations that run by themselves, and every other Follow-up",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/follow-ups/situations/after": {
+      "put": {
+        "operationId": "switch_after_v1_follow_ups_situations_after_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingSituationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Switch what follows a booking's time, in the booking settings",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/follow-ups/situations/booked": {
+      "put": {
+        "operationId": "switch_booked_v1_follow_ups_situations_booked_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingSituationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Switch what a booking sends before its time, in the booking settings",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/follow-ups/situations/{key}": {
+      "put": {
+        "operationId": "change_situation_v1_follow_ups_situations__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "new",
+                "asked",
+                "missed",
+                "deciding"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SituationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Switch one of the situations that are Follow-ups, or set its choices",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
     "/v1/follow-ups/starters": {
       "get": {
         "operationId": "list_starters_v1_follow_ups_starters_get",
@@ -135281,6 +137875,46 @@
           "follow-ups"
         ],
         "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/follow-ups/{follow_up_id}/now": {
+      "get": {
+        "operationId": "follow_up_now_v1_follow_ups__follow_up_id__now_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "follow_up_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Follow Up Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpNowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "How many are at each step now, and how those who left it lately did",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:read"
       }
     },
     "/v1/follow-ups/{follow_up_id}/pause": {
@@ -135552,6 +138186,53 @@
             }
           },
           {
+            "description": "Who is at this step now.",
+            "in": "query",
+            "name": "step_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who is at this step now.",
+              "title": "Step Id"
+            }
+          },
+          {
+            "description": "Who left it this way in the last 30 days.",
+            "in": "query",
+            "name": "how",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "booked",
+                    "said_no",
+                    "asked_for_person",
+                    "goal",
+                    "no_answer",
+                    "stopped",
+                    "with_colleague",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who left it this way in the last 30 days.",
+              "title": "How"
+            }
+          },
+          {
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -135754,6 +138435,56 @@
           "follow-ups"
         ],
         "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/follow-ups/{follow_up_id}/try": {
+      "get": {
+        "operationId": "try_follow_up_v1_follow_ups__follow_up_id__try_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "follow_up_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Follow Up Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What this Follow-up would do to one person: dates and words. Sends nothing",
+        "tags": [
+          "follow-ups"
+        ],
+        "x-whyb-permission": "leads:read"
       }
     },
     "/v1/follow-ups/{follow_up_id}/turn-off": {

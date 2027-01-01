@@ -743,9 +743,10 @@ async def record_callback_request_consent(
     *,
     tenant_id: UUID,
     phone_e164: str,
-    call_id: UUID,
+    call_id: UUID | None,
     callback_id: UUID,
     callback_at: datetime,
+    tapped: str | None = None,
 ) -> bool:
     """A caller who asks, in a call, to be rung back has agreed to THAT call. Returns
     whether a row was written.
@@ -769,6 +770,9 @@ async def record_callback_request_consent(
     Not over a refusal inside the 90-day re-ask lockout: our agent offers call-backs, so the
     yes may answer our question, and `record_call_consent` refuses it (D-943). The call-back
     tool asks the lockout before it books, so it never reaches that refusal.
+
+    `tapped`: they asked by pressing "Call me" on a WhatsApp, and this is the reference of the
+    message they pressed it on (D-1418). That message is then the evidence, and no call.
     """
     lapses_at = callback_at + GRACE
     consent = await latest_call_consent(session, tenant_id=tenant_id, phone_e164=phone_e164)
@@ -786,10 +790,11 @@ async def record_callback_request_consent(
         tenant_id=tenant_id,
         raw_phone=phone_e164,
         status="granted",
-        source="inbound_call_verbal",
+        source="inbound_call_verbal" if tapped is None else "whatsapp_inbound_message",
         call_id=call_id,
         evidence={
-            "basis": "in_call_callback_request",
+            "basis": "in_call_callback_request" if tapped is None else "call_me_button",
+            **({} if tapped is None else {"message_ref": tapped}),
             "callback_id": str(callback_id),
             "callback_at": callback_at.isoformat(),
         },

@@ -50,6 +50,7 @@ import {
   numbered,
   problemOf,
   type Detail,
+  type MessageButton,
   type MessageDraft,
 } from "@/lib/whatsappMessage";
 
@@ -266,6 +267,8 @@ export function EditMessage({
               : (detail) =>
                   setAdded((all) => ({ ...all, [template.id]: [...(all[template.id] ?? []), detail] }))
           }
+          // The two the owner gave it; those of a booking's message have jobs of their own.
+          replies={template.origin === "client" && template.button?.kind === "replies" && template.button.texts.length === 2 ? "held" : null}
           language={template.language}
           purpose={title}
           refused={template.status === "rejected" && !changed ? rejectionReason(template.rejection_code) : null}
@@ -301,10 +304,16 @@ export function EditMessage({
 export function NewMessage({
   session,
   account,
+  button = null,
+  onMade,
   onClose,
 }: {
   session: Session;
   account: WhatsAppAccount;
+  /** What stands under it to begin with: a Follow-up's card starts with the two replies. */
+  button?: MessageButton | null;
+  /** It is at Meta: what it is called, and how Meta answered so far. */
+  onMade?: (made: WhatsAppTemplate) => void;
   onClose: () => void;
 }) {
   const create = useCreateTemplate(session);
@@ -315,7 +324,8 @@ export function NewMessage({
   const [category, setCategory] = useState<"UTILITY" | "MARKETING">("UTILITY");
   // English, which every account is offered, until the owner picks another of its languages.
   const [language, setLanguage] = useState("en");
-  const [draft, setDraft] = useState<MessageDraft>(EMPTY);
+  const [empty] = useState<MessageDraft>({ ...EMPTY, button });
+  const [draft, setDraft] = useState<MessageDraft>(empty);
   const [known, setKnown] = useState<Detail[]>(() => [
     { label: "Customer's name", example: "Ravi" },
     { label: "Date and time", example: "Friday 18 October, 4 pm" },
@@ -336,7 +346,12 @@ export function NewMessage({
         body: numbered(draft.message.trim(), used),
         variables: used.map((d) => ({ label: d.label, example: d.example })),
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: (made) => {
+          onMade?.(made);
+          onClose();
+        },
+      },
     );
 
   return (
@@ -344,7 +359,7 @@ export function NewMessage({
       title="New message"
       description={`Meta checks it in up to ${TEMPLATE_REVIEW_HOURS} hours.`}
       error={feedback.error}
-      dirty={purpose !== "" || !same(draft, EMPTY)}
+      dirty={purpose !== "" || !same(draft, empty)}
       ready={name.length > 0 && sendable(draft, known, [])}
       missing={name.length === 0 ? "Say what it is for first." : draft.message.trim() ? null : "Write the message first."}
       status={feedback.status}
@@ -360,6 +375,7 @@ export function NewMessage({
         keep={[]}
         category={category}
         language={language}
+        replies="new"
         purpose={purpose.trim()}
         refused={null}
         onAddDetail={(detail) => setKnown((all) => [...all, detail])}
