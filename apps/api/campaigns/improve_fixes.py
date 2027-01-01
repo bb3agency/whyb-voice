@@ -37,6 +37,7 @@ from apps.api.agents import script_heal, speech_heal
 from apps.api.agents.call_mistakes import LESSONS, WINDOW_DAYS
 from apps.api.agents.mistake_states import live_handles
 from apps.api.agents.mistake_titles import TITLES
+from apps.api.agents.script_heal import table_of
 from apps.api.agents.script_lint import LintContext
 from apps.api.agents.script_proposals import LineChange, script_diff, script_lines
 from apps.api.campaigns.script_history import KEEP
@@ -572,7 +573,7 @@ async def _script_detail(
     row = (
         await session.execute(
             text(
-                f"SELECT script FROM {script_heal.table_of(holder)} WHERE id = :h"
+                f"SELECT script FROM {table_of(holder)} WHERE id = :h"
                 + (" FOR UPDATE" if lock else "")
             ),
             {"h": repair.place_id},
@@ -714,7 +715,7 @@ async def _save(
         )
     await session.execute(
         text(
-            f"UPDATE {script_heal.table_of(holder)} "
+            f"UPDATE {table_of(holder)} "
             "SET script_heal_fixed = script_heal_fixed - CAST(:kinds AS text[]) WHERE id = :h"
         ),
         {"kinds": kinds, "h": repair.place_id},
