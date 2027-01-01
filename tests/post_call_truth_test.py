@@ -334,8 +334,8 @@ async def test_a_call_with_a_booked_call_back_reads_call_back_booked_everywhere(
     assert listed.headline == "Caller asked if chilli is in stock."
     assert refused.value.code == "callback_already_booked"
     assert linked == detail.lead_id, "the call back is linked to the lead"
-    # `hot` when the sample call also trips a hot-lead field rule; never below `interested`.
-    assert lead.status in ("interested", "hot") and lead.status_set_by == "system"
+    # A call back by itself is no interest (D-1413).
+    assert lead.status == "contacted" and lead.status_set_by == "system"
     assert lead.next_callback_at is not None
     assert lead.last_call_headline == "Caller asked if chilli is in stock."
     assert lead.last_call_outcome == "call_back_booked"

@@ -656,6 +656,13 @@ async def test_an_aim_no_agent_could_say_is_refused(aim: str) -> None:
     assert await made.waiting() == []
 
 
+def test_the_key_of_a_second_call_is_what_the_sql_looks_for() -> None:
+    assert callbacks.AGAIN_PREFIX.startswith(callbacks.CLIENT_SCHEDULE_PREFIX)
+    assert (
+        f"left(s.source_execution_id, {len(callbacks.AGAIN_PREFIX)}) = '{callbacks.AGAIN_PREFIX}'"
+    ) == callbacks._IS_AGAIN
+
+
 async def test_a_list_longer_than_a_day_waits_for_the_next_and_then_ends() -> None:
     made = await _sorted()
     who = await made.person("undecided")

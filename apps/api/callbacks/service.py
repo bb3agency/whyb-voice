@@ -256,8 +256,8 @@ CLIENT_SCHEDULE_PREFIX: Final = "client-schedule:"
 #: One a person scheduled from a campaign's sorted people, to call them again with something to do
 #: (`campaigns/call_again`, D-1413): its note is that aim, and the agent is told of the call it
 #: follows. Still a call a person scheduled, in every list and rule that asks.
-AGAIN_PREFIX: Final = f"{CLIENT_SCHEDULE_PREFIX}again:"
-_IS_AGAIN: Final = f"left(s.source_execution_id, {len(AGAIN_PREFIX)}) = '{AGAIN_PREFIX}'"
+AGAIN_PREFIX: Final = "client-schedule:again:"
+_IS_AGAIN: Final = "left(s.source_execution_id, 22) = 'client-schedule:again:'"
 #: How long after its day such a call may still be made. Nobody waits by the phone for it, and a
 #: long list can outlast the lines of one day; then it ends as any call back not made in time.
 AGAIN_KEEPS: Final[timedelta] = timedelta(days=3)

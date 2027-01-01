@@ -65,7 +65,7 @@ class LeftOut(Strict):
     count: int
 
 
-class DaysOut(Strict):
+class SortedDaysOut(Strict):
     """The first and last day of calling them, each on the day they asked for; null for nobody."""
 
     first: date | None
@@ -85,15 +85,15 @@ class GroupOut(Strict):
     given: int
     #: Those who already did what the campaign is for, in the business's own word.
     left_out: LeftOut | None
-    days: DaysOut
+    days: SortedDaysOut
 
 
-class AgentOut(Strict):
+class SortedAgentOut(Strict):
     id: UUID
     name: str
 
 
-class MemberOut(Strict):
+class SortedMemberOut(Strict):
     id: UUID
     name: str
     #: How many they have to call now, from any campaign.
@@ -111,9 +111,9 @@ class SortedOut(Strict):
     #: Everybody on the list: the four groups and the not clear together.
     called: int
     groups: dict[PeopleGroup, GroupOut]
-    agent: AgentOut
+    agent: SortedAgentOut
     #: Who is on the account, the reader first; one means there is nobody to share with.
-    team: list[MemberOut]
+    team: list[SortedMemberOut]
     results: list[ResultOut]
     #: How many of these people wait on the reader's own list (`my-calls`).
     mine: int
@@ -325,12 +325,14 @@ async def sorted_overview(campaign_id: UUID, session: Session, principal: Reader
                     if group.left_out
                     else None
                 ),
-                days=DaysOut(first=group.first_day, last=group.last_day, named=group.named_a_day),
+                days=SortedDaysOut(
+                    first=group.first_day, last=group.last_day, named=group.named_a_day
+                ),
             )
             for name, group in seen.groups.items()
         },
-        agent=AgentOut(id=campaign.agent_id, name=campaign.agent_name),
-        team=[MemberOut(**asdict(m)) for m in team],
+        agent=SortedAgentOut(id=campaign.agent_id, name=campaign.agent_name),
+        team=[SortedMemberOut(**asdict(m)) for m in team],
         results=[ResultOut(key=r.key, label=r.label, does=r.does) for r in results],
         mine=seen.mine,
     )

@@ -714,7 +714,9 @@ async def test_every_derived_copy_is_governed_by_a_category_a_tenant_actually_ha
         "caller_memories.fact",
     )
     assert retention.DERIVED_COPIES["lead"] == (
-        "call_extractions.data",
+        "call_extractions.data+campaign_answer",
+        # What the agent would open with for a few people called again (D-1413).
+        "campaigns.again_aim",
         # The delivered webhook body (D-23): the client's CRM payload in object storage,
         # governed by the `lead` policy the tenant already has.
         "webhook_deliveries.payload_ref",
