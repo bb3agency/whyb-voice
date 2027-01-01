@@ -22,15 +22,9 @@ tier, and whether anything on it opts submitted content back into the vendor's u
 A form that asked only the middle question would pass a project that had opted its logs into
 training.
 
-⚠ **ATTESTING DOES NOT BY ITSELF MOVE THE ASSISTANT ONTO A PROVIDER**, and the response says
-so in `blocked_reason` rather than leaving an operator to find out. Eligibility is the AND of
-this attestation and `agents/llm_models.DASHBOARD_ADDRESSABLE_PROVIDERS` — whether this
-repository can build a dashboard chat request for the leg at all. Since D-478 both the Azure
-leg AND the Gemini OpenAI-compat leg satisfy the second, so for `google` the attestation is
-now the LAST ground and clearing it makes the leg eligible; `openai` still does not (no leg is
-built for it). The screen states both grounds because
-`ops/model_pricing.ModelOfferability.withheld_reason` exists for exactly the failure of not
-stating them: a panel inviting an operator to do a five-minute job that cannot succeed.
+The attestation is one of three things the assistant needs: the key and an attested price are
+the other two (`agents/llm_models.unofferable_reason`). A provider we no longer use keeps its
+row, marked `removed`, and takes no new answer.
 
 THIS SURFACE DOES NOT GOVERN THE IN-CALL LEG. Calls on our own model send RAW CALLER SPEECH
 through our key; that has its own attestation, statement and step-up
@@ -53,10 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import LlmProvider
 
-from apps.api.agents.llm_models import (
-    DASHBOARD_ADDRESSABLE_PROVIDERS,
-    dashboard_leg_reason,
-)
+from apps.api.agents.llm_models import client_content_data_use_reason
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -68,6 +59,7 @@ from apps.api.ops.model_pricing import (
     DataUseAttestation,
     attest_data_use,
     dashboard_data_use_attestations,
+    permitted_providers,
 )
 from apps.api.ops.pricing_snapshot import refresh_pricing_snapshot
 
@@ -180,20 +172,29 @@ class DashboardDataUseWriteOut(BaseModel):
     provider: DashboardDataUseOut
 
 
+#: Shown in place of a ground on the row of a provider we no longer use.
+REMOVED_PROVIDER_REASON: str = (
+    "we no longer use this provider, so nothing is sent to it; the record stays"
+)
+
+
 def _row(
-    provider: LlmProvider,
-    attested: DataUseAttestation | None,
-    permitted: frozenset[LlmProvider],
+    provider: str, attested: DataUseAttestation | None, permitted: frozenset[LlmProvider]
 ) -> DashboardDataUseOut:
     # `permitted` comes from the STORE this request just read, not from the process
     # snapshot: an operator who has just attested and is shown the unchanged ground would
-    # reasonably conclude their write did not land. See `dashboard_leg_reason`.
-    reason = dashboard_leg_reason(provider, attested=permitted)
+    # reasonably conclude their write did not land.
+    declared = next((p for p in get_args(LlmProvider) if p == provider), None)
+    reason = (
+        REMOVED_PROVIDER_REASON
+        if declared is None
+        else client_content_data_use_reason(declared, attested=permitted)
+    )
     return DashboardDataUseOut(
         provider=provider,
         eligible=reason is None,
         blocked_reason=reason,
-        dashboard_leg_built=provider in DASHBOARD_ADDRESSABLE_PROVIDERS,
+        removed=declared is None,
         vendor_account_ref=attested.vendor_account_ref if attested else None,
         paid_tier_confirmed=attested.paid_tier_confirmed if attested else None,
         no_training_opt_in_confirmed=(attested.no_training_opt_in_confirmed if attested else None),
@@ -211,10 +212,9 @@ def _row(
     description=(
         "Lists every declared LLM leg with whether the in-app AI assistant may run on it, "
         "the ground if it may not, and the latest operator attestation about that vendor's "
-        "data-use terms. Eligibility needs BOTH an attestation and a dashboard leg this "
-        "platform can actually build — `dashboard_leg_built` says whether the second is "
-        "true, so attesting a provider whose leg is not built is not mistaken for enabling "
-        "it. Calls on our own model, which send raw caller speech, are attested separately "
+        "data-use terms. A provider we no longer use is listed with `removed` while an old "
+        "attestation names it. Calls on our own model, which send raw caller speech, are "
+        "attested separately "
         "at `/v1/ops/in-call-data-use`."
     ),
 )
@@ -222,11 +222,11 @@ async def list_dashboard_data_use(
     session: GlobalSession, _: DataUseOperator
 ) -> DashboardDataUseListOut:
     attested = await dashboard_data_use_attestations(session)
-    permitted = frozenset(p for p, a in attested.items() if a.permits)
+    permitted = permitted_providers(attested)
     return DashboardDataUseListOut(
         providers=[
             _row(provider, attested.get(provider), permitted)
-            for provider in sorted(get_args(LlmProvider))
+            for provider in sorted({*get_args(LlmProvider), *attested})
         ],
         statement=ATTESTATION_STATEMENT,
     )
@@ -302,7 +302,7 @@ async def attest_provider_data_use(
     # attestation reaches the assist selector on the next read rather than waiting a full poll
     # interval — `model_price_routes`' shape, and survivable if it fails.
     tasks.add_task(refresh_pricing_snapshot)
-    permitted = frozenset({attested.provider}) if attested.permits else frozenset()
+    permitted = permitted_providers({attested.provider: attested})
     return DashboardDataUseWriteOut(provider=_row(attested.provider, attested, permitted))
 
 

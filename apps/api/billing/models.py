@@ -101,16 +101,8 @@ PAID_CREDIT_REASONS = ("topup",)
 # derived from it — past the quota a client is charged a FIXED block
 # (`billing/ai_quota.py`), never a token count.
 #
-# THE FIGURES ABOVE HAVE MOVED THREE TIMES AND D-410 REVERSED THEIR DIRECTION. They were
-# 3.1 Flash-Lite's ($0.25/$1.50, 30% wrong on the output leg), then `gemini-2.5-flash`'s
-# ($0.30/$2.50, 16%) — and the note here read "the argument for counting in thousands gets
-# weaker as the output price RISES". Azure OpenAI is cheaper, so the argument got stronger
-# again: 74% on `gpt-4o-mini` and 31% on `gpt-4.1-mini`, whose $0.40/$1.60 is the dearest
-# of the two models `azure_openai_model` selects between. The claim to re-argue rather than
-# re-state, the day it comes due, is unchanged — a model whose output rounds to within a
-# few percent of its per-token price would make this paragraph wrong. The prices themselves
-# live in ONE place, `billing/rates.py::llm_inr_per_ktok(model)`, with their source;
-# `tests/ai_quota_test.py` holds this paragraph to the arithmetic ON BOTH MODELS.
+# The prices themselves live in ONE place, `billing/rates.py::llm_inr_per_ktok(model)`, with
+# their source.
 #
 # `ai_assist_10ktok_cached_in` (D-816) is the share of an assist's input the provider served
 # from its prompt cache, priced at the attested cached rung and counted per TEN thousand
@@ -1039,12 +1031,7 @@ class CommitmentEvent(PKMixin, Base):
 class PlatformAiSpend(Base):
     """WHAT THE DASHBOARD-AI KEY HAS COST **US** THIS MONTH, across every tenant.
 
-    G-3 says WHYB Voice owns the dashboard-AI credential and absorbs the cost — Azure
-    OpenAI in `AZURE_LOCATION` since D-410, and this sentence said "the Gemini
-    credential" for long enough that the pricing block at the top of this same file had
-    already been re-argued for `gpt-4o-mini` while this one had not. The VENDOR is named
-    where the vendor is decided (`workers/extraction.py::azure_credentials`) rather than
-    restated on an ORM row, because that is the half that moves. That makes an
+    G-3 says WHYB Voice owns the dashboard-AI credential and absorbs the cost. That makes an
     unbounded bug a bill addressed to us, and no per-tenant quota can see it: a hundred
     tenants each politely inside their own ceiling is still a hundred ceilings of our
     money. This row is the brake that is independent of all of them

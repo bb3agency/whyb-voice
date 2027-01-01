@@ -101,7 +101,7 @@ async def suggest_words(
         SYSTEM_PROMPT,
         task="spoken_suggest",
         parse=lambda raw: parse_suggestions(raw, words=words, problem=problem),
-        azure_format={
+        json_format={
             "type": "json_schema",
             "json_schema": {"name": "spoken_suggestions", "strict": True, "schema": _SCHEMA},
         },

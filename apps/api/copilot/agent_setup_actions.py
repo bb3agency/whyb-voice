@@ -35,7 +35,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.engine import ByokVoiceTuning, LlmTier
+from whyb_shared.engine import ByokVoiceTuning
 
 from apps.api.agents import (
     call_handling,
@@ -47,12 +47,6 @@ from apps.api.agents import (
 from apps.api.agents import handoff as handoff_service
 from apps.api.agents.call_handling import SETTING_FIELDS
 from apps.api.agents.live_apply import retry_refused_holders
-from apps.api.agents.llm_tiers import (
-    LLM_TIER_LABELS,
-    resolve_agent_tier,
-    resolve_tier_choice,
-    tier_of_model,
-)
 from apps.api.agents.models import (
     AGENT_PURPOSES,
     CALL_CAP_MAX_S,
@@ -303,7 +297,6 @@ Setting = Literal[
     "ambience",
     "ambience_volume_pct",
     "longest_call_minutes",
-    "ai_model",
     "caller_memory",
     "caller_has_screen",
     "purpose",
@@ -337,7 +330,6 @@ _LABELS: Final[dict[str, str]] = {
     "ambience": "background sound",
     "ambience_volume_pct": "background sound level",
     "longest_call_minutes": "longest one call may run",
-    "ai_model": "AI model",
     "caller_memory": "remembers returning callers",
     "caller_has_screen": "guides callers through their screen",
     "purpose": "what the agent is for",
@@ -462,11 +454,6 @@ def _parse(setting: str, raw: str) -> Any:
                 f"`longest_call_minutes` is {CALL_CAP_MIN_S // 60} to {CALL_CAP_MAX_S // 60}"
             )
         return minutes * 60
-    if setting == "ai_model":
-        tiers = get_args(LlmTier)
-        if value not in tiers:
-            raise WriteRefusedError("`ai_model` is " + ", ".join(tiers) + " or `default`")
-        return value
     return _whole(setting, value)
 
 
@@ -480,8 +467,6 @@ def _shown(setting: str, value: Any) -> str:
         return "on" if value else "off"
     if setting == "longest_call_minutes":
         return f"{int(value) // 60} min"
-    if setting == "ai_model":
-        return LLM_TIER_LABELS.get(value, str(value))
     if setting == "purpose":
         return _PURPOSE_WORDS[value]
     if setting == "filler_lines":
@@ -500,7 +485,6 @@ class _Current:
     voice: voice_tuning.VoiceTuningState
     handling: call_handling.AgentCallHandling
     cap_s: int | None
-    model: str | None
     caller_memory: bool
     attested: bool
     caller_has_screen: bool
@@ -511,7 +495,7 @@ async def _current(session: AsyncSession, agent_id: UUID) -> _Current:
     row = (
         await session.execute(
             text(
-                "SELECT a.max_call_duration_s, a.llm_model, a.caller_memory_enabled, "
+                "SELECT a.max_call_duration_s, a.caller_memory_enabled, "
                 "a.caller_has_screen, a.purpose, "
                 # Attested to the CURRENT statement (D-900): an older acceptance is asked again.
                 "o.caller_memory_attested_at IS NOT NULL AND COALESCE("
@@ -528,11 +512,10 @@ async def _current(session: AsyncSession, agent_id: UUID) -> _Current:
         voice=await voice_tuning.read_voice_tuning(session, agent_id),
         handling=await call_handling.read_agent_call_handling(session, agent_id),
         cap_s=None if row[0] is None else int(row[0]),
-        model=None if row[1] is None else str(row[1]),
-        caller_memory=bool(row[2]),
-        caller_has_screen=bool(row[3]),
-        purpose=str(row[4]),
-        attested=bool(row[5]),
+        caller_memory=bool(row[1]),
+        caller_has_screen=bool(row[2]),
+        purpose=str(row[3]),
+        attested=bool(row[4]),
     )
 
 
@@ -546,8 +529,6 @@ def _current_value(current: _Current, setting: str) -> Any:
         return list(own) if isinstance(own, tuple) else own
     if setting == "longest_call_minutes":
         return current.cap_s
-    if setting == "ai_model":
-        return tier_of_model(current.model) if current.model is not None else None
     if setting == "caller_has_screen":
         return current.caller_has_screen
     if setting == "purpose":
@@ -609,8 +590,6 @@ async def _plan_settings(session: AsyncSession, actor: ToolActor, args: Mapping[
             studio=current.voice.studio,
         )
     _refuse_handling(values)
-    if "ai_model" in values and values["ai_model"] is not None:
-        resolve_tier_choice(values["ai_model"], current_model=current.model, field="ai_model")
     if values.get("caller_memory") is True and not current.caller_memory and not current.attested:
         raise WriteRefusedError(
             "switching caller memory on first needs the owner to confirm what these calls "
@@ -722,7 +701,7 @@ async def _execute_settings(
             moved.append("caller_has_screen")
             flips.append(f"agent.caller_has_screen_{'enabled' if screen.enabled else 'disabled'}")
     voice = {s: v for s, v in values.items() if s in VOICE_SETTINGS}
-    if "ai_model" in values or "purpose" in values:
+    if "purpose" in values:
         # `update_agent` below waits for the tenant's knowledge lock; the voice and handling
         # writers lock the agent row first, and a knowledge publish holding that lock writes
         # every agent row, so it is taken before any of them.
@@ -762,26 +741,7 @@ async def _execute_settings(
                 session, tenant_id=actor.tenant_id, agent_id=agent_id, purpose=values["purpose"]
             )
             moved.append("purpose")
-    if "ai_model" in values:
-        before_model = (
-            await session.execute(
-                text("SELECT llm_model FROM agents WHERE id = :aid"), {"aid": agent_id}
-            )
-        ).scalar()
-        model = await resolve_agent_tier(
-            session, agent_id, values["ai_model"], tenant_id=actor.tenant_id, field="ai_model"
-        )
-        took = await lifecycle.update_agent(
-            session,
-            tenant_id=actor.tenant_id,
-            agent_id=agent_id,
-            llm_model=model,
-            set_llm_model=True,
-        )
-        if before_model != model:
-            moved.append("ai_model")
-    elif republish:
-        # `update_agent` above publishes a live agent itself, with everything written here.
+    if republish:
         await publish_agent(session, tenant_id=actor.tenant_id, agent_id=agent_id, take_calls=False)
         took = await retry_refused_holders(session, tenant_id=actor.tenant_id, agent_id=agent_id)
     return Executed(
@@ -822,7 +782,7 @@ AGENT_SETTINGS_SET: Final = ActionTool(
         "turn_silence_ms, end_call_on_finish (on/off), nudge_after_seconds (0 never), "
         "nudge_count, nudge_phrase, end_after_silence_seconds, filler_lines (separated by |), "
         "ambience (off, office, office-quiet), ambience_volume_pct, longest_call_minutes, "
-        "ai_model (standard, plus, pro), caller_memory (on/off), caller_has_screen (on/off: "
+        "caller_memory (on/off), caller_has_screen (on/off: "
         "on when the calls walk the person through something on their phone or computer, "
         "such as installing an app, a website or a form; ask the owner first), purpose "
         "(sales: selling, a pleased caller counts as interested; support: helping customers, "

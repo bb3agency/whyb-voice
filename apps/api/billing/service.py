@@ -39,7 +39,6 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.engine import LLM_MODELS
 
 from apps.api.billing import lots as credit_lots
 from apps.api.billing.caps import (
@@ -81,10 +80,10 @@ from apps.api.billing.rates import (
     PREMIUM_VOICE_TIER,
     PREPAID_TIERS,
     ROUNDING,
+    SURCHARGEABLE_LLM_MODELS,
     VALUE_VOICE_TIER,
     VOICE_TIER_LABELS,
     VoiceTier,
-    is_surchargeable_llm_model,
     stored_voice_tier,
 )
 from apps.api.billing.trials import (
@@ -1380,11 +1379,12 @@ async def charge_for_call(
     two rates applies, and the fallback rate for a wallet with no lots left at all
     (`billing/lots.py::consume`).
 
-    `extra_inr` is money owed for this call that is NOT minutes — today only the D-455
-    language-model surcharge. It is consumed at face value and lands on the row as an
-    `ai_assist` split rather than a `call` one, because its minutes are already counted by
-    the call splits and a reader totalling `kind == "call"` minutes would otherwise count
-    them twice (plan ADDENDUM 2 §2.1 is the rule; this is the case it was written for).
+    `extra_inr` is money owed for this call that is NOT minutes. No call adds any since D-1411
+    (it was the D-455 language-model surcharge, and earlier rows hold it). It is consumed at face
+    value and lands on the row as an `ai_assist` split rather than a `call` one, because its
+    minutes are already counted by the call splits and a reader totalling `kind == "call"` minutes
+    would otherwise count them twice (plan ADDENDUM 2 §2.1 is the rule; this is the case it was
+    written for).
 
     `allow_negative=True` throughout: the call already happened. A cost we refuse to
     record is a cost we later cannot explain, and the overdraft it leaves is priced at the
@@ -2691,15 +2691,9 @@ _ROW_TIER_SQL: Final = f"COALESCE(meta->>'{LEDGER_RUNG_KEY}', '{UNATTRIBUTED_RUN
 #: `sorted()`; matching it would have been the smaller change and the worse one, leaving a
 #: value interpolated into SQL for no reason but provability.
 #:
-#: ⚠ **IT USED TO SPELL THE RULE "NOT THE BASE MODEL", AND THAT INVERTED ON A CHEAPER ONE.**
-#: `NOT IN ('', :base_rate_llm_model)` was an exact twin of the Python predicate for as long
-#: as every choosable model was dearer than `gpt-4o-mini`. The multi-provider catalogue broke
-#: that — `gemini-2.5-flash-lite` lists at $0.10/$0.40 against the base model's $0.15/$0.60 —
-#: so both spellings would have surcharged a client **for saving us money**, and would have
-#: gone on agreeing with each other while doing it. **Two twins that share a BUG are worse
-#: than no twin**, which is why the fix is not a second `NOT IN` list typed here: the SET is
-#: computed by `rates.is_surchargeable_llm_model` and bound, so the SQL and the Python are
-#: now one predicate expressed twice rather than two rules that happen to match.
+#:
+#: The SET is computed by `rates.is_surchargeable_llm_model` and bound, so the SQL and the
+#: Python are one predicate expressed twice rather than two rules that happen to match.
 _SURCHARGED_MODEL_SQL: Final = (
     "CASE WHEN meta->>'llm_model_source' = ANY(:llm_client_sources) "
     "AND COALESCE(meta->>'llm_model', '') = ANY(:surcharged_llm_models) "
@@ -2712,12 +2706,8 @@ def _surcharge_binds() -> dict[str, object]:
     exists: a caller that names the fragment cannot then supply half of what it needs.
 
     **`surcharged_llm_models` IS DERIVED FROM THE PYTHON PREDICATE, NEVER RETYPED**, which is
-    what makes the twin a twin. It is stated over the whole CATALOGUE rather than the
-    selectable set because this reader groups a HISTORICAL month: a row can name a model that
-    has since been withdrawn, and how it was bucketed when it was metered must not change
-    because a picker did. A model the catalogue has forgotten entirely is absent from the
-    list and therefore unsurcharged — the same "an unproven row is never billed the dearer
-    thing" asymmetry the predicate itself applies.
+    what makes the twin a twin. It covers every model we run or ever ran, because this reader
+    groups a HISTORICAL month.
 
     Sorted so the parameter is stable across processes — a frozenset's iteration order is
     not, and an unstable bind makes two identical queries look different in a slow-query
@@ -2725,9 +2715,7 @@ def _surcharge_binds() -> dict[str, object]:
     """
     return {
         "llm_client_sources": sorted(CLIENT_CHOSEN_LLM_SOURCES),
-        "surcharged_llm_models": sorted(
-            model for model in LLM_MODELS if is_surchargeable_llm_model(model)
-        ),
+        "surcharged_llm_models": sorted(SURCHARGEABLE_LLM_MODELS),
     }
 
 

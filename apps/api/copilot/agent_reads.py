@@ -4,7 +4,7 @@ One read with a `part` rather than five tools, so the cached prefix grows by one
 Each part reads what its screen reads, through the same services:
 
 * `settings` — the Voice and Settings tabs: how it sounds, how it handles a call, the longest
-  call, the AI model and caller memory, each with the value in force.
+  call and caller memory, each with the value in force.
 * `script` — the agent's own script, read only (no screen shows or edits it since D-1005):
   the whole of it (the autosaved working copy when there is one, else the saved version),
   whether callers hear it, the versions, and the Inbound lines and campaigns where what
@@ -61,7 +61,6 @@ from apps.api.agents import lead_fields as lead_fields_service
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.capability_manifest import books_visits
 from apps.api.agents.jobs import MAX_JOBS_LISTED, OPEN_CAMPAIGN_STATUSES, agent_jobs
-from apps.api.agents.llm_tiers import LLM_TIER_LABELS, tier_of_model
 from apps.api.agents.script_edits import PART_LABELS
 from apps.api.agents.service import call_cap_default_s
 from apps.api.copilot.actions import agent_name
@@ -142,7 +141,7 @@ async def _settings_part(session: AsyncSession, agent_id: UUID) -> list[str]:
     row = (
         await session.execute(
             text(
-                "SELECT max_call_duration_s, llm_model, caller_memory_enabled, "
+                "SELECT max_call_duration_s, caller_memory_enabled, "
                 "caller_has_screen, purpose FROM agents WHERE id = :aid"
             ),
             {"aid": agent_id},
@@ -151,7 +150,6 @@ async def _settings_part(session: AsyncSession, agent_id: UUID) -> list[str]:
     tuning = voice.tuning
     values = handling.resolved.values
     sources = handling.resolved.sources
-    tier = tier_of_model(row[1]) if row[1] else None
     lines = [
         "Voice: "
         + ("Studio" if voice.studio else "Clear (only speed applies)")
@@ -169,9 +167,8 @@ async def _settings_part(session: AsyncSession, agent_id: UUID) -> list[str]:
             if row[0] is not None
             else f"default ({call_cap_default_s() // 60} min)"
         )
-        + f". AI model: {LLM_TIER_LABELS[tier] if tier else 'the account default'}."
-        + f" Caller memory: {_on(row[2])}. caller_has_screen: {_on(row[3])}.",
-        f"purpose: {row[4]} ("
+        + f". Caller memory: {_on(row[1])}. caller_has_screen: {_on(row[2])}.",
+        f"purpose: {row[3]} ("
         + (
             "selling"
             if row[4] == "sales"

@@ -1,8 +1,8 @@
 """The run writing each account's weekly summary (`campaigns/weekly_summary`).
 
 One model call per account per IST week (two when the first answer needs its repair), on the
-background leg (`background_leg`: our Gemini
-first, Azure only where configured, never the Sarvam standby, whose terms permit training on
+background leg (`background_leg`: our Gemini,
+never the Sarvam standby, whose terms permit training on
 its inputs). The input is `WeekFigures`, counts and the account's own campaign and step names,
 never a transcript (hard rule 6), and it waits until Pip is on, as every
 background read of account content does (`account_content_may_reach_models`).
@@ -25,10 +25,8 @@ bad paragraph is never stored, and the owner still gets the week.
 
 Temperature 0.2: the job is restating given facts, where a low temperature is the vendor's
 advice for "a more deterministic or less open-ended response" (Gemini prompting strategies,
-aistudio.google.com/docs/prompting-strategies, read 29 Nov 2026). No `reasoning_effort` is
-sent: the Azure rung's model takes none, and on Gemini the platform model's default applies
-(gemini-2.5-flash-lite thinks "Off" by default, aistudio.google.com/docs/thinking, read
-29 Nov 2026), which suits a task with nothing to work out.
+aistudio.google.com/docs/prompting-strategies, read 29 Nov 2026). The thinking level is
+`workers/generation.TASKS`'s for a task with nothing to work out.
 """
 
 from __future__ import annotations
@@ -57,7 +55,6 @@ from apps.api.crm.note_language import asked_in, read_language
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import chat, insight_check
 from apps.workers.background_leg import BackgroundLeg, background_leg
-from apps.workers.extraction import azure_credentials
 from apps.workers.fleet_walk import FLEET_CURSOR_KEY, WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -212,7 +209,7 @@ async def live_tenants(session: AsyncSession) -> list[UUID]:
 
 async def write_weekly_summaries(ctx: dict[str, Any]) -> str:
     """Weekly. Each account with a live agent gets one paragraph about the week that closed."""
-    leg = background_leg(azure_credentials(), call="weekly_summary")
+    leg = background_leg(call="weekly_summary")
     if leg is None:
         log.info("weekly_summary_no_provider")
         return "no_provider"

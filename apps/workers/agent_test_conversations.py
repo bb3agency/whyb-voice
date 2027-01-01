@@ -43,7 +43,7 @@ from whyb_shared.engine import VoiceEngine
 from whyb_shared.languages import find_language
 
 from apps.api.agents import script_proposals, test_fixes, trial_results
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.mistake_fixes import DRAFT_OPEN_CODE, Holder, read_holder
 from apps.api.agents.own_stack_chat import OwnStackChat, chat_engine
 from apps.api.agents.paid_test_calls import agent_test_ref
@@ -112,7 +112,6 @@ from apps.workers.agent_test_ai import (
     improvement_record,
     input_hash,
     judge_conversations,
-    judge_leg,
     judge_order,
     model_family,
     propose_improvement,
@@ -545,13 +544,12 @@ async def judge_all(
         conversation_text(scenarios[i], [(t.said, t.reply, t.tools) for t in conversations[i]])
         for i in order
     ]
-    leg = judge_leg(tenant_leg, agent_model=agent_model, quota_exhausted=exhausted)
     try:
         answer = await judge_conversations(
             brief,
             texts,
             {s.key for s in scenarios},
-            tenant_leg=leg,
+            tenant_leg=tenant_leg,
             quota_exhausted=exhausted,
         )
     except ProblemError as refused:
@@ -740,7 +738,7 @@ async def run_agent_test_conversations(
         )
         async with tenant_session(tenant_id) as session:
             brief = await load_brief(session, agent_id)
-            tenant_leg = await account_assist_leg(session)
+            tenant_leg = google_assist_leg()
             wrong = await wrong_tests(session, agent_id)
             previous = await get_run(session, agent_id, retest_of) if retest_of else None
             earlier = await recent_runs(session, agent_id) if trial == 1 and not retest_of else []
@@ -927,7 +925,7 @@ async def improve_run(
         choice = await test_fixes.choose_holder(session, agent_id, holder, must_choose=False)
         current = await read_holder(session, choice.holder.holder) if choice.holder else None
         brief = await load_brief(session, agent_id)
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
     # With no holder the improver still sees the tests and the facts; its edits have
     # nowhere to go and are not kept.
     base = test_fixes.holder_base(current.script if current is not None else None)

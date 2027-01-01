@@ -215,7 +215,7 @@ async def live_card(
                 f"Judge (UNCALIBRATED, {grader.model}) {persona.key}: "
                 + ", ".join(f"{k} {v if v is not None else 'no answer'}" for k, v in grades.items())
             )
-    if grader is not None and not grader.other_family:
+    if grader is not None:
         notes.append(judging.UNCONTROLLED)
     card = sc.scorecard(agent.holder, recordings, known=agent.known)
     return card, recordings, price(spend, _rates), notes
@@ -636,8 +636,7 @@ async def _judge_pairs(live: Live, runs: list[list[sc.Recording]], notes: list[s
             f"- {a.persona}: "
             + ", ".join(f"{k} {'-' if v is None else f'{v:+.1f}'}" for k, v in votes.items())
         )
-    if not grader.other_family:
-        notes.append(judging.UNCONTROLLED)
+    notes.append(judging.UNCONTROLLED)
     return "\n".join(lines) + "\n"
 
 

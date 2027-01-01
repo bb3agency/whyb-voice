@@ -54,14 +54,12 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Final
 
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import Settings
-from whyb_shared.model_lifecycle import ATTESTATION_PATH, load_attestation
 
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
@@ -94,83 +92,6 @@ from apps.api.engine import missing_engine_credential_keys
 from apps.api.ops.config_catalog import meta_for
 
 log = get_logger(__name__)
-
-# The one managed key whose value decides WHERE the language leg's traffic is processed.
-# `azure_openai_resource` is the address Pip, the dashboard's writing and the test-call judge
-# fall back to (D-899). Its region is a property of the Azure resource that no automated check
-# in this tree can read from the name (`scripts/check_model_residency.py` says the same). So a
-# console write of it is gated on a human attestation filed in the repo, the one
-# `scripts/check_model_lifecycle.py` already consumes (OPERATIONS §2 gate 20), which must NAME
-# the incoming resource. Without that gate, an operator with console access could point that
-# text at a resource in any region, silently.
-_RESOURCE_KEY = "azure_openai_resource"
-
-# Repo root, so the attestation JSON (`docs/evidence/…`, a committed file) resolves the same
-# way the lifecycle guard resolves it. A module global rather than inlined so a test can aim
-# it at a tmp dir; production reads the deployed tree. `parents[3]` walks
-# ops → api → apps → repo root.
-_ATTESTATION_ROOT = Path(__file__).resolve().parents[3]
-
-
-def _assert_resource_attested(effective: Any) -> None:
-    """Refuse a change to `azure_openai_resource` unless the filed attestation names the
-    resource that would be in force afterwards.
-
-    `effective` is the value the write would leave in force: the incoming resource for a
-    SET, and the code default (unset) for a REVERT. The attestation is a repo-committed
-    reading of the Azure portal (gate 20); requiring it to match means the console alone
-    cannot redirect where a client's caller transcripts are processed — a repo change and a
-    redeploy are needed, which is the point.
-
-    RAISES a business-rule refusal naming the attested resource versus the incoming one, so
-    the operator learns exactly what to file. A malformed attestation is a refusal too, not
-    a 500: it is an operator-facing problem with an operator-facing answer.
-    """
-    try:
-        attested = load_attestation(_ATTESTATION_ROOT)
-    except Exception as exc:  # malformed file: surface it as a refusal, not a traceback
-        raise ProblemError(
-            kind="business_rule",
-            code="config_resource_attestation_unreadable",
-            title="The Azure resource attestation could not be read",
-            detail=f"{ATTESTATION_PATH} exists but could not be parsed: {exc}.",
-            remediation=(
-                f"Fix {ATTESTATION_PATH} so it is valid JSON naming the resource, its "
-                "region, deployment and who read the portal, then try again."
-            ),
-        ) from None
-    if attested is None:
-        raise ProblemError(
-            kind="business_rule",
-            code="config_resource_unattested",
-            title="This change needs a filed Azure resource attestation",
-            detail=(
-                f"{_RESOURCE_KEY!r} decides where the language leg is processed, and no "
-                f"attestation is on file ({ATTESTATION_PATH})."
-            ),
-            remediation=(
-                f"Have someone confirm the resource in the Azure portal and file "
-                f"{ATTESTATION_PATH} naming it. The console cannot "
-                "move where calls are processed without that reading."
-            ),
-        )
-    if attested.resource != effective:
-        incoming = "its unset default" if effective is None else repr(effective)
-        raise ProblemError(
-            kind="business_rule",
-            code="config_resource_unattested",
-            title="This resource is not the attested one",
-            detail=(
-                f"{ATTESTATION_PATH} attests the resource {attested.resource!r} (in "
-                f"{attested.resource_location!r}), but this change would set {_RESOURCE_KEY!r} "
-                f"to {incoming}."
-            ),
-            remediation=(
-                "Point it at the attested resource, or file a new attestation naming the "
-                "one you intend — the region is a property of the "
-                "resource and no automated check here can see it."
-            ),
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -359,7 +280,7 @@ def validated_value(key: str, raw: Any) -> Any:
     non-secret write path — and `ops/secret_service.set_secret` had no equivalent, so a
     console-set CREDENTIAL was checked for non-emptiness and nothing else. That is not a
     gap in coverage, it is a constraint that a different code path silently bypasses:
-    `azure_openai_api_key` declares `max_length=512` and the secret path would seal a
+    `plivo_auth_token` declares a length and the secret path would seal a
     megabyte, and the day a credential field grows a `pattern=` the pattern would do
     nothing at all. `core/settings._current_settings` uses `model_copy(update=...)` —
     which does not re-validate — on the stated grounds that everything in the layer was
@@ -806,9 +727,6 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
     Runs before the per-key lock: every refusal depends only on the value and live reads
     that do not need it, so it fails fast and never holds the lock.
     """
-    # WHERE THE LANGUAGE LEG RUNS is gated on a filed attestation.
-    if key == _RESOURCE_KEY:
-        _assert_resource_attested(stored)
     # Credit may lapse no sooner than the Terms promise (D-840, Terms 6.1).
     if key == "credit_pack_expiry_months":
         from apps.api.billing.credit_expiry import assert_expiry_may_switch_on

@@ -4,11 +4,9 @@ propose small edits for the failures the script or the knowledge owns
 (`apps/api/agents/test_conversations.py` has the loop).
 
 All three run on the dashboard AI chain the script helper uses (`script_assist.ask_json`:
-the account's own Gemini model where it serves the dashboard, else Azure, then the disclosed
-Sarvam fallback, G-6/G-7), and none of them charges anything: the caller meters the
-`JsonAnswer` with `crm/assist.meter_assist`. The judge may run on the other approved paid
-leg instead, so it does not grade an agent with a model of the agent's own family
-(`judge_leg`).
+our Gemini, then the disclosed Sarvam fallback, G-6/G-7), and none of them charges anything:
+the caller meters the `JsonAnswer` with `crm/assist.meter_assist`. The judge runs on the agent's
+own model family, which the run records (`model_family`).
 
 WHAT THE MODEL SEES (D-127 G-1/G-2). The agent's configuration (business, steps, pinned
 facts, knowledge titles, lead fields), the test conversations (lines we generated and the
@@ -31,14 +29,12 @@ from typing import Any, Final
 
 from whyb_shared.business_frame import BUSINESS_FRAME
 from whyb_shared.call_script import MAX_SCRIPT_STAGES, CallScript
-from whyb_shared.engine import SARVAM_DEFAULT_LLM
 from whyb_shared.spoken_guard import (
     SPOKEN_LINE_RULES,
     generation_guidance,
     textbook_problem,
 )
 
-from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.call_rules import (
     OPENING_LINE_RULE,
     expect_rules,
@@ -79,14 +75,9 @@ from apps.api.agents.test_conversations import (
 )
 from apps.api.agents.test_titles import MAX_TITLE_WORDS, short_title, title_problem
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.teach.models import MAX_PINNED_ANSWER_CHARS, MAX_PINNED_QUESTION_CHARS
 from apps.workers.extraction import (
-    AZURE_PROVIDER,
-    GOOGLE_PROVIDER,
-    SARVAM_PROVIDER,
     TenantModelLeg,
-    assist_capability,
 )
 from apps.workers.redaction import redact
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
@@ -268,7 +259,7 @@ GENERATE_INSTRUCTION: Final = (
 
 _STR: Final[dict[str, object]] = {"type": "string"}
 
-#: Azure's strict schema rejects `maxLength` on a string (learn.microsoft.com/azure/
+#: A strict schema rejects `maxLength` on a string (learn.microsoft.com/azure/
 #: ai-foundry/openai/how-to/structured-outputs, "Unsupported type-specific keywords", page
 #: dated 24 Aug 2026), so the bound is a `description` here and `title_problem` server-side.
 _SCENARIO_PROPERTIES: Final[dict[str, object]] = {
@@ -401,7 +392,7 @@ async def generate_scenarios(
                 raw, round_key=round_key, language=brief.language, send_back_language=send_back
             )
         ),
-        azure_format=_strict("whyb_agent_tests", _GENERATE_SCHEMA),
+        json_format=_strict("whyb_agent_tests", _GENERATE_SCHEMA),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=3000,
@@ -552,13 +543,9 @@ def judge_order(count: int, *, seed: str) -> list[int]:
 
 #: Model families, by the maker named in a model's id or label. Self-preference is a bias of
 #: a model toward its own and its siblings' output (`docs/evidence/prompting-practices-
-#: 2026-10.md` S22, S23), so the judge avoids the family of the agent it grades. A name that
-#: matches none of these is unknown, and an unknown family is never avoided.
+#: 2026-10.md` S22, S23), so a run records whether the judge graded its own family.
 _FAMILY_MARKERS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
-    ("openai", ("gpt",)),
     ("google", ("gemini", "gemma")),
-    ("anthropic", ("claude",)),
-    ("meta", ("llama",)),
     ("sarvam", ("sarvam",)),
 )
 
@@ -570,51 +557,6 @@ def model_family(model: str | None) -> str | None:
         if any(marker in name for marker in markers):
             return family
     return None
-
-
-def answering_model(tenant_leg: TenantModelLeg | None, *, quota_exhausted: bool) -> str | None:
-    """The model `ask_json` would answer on first for this leg (before any fallback)."""
-    capability = assist_capability(tenant_leg=tenant_leg, quota_exhausted=quota_exhausted)
-    if capability.provider == GOOGLE_PROVIDER and tenant_leg is not None:
-        return tenant_leg.model
-    if capability.provider == AZURE_PROVIDER:
-        return get_settings().azure_openai_model
-    if capability.provider == SARVAM_PROVIDER:
-        return SARVAM_DEFAULT_LLM
-    return None
-
-
-def judge_leg(
-    account_leg: TenantModelLeg | None, *, agent_model: str | None, quota_exhausted: bool
-) -> TenantModelLeg | None:
-    """The leg to judge on: the account's own, unless it would grade the agent with a model
-    of the agent's own family and an approved paid dashboard leg of another family exists.
-
-    The alternatives are the platform's leg (Azure) and the Google model the
-    dashboard assists run on (`agents/assist_leg.google_assist_leg`: key, attested price and
-    data-use attestation). Sarvam is not chosen on purpose: it is the disclosed standby,
-    and judging there would trade the self-preference risk for a weaker judge. With no
-    other family available the account's leg judges and the run records the shared family.
-    """
-    agent_family = model_family(agent_model)
-    if agent_family is None:
-        return account_leg
-    if model_family(answering_model(account_leg, quota_exhausted=quota_exhausted)) != (
-        agent_family
-    ):
-        return account_leg
-    # The Google alternative is the dashboard assists' own Google leg (D-786): a model our key
-    # can call, priced and keyed, never a 2.5 id a new Google project 404s on.
-    candidates: list[TenantModelLeg | None] = [None, google_assist_leg()]
-    for candidate in candidates:
-        capability = assist_capability(tenant_leg=candidate, quota_exhausted=quota_exhausted)
-        model = answering_model(candidate, quota_exhausted=quota_exhausted)
-        if capability.provider in (AZURE_PROVIDER, GOOGLE_PROVIDER) and (
-            model_family(model) != agent_family
-        ):
-            return candidate
-    log.info("agent_tests_judge_same_family", extra={"family": agent_family})
-    return account_leg
 
 
 async def judge_conversations(
@@ -636,7 +578,7 @@ async def judge_conversations(
         + "\n\n".join(conversations),
         JUDGE_INSTRUCTION,
         parse=lambda raw: judgements_from_model(raw, keys),
-        azure_format=_strict("whyb_agent_test_verdicts", _JUDGE_SCHEMA),
+        json_format=_strict("whyb_agent_test_verdicts", _JUDGE_SCHEMA),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=3000,
@@ -974,7 +916,7 @@ async def propose_improvement(
         improve_request(brief, current, failures),
         IMPROVE_INSTRUCTION,
         parse=parse,
-        azure_format=_strict("whyb_agent_test_edits", _IMPROVE_SCHEMA),
+        json_format=_strict("whyb_agent_test_edits", _IMPROVE_SCHEMA),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=2500,
@@ -1011,7 +953,6 @@ __all__ = [
     "IMPROVE_INSTRUCTION",
     "JUDGE_INSTRUCTION",
     "MAX_FACTS",
-    "answering_model",
     "brief_text",
     "conversation_text",
     "failure_text",
@@ -1020,7 +961,6 @@ __all__ = [
     "improvement_record",
     "input_hash",
     "judge_conversations",
-    "judge_leg",
     "judge_order",
     "judgements_from_model",
     "model_family",

@@ -213,8 +213,7 @@ _COST_PER_MIN = {
     # moved that leg to a PAID model, so "free" is no longer the reason; what keeps this
     # at zero is that on a BYOK leg the ENGINE pays nothing and therefore reports
     # nothing, and this dict is the engine's own cost breakdown. That spend lands on OUR
-    # model provider's invoice — Azure OpenAI since D-410, which superseded D-400's
-    # Vertex leg and took the GCP invoice with it — which the engine has never seen
+    # model provider's invoice, which the engine has never seen
     # (`billing/rates.py::llm_cost_inr_per_minute` is where that side is modelled). A
     # non-zero figure here would be this adapter inventing a vendor charge that no vendor
     # makes.
@@ -659,12 +658,9 @@ class FakeEngine:
             # engine's voice id is a vendor string, and a caller comparing it against our
             # catalogue would find no match and conclude the write had been dropped.
             #
-            # THE LLM LEG ROUND-TRIPS ITS PROVIDER AND ENDPOINT, NOT ONLY ITS MODEL, and
-            # that is what makes this fake a truthful stand-in rather than a mirror that
-            # flatters every adapter. A real `control_plane` adapter reads `llm_provider`
-            # and `llm_base_url` back off the agent object — the endpoint is
-            # the leg's residency proof — so a fake that dropped them let the conformance
-            # suite pass an adapter that dropped them too. It gates on `is_ours("llm")` for
+            # THE LLM LEG ROUND-TRIPS ITS PROVIDER, NOT ONLY ITS MODEL: a fake that dropped it
+            # would let the conformance suite pass an adapter that dropped it too. It gates on
+            # `is_ours("llm")` for
             # the same reason `llm_model` does: a dictated LLM leg has no selection of ours
             # to report, and reporting one would read exactly like an applied BYOK choice.
             models=ModelConfig(
@@ -672,13 +668,12 @@ class FakeEngine:
                 stt_model=cfg.models.stt_model if self.capabilities.is_ours("stt") else None,
                 llm_model=cfg.models.llm_model if self.capabilities.is_ours("llm") else None,
                 llm_provider=cfg.models.llm_provider if self.capabilities.is_ours("llm") else None,
-                llm_base_url=cfg.models.llm_base_url if self.capabilities.is_ours("llm") else None,
                 tts_provider=cfg.models.tts_provider if self.capabilities.is_ours("tts") else None,
                 # THE TTS LEG IS A PAIR NOW (D-358), and both halves are gated together.
                 # A real adapter reads the model and the speaker back out of two vendor
                 # keys, so a fake that round-tripped only the speaker would let the
                 # conformance suite pass an adapter that dropped the model — the same
-                # argument the LLM endpoint above makes one line up.
+                # argument the LLM provider above makes one line up.
                 tts_model=cfg.models.tts_model if self.capabilities.is_ours("tts") else None,
                 tts_voice=cfg.models.tts_voice if self.capabilities.is_ours("tts") else None,
             ),

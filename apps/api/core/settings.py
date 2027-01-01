@@ -383,7 +383,7 @@ def _settings_at(generation: int) -> Settings:
     stages this docstring names, and `model_copy` does not validate either: three
     mechanisms, each declining because one of the others was believed to have done it.
     Nothing was corrupt (the constraints on credential fields are sanity bounds today),
-    but `azure_openai_api_key`'s `max_length` was unenforceable and the next `pattern=`
+    but a credential's `max_length` was unenforceable and the next `pattern=`
     on a credential would have been decoration. `set_secret` now calls the same validator,
     which is what makes this paragraph true rather than aspirational. `Settings()` itself
     is re-run on each rebuild, so an environment variable that changed under the process
@@ -777,36 +777,9 @@ def runtime_config_missing_keys(settings: Settings | None = None) -> list[str]:
         # so this key is what stands between a deployment and an offline heuristic
         # extractor, which makes it a readiness failure.
         #
-        # THE AZURE OPENAI CREDENTIALS ARE DELIBERATELY NOT HERE. `AZURE_OPENAI_RESOURCE`
-        # / `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_DEPLOYMENT` power the user-triggered
-        # dashboard AI and the in-call LLM leg (D-410), and a deployment without them is a
-        # coherent deployment: it has no assistant — `assist_capability()` answers
-        # `no_credential`, the surface explains itself, and a disclosed Sarvam fallback
-        # carries the work — and its agents run on the engine's own default LLM, which is
-        # what every agent in this repository resolved to before there was an Azure leg at
-        # all. A readiness probe that went red for an absent OPTIONAL feature is a probe
-        # operators learn to ignore, which costs more than the feature.
-        #
-        # (`GCP_PROJECT_ID` and `GCP_SERVICE_ACCOUNT_JSON` used to be named here and are
-        # gone with the Vertex legs — see `whyb_shared.config`.) `GEMINI_API_KEY` is
-        # absent from this list for the SAME reason as the Azure credentials — an optional
-        # leg — and NOT for the reason this comment used to give.
-        #
-        # IT SAID GEMINI "opens an endpoint D-127 disqualified and whose absence is the
-        # CORRECT state". That has been false since the multi-provider posture: Google is
-        # one of three declared legs, and `agents/llm_models` marks
-        # `gemini-2.5-flash-lite` SELECTABLE with a catalogue price — so
-        # `unofferable_reason` on it today returns exactly "this platform holds no API
-        # key for the provider that serves this model … install the provider's key in the
-        # ops console". Installing it is a supported act that widens
-        # `offerable_models()` by one, not a mistake to be talked out of.
-        #
-        # Left absent from readiness on the same argument the Azure block above makes: a
-        # probe that goes red for an optional feature is a probe operators learn to
-        # ignore. What is NOT true is that the key should never be installed, and a
-        # comment saying so in the file an operator reads before deciding is the defect
-        # class hard rule 11 exists for — a repo-internal claim, restated downstream as
-        # fact, that nobody re-derived after the decision moved.
+        # `GEMINI_API_KEY` IS DELIBERATELY NOT HERE: Pip and the writing help are an optional
+        # feature with a disclosed standby, and a readiness probe that goes red for an absent
+        # optional feature is a probe operators learn to ignore.
         if not cfg.sarvam_api_key:
             missing.append("SARVAM_API_KEY")
         # AUTHENTICATION HAS NO KEY TO REPORT HERE ANY MORE, and that is the point of
@@ -903,7 +876,7 @@ def runtime_config_missing_keys(settings: Settings | None = None) -> list[str]:
         #
         # WHY THIS IS NOT THE "ABSENT OPTIONAL FEATURE" THE GOOGLE COMMENT DECLINES TO
         # REPORT. That test is whether the deployment still does its job without the key.
-        # Without `AZURE_OPENAI_API_KEY` the assistant is off and calls still land;
+        # Without `GEMINI_API_KEY` the assistant is off and calls still land;
         # without a transport nobody can sign in to watch them. Until now the only thing
         # that said so was `alert_delivery_has_no_transport`, a WARNING written at boot —
         # and that line's own comment concedes the point: "it refuses at 3am, and this

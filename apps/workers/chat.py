@@ -1,29 +1,16 @@
 """ONE OpenAI-compatible chat completion, for every surface in this repository that makes
 one — blocking or streamed, with tools or without.
 
-WHY THIS FILE EXISTS. There were three hand-rolled `httpx.post(... "/chat/completions")`
-bodies in this tree — `AzureOpenAIExtractor.run`, `SarvamExtractor.run` and
-`script_assist._draft_via_azure`/`_draft_via_sarvam` — and each one had independently
-re-derived the same four facts: the key travels in `Authorization: Bearer`, the wire
-`model` is the DEPLOYMENT on Azure and the model id on Sarvam, `choices` can come back
-empty when the provider declines, and `usage` may be absent. Three copies of four facts is
-the shape CLAUDE.md's "one way per problem, and migrate rather than accumulate" names as a
-defect even when every copy works: the fourth caller (the in-app copilot) needed TOOLS and
-STREAMING, neither of which any copy had, and adding them to one copy would have made the
-three permanently different.
-
-**AND THE FIRST OF THOSE FOUR FACTS WAS FALSE, WHICH IS THE BEST ARGUMENT THIS FILE HAS.**
-The key does NOT travel in `Authorization: Bearer` on both legs — Sarvam reads it from
-`api-subscription-key` and reads nothing else (`ChatDialect`, `_AUTH_HEADER`). Three
-copies of a wrong fact is three sites to find; one copy was one edit. The lesson for the
-next reader is the sharper half: consolidating did not DISCOVER the error, because the
-error was consistent everywhere. Reading the vendor's own client did.
+WHY THIS FILE EXISTS. Every surface asks the same questions of a provider's wire format: which
+header carries the key, what an empty `choices` means, whether `usage` came back. One copy
+makes a wrong answer one edit: Sarvam reads its key from `api-subscription-key` and nothing
+else (`ChatDialect`, `_AUTH_HEADER`), which three hand-written copies had wrong everywhere.
 
 WHAT IS AND IS NOT IN HERE. This module knows the OpenAI chat wire format and nothing
 else. It does not know what a transcript is, what an extraction schema is, which provider
 should serve a request (`extraction.assist_capability` is the ONE selector), what a token
 costs (`billing/rates.llm_inr_per_ktok`), or how to build an endpoint
-(`whyb_shared.engine.azure_openai_base_url` is the one builder and
+(`whyb_shared.engine.google_openai_compat_base_url` is the one Gemini builder and
 `scripts/check_model_residency.py` proves it). A `ChatLeg` arrives already addressed.
 
 HARD RULE 6 THROUGHOUT: no function here logs a message, a delta, a tool argument or a
@@ -54,7 +41,7 @@ log = get_logger(__name__)
 #: `httpx.AsyncClient` per turn paid a new TCP and TLS handshake to the provider on every
 #: turn, inside the person's wait. A pooled client reuses the connection ("Reduced latency
 #: across requests (no handshaking)", python-httpx.org/advanced/clients). The pool is per
-#: origin, so one client serves Gemini, Azure and Sarvam without mixing their connections.
+#: origin, so one client serves Gemini and Sarvam without mixing their connections.
 #: Keyed by loop because an httpx connection belongs to the loop that opened it; a dead
 #: loop's entry goes with the loop. No client-level timeout: every call passes its own,
 #: because the legs' budgets differ (`stream` bounds silence, `complete` the request).
@@ -250,25 +237,21 @@ def usage_from_body(body: Mapping[str, Any]) -> TokenUsage | None:
 #: both differ, and neither difference is visible from the response of a request that
 #: works.
 #:
-#: THREE MEMBERS, NOT A BOOLEAN, and not a per-difference flag either. A `sends_bearer:
+#: A CLOSED VOCABULARY, NOT A BOOLEAN, and not a per-difference flag either. A `sends_bearer:
 #: bool` beside a `supports_stream_options: bool` would let a caller assemble a
-#: combination no vendor implements, which is how a "configuration" grows states nobody
-#: has ever run. A closed vocabulary of vendors we have actually read the client for
-#: cannot: each member is a citation, and adding one means reading a third vendor's
-#: client first.
+#: combination no vendor implements. Each member is a citation, and adding one means reading
+#: that vendor's client first.
 #:
-#: * `openai` — the OpenAI wire format on OpenAI's own API and on Azure's v1 surface, key
-#:   in `Authorization: Bearer`.
 #: * `sarvam` — the same body with a DIFFERENT credential header (`api-subscription-key`)
 #:   and no `stream_options` slot; see `_AUTH_HEADER` and `_request_body`.
 #: * `google` — Gemini via Google's OpenAI-compat endpoint (D-478). VERIFIED-LIVE
 #:   (`generativelanguage.googleapis.com/v1beta/openai/chat/completions` probed from this
 #:   container, 27 Aug 2026): it accepts the OpenAI `messages` body and authenticates by
-#:   `Authorization: Bearer <API_KEY>`, exactly as `openai` does — the native
+#:   `Authorization: Bearer <API_KEY>` — the native
 #:   `:generateContent` surface 404'd, so this compat path is the one that answers. It
 #:   STREAMS since D-694: `stream()` treats an index-less tool-call delta as a whole call on
 #:   this dialect (see `stream` for the evidence and its limit).
-ChatDialect = Literal["openai", "sarvam", "google"]
+ChatDialect = Literal["sarvam", "google"]
 
 #: How hard a reasoning model thinks before it answers, in OUR vocabulary. Each vendor spells
 #: it differently and some cannot do every level, so `thinking_wire` translates it per leg;
@@ -276,12 +259,9 @@ ChatDialect = Literal["openai", "sarvam", "google"]
 #: `workers/generation.TASKS`.
 ReasoningEffort = Literal["off", "minimal", "low", "medium", "high"]
 
-#: `thinking_wire`'s answer when the leg takes no `reasoning_effort` key at all.
-_OMIT: Final = object()
-
 
 def thinking_wire(leg: ChatLeg, effort: ReasoningEffort) -> object:
-    """The `reasoning_effort` value `leg`'s vendor reads for `effort`, or `_OMIT`.
+    """The `reasoning_effort` value `leg`'s vendor reads for `effort`.
 
     * `sarvam`: `off` is JSON `null` ("Set to `null` to turn reasoning off"); its levels are
       `none`, `low`, `medium`, `high`, `max`, default medium, so `minimal` becomes `low`
@@ -293,12 +273,7 @@ def thinking_wire(leg: ChatLeg, effort: ReasoningEffort) -> object:
       read 29 Nov 2026, no date shown). So `off` is `none` on a 2.5 Flash model and the
       lowest level the model has elsewhere, and a level the model refuses is raised to one it
       takes (`engine.accepted_thinking_level`: `minimal` is a 400 on `gemini-3.8-flash`).
-    * `openai` (Azure): omitted. `AzureOpenAIModel` is closed to GPT-4-class models, which
-      are not reasoning models, and the wire id is a deployment name that does not say
-      which model it serves (D-410), so nothing here can tell a reasoning deployment apart.
     """
-    if leg.dialect == "openai":
-        return _OMIT
     if leg.dialect == "sarvam":
         return None if effort == "off" else ("low" if effort == "minimal" else effort)
     model = leg.wire_model
@@ -330,12 +305,11 @@ class FlexRequest:
 class ChatLeg:
     """Where one chat completion goes, already addressed.
 
-    `wire_model` is the string that goes in the request's `model` field, and it is NOT
-    always the model we meter. On Azure it is the DEPLOYMENT — you deploy a model under an
-    id you choose and call THAT id (D-410/D-417) — while the ledger names the model, so the
-    field is spelled for what it holds rather than "model". On Sarvam the two coincide.
+    `wire_model` is the string that goes in the request's `model` field. It is never
+    a deployment or a routing label anywhere: both providers address a model by its own name,
+    so it is also the model the ledger names.
 
-    NO BUILDER HERE, deliberately. `azure_openai_base_url()` in
+    NO BUILDER HERE, deliberately. `google_openai_compat_base_url()` in
     `packages/shared/src/whyb_shared/engine.py` is the single constructor
     `scripts/check_model_residency.py` grants the tree's one host literal to; a second
     place that assembled a URL would be the exact thing that check exists to refuse.
@@ -428,9 +402,6 @@ class StreamEvent:
 
 #: The credential header each dialect actually reads, from each vendor's OWN client.
 #:
-#: * `openai` — `Authorization: Bearer`. Azure's v1 surface takes a static key in exactly
-#:   this header (D-410): never an `api-key:` header, never a query parameter, never an
-#:   OAuth handshake.
 #: * `sarvam` — `api-subscription-key`, and NOTHING ELSE. VERIFIED-VENDOR-SDK:
 #:   `sarvamai==0.1.31` (PyPI wheel), `core/client_wrapper.py:39`, read 27 Aug 2026 —
 #:   `get_headers()` builds a User-Agent and five Fern telemetry headers and then sets
@@ -440,20 +411,8 @@ class StreamEvent:
 #:   is the vendor's own client hitting our exact endpoint with a different credential
 #:   header than we were sending.
 #:
-#: **WHAT THIS COST, said plainly because the shape is more instructive than the fix.**
-#: The line this replaces sent Bearer on both legs, and the docstring above it asserted
-#: that Sarvam "takes the same" — an assertion nobody could have made from a source,
-#: because the leg has never been exercised: this environment holds no Sarvam key and
-#: `api.sarvam.ai` is egress-blocked from it. So the disclosed Sarvam fallback — the rung
-#: `assist_capability` drops to when Azure is absent, which is the rung a deployment with
-#: only a Sarvam key runs on for EVERY assist — would have 401'd on its first request, and
-#: the symptom would have been "the assistant is broken" on a console, not a wire error
-#: anyone was watching. Hard rule 11 is the rule this violated, and it violated it in the
-#: costly direction: the value was in our own code, which made it look verified.
-#: `google` shares `openai`'s `Authorization` entry — VERIFIED-LIVE, see `ChatDialect` —
-#: so the map has two header NAMES across three dialects. It is `sarvam` that is the outlier.
+#: `google` takes `Authorization: Bearer` (VERIFIED-LIVE, see `ChatDialect`).
 _AUTH_HEADER: Final[dict[ChatDialect, str]] = {
-    "openai": "Authorization",
     "sarvam": "api-subscription-key",
     "google": "Authorization",
 }
@@ -462,9 +421,8 @@ _AUTH_HEADER: Final[dict[ChatDialect, str]] = {
 def _headers(leg: ChatLeg) -> dict[str, str]:
     """This leg's credential, in the header ITS vendor reads.
 
-    The key travels raw on `sarvam` and prefixed with `Bearer ` on `openai` and `google`
-    (Gemini's OpenAI-compat surface takes the same header as OpenAI — VERIFIED-LIVE, see
-    `ChatDialect`), which is the vendors' difference and not a choice of ours.
+    The key travels raw on `sarvam` and prefixed with `Bearer ` on `google`
+    (VERIFIED-LIVE, see `ChatDialect`), which is the vendors' difference and not a choice of ours.
     `core/logging.REDACT_KEYS` masks both names, so neither reaches a log by either
     spelling — check there before adding a third.
     """
@@ -488,10 +446,9 @@ def _request_body(
 ) -> dict[str, Any]:
     """The request, with every optional key OMITTED rather than sent as null.
 
-    Omission is not tidiness: `temperature` is the worked example. Sending
-    `temperature: 0.1` unconditionally is what a GPT-5 model rejects at agent CREATE
-    (CLAUDE.md's `LlmModelSpec.traps`), so a helper that always spelled the key would make
-    every caller's request unserveable on a model none of them chose. `None` means "do not
+    Omission is not tidiness: `temperature` is the worked example. Google asks for Gemini 3
+    to keep its default (`LlmModelSpec.traps`), so a helper that always spelled the key would
+    change every caller's answer on a model none of them chose. `None` means "do not
     mention it".
     """
     body: dict[str, Any] = {"model": leg.wire_model, "messages": list(messages)}
@@ -500,16 +457,14 @@ def _request_body(
     if max_tokens is not None:
         # A ceiling on the answer, not a target. It is a VERIFIED-VENDOR-SDK key on every
         # dialect here — Sarvam's own client lists `max_tokens` among its fourteen body keys
-        # (see the `stream_options` note below), and it is standard OpenAI/Azure. Its job is
+        # (see the `stream_options` note below), and it is standard in the OpenAI format. Its job is
         # to bound a runaway generation; when it is HIT the answer is truncated, which the
         # caller learns from `finish_reason == "length"` rather than from a silently short body.
         body["max_tokens"] = max_tokens
     if response_format is not None:
         body["response_format"] = dict(response_format)
     if reasoning_effort is not None:
-        wire = thinking_wire(leg, reasoning_effort)
-        if wire is not _OMIT:
-            body["reasoning_effort"] = wire
+        body["reasoning_effort"] = thinking_wire(leg, reasoning_effort)
     if service_tier == "flex":
         # Omitted for standard: Google defaults an unset tier to standard, and the key is
         # Gemini's alone here (`complete` sends flex only on the `google` dialect).
@@ -520,7 +475,7 @@ def _request_body(
             body["tool_choice"] = tool_choice
     if stream:
         body["stream"] = True
-        # `stream_options` IS AN OPENAI-DIALECT KEY AND SARVAM'S REQUEST HAS NO SLOT FOR
+        # `stream_options` IS A GEMINI KEY HERE AND SARVAM'S REQUEST HAS NO SLOT FOR
         # IT. VERIFIED-VENDOR-SDK: `sarvamai==0.1.31` (PyPI wheel),
         # `chat/raw_client.py:191-215`, read 27 Aug 2026 — the vendor's own client builds
         # its request body from exactly fourteen keys (`messages`, `model`, `temperature`,
@@ -532,15 +487,15 @@ def _request_body(
         # assuming a degradation. `STREAM_OPTIONS` exists to make the provider append a
         # final usage-bearing frame; Sarvam's `ChatCompletionChunk` carries an optional
         # `usage` block of its own (`types/chat_completion_chunk.py:41`, same wheel), so
-        # `usage_from_body` reads a Sarvam stream by the same path it reads an Azure one.
+        # `usage_from_body` reads a Sarvam stream by the same path it reads a Gemini one.
         # If a Sarvam stream turns out to end without one, `ChatOutcome.usage` is `None`,
         # which throughout this repository means "we do not know what this cost" and never
         # "it was free" — the safe direction, and the one hard rule 7 requires.
-        # `google` takes it too: Google's own example sends `stream_options:
+        # Google's own example sends `stream_options:
         # {"include_usage": true}` with `stream: true` (ai.google.dev/gemini-api/docs/openai,
         # last updated 2026-09-02, read 9 Oct 2026). Without it a streamed Gemini answer
         # would carry no usage block and every one would be unmeterable.
-        if leg.dialect in ("openai", "google"):
+        if leg.dialect == "google":
             body["stream_options"] = dict(STREAM_OPTIONS)
     return body
 
@@ -549,7 +504,7 @@ def _message_of(body: Mapping[str, Any]) -> tuple[dict[str, Any], str | None]:
     """The one message of a non-streamed answer, and its finish reason.
 
     `choices` comes back EMPTY, or carries a null `content`, when the provider declines to
-    answer — Azure's content filter is an ordinary response with
+    answer — a content filter is an ordinary response with
     `finish_reason: "content_filter"`, not an exception, and Structured Outputs adds a
     model-authored `refusal` beside `content` on the same footing. Neither is read: the
     refusal is the model's prose about the caller's own input, which is not a thing this
@@ -630,14 +585,8 @@ def replayed_tool_call(call: ToolCall) -> dict[str, Any]:
 def provider_of(leg: ChatLeg) -> str:
     """The provider this leg reaches, in `extraction`'s provider vocabulary.
 
-    For `core/provider_health`, which keys an outage per provider. The `openai` dialect is
-    two vendors, told apart by the ONE builder of the OpenAI-direct endpoint rather than by
-    a host literal (`scripts/check_model_residency.py` grants Azure host literals to one file).
+    For `core/provider_health`, which keys an outage per provider.
     """
-    if leg.dialect == "openai":
-        from whyb_shared.engine import openai_base_url
-
-        return "openai" if leg.url.startswith(openai_base_url()) else "azure"
     return leg.dialect
 
 
@@ -699,7 +648,7 @@ async def complete(
     RAISING RATHER THAN RETURNING A STATUS is what keeps the three existing callers
     unchanged in behaviour: `extraction.extract_call`'s ladder already catches
     `httpx.HTTPError` and turns it into `errors["_model"]`, and the two callers that want
-    to act on a specific status (Azure's 400 → degrade from Structured Outputs to
+    to act on a specific status (a 400 → degrade from Structured Outputs to
     `json_object`) catch it and read `exc.response.status_code`. A helper that returned an
     error object instead would make every caller's happy path carry an `if`.
 
@@ -707,7 +656,7 @@ async def complete(
     redirect off the configured host is a residency question, and answering it silently by
     following the hop is the one thing these legs must not do. A caller-supplied client is
     the caller's to configure and to close — the ownership rule
-    `AzureOpenAIExtractor` and `GoogleSheetsTransport` already keep. Without one the
+    `GoogleCompatExtractor` and `GoogleSheetsTransport` already keep. Without one the
     process's `pooled_client()` carries the request, with `timeout_s` set per request.
     """
     http = client or pooled_client()

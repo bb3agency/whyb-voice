@@ -2,7 +2,7 @@
 ceiling (D-127 — G-3, G-4, G-5).
 
 G-3 puts ONE WHYB Voice-owned credential behind every client's dashboard assist and absorbs
-the cost — an Azure OpenAI key since D-410, where it was a Gemini one. Three things follow
+the cost. Three things follow
 from that sentence and this module is all three:
 
 - **absorbed is not unmetered.** Every assist lands in `usage_events` under its own unit
@@ -23,19 +23,8 @@ is published as an ESTIMATE and says so — `requests_included` is the ceiling d
 `assist_nominal_inr(model)`, a reference price, and the word "about" is in the copy on the
 screen rather than only in this comment. The number that blocks is always the rupee one.
 
-(That 416 is `self_serve`'s ₹100 ceiling at `gpt-4o-mini`'s price, and it has now moved
-THREE times on model decisions alone — 3.1 Flash-Lite, 2.5 Flash, and now D-410's Azure
-OpenAI pair. Each move is exactly the drift a worked example in prose accumulates while
-the code stays right, which is why the figure is recomputed here rather than generalised
-away: the sentence is about what a person can plan around, and "the ceiling divided by a
-reference price" is not that sentence.)
-
-**AND IT NOW MOVES WITHOUT A DEPLOY.** `Settings.azure_openai_model` switches between
-`gpt-4o-mini` and `gpt-4.1-mini` live, and an assist on the second costs 2.7x the first —
-so the same ₹100 is about 416 assists or about 158 depending on a console value. That is
-why the reference price is a FUNCTION OF THE MODEL and why `AiQuota` carries the model it
-was priced with: an estimate that quoted the default model's price while the deployment
-ran the other one would over-promise by 2.7x on a screen a client plans around.
+The reference price is a FUNCTION OF THE MODEL and `AiQuota` carries the model it was priced
+with, because `Settings.copilot_fast_model` moves it without a deploy.
 
 WHERE THE CEILING LIVES, AND THE MECHANISM THIS DELIBERATELY DOES NOT DUPLICATE
 -------------------------------------------------------------------------------
@@ -168,6 +157,7 @@ from apps.api.billing.rates import (
     ROUNDING,
     cached_input_inr_per_unit,
     llm_inr_per_ktok,
+    planning_llm_inr_per_ktok,
     stt_rate_inr_per_minute,
 )
 from apps.api.billing.service import (
@@ -208,32 +198,16 @@ log = get_logger(__name__)
 #: tier. Managed clients get the most because they pay the most; a trial gets enough to
 #: form an opinion of the feature and not enough to be a business's whole workload.
 #:
-#: **`trial` MOVED FROM ₹25 TO ₹40 ONE MODEL DECISION AGO, AND D-410 IS WHY IT STAYS.**
-#: ₹25 was set against a reference assist of ₹0.33475 and stopped clearing
+#: **`trial` MOVED FROM ₹25 TO ₹40 ON A MODEL DECISION.** ₹25 was set against a
+#: reference assist of ₹0.33475 and stopped clearing
 #: `test_no_product_constant_is_out_by_an_order_of_magnitude`'s "enough to form an opinion"
 #: floor (50 assists) the moment the model changed under it — a prospect told the trial is
 #: over halfway through evaluating the feature is the one failure a trial tier cannot have.
 #: ₹40 was chosen for HEADROOM rather than to clear the assertion, and that headroom is
 #: what is now being spent.
 #:
-#: **THE BINDING CONSTRAINT IS NO LONGER THE SHIPPED MODEL — IT IS THE DEAREST SELECTABLE
-#: ONE.** `Settings.azure_openai_model` is live, so a tier's allowance has to buy enough
-#: assists on `gpt-4.1-mini` as well as on `gpt-4o-mini`, and the test walks both:
-#:
-#:   * `gpt-4o-mini`  — a reference assist is ₹0.15760, so ₹40 buys **253.8 assists**;
-#:   * `gpt-4.1-mini` — a reference assist is ₹0.42115, so ₹40 buys **95.0 assists**.
-#:
-#: 95.0 is 1.9x the floor, so the trial survives an operator flipping the switch with no
-#: constant moving. What D-410 also removed is the clock that used to sit on this note: the
-#: old figures came with a DATED retirement (16 Oct 2026) and a dated end of introductory
-#: pricing, and neither replacement was likely to be cheaper. There is no dated Azure
-#: constant, so the next move of this number will be a price change rather than a deadline.
-#:
-#: WHAT A TRIAL TENANT SEES is `requests_included`, which divides by the NOMINAL (the
-#: reference cost times the over-statement margin) and therefore reads **about 166** on
-#: `gpt-4o-mini` and **about 63** on `gpt-4.1-mini` — deliberately below the real counts
-#: above, because the margin exists to under-promise. Every one of those four numbers
-#: clears 50, which is what makes the screen and the gate agree on both models.
+#: A tier's allowance has to buy enough assists on every model the writing help may run on, not
+#: only on the one set today; `tests/ai_quota_test.py` walks them.
 AI_QUOTA_INR: Final[dict[str, Decimal]] = {
     "managed": Decimal("250.00"),
     # ⚠ **THE SAME FIGURE AS `managed`, AND THAT IS THE DECISION RATHER THAN AN OVERSIGHT
@@ -291,13 +265,9 @@ def ktok(tokens: int) -> Decimal:
 #:
 #: Input carries the response schema as well as the prompt and the transcript (a 30-field
 #: schema with descriptions is not free). OUTPUT is generous because everything the model
-#: emits bills at the output rate, which is 4x the input rate on both Azure models — so an
-#: estimate that under-counted output would be wrong in the expensive direction. On Gemini
-#: this line also had to carry THINKING tokens, which that vendor billed at the output rate
-#: and reported separately; neither `gpt-4o-mini` nor `gpt-4.1-mini` is a reasoning model,
-#: so there is no separate hidden leg to fold in — the generosity is kept anyway, because
-#: an over-statement on this number under-promises on a screen and that is the safe
-#: direction (`NOMINAL_ASSIST_MARGIN` makes the same argument).
+#: emits bills at the output rate, thinking tokens included, so an estimate that under-counted
+#: output would be wrong in the expensive direction; an over-statement under-promises on a
+#: screen, which is the safe one (`NOMINAL_ASSIST_MARGIN` makes the same argument).
 REFERENCE_ASSIST_TOKENS: Final = {"in": 5_000, "out": 1_500}
 
 #: How much dearer than the reference assist the published count assumes an assist is.
@@ -314,14 +284,15 @@ def reference_assist_cost_inr(model: str) -> Decimal:
 
     Not a charge — the input to the published estimate, and the number
     `tests/ai_quota_test.py` holds every product constant in this module to within an
-    order of magnitude of, ON EVERY SELECTABLE MODEL rather than on the shipped default.
+    order of magnitude of, on every model the assists may run on.
 
-    `model` is REQUIRED and has no default (D-410, and `billing/rates.py`'s section
-    comment argues it at length): the two models differ by 2.7x and the switch between
-    them is a live console value, so a silent default here would put the wrong price under
-    every ceiling justification and every "about N assists" on a screen.
+    At the attested price where there is one, else at the model's list price: nothing is
+    charged from this figure, and a screen must not fail because no price is recorded yet.
+
+    `model` is REQUIRED and has no default: the setting behind it is live, so a silent default
+    would put the wrong price under every "about N assists" on a screen.
     """
-    price = llm_inr_per_ktok(model)
+    price = planning_llm_inr_per_ktok(model)
     return (
         ktok(REFERENCE_ASSIST_TOKENS["in"]) * price["in"]
         + ktok(REFERENCE_ASSIST_TOKENS["out"]) * price["out"]
@@ -333,8 +304,7 @@ def assist_nominal_inr(model: str) -> Decimal:
     into the "about N assists" a person can plan around.
 
     It is not a price anything is charged at, and no rupee figure on any screen is derived
-    from it — the estimate it feeds is rendered with the word "about" beside it. ₹0.24 on
-    `gpt-4o-mini`; ₹0.63 on `gpt-4.1-mini`.
+    from it — the estimate it feeds is rendered with the word "about" beside it.
 
     DERIVED, NOT TYPED, and that is the fix rather than the value: it shipped as a bare
     `Decimal("0.50")` whose only justification was the phrase "a few thousand tokens in
@@ -343,14 +313,9 @@ def assist_nominal_inr(model: str) -> Decimal:
     caught by reading it. It now comes out of the published price and a stated reference
     assist, so the arithmetic is on the page and the number moves when the price does.
 
-    **AND IT IS A FUNCTION RATHER THAN A `Final` FOR THE SAME REASON, TAKEN ONE STEP
-    FURTHER (D-410).** A module-level constant is computed once, at import, from whatever
-    the shipped default happens to be — so an operator flipping `Settings.azure_openai_model`
-    to the 2.7x model would leave every screen quoting an assist count 2.6x too generous
-    until somebody redeployed, and nothing would have looked wrong. Deriving it per model
-    is what makes the estimate describe the model that will actually serve the next
-    assist. Callers get the model from `AiQuota.assist_model`, which `read_ai_quota`
-    stamps from the live setting.
+    A function rather than a `Final`, so the estimate describes the model that will serve the
+    next assist. Callers get it from `AiQuota.assist_model`, which `read_ai_quota` stamps from
+    the live setting.
 
     Quantized through `to_paise` because it is a rupee figure a person reads, not a unit
     price a ledger stores.
@@ -763,13 +728,12 @@ async def read_ai_usage_between(
 
 
 def _next_assist_model() -> str:
-    """The model the next counted assist answers on: our Gemini while one of ours can serve
-    (`agents/assist_leg.google_leg_for`'s order), else the Azure deployment's. Either is priced:
-    a leg that serves holds an attested price."""
+    """The model the next counted assist answers on: our Gemini in `agents/assist_leg
+    .google_leg_for`'s order, or the one set while none can serve yet."""
     # Imported here: the leg's module reaches the workers, which import this one.
     from apps.api.agents.assist_leg import dashboard_gemini_model
 
-    return dashboard_gemini_model() or get_settings().azure_openai_model
+    return dashboard_gemini_model() or get_settings().copilot_fast_model
 
 
 async def read_ai_quota(
@@ -1291,18 +1255,9 @@ async def record_ai_assist_usage(
     No prompt, no completion, no transcript and no identifier of a person is written
     here (hard rule 6) — a token COUNT is not content.
 
-    **THE PRICE IS DERIVED FROM `model`, NOT PASSED BESIDE IT (D-410), AND THAT IS A
-    STRUCTURAL FIX RATHER THAN A TIDY-UP.** This function used to take
-    `price_in_inr_per_ktok` and `price_out_inr_per_ktok` as arguments and `model` as a
-    third, independent one — three values a caller had to keep in step by hand. That was
-    survivable while one model shipped and the price table had one entry. It stopped being
-    survivable the moment `Settings.azure_openai_model` became a live switch between two
-    models 2.7x apart: the caller reads the setting to choose the model, and any caller
-    that then reached for the default's price — or simply forgot to change one of the two
-    price lines when the other moved — would write a ledger row whose `unit_cost_paid`
-    disagrees with its own `meta.model`, on an APPEND-ONLY table (hard rule 4), invisibly,
-    for every assist. Deriving the price from the model makes that row unrepresentable,
-    which is the only guarantee worth having on a ledger that cannot be corrected in place.
+    The price is DERIVED from `model` and never passed beside it, so a row whose
+    `unit_cost_paid` disagrees with its own `meta.model` is unrepresentable on a ledger that
+    cannot be corrected in place.
     """
     if not is_assist_ref(ref):
         # A programming error, not a user's: raised rather than refused politely, because

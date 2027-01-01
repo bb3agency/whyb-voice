@@ -228,7 +228,7 @@ async def _agent_detail(
         f"Agent {agent.name}: {agent.direction}, {agent.status}, "
         + ("published to the phone system" if agent.published else "not published yet")
         + f", speaks {agent.language_primary}, {agent.inbound_number_count} number(s).",
-        f"Voice: {voice}. Model tier: {agent.llm_tier_label}.",
+        f"Voice: {voice}.",
         # The roster carries the ACCOUNT's two switches (D-1021): one pair for every call.
         "Opening notices (set for the whole account, `account_switch_set`): AI notice "
         + ("ON" if agent.ai_disclosure_enabled else "off")
@@ -1533,7 +1533,7 @@ CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="agent_detail",
         description=(
-            "One voice agent in detail: its status, language, voice, model tier, whether "
+            "One voice agent in detail: its status, language, voice, whether "
             "its opening AI-disclosure and recording notices are on, the opening line it "
             "says, the fields it captures, and whether a saved script change is still "
             "waiting to go live."

@@ -554,12 +554,6 @@ class AgentRow(TypedDict):
     disclosure_line: str | None
     stt_provider: str | None
     stt_model: str | None
-    #: What was configured ON THIS AGENT, or NULL to inherit the account's default.
-    llm_model: str | None
-    #: The ACCOUNT's default, read from `organizations` in the same statement so the
-    #: middle rung of the fallback cannot be resolved against a different transaction's
-    #: view of the row. NULL means the account never chose.
-    organization_llm_model: str | None
     tts_provider: str | None
     tts_voice: str | None
     #: A voice and a model from the engine's OWN catalogue (D-678), NULL for its default.
@@ -734,7 +728,7 @@ async def _load_agent(
         await session.execute(
             text(
                 "SELECT a.id, a.name, a.direction, a.language_primary, a.disclosure_line, "
-                "a.stt_provider, a.stt_model, a.llm_model, a.tts_provider, a.tts_voice, "
+                "a.stt_provider, a.stt_model, NULL, a.tts_provider, a.tts_voice, "
                 "a.engine, a.engine_agent_ref, a.status, pv.body, a.max_call_duration_s, "
                 # What this agent OPENS with: its two sentences and the ACCOUNT's two
                 # switches (D-163, D-1021). Read here, on the one path that builds an
@@ -752,7 +746,7 @@ async def _load_agent(
                 # would let a concurrent change to the account default land between them —
                 # a published config whose two halves came from different moments.
                 # The reply languages after the main one are the AGENT's own (D-815).
-                "o.default_llm_model, a.languages_extra, a.engine_voice_id, a.engine_model_id, "
+                "NULL, a.languages_extra, a.engine_voice_id, a.engine_model_id, "
                 # The authored form of the applied version.
                 "pv.structured_script, "
                 # The call handling settings and the account defaults they inherit (D-751,
@@ -823,7 +817,6 @@ async def _load_agent(
         "disclosure_line": row[4],
         "stt_provider": row[5],
         "stt_model": row[6],
-        "llm_model": row[7],
         "tts_provider": row[8],
         "tts_voice": row[9],
         "engine": row[10],
@@ -840,7 +833,6 @@ async def _load_agent(
         "handoff_enabled": row[21],
         "handoff_trigger": row[22],
         "business_hours": row[23],
-        "organization_llm_model": row[24],
         "languages_extra": row[25],
         # The stand-in recorded for it where the engine cannot speak the agent's own.
         "engine_voice_id": await voice_here(session, agent_id=agent_id, voice_id=row[26]),

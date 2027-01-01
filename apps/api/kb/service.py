@@ -45,7 +45,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.invisible_text import TAG_BLOCK
 
 from apps.api.agents.hot_facts import refresh_agent, request_recompute
-from apps.api.agents.llm_tiers import client_model_label
+from apps.api.agents.model_labels import client_model_label
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7

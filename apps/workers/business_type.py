@@ -16,8 +16,8 @@ Raghava Organics). Three steps, each idempotent, so a redelivery repeats nothing
    (`script_builder.recompile_collect`). One transaction per agent, so one agent the voice
    platform refuses does not hold back the others.
 3. **Suggestion.** For an account still unconfirmed with no suggestion on file, the
-   dashboard AI chain (`workers/script_assist.ask_json`: our Gemini, Azure only where it is
-   configured, then the disclosed Sarvam fallback, D-899) reads the business's own
+   dashboard AI chain (`workers/script_assist.ask_json`: our Gemini,
+   then the disclosed Sarvam fallback, D-899) reads the business's own
    description of itself and its owner's overview, redacted (D-127 G-1/G-2), and suggests
    ONE type with a short reason. A business that says nothing beyond its name is not asked
    about (`has_material`). It is stored for the operator's "Business type not confirmed"
@@ -39,7 +39,7 @@ from whyb_shared import verticals
 from whyb_shared.business_frame import BUSINESS_KIND
 
 from apps.api.admin.business_type import record_suggestion
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.lead_fields import maybe_request_draft
 from apps.api.agents.script_builder import recompile_collect
 from apps.api.agents.starters import replace_unedited_starter
@@ -202,11 +202,8 @@ async def _suggest(tenant_id: UUID, *, again: bool = False) -> str:
     if on_file and not again:
         return _log_suggestion(tenant_id, asked=False, outcome=SKIP_ALREADY_SUGGESTED)
     description, _ = await business_context(tenant_id, include_type=False)
-    # The account's own dashboard leg, as every other dashboard assist reads it: without it
-    # the ladder skipped the Gemini rung and a deployment with no Azure leg answered on the
-    # standby.
     async with tenant_session(tenant_id) as session:
-        tenant_leg = await account_assist_leg(session)
+        tenant_leg = google_assist_leg()
         overview = (
             await session.execute(
                 text("SELECT overview FROM company_trainings WHERE tenant_id = :tid"),
@@ -225,7 +222,7 @@ async def _suggest(tenant_id: UUID, *, again: bool = False) -> str:
             description,
             SUGGEST_INSTRUCTION,
             parse=suggestion_from_model,
-            azure_format=_SUGGEST_SCHEMA,
+            json_format=_SUGGEST_SCHEMA,
             tenant_leg=tenant_leg,
             max_tokens=200,
             task="business_type",

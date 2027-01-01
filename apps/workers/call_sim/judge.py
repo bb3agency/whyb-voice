@@ -10,9 +10,8 @@ word list cannot, following the scorecard checklist of `docs/evidence/voice-agen
   bias);
 - a comparison asks both orders and averages them (Wang et al.: swapping the order can flip a
   verdict);
-- the judge runs on Azure OpenAI where it is configured, a different family from the Gemini
-  agent (self-enhancement bias); where it is not, it runs on Gemini and the report says the
-  bias is not controlled;
+- the judge runs on Gemini like the agent it grades, so its self-enhancement bias is not
+  controlled, and the report says so;
 - its scores are not calibrated against founder-labelled calls yet, so the report prints them
   as UNCALIBRATED and they never move the deterministic score or the CI baseline.
 
@@ -22,15 +21,11 @@ Hard rule 6: the quoted evidence stays in memory; a report carries the scores on
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from whyb_shared.engine import azure_openai_base_url
-
 from apps.workers.call_sim.scorecard import Recording
-from apps.workers.call_sim.simulate import TIMEOUT_S, Ask, Spend, google_ask
-from apps.workers.chat import ChatLeg, ChatMessage, complete
+from apps.workers.call_sim.simulate import Ask, Spend, google_ask
 
 CRITERIA: Final[dict[str, str]] = {
     "register": (
@@ -55,8 +50,7 @@ _PAIR_ASK: Final = (
 )
 MAX_TOKENS: Final = 600
 UNCONTROLLED: Final = (
-    "The judge ran on the agent's own model family (no Azure OpenAI configured): its "
-    "self-enhancement bias is not controlled."
+    "The judge ran on the agent's own model family: its self-enhancement bias is not controlled."
 )
 
 
@@ -64,34 +58,10 @@ UNCONTROLLED: Final = (
 class Judge:
     ask: Ask
     model: str
-    other_family: bool
 
 
 def judge_leg(gemini_key: str, gemini_model: str) -> Judge:
-    """Azure OpenAI where all three credentials are set, else Gemini."""
-    from apps.workers.extraction import azure_credentials
-
-    azure = azure_credentials()
-    if azure is None:
-        return Judge(google_ask(gemini_key, gemini_model, json_mode=True), gemini_model, False)
-    resource, key, deployment = azure
-    leg = ChatLeg(
-        url=f"{azure_openai_base_url(resource)}/chat/completions",
-        api_key=key,
-        wire_model=deployment,
-        dialect="openai",
-    )
-
-    async def ask(messages: Sequence[ChatMessage], max_tokens: int, _tools: object) -> object:
-        return await complete(
-            leg,
-            messages,
-            timeout_s=TIMEOUT_S,
-            max_tokens=max_tokens,
-            response_format={"type": "json_object"},
-        )
-
-    return Judge(ask, deployment, True)  # type: ignore[arg-type]
+    return Judge(google_ask(gemini_key, gemini_model, json_mode=True), gemini_model)
 
 
 def _agent_lines(rec: Recording) -> str:

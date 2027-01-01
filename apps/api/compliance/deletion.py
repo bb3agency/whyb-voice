@@ -352,9 +352,9 @@ ENGINE_OUTCOME: Final = "deletion_requested_in_writing"
 
 #: The speech and language processors, which the register did not name at all until D-433.
 #: Sarvam receives the call audio and the RAW transcript (the first post-call extraction
-#: reads it un-redacted); Azure OpenAI receives the caller's conversation turn by turn.
+#: reads it un-redacted); Google receives the caller's conversation turn by turn.
 #: Neither has an established retention period or deletion route in this tree — Sarvam's
-#: is UNKNOWN and Azure's is REPORTED — and a register that lists what an erasure could
+#: is UNKNOWN and Google's is REPORTED — and a register that lists what an erasure could
 #: not reach while omitting two processors that hold the conversation is misleading by
 #: omission, which is the one thing this register exists to prevent.
 PROCESSOR_OUTCOME: Final = "not_reached_no_api"

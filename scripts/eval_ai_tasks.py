@@ -190,7 +190,7 @@ async def run_case(case: Mapping[str, Any]) -> CaseResult:
     result = CaseResult(case["id"], case["task"])
     recorded = _Recorded(case["legs"])
     schema = case.get("schema")
-    azure_format = (
+    json_format = (
         {
             "type": "json_schema",
             "json_schema": {
@@ -210,7 +210,7 @@ async def run_case(case: Mapping[str, Any]) -> CaseResult:
                 case["instruction"],
                 task=case["task"],
                 parse=reader_for(case["reader"]),
-                azure_format=azure_format,
+                json_format=json_format,
                 tenant_leg=TenantModelLeg(
                     model=case.get("model", GEMINI_MODEL), provider="google", serves_dashboard=True
                 ),

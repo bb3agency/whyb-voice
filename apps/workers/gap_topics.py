@@ -311,7 +311,7 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
             prompt_for(description, known, gaps, before),
             asked_in(SYSTEM_PROMPT, language, "each question to the owner"),
             parse=parse,
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {"name": "gap_topics", "strict": True, "schema": _SCHEMA},
             },

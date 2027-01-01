@@ -148,12 +148,10 @@ class Organization(PKMixin, TimestampMixin, Base):
         # The account's language-model choice, admitted only from the catalogue.
         # DERIVED from `LLM_MODEL_NAMES`, never retyped (D-104): the frozenset is the
         # source, `sorted` makes the rendered SQL byte-stable across interpreter runs, and
-        # a model added to any of the three per-leg Literals therefore changes this
-        # constraint in the same edit or it changes neither. NULL is admitted EXPLICITLY
-        # because it is the "inherit the platform's model" sentinel, not by the accident
-        # that a NULL-returning CHECK passes. Migrations b7d2f10c93ae, then d3a7c81f45be
-        # which widened it from the Azure-only list to the whole catalogue — see that
-        # revision for why the floor is the catalogue and the policy is in code.
+        # a model added to the Literal therefore changes this
+        # constraint in the same edit or it changes neither. NULL is admitted EXPLICITLY, not
+        # by the accident that a NULL-returning CHECK passes. Migrations b7d2f10c93ae, then
+        # d3a7c81f45be which widened it to every model we ever ran.
         CheckConstraint(
             f"default_llm_model IS NULL OR default_llm_model IN {tuple(sorted(LLM_MODEL_NAMES))!r}",
             name="default_llm_model_allowed",
@@ -258,15 +256,9 @@ class Organization(PKMixin, TimestampMixin, Base):
     # two-step) and as the downgrade's restore target. Staff names and escalation numbers:
     # never log it (hard rule 6).
     intake: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    # WHICH LANGUAGE MODEL THIS ACCOUNT'S AGENTS RUN when the agent itself names none —
-    # the middle rung of `agent -> organization -> platform`
-    # (`agents/llm_models.resolve_llm_model`, migration b7d2f10c93ae).
-    #
-    # NULL IS THE ANSWER "INHERIT", never "no model": an account that has never chosen
-    # runs `Settings.azure_openai_model`, and clearing this column is how a client goes
-    # back to it. A `server_default` naming a model would have made every existing account
-    # claim a choice nobody made, and would then have to be kept in step with a live
-    # console switch — the D-105 defect with a clock attached.
+    # An account's old choice of language model (D-454). NOTHING WRITES IT OR READS IT TO PICK A
+    # MODEL since D-1411: we choose the model for everybody. Kept for one release (hard rule 8's
+    # two-step).
     default_llm_model: Mapped[str | None] = mapped_column(Text)
     # The account's call handling defaults (D-751): the pause before an agent replies, and
     # whether it hangs up when it has finished. NULL follows WHYB Voice's

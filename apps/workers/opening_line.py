@@ -489,7 +489,7 @@ async def write_opening(
         ),
         OPENING_WRITER_INSTRUCTION,
         parse=parse,
-        azure_format=_FORMAT,
+        json_format=_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=600,

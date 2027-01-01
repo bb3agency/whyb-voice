@@ -193,7 +193,7 @@ async def test_a_bundled_outline_is_sent_back_and_its_repair_planned(
 
     async def fake_ask(description: str, instruction: str, **kw: Any) -> JsonAnswer[Any]:
         asked.append(description)
-        assert kw["azure_format"] is script_writer.OUTLINE_FORMAT
+        assert kw["json_format"] is script_writer.OUTLINE_FORMAT
         try:
             value = kw["parse"](answers[0])
         except script_assist.UnusableAnswerError as sent_back:

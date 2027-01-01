@@ -42,7 +42,7 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.lead_fields import CORE_KEYS, CORE_LEAD_FIELDS, OUTPUT_KEYS, core_meaning
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.company_training import OVERVIEW_MAX
 from apps.api.agents.draft_checks import (
@@ -487,14 +487,14 @@ async def _draft(
     description: str, tenant_leg: TenantModelLeg | None, *, wording: Wording = ANY_WORDING
 ) -> JsonAnswer[list[ExtractionField]]:
     """The fields, on the dashboard AI ladder every assist uses (`script_assist.ask_json`):
-    the account's Gemini leg or Azure, then the disclosed standby. Raises the ladder's
+    our Gemini, then the disclosed standby. Raises the ladder's
     refusal when nothing answered usefully."""
     return await ask_json(
         description,
         SYSTEM_PROMPT,
         parse=lambda raw: _drafted_fields(raw, wording),
         salvage=lambda raw: _salvaged(raw, wording),
-        azure_format={
+        json_format={
             "type": "json_schema",
             "json_schema": {"name": "lead_fields_draft", "strict": True, "schema": _DRAFT_SCHEMA},
         },
@@ -582,7 +582,7 @@ async def draft_lead_fields(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     try:
         description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
-            tenant_leg = await account_assist_leg(session)
+            tenant_leg = google_assist_leg()
             wording = await wording_for(session, tenant_id, vertical, description)
             # What a trade usually notes, it notes of its own public.
             public = (await business_fit(session, tenant_id)).calls_the_public

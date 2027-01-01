@@ -306,7 +306,7 @@ async def _run(tenant_id: UUID, agent_id: UUID, *, previous: str | None) -> str:
             inputs.description,
             SYSTEM_PROMPT,
             parse=_parse,
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {"name": "caller_help", "strict": True, "schema": _ANSWER_SCHEMA},
             },

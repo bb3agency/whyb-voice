@@ -703,7 +703,7 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
                     instruction=ASK,
                     parse=parse,
                     salvage=salvage,
-                    azure_format=_FORMAT,
+                    json_format=_FORMAT,
                     max_tokens=MAX_TOKENS,
                 ),
             )

@@ -182,8 +182,7 @@ async def refresh_pricing_snapshot() -> PricingSnapshot:
     """Re-read the price store and the installed credentials into the process snapshot.
 
     Never raises — a price store this process cannot read must not take down the metering
-    path or the picker; the last good snapshot (empty on a cold start, which bills Azure off
-    its verified catalogue reading exactly as before this seam existed) keeps serving, and
+    path or the picker; the last good snapshot (empty on a cold start) keeps serving, and
     the failure is logged. Same fail-safe direction as `platform_config.refresh`.
     """
     global _snapshot
@@ -196,15 +195,6 @@ async def refresh_pricing_snapshot() -> PricingSnapshot:
             # `agents.llm_models.installed_llm_providers()`'s default when nothing is
             # stored.
             #
-            # ⚠ **THIS SAID "already carries the azure-always rule … and never makes an
-            # Azure-catalogue model disappear from the picker". THERE IS NO SUCH RULE ANY
-            # MORE AND THE SECOND HALF IS NOW BACKWARDS.** `model_pricing.installed_llm_legs`
-            # adds `azure_openai` only when `azure_credentials()` returns all three of
-            # resource, key and deployment — so on a deployment where those are unset,
-            # making every Azure model disappear from the picker is exactly and correctly
-            # what this does. A comment promising the opposite is how the defect that
-            # change fixed — offering a model the kitchen cannot cook — would get
-            # reintroduced by the next reader.
             installed = await installed_llm_legs(session)
             data_use = await dashboard_permitted_providers(session)
             # THROUGH THE DOOR, once per provider, rather than reading the price table and
@@ -286,8 +276,7 @@ def install_pricing_readers() -> None:
 
     Idempotent — installing twice registers the same five functions. Called from startup,
     beside `start_pricing_refresher`; a process that installs but never refreshes serves the
-    empty snapshot, which is the safe "nothing attested, Azure-only" default the catalogue
-    lane designed for.
+    empty snapshot, which is the safe "nothing attested" default.
     """
     install_llm_price_attestations(_read_attestations)
     install_inr_llm_price_attestations(_read_inr_attestations)

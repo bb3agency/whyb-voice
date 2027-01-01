@@ -53,7 +53,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.config import JsonDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.engine import LlmTier
 from whyb_shared.extraction import OutcomeTag
 
 from apps.api.agents import lifecycle, roster, script_builder, starters
@@ -76,7 +75,7 @@ from apps.api.agents.languages import (
     reply_languages_refusal,
 )
 from apps.api.agents.live_apply import retry_refused_holders
-from apps.api.agents.llm_tiers import engine_model_from_client, resolve_agent_tier
+from apps.api.agents.model_labels import engine_model_from_client
 from apps.api.agents.models import (
     CALL_CAP_MAX_S,
     CALL_CAP_MIN_S,
@@ -495,18 +494,9 @@ class AgentUpdateIn(BaseModel):
     one moved, and a PATCH that could only send all three would make renaming an agent a
     read-modify-write race against a direction change.
 
-    ⚠ **`llm_tier` IS THE ONE FIELD WHERE `null` IS A VALUE AND NOT AN ABSENCE** (D-454),
-    because it is the only one whose column is nullable and whose NULL MEANS something:
-    "inherit the account's default". On every other field here `null` and "omitted" are
-    the same request, so the model can read them the same way; on this one they are
-    opposite requests — clear my choice, versus do not touch it — and a model that could
-    not tell them apart would leave an owner unable to go back to the account default
-    once they had chosen. `model_fields_set` is Pydantic v2's answer to exactly this and
-    is what `set_llm_tier` below reads: it carries which keys the CLIENT SENT, so an
-    explicit `"llm_tier": null` is distinguishable from a body that never mentioned it.
-    The rejected alternative was a sentinel default (`UNSET = object()`), which works but
-    puts a non-JSON-schema type in the OpenAPI document and therefore in every generated
-    client.
+    `engine_voice_id` and `engine_model_id` are the two fields where `null` is a value, "the
+    platform's default", and not an absence. `model_fields_set` carries which keys the CLIENT
+    SENT, so an explicit `null` is distinguishable from a body that never mentioned the field.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -519,13 +509,9 @@ class AgentUpdateIn(BaseModel):
     reply_languages: list[OfferedLanguage] | None = Field(
         default=None, json_schema_extra=_REPLY_LANGUAGES_SCHEMA
     )
-    #: The agent's own AI model TIER (D-680); `null` clears it and the agent follows the
-    #: account default. The server resolves the tier to a model (`agents/llm_tiers.py`) —
-    #: a client never sends or reads a model id.
-    llm_tier: LlmTier | None = None
     #: A voice and a model from the voice platform's OWN catalogue
     #: (`GET /v1/agents/engine-catalogue`), on a platform that supplies its own. `null`
-    #: clears the choice, with `llm_tier`'s tri-state; checked by `agents/engine_choice.py`.
+    #: clears the choice; checked by `agents/engine_choice.py`.
     engine_voice_id: str | None = Field(default=None, min_length=1, max_length=128)
     engine_model_id: str | None = Field(default=None, min_length=1, max_length=128)
     #: What the agent is for: `sales` or `support`. Changing only this republishes nothing.
@@ -540,11 +526,6 @@ class AgentUpdateIn(BaseModel):
     def extra_languages(self) -> list[OfferedLanguage] | None:
         """The reply languages after the main one; None leaves them as they are."""
         return self.reply_languages[1:] if self.reply_languages is not None else None
-
-    @property
-    def set_llm_tier(self) -> bool:
-        """Did the caller actually name `llm_tier`? See the class docstring."""
-        return "llm_tier" in self.model_fields_set
 
     @property
     def set_engine_voice_id(self) -> bool:
@@ -566,13 +547,12 @@ class AgentUpdateIn(BaseModel):
             and self.direction is None
             and self.main_language is None
             and self.purpose is None
-            and not self.set_llm_tier
             and not self.set_engine_voice_id
             and not self.set_engine_model_id
         ):
             raise ValueError(
                 "send at least one of name, direction, language_primary, reply_languages, "
-                "llm_tier, engine_voice_id, engine_model_id, purpose"
+                "engine_voice_id, engine_model_id, purpose"
             )
         return self
 
@@ -746,13 +726,6 @@ async def create_agent_route(
         "`reply_languages` sets the languages the agent replies in, in order, at most four; "
         "the first becomes its main language and the one it falls back to when it cannot "
         "tell which language a caller is speaking.\n\n"
-        "`llm_tier` is the one field where sending `null` MEANS something: it clears "
-        "this agent's own AI model tier so it follows the account default again. Omit the "
-        "field entirely to leave the current choice alone. A tier that is not switched on "
-        "yet is refused with `llm_tier_not_available` — `GET /v1/organization/llm-defaults` "
-        "marks those tiers `is_available: false`. Choosing the tier the agent is already "
-        "on changes nothing. Where that read says `tier_choosable: false`, any tier is "
-        "refused with `llm_tier_not_chosen_here` and only `null` is accepted.\n\n"
         "`engine_voice_id` and `engine_model_id` choose from the voice platform's own "
         "list (`GET /v1/agents/engine-catalogue`, whose model ids are opaque) where it "
         "supplies one; `null` clears a "
@@ -773,12 +746,6 @@ async def update_agent_route(
     principal: Principal = Depends(requires("org:manage")),
 ) -> AgentUpdatedOut:
     assert principal.tenant_id is not None
-    # BEFORE the write, so an unavailable tier costs a 422 and no republish.
-    llm_model: str | None = None
-    if payload.set_llm_tier:
-        llm_model = await resolve_agent_tier(
-            session, agent_id, payload.llm_tier, tenant_id=principal.tenant_id
-        )
     engine_model_id = (
         await engine_model_from_client(payload.engine_model_id)
         if payload.set_engine_model_id
@@ -792,8 +759,6 @@ async def update_agent_route(
         direction=payload.direction,
         language_primary=payload.main_language,
         languages_extra=payload.extra_languages,
-        llm_model=llm_model,
-        set_llm_model=payload.set_llm_tier,
         engine_voice_id=payload.engine_voice_id,
         set_engine_voice_id=payload.set_engine_voice_id,
         engine_model_id=engine_model_id,
@@ -812,15 +777,9 @@ async def update_agent_route(
         # is which property of a live phone agent moved and when.
         #
         # `model_fields_set` RATHER THAN `model_dump(exclude_none=True)`, which is what
-        # this line used to be: dumping and dropping the `None`s makes "the owner cleared
-        # this agent's model choice" — a change to which model answers their phone —
-        # audit as a request that changed nothing at all. What the client SENT is the
+        # this line used to be: dumping and dropping the `None`s makes "the voice choice was
+        # cleared" audit as a request that changed nothing at all. What the client SENT is the
         # fact an auditor is reconstructing.
-        #
-        # THE RESOLVED MODEL IS THE ONE VALUE THAT GOES IN, as on the account-level write
-        # (`llm_routes.py`): a model id is configuration, not personal data, and which model
-        # the agent moved to is what a bill or quality dispute turns on. `null` is recorded as
-        # itself, and the key is absent when the caller did not name `llm_tier`.
         #
         # A JOINED STRING AND NOT A LIST, which is what this was: `write_audit` hands the
         # summary to `redact_mapping`, and `_redact_value` collapses EVERY sequence to
@@ -828,11 +787,7 @@ async def update_agent_route(
         # names this line exists to record never reached the log at all, and the entry
         # said only that an agent had been updated. `audit_log` has no summary column, so
         # the log line is the whole of this fact.
-        summary=(
-            {"fields": ",".join(sorted(payload.model_fields_set)), "llm_model": llm_model}
-            if payload.set_llm_tier
-            else {"fields": ",".join(sorted(payload.model_fields_set))}
-        ),
+        summary={"fields": ",".join(sorted(payload.model_fields_set))},
     )
     agent = _for_reader(await _agent_row(session, agent_id), principal)
     return AgentUpdatedOut(**agent.model_dump(), engine_synced=took)

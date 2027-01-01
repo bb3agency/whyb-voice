@@ -77,7 +77,6 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
-from apps.workers.extraction import azure_credentials
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.set_aside import (
     REFUSED_INPUT_SET_ASIDE,
@@ -146,7 +145,7 @@ MAX_FACT_CHARS: Final = 240
 MAX_KNOWN_FACTS: Final = 15
 
 #: Whole-request timeout. Blocking call, nobody waiting on an HTTP connection — the same
-#: reasoning `AzureOpenAIExtractor` gives for keeping the ARQ path's budget off the
+#: reasoning `EXTRACTION_TIMEOUT_S` gives for keeping the ARQ path's budget off the
 #: edge-facing one.
 DISTILL_TIMEOUT_S: Final = 30.0
 
@@ -318,10 +317,8 @@ def _facts_of(content: str | None) -> list[str]:
     return facts
 
 
-#: The answer's strict schema, on both legs: Gemini's OpenAI-compatible surface and Azure's
-#: Structured Outputs both enforce `json_schema` with `strict: true` (Azure: every property
-#: required and `additionalProperties: false`, as here; learn.microsoft.com azure/foundry/
-#: openai/how-to/structured-outputs, updated 2026-08-24, read 29 Nov 2026).
+#: The answer's strict schema: Gemini's OpenAI-compatible surface enforces `json_schema` with
+#: `strict: true`.
 _FORMAT: Final[dict[str, Any]] = {
     "type": "json_schema",
     "json_schema": {
@@ -431,8 +428,6 @@ async def _distil_person(
             tokens_in=outcome.usage.prompt_tokens,
             tokens_out=outcome.usage.output_tokens,
             cached_tokens_in=outcome.usage.cached_tokens_in,
-            # `_distil_leg` says what the leg is priced as; on Azure that is the setting,
-            # never the deployment id the call was addressed to.
             model=distil.meter_model,
             feature=ASSIST_FEATURE_COPILOT_MEMORY,
             service_tier=tier,
@@ -460,7 +455,7 @@ async def distil_copilot_memories(ctx: dict[str, Any]) -> str:
     read, the pool, a missing credential), because retrying that is the only thing that
     could help.
     """
-    distil = background_leg(azure_credentials(), call="copilot_memory")
+    distil = background_leg(call="copilot_memory")
     if distil is None:
         # Tolerant boot (BACKEND-PATTERNS §2): a deployment with no language credential
         # runs every other queue. Not an alert — it is a configuration state an operator

@@ -224,7 +224,7 @@ async def _find(
             prompt_for(context, description, known, settled),
             asked_in(SYSTEM_PROMPT, language, "each question"),
             parse=lambda raw: parse_likely(raw, known),
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {"name": "likely_questions", "strict": True, "schema": _SCHEMA},
             },

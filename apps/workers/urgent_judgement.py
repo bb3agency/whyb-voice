@@ -543,7 +543,7 @@ async def _run(tenant_id: UUID, agent_id: UUID, trigger: Trigger, held: Judgemen
             SYSTEM_PROMPT,
             parse=lambda raw: read_answer(raw, inputs),
             salvage=lambda raw: read_answer(raw, inputs, lenient=True),
-            azure_format={
+            json_format={
                 "type": "json_schema",
                 "json_schema": {
                     "name": "urgent_judgement",

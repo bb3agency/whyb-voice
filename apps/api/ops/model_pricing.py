@@ -2,13 +2,10 @@
 
 WHY THIS EXISTS, in one paragraph. Hard rule 7 does not have a REPORTED tier: a price is
 the one vendor claim that reaches `unit_cost_paid`, so `whyb_shared.engine
-.LlmModelSpec` refuses to make a model selectable on an unverified price. Every OpenAI and
-Google pricing page is egress-blocked from this deployment, so no price for those two
-declared legs (D-456) can ever be VERIFIED in the tree. The founder's own workflow supplies
-the missing evidence: the AUTHORITATIVE billing price is a value they read off their own
-vendor console or invoice and type into the ops panel — first-party evidence, and the only
-figure true for THIS account (a Regional Standard deployment costs more than the Global
-Standard list price the catalogue carries). `platform_model_prices` stores it, effective-
+.LlmModelSpec` is filed unverified. The founder's own workflow supplies the missing evidence:
+the AUTHORITATIVE billing price is a value they read off their own vendor console or invoice
+and type into the ops panel — first-party evidence, and the only figure true for THIS account.
+`platform_model_prices` stores it, effective-
 dated and append-only; this module reads and writes it.
 
 ## The two things this module answers
@@ -17,11 +14,9 @@ dated and append-only; this module reads and writes it.
    reader the rate card consumes. Effective-dated so a re-rendered invoice resolves the
    price that was live in the month it is re-rendering, exactly as `billing/plans.py`
    resolves a plan at a month instant.
-2. **May a model be offered** — `model_offerability` / `offerable_models`. The founder's
-   rule: a model is offerable only when its provider credential is INSTALLED and its price
-   is ATTESTED. This is the credential+attestation half; the catalogue lane's
-   `agents/llm_models.available_models` composes it with the static `selectable` flag and
-   the addressability of a deployment.
+2. **May a model be used** — `model_offerability`. The founder's rule: only when its
+   provider credential is INSTALLED and its price is ATTESTED. `agents/llm_models` asks the
+   same of the process snapshot, with the merit condition beside it.
 
 ## Units: USD per MILLION tokens, matching the catalogue
 
@@ -44,17 +39,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 from whyb_shared.engine import EMBEDDING_MODELS, LLM_MODELS, LlmProvider
+from whyb_shared.past_llm_models import PAST_LLM_MODELS, PAST_LLM_PROVIDERS
 
 from apps.api.billing import rates
 from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import ist_moment
 from apps.api.ops.secret_service import read_secrets
-
-# THE ONE READER OF THE THREE `azure_openai_*` CREDENTIAL FIELDS — the same import
-# `agents/llm_models.py` and `agents/service.py` make, for the identical reason: "is the
-# Azure leg configured" must have one answer, and a second read here would be a second
-# definition of it.
-from apps.workers.extraction import azure_credentials
 
 #: Which `Settings` credential field installs the key for each declared LLM leg.
 #:
@@ -65,13 +55,11 @@ from apps.workers.extraction import azure_credentials
 #: 2): those are what an engine reads, this is where OUR store keeps the value the platform
 #: installs.
 #:
-#: Exhaustive over `LlmProvider` on purpose: adding a fourth leg to that Literal without a
+#: Exhaustive over `LlmProvider` on purpose: adding a leg to that Literal without a
 #: credential here would raise `KeyError` in `_provider_installed` rather than silently
 #: reporting the leg as un-credentialed, and `tests/model_pricing_test.py` pins the mapping
 #: against `get_args(LlmProvider)` so the gap is a failed test, not a wrong screen.
 PROVIDER_CREDENTIAL: dict[LlmProvider, str] = {
-    "azure_openai": "azure_openai_api_key",
-    "openai": "openai_api_key",
     "google": "gemini_api_key",
 }
 
@@ -173,50 +161,21 @@ async def _stored_credential_keys(session: AsyncSession) -> frozenset[str]:
     carries one in `.env` and CI that does not (the exact local-vs-CI trap
     `_no_ambient_credentials` exists for, which cannot help here because `env_declares`
     reads the `.env` FILE).
-
-    ⚠ **THIS USED TO END "Azure's own key is env-injected … but its leg is always usable
-    anyway (see `installed_llm_legs`), so this stored-only rule never hides Azure." THAT
-    RULE IS GONE AND THE SENTENCE IS FALSE.** `installed_llm_legs` below admits
-    `azure_openai` only when `azure_credentials()` answers with all three of resource, key
-    and deployment. The stored-only rule genuinely does not hide Azure — but the reason is
-    that Azure's leg is decided by `azure_credentials()` rather than by this set at all,
-    NOT that the leg is always usable. Keeping the old wording would tell the next reader
-    that an Azure model can never be un-offered, which is the defect the credential check
-    was added to fix.
     """
     return frozenset(r.key for r in await read_secrets(session) if r.installed)
 
 
 async def installed_llm_legs(session: AsyncSession) -> frozenset[LlmProvider]:
-    """Which declared legs this platform can put a call on today.
-
-    ⚠ **`azure_openai` USED TO BE UNCONDITIONALLY PRESENT AND IS NOT ANY MORE.** The ground
-    was that the leg is reachable without our key via the engine's own default client, so a
-    deployment holding no Azure credential still offered every Azure-catalogue model. The
-    founder read that screen on a deployment with no Azure resource, no Azure key and no
-    Azure deployment and asked why those models were selectable. They should not have been:
-    the engine's passthrough serves those identifiers from its OWN bundled OpenAI tier, not
-    from Azure (`agents/llm_models.py`'s module docstring carries the vendor page and lines),
-    so the panel was reporting an Azure leg nobody had installed. It is now read from
-    `azure_credentials()` — the one definition of "the Azure leg is configured" in this tree,
-    which sees the key wherever it came from: injected from the secrets manager in
-    production, or stored here through the console.
-
-    `openai` and `google` keys are NOT settings this API reads on a call path — they live in
-    the ENGINE's own credential store — so for those two "installed" is what the founder
-    stored in the panel (`_stored_credential_keys`). Returns `frozenset[LlmProvider]`, the
-    shape the catalogue lane's `install_llm_credential_reader` consumes directly, and it
-    reproduces `agents.llm_models.installed_llm_providers()`'s reader-less default exactly —
-    the two must agree, because half a deployment reads one and half reads the other.
-    """
+    """The declared providers whose key the founder has stored (`_stored_credential_keys`): the
+    shape `agents/llm_models.install_llm_credential_reader` consumes."""
     stored = await _stored_credential_keys(session)
-    legs: set[LlmProvider] = set()
-    if azure_credentials() is not None:
-        legs.add("azure_openai")
-    for provider, cred in PROVIDER_CREDENTIAL.items():
-        if provider != "azure_openai" and cred in stored:
-            legs.add(provider)
-    return frozenset(legs)
+    return frozenset(provider for provider, cred in PROVIDER_CREDENTIAL.items() if cred in stored)
+
+
+#: Why a model we no longer run cannot be used, for the operator reading its old price.
+REMOVED_MODEL_REASON: Final = (
+    "we no longer run this model; its recorded price stays for the months it ran"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,42 +185,27 @@ class ModelOfferability:
     `offerable` is `credential_installed AND price is BILLABLE`, and "billable" is the
     catalogue lane's own two-ground rule (`billing/rates.llm_price_is_billable`): a price is
     billable if an operator ATTESTED it OR the catalogue figure was READ FROM THE VENDOR
-    (`reference_verified`). That second ground is why Azure is offerable with no attestation
-    — D-410 read its price first-hand — while the OpenAI/Google legs, whose catalogue prices
-    are REPORTED, become offerable only once the founder attests one. `price_attested` is
-    kept as a SEPARATE field so the panel can show "attested" apart from "billable off the
-    verified catalogue".
-
-    It is NOT the whole story a client's picker tells: the catalogue lane's
-    `available_models` composes this with `LlmModelSpec.selectable` (a model withheld on
-    merit stays withheld however it is priced) and with a deployment's addressability.
+    (`reference_verified`). `price_attested` is kept as a SEPARATE field so the panel can show
+    "attested" apart from "billable off the verified catalogue".
     """
 
     model: str
-    provider: LlmProvider
+    provider: str
     credential_installed: bool
     price_attested: bool
     #: WITHHELD ON MERIT, and the reason, or `None` when this repository permits the model.
     #:
-    #: THIS FIELD EXISTS BECAUSE ITS ABSENCE MISLED THE ONE PERSON IT IS FOR. The docstring
-    #: above already said this dataclass is "NOT the whole story a client's picker tells"
-    #: and named `LlmModelSpec.selectable` as the missing half — and the ops panel, having
-    #: only these fields, told the founder that every unofferable model "becomes available
-    #: to customers only once you confirm a price". For `gemini-3.*` and any model whose
-    #: retirement stance is unread, that is false however the price is attested: a
-    #: `selectable=False` model stays withheld, so the screen was inviting work that could
-    #: not succeed and hiding the reason it could not — dead air on a phone call, a 10x
-    #: cost tier, a vendor page nobody has read.
-    #:
-    #: Carried as the REASON rather than a boolean so the panel can say WHY without
-    #: re-deriving it. `unofferable_reason` writes those sentences; this passes them on.
+    #: A REASON rather than a boolean so the panel can say that attesting a price will not
+    #: change it.
     withheld_reason: str | None
     #: Withheld from calls but permitted on our text legs off calls (`LlmModelSpec.
     #: off_call_only`, D-786): for these rows a price DOES change something.
     off_call_only: bool
     #: The catalogue figure is a first-hand vendor reading (`LlmPrice.evidence.verified`) —
-    #: billable with no attestation. True for Azure, False for the OpenAI/Google legs.
+    #: billable with no attestation. False for every model we run today.
     reference_verified: bool
+    #: We stopped running this model (D-1411); its recorded price stays for the months it ran.
+    removed: bool = False
 
     @property
     def price_billable(self) -> bool:
@@ -274,13 +218,7 @@ class ModelOfferability:
 
     @property
     def offerable(self) -> bool:
-        """May a client pick it right now.
-
-        ALL THREE GROUNDS, where this used to be two. `agents/llm_models.offerable_models`
-        has always ANDed merit with the credential and the price; this property answered
-        for the last two only, which was correct for its old callers and wrong for the one
-        that reported it to a human as "available to customers".
-        """
+        """May a call run on it right now: merit, key and price."""
         return self.selectable and self.credential_installed and self.price_billable
 
 
@@ -291,8 +229,9 @@ async def model_offerability(
 
     Over `LLM_MODELS` — the full catalogue, not the selectable subset — because the whole
     point is to show the founder which models are NOT yet offerable and what is missing
-    (a credential, a price, or both). Sorted-key iteration is the caller's job; a dict is
-    returned so a route can index by model.
+    (a credential, a price, or both), and a model we no longer run while a recorded price names
+    it. Sorted-key iteration is the caller's job; a dict is returned so a route can index by
+    model.
     """
     prices = await attested_model_prices(session, at=at)
     legs = await installed_llm_legs(session)
@@ -314,15 +253,20 @@ async def model_offerability(
             withheld_reason=spec.withdrawn_reason if not spec.selectable else None,
             off_call_only=spec.off_call_only,
         )
+    for model in sorted(prices.keys() & PAST_LLM_MODELS.keys()):
+        # A price somebody recorded for a model we no longer run is a dated record, so its row
+        # stays on the panel rather than vanishing with the model.
+        result[model] = ModelOfferability(
+            model=model,
+            provider=PAST_LLM_MODELS[model].provider,
+            credential_installed=False,
+            price_attested=True,
+            withheld_reason=REMOVED_MODEL_REASON,
+            off_call_only=False,
+            reference_verified=False,
+            removed=True,
+        )
     return result
-
-
-async def offerable_models(session: AsyncSession, *, at: datetime) -> frozenset[str]:
-    """The catalogue models whose credential is installed AND whose price is billable at
-    `at`. The set half of `model_offerability`, for a caller that only needs membership."""
-    return frozenset(
-        model for model, o in (await model_offerability(session, at=at)).items() if o.offerable
-    )
 
 
 #: Which content an attestation is about (D-839). `dashboard`: Pip's screen text
@@ -353,7 +297,7 @@ class DataUseAttestation:
     and an old row can never disagree with today's rule about its own two booleans.
     """
 
-    provider: LlmProvider
+    provider: str
     vendor_account_ref: str
     paid_tier_confirmed: bool
     no_training_opt_in_confirmed: bool
@@ -368,22 +312,31 @@ class DataUseAttestation:
         return self.paid_tier_confirmed and self.no_training_opt_in_confirmed
 
 
+def permitted_providers(attested: dict[str, DataUseAttestation]) -> frozenset[LlmProvider]:
+    """The providers in use whose latest attestation permits sending content. An old provider's
+    attestation permits nothing: we send it nothing."""
+    return frozenset(
+        provider
+        for provider in get_args(LlmProvider)
+        if (row := attested.get(provider)) is not None and row.permits
+    )
+
+
 async def dashboard_data_use_attestations(
     session: AsyncSession,
-) -> dict[LlmProvider, DataUseAttestation]:
+) -> dict[str, DataUseAttestation]:
     return await data_use_attestations(session, leg="dashboard")
 
 
 async def in_call_permitted_providers(session: AsyncSession) -> frozenset[LlmProvider]:
     """The providers whose LATEST in-call attestation permits sending caller speech: what
     own-model readiness reads (`agents/own_model.own_model_readiness`, D-839)."""
-    attested = await data_use_attestations(session, leg="in_call")
-    return frozenset(p for p, a in attested.items() if a.permits)
+    return permitted_providers(await data_use_attestations(session, leg="in_call"))
 
 
 async def data_use_attestations(
     session: AsyncSession, *, leg: DataUseLeg
-) -> dict[LlmProvider, DataUseAttestation]:
+) -> dict[str, DataUseAttestation]:
     """The LATEST attestation for each provider on one leg, keyed by provider.
 
     Latest rather than effective-dated, and the difference from `attested_model_prices` is
@@ -395,9 +348,8 @@ async def data_use_attestations(
     ONE ROUND TRIP: `DISTINCT ON (provider) … ORDER BY provider, attested_at DESC` over
     the leg's `(provider, attested_at DESC)` index, the same shape the price reader uses.
 
-    A row naming a provider this build no longer declares is SKIPPED rather than raising: the
-    table deliberately stores provider as text so history survives a leg being withdrawn, and
-    a withdrawn leg's stale attestation must not blank every other provider's.
+    A provider we no longer use keeps its row here, so what was attested stays readable;
+    `permitted_providers` is what keeps it from permitting anything. A name we never had is skipped.
     """
     rows = (
         await session.execute(
@@ -414,14 +366,14 @@ async def data_use_attestations(
             )
         )
     ).all()
-    declared = frozenset(get_args(LlmProvider))
-    result: dict[LlmProvider, DataUseAttestation] = {}
+    known = {*get_args(LlmProvider), *PAST_LLM_PROVIDERS}
+    result: dict[str, DataUseAttestation] = {}
     for r in rows:
         provider = str(r[0])
-        if provider not in declared:
+        if provider not in known:
             continue
-        result[cast("LlmProvider", provider)] = DataUseAttestation(
-            provider=cast("LlmProvider", provider),
+        result[provider] = DataUseAttestation(
+            provider=provider,
             vendor_account_ref=str(r[1]),
             paid_tier_confirmed=bool(r[2]),
             no_training_opt_in_confirmed=bool(r[3]),
@@ -440,8 +392,7 @@ async def dashboard_permitted_providers(session: AsyncSession) -> frozenset[LlmP
     never as an operator having said no. The two are different states and only one is a
     finding (`dashboard_data_use_attested`'s docstring).
     """
-    attested = await dashboard_data_use_attestations(session)
-    return frozenset(p for p, a in attested.items() if a.permits)
+    return permitted_providers(await dashboard_data_use_attestations(session))
 
 
 def _code_prefix(leg: DataUseLeg) -> str:
@@ -745,11 +696,12 @@ def reference_price(model: str) -> tuple[Decimal, Decimal, bool]:
 
     This is what the console pre-fills the attestation form with — GREYED and labelled
     "unverified — confirm against your vendor invoice" when `verified` is False — never as
-    the authoritative value. For Azure's two models the catalogue price IS verified (D-410's
-    own reading), so the console can say so; for the OpenAI/Google legs it is REPORTED, which
-    is precisely why an attestation is needed. A price the vendor has dated ahead is the one
+    the authoritative value. A price the vendor has dated ahead is the one
     shown from its day, so nobody is offered last month's figure to record. Raises for an unknown
     model, like every other reader here."""
+    past = PAST_LLM_MODELS.get(model)
+    if past is not None:
+        return past.input_usd_per_mtok, past.output_usd_per_mtok, False
     _require_known_model(model)
     price = LLM_MODELS[model].price
     listed_in, listed_out = price.listed_on(datetime.now(IST).date())
@@ -1663,7 +1615,6 @@ __all__ = [
     "embedding_offerability",
     "installed_llm_legs",
     "model_offerability",
-    "offerable_models",
     "reference_embedding_price",
     "reference_price",
     "reference_tts_plan_fee",

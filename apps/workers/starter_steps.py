@@ -27,7 +27,7 @@ from uuid import UUID
 from sqlalchemy import text
 from whyb_shared.business_frame import BUSINESS_FRAME
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit
 from apps.api.agents.starter_plans import (
     STAMP_KNOWN_SQL,
@@ -196,7 +196,7 @@ async def write_starter_steps(ctx: dict[str, Any], payload: dict[str, Any]) -> s
                 return "superseded"
         description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
-            tenant_leg = await account_assist_leg(session)
+            tenant_leg = google_assist_leg()
             fit = await business_fit(session, tenant_id)
             health = await health_business_for(session, tenant_id, vertical=fit.own_trade(vertical))
         try:
@@ -204,7 +204,7 @@ async def write_starter_steps(ctx: dict[str, Any], payload: dict[str, Any]) -> s
                 f"{description}\n\nThe plan, job by job:\n{_jobs_brief(vertical, fit)}",
                 SYSTEM_PROMPT,
                 parse=lambda raw: plans_from_model(raw, vertical=vertical, health=health),
-                azure_format={
+                json_format={
                     "type": "json_schema",
                     "json_schema": {"name": "starter_steps", "strict": True, "schema": _schema()},
                 },

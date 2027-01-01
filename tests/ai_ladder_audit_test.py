@@ -255,7 +255,7 @@ async def test_the_whole_ladder_fits_inside_its_budget_even_when_every_request_r
             "i",
             task="business_copy",
             parse=_strict_parse,
-            azure_format={"type": "json_schema", "json_schema": {"name": "x", "schema": {}}},
+            json_format={"type": "json_schema", "json_schema": {"name": "x", "schema": {}}},
             tenant_leg=GOOGLE_LEG,
         )
     spent = clock.now - start

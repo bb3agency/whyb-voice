@@ -422,7 +422,7 @@ async def ask_copilot(
             # of settings; the rule is `model_tiers.route_tier`.
             tenant_leg = model_tiers.tier_leg(model_tiers.route_tier(payload.question))
             # 2b. MEMORY, ON THE GATE'S SESSION AND NOT A FOURTH ONE, for the reason
-            #     `account_assist_leg` is here: it is a single indexed read, it is needed
+            #     the allowance check is here: it is a single indexed read, it is needed
             #     before the first token, and the alternative is opening a connection of
             #     its own. `recall` never raises (see its docstring) — a person whose
             #     memory query failed gets an answer without memory, never an error

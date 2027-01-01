@@ -15,7 +15,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.business_fit import business_fit
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.campaigns.people_read import (
@@ -88,7 +88,7 @@ async def read_campaign_people(tenant_id: UUID, campaign_id: UUID, *, asked: boo
             return
         allowed = asked or await account_content_may_reach_models(session, tenant_id=tenant_id)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
-        leg = await account_assist_leg(session)
+        leg = google_assist_leg()
     if not allowed or quota.at_ceiling or quota.platform_paused:
         return
     spent: JsonAnswer[PeopleKind] | ProblemError
@@ -97,7 +97,7 @@ async def read_campaign_people(tenant_id: UUID, campaign_id: UUID, *, asked: boo
             request_text(people),
             INSTRUCTION,
             parse=parsed,
-            azure_format=_FORMAT,
+            json_format=_FORMAT,
             tenant_leg=leg,
             max_tokens=100,
             task="campaign_people",

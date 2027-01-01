@@ -310,7 +310,7 @@ class PlatformModelPrice(Base):
     `platform_secrets`); the blanket `whyb_forbid_mutation` applies, so EVERY column is
     immutable once written.
 
-    NOT tenant-scoped and never will be: one account, one Azure/OpenAI/Google subscription,
+    NOT tenant-scoped and never will be: one account, one Google subscription,
     one price per model at an instant — there is no tenant whose row this could be. It is
     `platform_*`-named for the family it belongs to, and registered in
     `db/registry.RLS_EXEMPT_TENANT_COLUMNS` with that as the written reason (the RLS sweep's
@@ -346,7 +346,7 @@ class PlatformModelPrice(Base):
         PgUUID(as_uuid=True), ForeignKey("admin_users.id"), nullable=False
     )
     attested_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
-    #: WHERE the figure came from, in the operator's words — "Azure invoice 2026-08, line 3",
+    #: WHERE the figure came from, in the operator's words — "Google invoice 2026-08, line 3",
     #: "openai.com/api/pricing 23 Aug 2026". Required at the boundary (it is the evidence that
     #: makes this an attestation rather than a guess) and NOT NULL here.
     source_note: Mapped[str] = mapped_column(Text, nullable=False)

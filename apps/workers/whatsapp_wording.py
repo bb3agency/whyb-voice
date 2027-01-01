@@ -583,7 +583,7 @@ class Desk:
                 told,
                 parse=parse,
                 salvage=salvage,
-                azure_format=shape,
+                json_format=shape,
                 tenant_leg=self.tenant_leg,
                 quota_exhausted=self.exhausted,
                 max_tokens=max_tokens,

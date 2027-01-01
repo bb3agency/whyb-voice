@@ -264,8 +264,8 @@ async def set_secret(
     # ground that "every value in the layer was validated against THIS model's own field
     # definition before it was stored". That was true for `config_service.set_value` and
     # false here: emptiness was the only check, so a credential field's constraints were
-    # decoration on the one path an operator actually uses. `azure_openai_api_key` carries
-    # `max_length=512` today; the sharper case is the next `pattern=` somebody adds to a
+    # decoration on the one path an operator actually uses. Several carry a
+    # `max_length` today; the sharper case is the next `pattern=` somebody adds to a
     # credential, which would silently do nothing. A constraint a sibling code path
     # bypasses is worse than no constraint, because the model reads as if it holds.
     #

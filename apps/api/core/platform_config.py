@@ -811,33 +811,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "gst_supplier_address": AppliesRule(LIVE),
     "gst_supplier_gstin": AppliesRule(LIVE),
     "gst_supply_sac": AppliesRule(LIVE),
-    # ---- AZURE OPENAI: the second leg of Pip and the dashboard's writing (D-899) ----
-    # Read per request (`workers/extraction`, `workers/background_leg`). No call runs on it:
-    # both engines answer on our Google key (`engine/own_stack.in_call_model`), so no agent
-    # carries the resource or the deployment and saving one republishes nobody.
-    "azure_openai_resource": AppliesRule(LIVE),
-    "azure_openai_deployment": AppliesRule(LIVE),
-    # Nothing sends this value to anybody. It records which model the deployment was made from,
-    # and `billing/` reads it per usage event to price the leg, so changing it changes an
-    # invoice line within one poll interval. ⚠ It must move WITH `azure_openai_deployment`:
-    # pointing this at a model the deployment does not run prices something nobody is calling,
-    # a wrong invoice rather than an outage and so the failure that hides longest.
-    "azure_openai_model": AppliesRule(LIVE),
-    # WHICH MODEL EVERYBODY RUNS WHEN NOBODY CHOSE — the platform rung, across all three
-    # legs. LIVE and genuinely so on the surfaces a person watches: the settings screen
-    # resolves it per request, so "the model we run by default" moves within one poll. ⚠ A
-    # LIVE AGENT MOVES ON ITS NEXT PUBLISH, not on the poll — `_to_config` resolves this rung
-    # at publish time. It is classified LIVE because it only decides what an account inherits — no
-    # agent that has ever been
-    # published is silently mismatched by it, and the account-default writer re-publishes the
-    # agents it moves.
-    "platform_llm_model": AppliesRule(LIVE),
-    # WHICH MODEL A CLIENT GETS WHEN THEY PICK A TIER (D-680). LIVE because it is read only
-    # at the moment a client chooses: the tier is resolved to a model and the MODEL is
-    # stored, so no agent and no account moves when this changes — only the next choice.
-    "llm_tier_standard_model": AppliesRule(LIVE),
-    "llm_tier_plus_model": AppliesRule(LIVE),
-    "llm_tier_pro_model": AppliesRule(LIVE),
     # THE ASSISTANT'S MODELS AND ITS FAIR-USE CAP (D-694). LIVE: read per question by
     # `copilot/model_tiers.py` and `copilot/fair_use.py`; nothing is published anywhere.
     "copilot_fast_model": AppliesRule(LIVE),
@@ -853,7 +826,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "copilot_hard_after_slips": AppliesRule(LIVE),
     "copilot_hard_after_lookups": AppliesRule(LIVE),
     "copilot_changes_per_card": AppliesRule(LIVE),
-    "copilot_azure_fallback": AppliesRule(LIVE),
     "copilot_daily_message_cap": AppliesRule(LIVE),
     "copilot_daily_ktok_cap": AppliesRule(LIVE),
     # Speaking to Pip (D-1319): read per clip and per opening of the panel (`copilot/speech.py`).
@@ -1052,12 +1024,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Our Google key. The model picker, the dashboard AI, the in-call leg and document OCR
     # read it per use. Gemini still serves no extraction pass: `GEMINI_EXTRACTION_DEFAULT is False`.
     "gemini_api_key": AppliesRule(LIVE),
-    # OpenAI direct (D-456's third declared leg). Read by the model picker alone, per request:
-    # nothing sends OpenAI anything. A leg that is ever built with it on an engine that keeps
-    # its own copy of the key makes this `operator_step`.
-    "openai_api_key": AppliesRule(LIVE),
-    # Read per request, like the resource and the deployment above.
-    "azure_openai_api_key": AppliesRule(LIVE),
     "audit_chain_secret": AppliesRule(LIVE),  # compliance/audit._active_key(), per write
     "audit_chain_secret_retired": AppliesRule(LIVE),
     "idempotency_scope_secret": AppliesRule(LIVE),
@@ -1480,9 +1446,8 @@ def _kind_of(field: str) -> tuple[ValueKind, tuple[str, ...]]:
     renders as a text box that stores a string into an integer.
 
     The options of a closed field come from the ANNOTATION the validator is built from, not
-    from the first branch of its JSON schema. Reading the schema's first `anyOf` branch
-    offered only the Azure half of `LlmModelName`, so the console could not select the
-    platform's own default (`gemini-2.5-flash-lite`) that the validator accepts.
+    from the first branch of its JSON schema. The schema's first `anyOf` branch holds only
+    part of a union, so the console could not offer everything the validator accepts.
     """
     # Money first, and from the type: it must stay a string end to end (hard rule 7),
     # so it is its own kind rather than a number the browser could round.

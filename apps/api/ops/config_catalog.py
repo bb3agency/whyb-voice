@@ -787,12 +787,10 @@ _FIXED_WORDS: Final[dict[str, str]] = {
 #: names, and a dict keyed by them reads to `tests/engine_name_drift_test.py` as a second
 #: copy of the engine set, which a spelling table is not.
 _BRAND_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
-    ("openai", "OpenAI"),
     ("plivo", "Plivo"),
     ("pipecat", "Pipecat"),
     ("cartesia", "Cartesia"),
     ("sarvam", "Sarvam"),
-    ("azure", "Azure"),
     ("redis", "Redis"),
     ("alembic", "Alembic"),
     ("resend", "Resend"),

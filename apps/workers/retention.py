@@ -4413,11 +4413,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # Their gap is real and is NOT dropped: it is a standing structural fact rather
         # than a per-erasure errand, so it lives in the certificate's register
         # (`deletion.PROCESSOR_OUTCOME`, which names both) and in OPERATIONS §2 gate 36,
-        # where the remedy actually is — a processing term for Sarvam, and Microsoft's
-        # modified-abuse-monitoring approval for Azure, which removes the copy by never
-        # creating it. A tenant erasure DOES open both, because ending an engagement is
-        # the one moment a "delete everything you hold for this customer" letter to each
-        # vendor is both meaningful and answerable.
+        # where the remedy actually is — a processing term for Sarvam. A tenant erasure DOES open
+        # both, because ending an engagement is the one moment a "delete everything you hold for
+        # this customer" letter to each vendor is both meaningful and answerable.
         #
         # One call per processor because each task quotes ITS vendor's ids: the carrier
         # cannot act on an engine's execution id, nor the engine on a carrier's call id.

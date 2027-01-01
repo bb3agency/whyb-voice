@@ -2,7 +2,6 @@
 
 Each calls the service function its own button's route calls, under the same permission:
 
-* `account_model_tier_set` — AI model screen, `PUT /v1/organization/llm-defaults`.
 * `agent_team_alert_set` — whether an agent may message the team during a call,
   `PUT /v1/agents/{id}/team-alert`; `job_team_alert_set` — which calls of a campaign or line
   tell the owner and the team after they end, `PUT /v1/campaigns/{id}/team-alert` and
@@ -23,7 +22,7 @@ Each calls the service function its own button's route calls, under the same per
   and recording notices every call opens with (`PATCH /v1/organization/call-notices`,
   D-1021).
 
-Every one is `confirm`: a model tier changes what each minute costs; a team alert sends a
+Every one is `confirm`: a team alert sends a
 caller's details outside the dashboard; a team address and a disconnect change who receives
 what; an approval or a re-read changes what live agents say; and each switch moves who may
 write knowledge, who may be called, or whether callers are messaged.
@@ -73,103 +72,6 @@ def _masked(value: str) -> str:
 
 def _nullable(schema: dict[str, Any]) -> dict[str, Any]:
     return {"anyOf": [schema, {"type": "null"}]}
-
-
-# =========================================================================================
-# THE ACCOUNT'S AI MODEL TIER
-# =========================================================================================
-
-Tier = Literal["standard", "plus", "pro", "default"]
-
-
-class _TierArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    tier: Tier
-
-
-def _tier_words(model: str | None) -> str:
-    from apps.api.agents.llm_tiers import LLM_TIER_LABELS, tier_of_model
-
-    if model is None:
-        return "WHYB Voice's default"
-    tier = tier_of_model(model)
-    return LLM_TIER_LABELS[tier] if tier else "a model chosen for you"
-
-
-async def _org_model(session: AsyncSession) -> str | None:
-    row = (
-        await session.execute(
-            text("SELECT default_llm_model FROM organizations WHERE deleted_at IS NULL")
-        )
-    ).first()
-    if row is None:
-        raise ProblemError.not_found("Business")
-    return None if row[0] is None else str(row[0])
-
-
-async def _plan_tier(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
-    from apps.api.agents.llm_tiers import LLM_TIER_LABELS, resolve_tier_choice
-
-    del actor
-    parsed = parse_args(_TierArgs, args)
-    current = await _org_model(session)
-    chosen = None if parsed.tier == "default" else parsed.tier
-    # The route's own refusal (a tier not switched on, or tiers not chosen here), at plan time.
-    resolve_tier_choice(chosen, current_model=current, field="tier")
-    proposed = "WHYB Voice's default" if chosen is None else LLM_TIER_LABELS[chosen]
-    return Plan(
-        object_id="",
-        title="Change the AI model your agents use",
-        summary=(
-            f"Agents that do not name their own model will use {proposed}. Live agents "
-            "move to it after any call in progress."
-        ),
-        current=_tier_words(current),
-        proposed=proposed,
-        cost="The per-minute price follows the tier; the AI model screen shows each one.",
-        reversal="Choose another tier at any time on the AI model screen.",
-        args={"tier": parsed.tier},
-    )
-
-
-async def _execute_tier(
-    session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
-) -> Executed:
-    from apps.api.agents.llm_routes import _locked_org_default, _write_default
-    from apps.api.agents.llm_tiers import resolve_tier_choice
-
-    parsed = parse_args(_TierArgs, args)
-    current = await _locked_org_default(session)
-    chosen = None if parsed.tier == "default" else parsed.tier
-    model = resolve_tier_choice(chosen, current_model=current, field="tier")
-    changed = await _write_default(session, tenant_id=actor.tenant_id, model=model)
-    return Executed(
-        applied=changed,
-        detail="Done. Live agents follow after any call in progress."
-        if changed
-        else "The account already uses that, so nothing changed.",
-        audit_summary={"default_llm_tier": chosen, "default_llm_model": model, "changed": changed},
-    )
-
-
-ACCOUNT_MODEL_TIER_SET: Final = ActionTool(
-    name="account_model_tier_set",
-    tier="confirm",
-    undo=None,
-    permission="org:manage",
-    object_type="organization",
-    audit_action="organization.llm_default_set",
-    where="on the AI model screen",
-    schema=action_schema(
-        "account_model_tier_set",
-        "The AI model tier every agent without its own uses; one agent: agent_settings_set."
-        + PROPOSES_ONLY,
-        {"tier": {"type": "string", "enum": ["standard", "plus", "pro", "default"]}},
-    ),
-    plan=_plan_tier,
-    execute=_execute_tier,
-)
 
 
 # =========================================================================================
@@ -1235,7 +1137,6 @@ ACCOUNT_SWITCH_SET: Final = ActionTool(
 
 #: Appended to `WRITE_TOOLS` in this order (wire order).
 COVERAGE_ACTIONS: Final[tuple[ActionTool, ...]] = (
-    ACCOUNT_MODEL_TIER_SET,
     AGENT_TEAM_ALERT_SET,
     TEAM_ALERT_CONTACT,
     KNOWLEDGE_REFRESH,
