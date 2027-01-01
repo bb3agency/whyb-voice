@@ -71,11 +71,11 @@ describe("the published legal documents name only what they may", () => {
     const rows = registerRows();
     expect(rows.length).toBeGreaterThan(20);
     const identities = rows.map((r) => r.identity);
-    for (const anchor of ["Sarvam", "Microsoft", "ThinnestAI", "Razorpay"]) {
+    for (const anchor of ["Sarvam", "Plivo", "ThinnestAI", "Razorpay"]) {
       expect(identities).toContain(anchor);
     }
     expect(bannedWords(rows)).toEqual(
-      expect.arrayContaining(["Sarvam", "Azure", "Cartesia", "ThinnestAI"]),
+      expect.arrayContaining(["Sarvam", "Plivo", "Cartesia", "ThinnestAI"]),
     );
   });
 
