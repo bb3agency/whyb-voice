@@ -7,7 +7,7 @@ import type { LeadSource, useIngestActivity, useMetaRedrive, useMetaSetup } from
 
 import { MetaRecovery } from "./MetaRecovery";
 import { MetaSetupDetails } from "./MetaSetupDetails";
-import { rowName } from "./SourcesList";
+import { rowName } from "./SourceCards";
 
 /**
  * ONE META SOURCE: what to paste into the Meta App Dashboard, and the leads we recorded
@@ -35,7 +35,7 @@ export function MetaDrawer({
   canWrite: boolean;
   /** Why this viewer cannot read the setup (it is an `org:manage` route), if they cannot. */
   refusal: string | null;
-  /** Closes this and shows Recent deliveries, where each refused lead says why. */
+  /** Closes this and shows Just arrived, where each refused lead says why. */
   onDeliveries: () => void;
 }) {
   return (

@@ -1,13 +1,16 @@
 "use client";
 
-import { Download, Timer } from "lucide-react";
+import { CalendarDays, Download, ListFilter, RotateCw, Timer } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { WholeFigures } from "@/components/console/rowValue";
+import { Drawer } from "@/components/console/drawer";
+import { InfoTip } from "@/components/console/infoTip";
+import { CardName, LightTile, TileFigure } from "@/components/console/lightCards";
 import { DatePick, type DateChoice } from "@/components/console/dateChoice";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, shareText } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, shareText } from "@/components/ui";
 import {
   useSpeedToLead,
   type SpeedFigures,
@@ -18,9 +21,12 @@ import type { Session } from "@/lib/api/client";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
 import { useOwnWords } from "@/lib/api/ownWords";
 
-import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import { NOT_LOADED } from "../campaigns/FoldSection";
 
 import { sourceLabel } from "./sourceKinds";
+
+/** Where a link to "How fast we called" lands. */
+export const SPEED_ID = "how-fast-we-called";
 
 export const SPEED_COPY = {
   title: "How fast we called",
@@ -92,28 +98,149 @@ function sourceCells(row: SpeedSource, added: string | null): string[] {
   ];
 }
 
-/** The answer in a few words, for the folded row: of the period chosen inside it. */
-export function speedWords(total: SpeedFigures, period: string): string {
-  if (total.leads === 0) return `Nobody new in ${period}`;
-  const wait = total.median_s === null ? "None called yet" : `Half called within ${waitWords(total.median_s)} in ${period}`;
-  return total.waiting > 0 ? `${wait}, ${formatCount(total.waiting)} waiting` : wait;
+/** One part of the bar: everybody new is in exactly one of them, so they add up to `leads`. */
+export interface SpeedPart {
+  key: "minute" | "later" | "none" | "waiting";
+  count: number;
+  words: string;
 }
 
 /**
- * "How fast we called": proof that new leads are rung at once, from the account's own
- * deliveries (`/v1/analytics/speed-to-lead`). Every figure is the server's; the comparison
- * of fast and later calls appears only from the server's floor, with its counts.
+ * Everybody new, by how soon the first call to them went out. "Never reached" is not a part: the
+ * server counts somebody we rang who did not pick up as called and as never reached, so beside the
+ * called ones it would count them twice. It stays a figure of its own in the details.
  */
-export function SpeedToLead({
+export function speedParts(total: SpeedFigures): SpeedPart[] {
+  const parts: SpeedPart[] = [
+    { key: "minute", count: total.within_60s, words: "called within a minute" },
+    { key: "later", count: total.called - total.within_60s, words: "called later" },
+    { key: "none", count: total.leads - total.called - total.waiting, words: "not called" },
+    { key: "waiting", count: total.waiting, words: "waiting for a call" },
+  ];
+  return parts.filter((part) => part.count > 0);
+}
+
+const PART_LOOK: Record<SpeedPart["key"], string> = {
+  minute: "bg-(--place)",
+  later: "bg-(--place)/45",
+  none: "bg-ink/15",
+  waiting: "bg-chart-warn",
+};
+
+/** The dates the figures cover, as a line of its own. */
+const datesWords = (dates: DateChoice) => (dates.picked ? dates.words : `Last ${dates.usualDays} days`);
+
+/**
+ * "How fast we called" in one look: proof that new people are rung at once, from the account's own
+ * deliveries (`/v1/analytics/speed-to-lead`). By source, other dates and the comparison are one press
+ * away (`SpeedDrawer`).
+ */
+export function SpeedTile({
   session,
   dates,
-  added = () => null,
+  connected,
+  onMore,
 }: {
+  session: Session;
+  dates: DateChoice;
+  /** Whether the business has a source at all; null until that is read. */
+  connected: boolean | null;
+  onMore: () => void;
+}) {
+  const own = useOwnWords();
+  const speed = useSpeedToLead(session, dates);
+  const total = speed.data?.total;
+  const more = (label: string, Icon: typeof Timer) => (
+    <button type="button" className={`${SECONDARY_BUTTON} max-sm:w-full`} onClick={onMore}>
+      <Icon aria-hidden className="size-4" />
+      {label}
+    </button>
+  );
+  const foot = (button: ReactNode) => (
+    <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 pt-4">
+      {button}
+      <span className="text-meta text-ink-muted">{datesWords(dates)}</span>
+    </div>
+  );
+  return (
+    <LightTile id={SPEED_ID}>
+      <CardName icon={Timer} place="evening" heading="h2" info={<InfoTip label="how fast we called">{SPEED_COPY.info}</InfoTip>}>
+        {SPEED_COPY.title}
+      </CardName>
+      {total === undefined ? (
+        speed.error ? (
+          <>
+            <TileFigure>{NOT_LOADED()}</TileFigure>
+            <div className="mt-auto pt-4">
+              <button type="button" className={`${SECONDARY_BUTTON} max-sm:w-full`} onClick={() => void speed.refetch()}>
+                <RotateCw aria-hidden className="size-4" />
+                Try again
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="mt-4">
+            <Skeleton rows={4} label={SPEED_COPY.loading} />
+          </div>
+        )
+      ) : total.leads === 0 ? (
+        connected === false && !dates.picked ? (
+          <TileFigure under={`Once ${own.people} arrive, this says how soon we called`}>Nobody new yet</TileFigure>
+        ) : (
+          <>
+            {/* Somebody who arrived at a source nobody calls from is not timed, so this does not say nobody came. */}
+            <TileFigure under={`No new ${own.people} to call in these dates`}>Nobody to call</TileFigure>
+            {foot(more("Choose other dates", CalendarDays))}
+          </>
+        )
+      ) : (
+        <>
+          <TileFigure under={total.called === 0 ? undefined : total.called === 1 ? "The one person called" : SPEED_COPY.waitHint}>
+            {total.median_s === null ? "Nobody called yet" : waitWords(total.median_s)}
+          </TileFigure>
+          <div data-place="evening" className="mt-4">
+            <div aria-hidden className="flex h-3.5 gap-0.5 overflow-hidden rounded-full">
+              {speedParts(total).map((part) => (
+                <span key={part.key} data-part={part.key} className={`min-w-1.5 basis-0 rounded-[2px] ${PART_LOOK[part.key]}`} style={{ flexGrow: part.count }} />
+              ))}
+            </div>
+            <ul className="mt-2.5 space-y-1 text-body text-ink" aria-label={`New ${own.people}, by how soon we called`}>
+              {speedParts(total).map((part) => (
+                <li key={part.key} className="flex items-baseline gap-2">
+                  <span aria-hidden className={`size-2.5 shrink-0 rounded-[3px] ${PART_LOOK[part.key]}`} />
+                  <span>
+                    <b className="font-semibold tabular-nums">{formatCount(part.count)}</b> {part.words}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {foot(more("See by source", ListFilter))}
+        </>
+      )}
+    </LightTile>
+  );
+}
+
+/** The dates, every figure, fast calls against later ones, and the sources one by one to download. */
+export function SpeedDrawer({ open, onClose, ...details }: { open: boolean; onClose: () => void } & SpeedDetailsProps) {
+  return (
+    <Drawer open={open} onClose={onClose} title={SPEED_COPY.title} width="lg" initialFocus="container" dirty={false}>
+      <SpeedDetails {...details} />
+    </Drawer>
+  );
+}
+
+interface SpeedDetailsProps {
   session: Session;
   dates: DateChoice;
   /** "added 12 Dec" for a source of a kind there are two of (`addedWords`). */
   added?: (sourceId: string) => string | null;
-}) {
+}
+
+/** Every figure is the server's; the comparison of fast and later calls appears only from the
+ *  server's floor, with its counts. */
+export function SpeedDetails({ session, dates, added = () => null }: SpeedDetailsProps) {
   const own = useOwnWords();
   const speed = useSpeedToLead(session, dates);
   const data = speed.data;
@@ -132,14 +259,7 @@ export function SpeedToLead({
   ];
 
   return (
-    <FoldSection
-      id="how-fast-we-called"
-      title={SPEED_COPY.title}
-      tone="results"
-      icon={Timer}
-      info={SPEED_COPY.info}
-      value={data ? <WholeFigures>{speedWords(data.total, dates.picked ? "these dates" : `${dates.usualDays} days`)}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
-    >
+    <>
       <div className="mb-4 flex">
         <DatePick choice={dates} />
       </div>
@@ -186,6 +306,6 @@ export function SpeedToLead({
           </div>
         </div>
       )}
-    </FoldSection>
+    </>
   );
 }

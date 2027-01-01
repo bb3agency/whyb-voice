@@ -56,7 +56,7 @@ describe("client screens on a phone", () => {
    * folded "Done" / "Filled N fields" lines measured 20px tall at 320.
    */
   it.each([
-    ["app/c/[slug]/lead-sources/SourcesList.tsx", /touch:(?:py-3|min-h-11)/],
+    ["app/c/[slug]/lead-sources/SourceCards.tsx", /touch:(?:py-3|min-h-11)/],
     ["components/copilot/CopilotPanel.tsx", /touch:min-h-11/],
     ["components/copilot/ActionReceipt.tsx", /touch:min-h-11/],
   ])("every disclosure line in %s is a 44px target to a finger", (file, sized) => {

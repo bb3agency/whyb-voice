@@ -3537,7 +3537,7 @@ const CLIENT_SCREENS: Screen[] = [
         ],
         secret_header: "X-Ingest-Secret",
       },
-      "/v1/lead-sources/activity": {
+      "/v1/lead-sources/activity?limit=50": {
         items: [
           {
             source: "website_form",
