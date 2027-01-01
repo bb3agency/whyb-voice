@@ -52,6 +52,7 @@ export function person(over: Partial<FollowUpPerson> = {}): FollowUpPerson {
     words: null,
     talked_at: null,
     booking_at: null,
+    first_call_from: null,
     ...over,
   };
 }
@@ -295,6 +296,7 @@ export function plan(over: Partial<FollowUpPlan> = {}): FollowUpPlan {
     phone_e164: RAVI.phone_e164,
     next: next({ at: at(TOMORROW, "17:00"), token: "token-ravi" }),
     held: [],
+    first_call_from: null,
     said: { words: "Call me tomorrow at five, I will be home.", call_id: "call-1", at_ms: 4000 },
     happened: [
       { kind: "arrived", at: at("2026-12-28", "11:02"), call_id: null, by_name: null, reached: null, seconds: null, words: "99acres", message: null, for_at: null, what: null, follow_up: null },

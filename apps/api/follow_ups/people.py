@@ -6,14 +6,15 @@ together (`scheduled_callbacks`, `follow_up_runs`, `appointments`, a campaign's 
 out by `upcoming` as it will really go, and the earliest is their next. One read makes the lists and
 the counts, so a number on the page is the length of the list behind it.
 
-Read in a fixed number of statements whatever the number of people, and never written from here.
+Read in a fixed number of statements whatever the number of people, and one more for each running
+campaign that has some of them. Never written from here.
 """
 
 from __future__ import annotations
 
 import hashlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
@@ -31,6 +32,9 @@ from apps.api.callbacks.service import (
     CAMPAIGN_PAUSED_RULE,
     CLIENT_SCHEDULE_PREFIX,
 )
+from apps.api.campaigns.business_window import effective_hours_sql
+from apps.api.campaigns.scheduling import first_dial_not_before
+from apps.api.campaigns.service import DEFAULT_RETRY_POLICY
 from apps.api.compliance.consent import MESSAGING_CONSENT_VALIDITY_DAYS
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -42,6 +46,7 @@ from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner, standing, upcoming
 from apps.api.follow_ups.endings import HOW_SQL, How
 from apps.api.follow_ups.models import DECIDING_STARTER, MISSED, MISSED_CALL_STARTER
+from apps.api.follow_ups.standing import ASKED_WAITS_SQL, their_time_sql
 from apps.api.follow_ups.upcoming import By
 from apps.api.ingest.lead_policy import load_plan
 from apps.workers.redaction import redact
@@ -73,6 +78,12 @@ PAGE_MAX: Final = 100
 
 @dataclass(frozen=True, slots=True)
 class FollowUpRef:
+    id: UUID
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class CampaignRef:
     id: UUID
     name: str
 
@@ -150,6 +161,9 @@ class Row:
     situations: set[Situation] = field(default_factory=set)
     follow_ups: set[UUID] = field(default_factory=set)
     facts: upcoming.Person | None = None
+    #: A running campaign whose turn to call them for the first time has still to come. It may be
+    #: before `next`, and nobody can say when.
+    first_call_from: CampaignRef | None = None
 
     @property
     def next(self) -> Thing | None:
@@ -241,7 +255,10 @@ _RUNS_SQL: Final = text(
     "  AND ((e.kind = 'call' AND e.result = 'answered') "
     "    OR (e.kind = 'whatsapp' AND e.result = 'sent'))) AS contacted, "
     "EXISTS (SELECT 1 FROM lead_call_holds h WHERE h.lead_id = r.lead_id AND h.status = 'held') "
-    "  AS held FROM follow_up_runs r JOIN follow_ups f ON f.id = r.follow_up_id "
+    "  AS held, "
+    # Another request of theirs is not held by the time they named for the first one.
+    f"{their_time_sql('r.id', 'r.phone_e164')} AS their_time "
+    "FROM follow_up_runs r JOIN follow_ups f ON f.id = r.follow_up_id "
     "LEFT JOIN calls k ON k.id = r.last_call_id "
     "WHERE r.status IN ('running', 'waiting') AND (CAST(:phone AS text) IS NULL "
     "OR r.phone_e164 = :phone)"
@@ -250,7 +267,8 @@ _CALLBACKS_SQL: Final = text(
     "SELECT s.id, s.phone_e164, s.lead_id, s.source_execution_id AS key, s.source_call_id, "
     "s.status, greatest(s.requested_at, coalesce(s.next_attempt_at, s.requested_at)) AS at, "
     "s.last_refusal_rule = :paused AS campaign_paused, s.note, a.name AS agent_name, "
-    f"{ASKED_SQL} AS asked FROM scheduled_callbacks s JOIN agents a ON a.id = s.agent_id "
+    f"{ASKED_SQL} AS asked, {ASKED_WAITS_SQL} AS comes_first "
+    "FROM scheduled_callbacks s JOIN agents a ON a.id = s.agent_id "
     "LEFT JOIN calls k ON k.id = s.last_call_id "
     # One whose call is over reads `dialing` until the next tick.
     "WHERE (s.status = 'scheduled' OR (s.status = 'dialing' AND coalesce(k.status, 'queued') IN "
@@ -268,13 +286,18 @@ _BOOKINGS_SQL: Final = text(
     "  ('cancelled', 'arrived')) OR a.no_call_reason = :not_reached) "
     "AND (CAST(:phone AS text) IS NULL OR a.phone_e164 = :phone)"
 )
+#: Everybody on a running campaign its dispatcher may still claim, as its claim reads them.
 _CAMPAIGN_TRIES_SQL: Final = text(
-    "SELECT cc.phone_e164, cc.next_attempt_at AS at, c.id AS campaign_id, ag.name AS agent_name "
+    "SELECT cc.phone_e164, cc.next_attempt_at AS at, c.id AS campaign_id, c.name, "
+    "ag.name AS agent_name, cc.attempts, cc.form_asked_at IS NOT NULL AS asked, "
+    f"{effective_hours_sql('c')} AS hours "
     "FROM campaigns c JOIN campaign_contacts cc ON cc.campaign_id = c.id "
     "JOIN agents ag ON ag.id = c.agent_id "
     "WHERE c.status = 'running' AND c.archived_at IS NULL AND cc.status = 'pending' "
-    "AND cc.attempts > 0 AND cc.included AND cc.next_attempt_at IS NOT NULL "
-    "AND cc.phone_e164 = ANY(:phones)"
+    "AND cc.included AND cc.phone_e164 = ANY(:phones) "
+    "AND (cc.call_before IS NULL OR cc.call_before > :now) "
+    "AND cc.attempts < coalesce(CAST(c.retry_policy ->> 'max_attempts' AS integer), :tries) "
+    "ORDER BY c.created_at, c.id"
 )
 
 # --- who they are -----------------------------------------------------------------------------
@@ -430,6 +453,8 @@ async def stranger(
     it = _Reading(session, world, now, phone)
     row = it.row(phone)
     await _who(it, tenant_id=tenant_id, backs=(), written_to=[phone])
+    await _from_campaigns(it)
+    _settle(row)
     assert row.facts is not None
     return row, row.facts
 
@@ -489,7 +514,7 @@ async def _who(
         return
     asked: dict[str, datetime] = {}
     for one in backs:
-        if one.asked:
+        if one.comes_first:
             phone = str(one.phone_e164)
             asked[phone] = min(one.at, asked.get(phone, one.at))
     leads = {str(one.phone_e164): one for one in await it.all(_LEADS_SQL, phones=phones)}
@@ -599,7 +624,8 @@ def _from_callbacks(it: _Reading, backs: Sequence[Any], runs: Sequence[Any]) -> 
                 continue
             version = it.versions[run.version_id]
             first_word = came(version.trigger, contacted=run.contacted)
-            found = upcoming.call_time(it.world, row.facts, one.at, quiet=not first_word)
+            facts = replace(row.facts, asked_at=run.their_time)
+            found = upcoming.call_time(it.world, facts, one.at, quiet=not first_word)
             if found is None or (upcoming.call_refused(row.facts, found[0]) and not now_on):
                 continue
             row.things.append(
@@ -656,7 +682,8 @@ def _from_runs(it: _Reading, runs: Sequence[Any]) -> None:
         if one.wake_at is None and one.status != "running":
             # On a call, or its end is being read: what follows is known in a moment.
             continue
-        moment = upcoming.next_contact(it.world, row.facts, journey_of(one, version, now=it.now))
+        facts = replace(row.facts, asked_at=one.their_time)
+        moment = upcoming.next_contact(it.world, facts, journey_of(one, version, now=it.now))
         if moment is None or moment.by is None:
             step = d.step_by_id(version.steps, one.step_id)
             if isinstance(step, d.WaitStep) and step.until_field is not None:
@@ -751,27 +778,66 @@ def _written(at: datetime) -> booking_messages.Sent:
 
 
 async def _from_campaigns(it: _Reading) -> None:
-    """A campaign's next try of somebody already on the page, so that it does not come first
-    unsaid. Its own list is the campaign's page."""
-    phones = [phone for phone, row in it.rows.items() if row.things or row.waits]
+    """What the running campaigns have planned for the people of this page, or the one asked for.
+
+    A campaign's own people are listed on its page and never here, or one list of thousands would
+    be everybody there is. But for somebody who is here, whatever a campaign does comes into what is
+    next: a try whose time is known, because it was tried before or waits for something, at that
+    time; and a first call, which has no time but its turn on the list, as `first_call_from`."""
+    phones = [
+        phone
+        for phone, row in it.rows.items()
+        if phone == it.phone or row.things or row.waits is not None
+    ]
     if not phones:
         return
-    for one in await it.all(_CAMPAIGN_TRIES_SQL, phones=phones):
-        row = it.rows[str(one.phone_e164)]
-        assert row.facts is not None
-        at = booking_rules.next_open(max(one.at, it.now))
-        if upcoming.call_refused(row.facts, at):
-            continue
-        row.things.append(
-            Thing(
-                source="campaign",
-                by="call",
-                purpose="campaign",
-                at=at,
-                key=f"campaign:{one.campaign_id}",
-                agent_name=one.agent_name,
-            )
+    tries = await it.all(
+        _CAMPAIGN_TRIES_SQL,
+        phones=phones,
+        now=it.now,
+        tries=DEFAULT_RETRY_POLICY["max_attempts"],
+    )
+    by_campaign: dict[UUID, list[Any]] = {}
+    for one in tries:
+        by_campaign.setdefault(one.campaign_id, []).append(one)
+    for campaign_id, waiting in by_campaign.items():
+        holds = await standing.campaign_holds(
+            it.session,
+            campaign_id=campaign_id,
+            phones={str(one.phone_e164) for one in waiting},
+            came={str(one.phone_e164) for one in waiting if one.asked and not one.attempts},
+            now=it.now,
         )
+        for one in waiting:
+            _from_campaign(it, one, holds.get(str(one.phone_e164)))
+
+
+def _from_campaign(it: _Reading, one: Any, hold: standing.Hold | None) -> None:
+    row = it.rows[str(one.phone_e164)]
+    assert row.facts is not None
+    due = max(one.at or it.now, it.now)
+    if hold is not None and hold.until > due:
+        due = hold.until
+    elif one.at is None:
+        if row.first_call_from is None and not upcoming.call_refused(row.facts, it.now):
+            row.first_call_from = CampaignRef(one.campaign_id, one.name)
+        return
+    else:
+        hold = None
+    at = first_dial_not_before(due, one.hours, it.world.hours.holidays)
+    if upcoming.call_refused(row.facts, at):
+        return
+    row.things.append(
+        Thing(
+            source="campaign",
+            by="call",
+            purpose="campaign",
+            at=at,
+            key=f"campaign:{one.campaign_id}",
+            agent_name=one.agent_name,
+            moved="hours" if at > due else None if hold is None else hold.why,
+        )
+    )
 
 
 def _settle(row: Row) -> None:
@@ -782,7 +848,7 @@ def _settle(row: Row) -> None:
     if row.colleague is not None:
         if row.things or row.waits is not None:
             row.waits = Waits("colleague", by_name=row.colleague or None)
-        row.things = []
+        row.things, row.first_call_from = [], None
         return
     row.things.sort(key=lambda thing: (thing.at, not thing.first, thing.key))
 

@@ -191,6 +191,7 @@ from apps.api.engine.vendor_http import (
     DialsQueuedError,
     EngineRejectedError,
 )
+from apps.api.follow_ups.standing import ASKED_WAITS_SQL, HoldReason, campaign_holds
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.notifications import campaign_finished, campaign_round
@@ -1395,6 +1396,17 @@ async def _dispatch_for_campaign(
     # Set once the voice platform's hold-off refuses a dial: the rule and the hold's length,
     # which every contact behind it waits out the same way.
     held: tuple[str, float] | None = None
+    # What comes before each of them: a call they asked for, or a contact of ours a short while ago
+    # (D-1419). One read for the batch; what stands against one person is asked again below.
+    async with tenant_session(tenant_id) as session:
+        first = await campaign_holds(
+            session,
+            campaign_id=campaign_id,
+            phones={row[1] for row in claimed},
+            # Their first try after they asked for it on the campaign's own form.
+            came={row[1] for row in claimed if row[7] and row[4] == 1},
+            now=datetime.now(UTC),
+        )
     for contact_id, phone, name, custom, attempts, prior_at, prior_call, asked in claimed:
         prior = PriorTry(prior_at, prior_call)
         async with tenant_session(tenant_id) as session:
@@ -1545,6 +1557,21 @@ async def _dispatch_for_campaign(
             if spoken is not None:
                 if spoken == "being_written":
                     await _refuse_contact(session, contact_id, rule=JUST_SPOKEN_RULE, prior=prior)
+                blocked += 1
+                passed_over += 1
+                continue
+
+            # After the gate, which settles somebody never to be called, and after the two reads
+            # above, whose waits are longer or who needs no call any more.
+            aside = first.get(phone)
+            if aside is not None:
+                await _refuse_contact(
+                    session,
+                    contact_id,
+                    rule=_ASIDE_RULES[aside.why],
+                    prior=prior,
+                    wait_s=_seconds_until(aside.until),
+                )
                 blocked += 1
                 passed_over += 1
                 continue
@@ -2134,7 +2161,15 @@ _HOLD_RULES: Final = frozenset({"engine_rate_limited", *ENGINE_DOWN_CODES})
 #: Limits on how often one person is rung (`compliance/pacing`): each lifts at a known
 #: instant, so the contact waits until then, attempt refunded, instead of being re-claimed
 #: and refused every thirty minutes until it does.
-_PACING_RULES: Final = frozenset({PERSON_CONTACT_PACING_RULE, RECENTLY_CALLED_RULE})
+#: A call they asked for, or a contact of ours a short while ago, comes before this one
+#: (`follow_ups/standing`).
+_ASIDE_RULES: Final[dict[HoldReason, str]] = {
+    "their_time": "their_time_first",
+    "quiet": "quiet_time",
+}
+_PACING_RULES: Final = frozenset(
+    {PERSON_CONTACT_PACING_RULE, RECENTLY_CALLED_RULE, *_ASIDE_RULES.values()}
+)
 #: Refusals that say nothing about the next person on the list, whose turn it is then.
 _ABOUT_THE_PERSON: Final = PERSON_LEVEL_REFUSALS | _PACING_RULES | {PERSON_ON_A_CALL_RULE}
 #: Our own refusals of a dial that the next person on the list would meet too: all but those above,
@@ -2709,6 +2744,9 @@ _SPENT_WAITING_SQL = text(
     "SELECT id FROM campaign_contacts WHERE campaign_id = :cid AND status = 'pending' "
     # Or the days somebody who asked on a form may be tried in are over (`campaigns/forms`).
     "AND included AND (attempts >= :max_attempts OR (attempts > 0 AND call_before <= now())) "
+    # Not while a call they asked for is still to come, which is not one of these tries.
+    "AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks s "
+    f"  WHERE s.phone_e164 = campaign_contacts.phone_e164 AND {ASKED_WAITS_SQL}) "
     "ORDER BY id LIMIT :cap FOR UPDATE SKIP LOCKED"
 )
 

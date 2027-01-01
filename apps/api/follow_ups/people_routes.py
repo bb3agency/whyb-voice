@@ -104,7 +104,7 @@ def _person(row: people.Row) -> s.FollowUpPersonOut | None:
         next=_next(row.next),
         needs=None
         if row.need is None or view != "needs_you"
-        else s.NeedOut(
+        else s.SituationNeedOut(
             kind=row.need.kind,
             at=row.need.at,
             words=row.need.words,
@@ -130,7 +130,12 @@ def _person(row: people.Row) -> s.FollowUpPersonOut | None:
         words=row.words,
         talked_at=row.talked_at,
         booking_at=row.booking_at,
+        first_call_from=_campaign(row.first_call_from),
     )
+
+
+def _campaign(ref: people.CampaignRef | None) -> s.CampaignRefOut | None:
+    return None if ref is None else s.CampaignRefOut(id=ref.id, name=ref.name)
 
 
 def _first(rows: list[people.Row]) -> s.FirstOut | None:
@@ -184,6 +189,7 @@ def _plan(found: plan.Plan) -> s.FollowUpPlanOut:
             )
             for one in found.after
         ],
+        first_call_from=_campaign(row.first_call_from),
     )
 
 

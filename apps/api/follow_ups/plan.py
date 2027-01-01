@@ -113,7 +113,11 @@ async def read(
     moment = now or datetime.now(UTC)
     phone, name = await lead_phone(session, lead_id)
     found = await people.read(session, tenant_id=tenant_id, now=moment, phone=phone)
-    row = next((one for one in found.rows if one.phone_e164 == phone), Row(phone))
+    row = next((one for one in found.rows if one.phone_e164 == phone), None)
+    if row is None:
+        row, _facts = await people.stranger(
+            session, tenant_id=tenant_id, now=moment, phone=phone, world=found.world
+        )
     row.name = row.name or (" ".join((name or "").split()) or None)
     await people.with_last_talk(session, [row])
     thing = row.next
@@ -677,7 +681,14 @@ async def handled(
 
 # --- try it --------------------------------------------------------------------------------------
 
-StartsNot = Literal["already_in", "not_again", "not_matched", "with_colleague", "stands_in_the_way"]
+StartsNot = Literal[
+    "already_in",
+    "not_again",
+    "not_matched",
+    "with_colleague",
+    "stands_in_the_way",
+    "a_campaigns",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -737,6 +748,18 @@ async def try_it(
     )
 
 
+#: They last came in through a form that is linked to a campaign, which alone calls them for it
+#: (D-1416): no Follow-up for new people starts.
+_A_CAMPAIGNS_SQL: Final = text(
+    "SELECT EXISTS (SELECT 1 FROM campaign_contacts cc "
+    "JOIN inbound_webhooks w ON w.id = cc.form_id AND w.campaign_id = cc.campaign_id "
+    "WHERE cc.phone_e164 = :phone "
+    "AND cc.form_asked_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM follow_up_runs r "
+    "  WHERE r.phone_e164 = cc.phone_e164 AND starts_with(r.trigger_ref, 'delivery:') "
+    "  AND r.created_at > cc.form_asked_at))"
+)
+
+
 async def _starts_not(
     session: AsyncSession,
     follow_up: service.Row,
@@ -749,6 +772,10 @@ async def _starts_not(
         return "already_in"
     if row.colleague is not None:
         return "with_colleague"
+    if isinstance(follow_up.trigger, d.NewLeadTrigger) and await session.scalar(
+        _A_CAMPAIGNS_SQL, {"phone": row.phone_e164}
+    ):
+        return "a_campaigns"
     if await runner.again_refused(session, follow_up.id, lead_id, follow_up.settings.again):
         return "not_again"
     if not await runner.matches_only_if(session, follow_up.trigger.only_if, lead_id, None):

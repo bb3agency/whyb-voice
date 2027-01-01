@@ -53,6 +53,8 @@ function startsNot(why: NonNullable<FollowUpTry["starts_not"]>, own: OwnWords): 
       return `It is not for ${own.people} like this one, so it would not start.`;
     case "with_colleague":
       return "A colleague has them, so it would not start.";
+    case "a_campaigns":
+      return "The form they filled in belongs to a campaign, which calls them itself. This would not start.";
     case "stands_in_the_way":
       return `It would not start now: they wait for something else${own.takesBookings ? ` (a call, ${own.aBooking})` : ""}, or have not agreed to WhatsApp.`;
   }

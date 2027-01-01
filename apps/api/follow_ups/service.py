@@ -26,7 +26,7 @@ from apps.api.db.base import uuid7
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner
 from apps.api.follow_ups.definition import Problem
-from apps.api.follow_ups.endings import HOW_SQL, How
+from apps.api.follow_ups.endings import HOW_SQL, RUN_GOAL_SQL, How
 from apps.api.follow_ups.schemas import ProblemOut
 
 #: The most leads one request starts at once (`POST /v1/follow-ups/{id}/start`).
@@ -227,8 +227,8 @@ async def counts(session: AsyncSession, follow_up_ids: list[UUID]) -> dict[UUID,
                 "SELECT follow_up_id, count(*) FILTER (WHERE status = 'running'), "
                 "count(*) FILTER (WHERE status = 'waiting'), "
                 "count(*) FILTER (WHERE status = 'done' AND ended_at >= :since), "
-                "count(*) FILTER (WHERE goal_reached AND ended_at >= :since) "
-                "FROM follow_up_runs WHERE follow_up_id = ANY(:ids) "
+                f"count(*) FILTER (WHERE ended_at >= :since AND {RUN_GOAL_SQL}) "
+                "FROM follow_up_runs r WHERE follow_up_id = ANY(:ids) "
                 "AND (status IN ('running', 'waiting') OR ended_at >= :since) "
                 "GROUP BY follow_up_id"
             ),
@@ -1034,7 +1034,7 @@ class RunView:
 
 _RUN_VIEW_SQL: Final = (
     "SELECT r.id, r.lead_id, l.name, r.status, r.step_id, r.attempt, r.wake_at, r.started_at, "
-    "r.ended_at, r.end_reason, r.goal_reached, (SELECT e.result FROM follow_up_run_events e "
+    f"r.ended_at, r.end_reason, {RUN_GOAL_SQL}, (SELECT e.result FROM follow_up_run_events e "
     "WHERE e.run_id = r.id ORDER BY e.at DESC, e.id DESC LIMIT 1) "
     "FROM follow_up_runs r LEFT JOIN leads l ON l.id = r.lead_id AND l.deleted_at IS NULL "
 )
@@ -1255,9 +1255,9 @@ async def results(session: AsyncSession, follow_up_id: UUID, *, window: Window) 
                 "SELECT count(*) FILTER (WHERE started_at >= :since AND started_at < :until), "
                 "count(*) FILTER (WHERE status = 'done' AND ended_at >= :since "
                 "AND ended_at < :until), "
-                "count(*) FILTER (WHERE goal_reached AND ended_at >= :since "
-                "AND ended_at < :until) "
-                "FROM follow_up_runs WHERE follow_up_id = :fid AND started_at < :until "
+                "count(*) FILTER (WHERE ended_at >= :since AND ended_at < :until "
+                f"AND {RUN_GOAL_SQL}) "
+                "FROM follow_up_runs r WHERE follow_up_id = :fid AND started_at < :until "
                 "AND (started_at >= :since OR ended_at >= :since)"
             ),
             dates,

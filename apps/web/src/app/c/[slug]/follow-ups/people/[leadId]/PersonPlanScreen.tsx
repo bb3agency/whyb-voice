@@ -187,7 +187,7 @@ function NextTile({ plan, leadId, name, canChange, now }: { plan: FollowUpPlan; 
   const rung = call.data && call.data.status !== "blocked" ? call.data : null;
   const needs = person?.needs ?? null;
   const Icon = next === null ? Clock : next.by === "call" ? Phone : MessageCircle;
-  const stops = plannedToStop(plan).length > 0 || person?.view === "next" || person?.view === "waiting" || person?.booking_at != null;
+  const stops = plannedToStop(plan).length > 0 || person?.view === "next" || person?.view === "waiting" || person?.booking_at != null || plan.first_call_from !== null;
   const quiet = person ? chipOf(person, own, now) : null;
   const why = person ? whyLine(person, own, now) : "";
   const moved = next ? movedWords(next) : null;
@@ -206,7 +206,7 @@ function NextTile({ plan, leadId, name, canChange, now }: { plan: FollowUpPlan; 
             Next
           </CardName>
           <p className="mt-2 text-title font-semibold text-ink [overflow-wrap:anywhere]">
-            {next ? nextHeadline(next, name, now) : person?.waits && quiet ? quiet.words : "Nothing is planned"}
+            {next ? nextHeadline(next, name, now) : person?.waits && quiet ? quiet.words : plan.first_call_from ? `“${plan.first_call_from.name}” calls ${name} when their turn comes` : "Nothing is planned"}
           </p>
           {said ? (
             <p className="mt-1 text-body text-ink-muted [overflow-wrap:anywhere]">
@@ -225,6 +225,9 @@ function NextTile({ plan, leadId, name, canChange, now }: { plan: FollowUpPlan; 
                 {next.follow_up.name}
               </Link>
             </p>
+          ) : null}
+          {plan.first_call_from && (next || person?.waits) ? (
+            <p className="mt-1 text-body text-ink-muted">{`“${plan.first_call_from.name}” has still to call them, and may come first.`}</p>
           ) : null}
           {moved ? <p className="mt-1 text-body text-ink-muted">{moved}</p> : null}
           {next?.source === "booking" ? (

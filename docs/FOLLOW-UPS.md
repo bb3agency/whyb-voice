@@ -484,9 +484,9 @@ tick, `check_dispatch` and `dispatch_call`, and every message through `send_lead
 | # | Truth | In our tables | Was there | Built for this |
 | - | - | - | - | - |
 | 1 | One next thing | What is planned is read from `scheduled_callbacks`, `follow_up_runs`, `appointments` and the next tries of `campaign_contacts`, each as the time it will really go: opening hours, a time they named and the quiet time moved it, and what would be refused is left out | nothing read them together | `follow_ups/upcoming` |
-| 2 | Their words win | A waiting call back they asked for (`callbacks.service.ASKED_SQL`) holds every other call and message of every Follow-up. What a booking sends still goes. A campaign's own next try does not ask yet: it is the campaign dispatcher's to ask (`hold_until`) | `runner._promised_call`, for the call a run itself placed; D-1382 for bookings | `follow_ups/standing.hold_until`, asked before each call and message, and again at the dial |
+| 2 | Their words win | A waiting call back they asked for (`callbacks.service.ASKED_SQL`) holds every other call and message of every Follow-up. What a booking sends still goes. A campaign's own tries wait for it too (D-1419) | `runner._promised_call`, for the call a run itself placed; D-1382 for bookings | `follow_ups/standing.hold_until`, asked before each call and message, and again at the dial |
 | 3 | Stop everywhere | A booking, a no, asking for a person and being given to a colleague end every run of that number; each run also asks again before a wait, a call or a message. The owner's "Stop it all" (`plan.stop_all`) also calls off every waiting call, leaves them out of every campaign still to try them (`campaigns/controls.leave_out`) and silences their bookings, which stand | do-not-call (`stop_for_phones`), won and lost (`stop_for_won_lost`), a reply (`stop_for_reply`) | `runner.stop_everywhere`, `standing.why_leave_alone` |
-| 4 | Quiet time | `follow_up_quiet_hours` (console, 3) after a call they picked up or a message that went, whichever Follow-up, campaign or booking it was of | `person_daily_call_cap`, for rings only | `standing.hold_until` |
+| 4 | Quiet time | `follow_up_quiet_hours` (console, 3) after a call they picked up or a message that went, whichever Follow-up, campaign or booking it was of | `person_daily_call_cap`, for rings only | `standing.hold_until`; `standing.campaign_holds` for a campaign's batch |
 | 5 | Still deciding | The ready-made `still_deciding`: `call_ended` with `answers: ["undecided"]`, messages on console days, then the team is told | nothing | `follow_ups/deciding`, `standing.undecided` |
 | 6 | Buttons | A client's own message may have two reply buttons, by place: the first asks for a call, the second says not now | buttons of a booking's messages (D-1400) | `follow_ups/replies`; making such a message (`template_edit.FOLLOW_UP_REPLIES`) |
 | 7 | After the visit | Appointments' own `late` and `after`. Somebody who did not come is already offered another time, by call or WhatsApp (APPOINTMENTS.md sections 3 and 8), so nothing was added | all of it | the card reads and switches `appointment_settings` |
@@ -520,8 +520,26 @@ tick, `check_dispatch` and `dispatch_call`, and every message through `send_lead
 * An enquiry allows calls for seven days at most (TCCCPR 2026 cl. 2(bb)(ii); the console may shorten it,
   `compliance/inquiry_window`): after them the gate refuses `consent_expired`, and such a call is never
   shown as next. "Call me" records a consent for that one call and lapses with it.
-* A new enquiry of somebody who has a call back waiting is still rung at once: that first call is placed
-  by `ingest_lead` itself, before any of this is asked.
+* **A campaign's own try** (D-1419). Once a batch is claimed, `standing.campaign_holds` asks the same two
+  questions of everybody in it in one read, and whoever is held goes back with the try given back, the
+  end of the hold as `next_attempt_at`, and `waiting_rule` `their_time_first` or `quiet_time`, which the
+  campaign's people list says in words. The dial gate is asked first, so a do-not-call entry settles the
+  person. The campaign's own calls are spaced by its own tries and hold nothing of it. Nobody held
+  takes the place of those behind, and the campaign stays `running` for them. A first call to somebody
+  who asked for it on the campaign's own form does not wait for the quiet time, only for a time they
+  named. While a call back they asked for is to come, nobody is left out as too late or out of tries
+  for the days of their entry: that call rings them.
+* A call back that will not be made holds nothing: its campaign was stopped or archived, or is paused with
+  the time gone by.
+* **A new enquiry while they wait for a time they named** (D-1419). The same form again, or a first form
+  after a call, waits for that time: `ingest_lead` books its call for after it, and the call they asked
+  for answers both. An entry through another source than the one they had come in through when they
+  asked is another request, which that call is not about: it is answered at once
+  (`standing.another_request_sql`). On a linked form their time always comes first.
+* **The goal** is one rule (`endings.RUN_GOAL_SQL`) in the list's `goal_30d`, the results, each run and
+  Pip: a booking, a last call that reached the goal by the rule of calls (`crm/goal_reached`), a won
+  person, or a step marked as the goal. `booked` and `goal` of `/now` add up to it. It counts people who
+  went through; Improve and Billing count calls with the same rule.
 * A call back they asked for that nobody picks up is tried again `asked_call_retries` times,
   `asked_call_retry_minutes` apart inside the account's hours (console: 2, 120), and stands down once
   they have talked. A call a person scheduled is still made once.
@@ -535,7 +553,7 @@ Times are instants; the page shows India time. Today is the India day.
 | method | path | |
 | - | - | - |
 | GET | `/v1/follow-ups/people` | `view` (`next`, `needs_you`, `waiting`, `finished`), `when` (`today`, `later`; `next` only), `situation`, `follow_up_id`, `how` (`finished` only), `cursor`, `limit` 1 to 100 (50) → `{counts, first_today, first_later, items, next_cursor}` |
-| GET | `/v1/follow-ups/people/{lead_id}` | `{person, next, held, said, happened, after}` |
+| GET | `/v1/follow-ups/people/{lead_id}` | `{person, next, held, said, happened, after, first_call_from}` |
 | POST | `/v1/follow-ups/people/{lead_id}/next` | `{token, at?, by?: "call"}` → the same plan |
 | POST | `/v1/follow-ups/people/{lead_id}/call-now` | `{token?}` with `Idempotency-Key` → `{status: "moved" \| "queued" \| "blocked", reason, call_id}` |
 | POST | `/v1/follow-ups/people/{lead_id}/stop` | → `{follow_ups, calls, bookings, campaigns}`: Follow-ups ended, waiting calls called off, bookings nothing more is called or sent about (each booking stands), campaigns they were left out of (each campaign's page can put them back). A second press answers four zeros |
@@ -546,7 +564,7 @@ Times are instants; the page shows India time. Today is the India day.
 | GET | `/v1/follow-ups/{id}/now` | `{in_it, here: [{step_id, people}], ended: {booked, said_no, asked_for_person, goal, no_answer, stopped, with_colleague, other}, days}` |
 
 **People.** Each is `{lead_id, name, phone_e164, view, next, needs, waits, ended, words, talked_at,
-booking_at}`, and is in exactly one view. `needs_you`: a call that needs the owner and is not
+booking_at, first_call_from}`, and is in exactly one view. `needs_you`: a call that needs the owner and is not
 marked handled, a booking only the owner can settle, a WhatsApp they wrote, or Still deciding that
 came to its end. `next`: anything automatic that will go out. `waiting`: nothing will go out until
 something else happens (`waits.kind`: `colleague`, `visit`, `date`, `paused`, `release`). `finished`: the last
@@ -560,6 +578,11 @@ appointment_id, can, token}`; `moved` says what put it off (`their_time`, `quiet
 changes when the thing does; a stale one is 409 `next_changed`. `can.time` and `can.call_instead` say
 which changes this one takes. A booking's reminder is changed in Appointments, by moving the booking.
 
+**Campaigns.** A campaign's people are listed on its own page, never here: one list would be thousands.
+For somebody who is here for anything else, and on one person's plan, a try whose time is known (tried
+before, or held) is one of their things at that time, by the campaign's own hours. A first call has no
+time but its turn on the list, so it is `first_call_from: {id, name}`: it may come before `next`.
+
 **After.** What follows a call, from the steps and settings in force, as `{when, does: [{does, by, at,
 minutes, days}]}` with `when` one of `books`, `undecided`, `no_answer`, `wants_person`, `says_no`. A
 line whose rule is off says so with `does: "nothing"`.
@@ -568,7 +591,9 @@ line whose rule is off says so with `does: "nothing"`.
 `paused`, `needs` (on or wanted, and something is missing: `needs` lists it) or `not_offered` (the
 console has it off: leave the card out). `steps` is the card's own line; `people` is the length of
 `people?situation=<key>` over `next` and `waiting`. `asked` has no switch: a call back somebody asked
-for is always made, so `can_switch` is false. `booked` and `after` name `managed_in: appointments`.
+for is always made, so `can_switch` is false. `new` speaks for, and counts, only people no campaign
+calls: whoever comes through a form linked to a campaign (D-1416) starts no Follow-up for new people, and
+Try it answers `a_campaigns` for them. `booked` and `after` name `managed_in: appointments`.
 
 **Refusals**: 404 for a person or Follow-up not in reach; 409 `next_changed`, `nothing_next`,
 `situation_has_draft` (publish or undo what is half changed first); 422 `next_time_fixed`,

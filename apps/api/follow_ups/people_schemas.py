@@ -47,7 +47,7 @@ class NextOut(_Strict):
     token: str
 
 
-class NeedOut(_Strict):
+class SituationNeedOut(_Strict):
     kind: people.NeedKind
     at: datetime
     words: str | None
@@ -69,6 +69,11 @@ class EndedOut(_Strict):
     situation: people.Situation | None
 
 
+class CampaignRefOut(_Strict):
+    id: UUID
+    name: str
+
+
 class FollowUpPersonOut(_Strict):
     #: Null for somebody who rang and is not saved yet: there is no plan to open.
     lead_id: UUID | None
@@ -76,13 +81,17 @@ class FollowUpPersonOut(_Strict):
     phone_e164: str
     view: people.View
     next: NextOut | None
-    needs: NeedOut | None
+    needs: SituationNeedOut | None
     waits: WaitsOut | None
     ended: EndedOut | None
     #: What was noted of their last talk or their request, and when they last talked.
     words: str | None
     talked_at: datetime | None
     booking_at: datetime | None
+    first_call_from: CampaignRefOut | None = Field(
+        description="A running campaign whose first call to them has still to come. It may come "
+        "before `next`; its time is its turn on that campaign's list, so none is given."
+    )
 
 
 class FollowUpPeopleCountsOut(_Strict):
@@ -159,6 +168,8 @@ class FollowUpPlanOut(_Strict):
     said: SaidOut | None
     happened: list[HappenedOut]
     after: list[AfterOut]
+    #: `person.first_call_from`, also for somebody in none of the page's lists.
+    first_call_from: CampaignRefOut | None
 
 
 class NextChangeIn(_Strict):

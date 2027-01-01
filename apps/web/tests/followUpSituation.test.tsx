@@ -376,6 +376,12 @@ describe("Try it on one person", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show me" }));
     expect(await screen.findByText("A colleague has them, so it would not start.")).toBeTruthy();
   });
+
+  it("says when a campaign's form brought them", async () => {
+    await open("fu-deciding", { [`${PATH}/try?lead_id=lead-ravi`]: { ...TRIED, starts_not: "a_campaigns" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Show me" }));
+    expect(await screen.findByText("The form they filled in belongs to a campaign, which calls them itself. This would not start.")).toBeTruthy();
+  });
 });
 
 describe("somebody who may only look", () => {

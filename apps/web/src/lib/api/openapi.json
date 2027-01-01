@@ -20013,6 +20013,26 @@
         "title": "CampaignQuestionOut",
         "type": "object"
       },
+      "CampaignRefOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CampaignRefOut",
+        "type": "object"
+      },
       "CampaignResultsOut": {
         "additionalProperties": false,
         "description": "A campaign's totals (FLOWS \u00a75): reach, conversations, leads, spend.",
@@ -41552,6 +41572,17 @@
               }
             ]
           },
+          "first_call_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A running campaign whose first call to them has still to come. It may come before `next`; its time is its turn on that campaign's list, so none is given."
+          },
           "lead_id": {
             "anyOf": [
               {
@@ -41654,7 +41685,8 @@
           "ended",
           "words",
           "talked_at",
-          "booking_at"
+          "booking_at",
+          "first_call_from"
         ],
         "title": "FollowUpPersonOut",
         "type": "object"
@@ -41668,6 +41700,16 @@
             },
             "title": "After",
             "type": "array"
+          },
+          "first_call_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "happened": {
             "items": {
@@ -41743,7 +41785,8 @@
           "held",
           "said",
           "happened",
-          "after"
+          "after",
+          "first_call_from"
         ],
         "title": "FollowUpPlanOut",
         "type": "object"
@@ -42370,7 +42413,8 @@
                   "not_again",
                   "not_matched",
                   "with_colleague",
-                  "stands_in_the_way"
+                  "stands_in_the_way",
+                  "a_campaigns"
                 ],
                 "type": "string"
               },

@@ -79,6 +79,8 @@ export function whyLine(person: FollowUpPerson, own: OwnWords, now: number): str
     return NEED_WHY[needs.kind];
   }
   if (next?.source === "booking" && booking) return booking;
+  // A first call has no time but its turn on the campaign's list, so it may come before what has one.
+  if (next && person.first_call_from) return `“${person.first_call_from.name}” may call them before this`;
   if (person.words) return person.words;
   const talked = person.talked_at ? `Last talked ${onDay(person.talked_at, now)}` : null;
   if (next) {
@@ -98,7 +100,7 @@ export function whyLine(person: FollowUpPerson, own: OwnWords, now: number): str
       case "after":
         return `After their ${own.booking}`;
       case "campaign":
-        return "Your campaign calls them again";
+        return "Your campaign calls them";
       default:
         return talked ?? next.follow_up?.name ?? "";
     }

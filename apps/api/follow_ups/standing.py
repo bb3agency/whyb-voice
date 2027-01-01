@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.call_outcomes import outcome_lead_move
 from apps.api.callbacks.service import ASKED_SQL
 from apps.api.core.settings import get_settings
+from apps.api.crm.goal_reached import reached_goal_sql
 from apps.api.crm.outcomes import said_no_sql, unserved_sql
 from apps.api.follow_ups.models import MISSED
 
@@ -84,10 +85,9 @@ async def ended_by_call(session: AsyncSession, call_id: UUID) -> LeaveReason | N
 
 _UNDECIDED_SQL: Final = text(
     f"SELECT {SPOKE_SQL} AS spoke, {ENDS_SQL} AS ends, k.outcome_tag, k.business_outcome, "
-    "k.goal_reached, k.refusal_reason, ce.campaign_answer ->> 'group' AS answer, "
+    "k.refusal_reason, ce.campaign_answer ->> 'group' AS answer, "
     "coalesce(c.business_outcomes, l.business_outcomes, a.business_outcomes) AS outcomes, "
-    "EXISTS (SELECT 1 FROM appointments ap WHERE ap.source_call_id = k.id "
-    "  AND ap.state <> 'cancelled') AS booked_on_it "
+    f"{reached_goal_sql('k')} AS reached_goal "
     "FROM calls k JOIN agents a ON a.id = k.agent_id "
     "LEFT JOIN call_extractions ce ON ce.call_id = k.id "
     "LEFT JOIN campaigns c ON c.id = k.campaign_id "
@@ -96,25 +96,58 @@ _UNDECIDED_SQL: Final = text(
 
 
 #: The call-back `s` they asked for is still to be made, or is being made. One whose call is over
-#: reads `dialing` until the next tick, and waits for nothing any more.
+#: reads `dialing` until the next tick, and waits for nothing any more. Nor does one that will not
+#: be made: its campaign has ended, or is paused with the time they named gone by. Counted, it
+#: would hold them for as long as the pause lasts.
 ASKED_WAITS_SQL: Final = (
     f"({ASKED_SQL} AND (s.status = 'scheduled' OR (s.status = 'dialing' AND NOT EXISTS ("
     "SELECT 1 FROM calls k WHERE k.id = s.last_call_id "
-    "AND k.status NOT IN ('queued', 'ringing', 'in_progress')))))"
+    "AND k.status NOT IN ('queued', 'ringing', 'in_progress')))) "
+    "AND NOT EXISTS (SELECT 1 FROM calls ak JOIN campaigns ac ON ac.id = ak.campaign_id "
+    "WHERE ak.id = s.source_call_id AND (ac.status = 'cancelled' OR ac.archived_at IS NOT NULL "
+    "OR (ac.status = 'paused' AND s.requested_at <= now()))))"
 )
+
+
+def another_request_sql(run: str) -> str:
+    """The run `run` (its id, as SQL) began with a request of its own: an entry that came in after
+    they asked for the call-back `s`, through another source than the one they had come in through
+    by then. Nobody has talked with them about it yet, and the call they were promised is about the
+    other one. The same form again is the same request, and so is a first entry after a call they
+    made themselves."""
+    return (
+        f"EXISTS (SELECT 1 FROM follow_up_runs mine WHERE mine.id = {run} "
+        "AND starts_with(mine.trigger_ref, 'delivery:') AND mine.created_at > s.booked_at "
+        "AND split_part(mine.trigger_ref, ':', 2) <> (SELECT split_part(was.trigger_ref, ':', 2) "
+        "  FROM follow_up_runs was WHERE was.phone_e164 = s.phone_e164 "
+        "  AND starts_with(was.trigger_ref, 'delivery:') AND was.created_at <= s.booked_at "
+        "  ORDER BY was.created_at DESC, was.id DESC LIMIT 1) "
+        "AND NOT EXISTS (SELECT 1 FROM follow_up_run_events t WHERE t.run_id = mine.id "
+        "  AND t.kind = 'call' AND t.result = 'answered'))"
+    )
+
+
+#: When the call-backs `s` they asked for are due, the first of them.
+_THEIR_TIME: Final = "min(greatest(s.requested_at, coalesce(s.next_attempt_at, s.requested_at)))"
+
+
+def their_time_sql(run: str, phone: str) -> str:
+    """The time a run waits for: the first call-back its person asked for, but for one that is about
+    another request of theirs."""
+    return (
+        f"(SELECT {_THEIR_TIME} FROM scheduled_callbacks s WHERE s.phone_e164 = {phone} "
+        f"AND {ASKED_WAITS_SQL} AND NOT {another_request_sql(run)})"
+    )
 
 
 async def undecided(session: AsyncSession, call_id: UUID) -> bool:
     """They talked with the business on this call and left it open (docs/FOLLOW-UPS.md)."""
     row = (await session.execute(_UNDECIDED_SQL, {"cid": call_id})).first()
-    if row is None or not row.spoke or row.ends is not None or row.booked_on_it:
+    if row is None or not row.spoke or row.ends is not None or row.reached_goal:
         return False
     if row.outcome_tag in (MISSED, "hung_up_early", "call_back_booked"):
         return False
     move = outcome_lead_move(row.outcomes, row.business_outcome)
-    met = row.goal_reached == "yes" or (move == "hot" and row.goal_reached != "no")
-    if met:
-        return False
     if row.answer is not None:
         return bool(row.answer == "undecided")
     return move == "interested" or row.refusal_reason == "busy_now"
@@ -187,7 +220,8 @@ async def why_leave_alone(
 
 #: When each of these people last heard from the business without asking: a call of ours they picked
 #: up, and a message that went. Calls a person pressed for are not automatic.
-#: `:mine` is the call the asking run itself made, whose own message may follow it.
+#: `:mine` is the call the asking run itself made, whose own message may follow it. `:campaign` is
+#: the campaign that asks, whose own calls are spaced by its own tries.
 #: The events are read by all their leads at once: joined one lead at a time, a plan made without
 #: fresh statistics reads the account's whole timeline for each.
 LAST_HEARD_SQL: Final = (
@@ -197,7 +231,8 @@ LAST_HEARD_SQL: Final = (
     "FROM calls k "
     "WHERE k.to_e164 = ANY(:phones) AND k.direction = 'outbound' AND k.created_at > :since "
     "AND NOT k.placed_by_person AND NOT k.trial_call AND NOT k.paid_test_call "
-    "AND k.id IS DISTINCT FROM CAST(:mine AS uuid) "
+    "AND k.id IS DISTINCT FROM CAST(:mine AS uuid) AND (CAST(:campaign AS uuid) IS NULL "
+    "  OR k.campaign_id IS DISTINCT FROM CAST(:campaign AS uuid)) "
     f"AND k.status = 'completed' AND NOT {unserved_sql('k')} "
     "UNION ALL SELECT who.phone_e164, told.created_at FROM (SELECT e.lead_id, e.created_at "
     "FROM lead_events e WHERE e.lead_id = ANY(ARRAY(SELECT id FROM who)) "
@@ -210,9 +245,17 @@ LAST_HEARD_SQL: Final = (
     "AND m.status = 'sent' AND m.sent_at > :since) heard GROUP BY heard.phone"
 )
 
-_ASKED_FOR_SQL: Final = text(
-    "SELECT min(greatest(s.requested_at, coalesce(s.next_attempt_at, s.requested_at))) "
-    f"FROM scheduled_callbacks s WHERE s.phone_e164 = :phone AND {ASKED_WAITS_SQL}"
+_ASKED_FOR_SQL: Final = text(f"SELECT {their_time_sql('CAST(:rid AS uuid)', ':phone')}")
+#: The same questions for everybody a campaign is about to call, in one read.
+_CAMPAIGN_HOLDS_SQL: Final = text(
+    f"SELECT 'asked' AS what, s.phone_e164 AS phone, {_THEIR_TIME} AS at "
+    f"FROM scheduled_callbacks s WHERE s.phone_e164 = ANY(:phones) AND {ASKED_WAITS_SQL} "
+    "GROUP BY s.phone_e164 "
+    f"UNION ALL SELECT 'heard', told.phone, told.at FROM ({LAST_HEARD_SQL}) told "
+    "UNION ALL SELECT 'contacting', o.phone_e164, max(e.at) FROM follow_up_runs o "
+    "JOIN follow_up_run_events e ON e.run_id = o.id WHERE o.phone_e164 = ANY(:phones) "
+    "AND o.status = 'running' AND e.kind = 'contacting' AND e.step_id = o.step_id "
+    "AND e.at > :contacting_since GROUP BY o.phone_e164"
 )
 
 #: A call with this person is on, or a message to them from another run is leaving, right now.
@@ -244,7 +287,8 @@ async def last_heard(
     if not phones:
         return {}
     rows = await session.execute(
-        text(LAST_HEARD_SQL), {"phones": list(phones), "since": since, "mine": mine}
+        text(LAST_HEARD_SQL),
+        {"phones": list(phones), "since": since, "mine": mine, "campaign": None},
     )
     return {str(phone): at for phone, at in rows.all()}
 
@@ -260,9 +304,11 @@ async def hold_until(
 ) -> Hold | None:
     """What comes before this run's next call or message, or None when it may go now.
 
-    `they_came`: this is the first call to somebody who has just turned to the business, whom quiet
-    time does not hold. `after_call`: the run's own last call, when this is the message after it."""
-    asked: Any = await session.scalar(_ASKED_FOR_SQL, {"phone": phone_e164})
+    A call they asked for comes first, unless this run is another request of theirs
+    (`another_request_sql`). `they_came`: this is the first call to somebody who has just turned to
+    the business, whom quiet time does not hold. `after_call`: the run's own last call, when this is
+    the message after it."""
+    asked: Any = await session.scalar(_ASKED_FOR_SQL, {"phone": phone_e164, "rid": run_id})
     if asked is not None:
         return Hold(max(asked, now) + AFTER_THEIR_TIME, "their_time")
     if they_came or not quiet_hours():
@@ -284,6 +330,52 @@ async def hold_until(
     return Hold(at + quiet_hours(), "quiet")
 
 
+async def campaign_holds(
+    session: AsyncSession,
+    *,
+    campaign_id: UUID,
+    phones: Collection[str],
+    came: Collection[str],
+    now: datetime,
+) -> dict[str, Hold]:
+    """What comes before this campaign's next try of each of these people, by number; whoever has
+    nothing is left out. `came`: those of them who have just asked for it on a form of the
+    campaign's, whom quiet time does not hold.
+
+    Somebody on a call with the business now is the dial gate's to refuse, in its own words."""
+    if not phones:
+        return {}
+    quiet = quiet_hours()
+    rows = await session.execute(
+        _CAMPAIGN_HOLDS_SQL,
+        {
+            "phones": list(phones),
+            "since": now - quiet,
+            "mine": None,
+            "campaign": campaign_id,
+            "contacting_since": now - CONTACTING_FOR,
+        },
+    )
+    holds: dict[str, Hold] = {}
+    for what, phone, at in rows.all():
+        found = (
+            Hold(max(at, now) + AFTER_THEIR_TIME, "their_time")
+            if what == "asked"
+            else Hold(at + (quiet if what == "heard" else CONTACTING_FOR), "quiet")
+        )
+        if what != "asked" and (phone in came or not quiet or found.until <= now):
+            continue
+        held = holds.get(phone)
+        # Their own time speaks first, and the later of two quiet times after it.
+        if (
+            held is None
+            or (found.why, held.why) == ("their_time", "quiet")
+            or (found.why == held.why and found.until > held.until)
+        ):
+            holds[phone] = found
+    return holds
+
+
 __all__ = [
     "AFTER_THEIR_TIME",
     "ASKED_WAITS_SQL",
@@ -294,12 +386,15 @@ __all__ = [
     "Hold",
     "HoldReason",
     "LeaveReason",
+    "another_request_sql",
+    "campaign_holds",
     "ended_by_call",
     "hold_person",
     "hold_until",
     "last_heard",
     "may_start_deciding",
     "quiet_hours",
+    "their_time_sql",
     "undecided",
     "why_leave_alone",
 ]

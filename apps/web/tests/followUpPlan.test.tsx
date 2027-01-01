@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import PersonPlanPage from "@/app/c/[slug]/follow-ups/people/[leadId]/page";
@@ -71,6 +71,16 @@ describe("the one next thing", () => {
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
     expect(screen.getByRole("button", { name: "Call now" })).toBeTruthy();
+  });
+
+  it("names the campaign that has still to call them, which may come first", async () => {
+    const first_call_from = { id: "c1", name: "Diwali offer" };
+    await open(plan({ first_call_from }));
+    expect(await screen.findByText("“Diwali offer” has still to call them, and may come first.")).toBeTruthy();
+    cleanup();
+    await open(plan({ person: null, next: null, said: null, after: [], happened: [], first_call_from }));
+    expect(await screen.findByText(`“Diwali offer” calls ${RAVI.name} when their turn comes`)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
   });
 
   it("leaves a booking's word to its booking", async () => {

@@ -26917,6 +26917,16 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** CampaignRefOut */
+        CampaignRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * CampaignResultsOut
          * @description A campaign's totals (FLOWS §5): reach, conversations, leads, spend.
@@ -34634,6 +34644,8 @@ export interface components {
             /** Booking At */
             booking_at: string | null;
             ended: components["schemas"]["EndedOut"] | null;
+            /** @description A running campaign whose first call to them has still to come. It may come before `next`; its time is its turn on that campaign's list, so none is given. */
+            first_call_from: components["schemas"]["CampaignRefOut"] | null;
             /** Lead Id */
             lead_id: string | null;
             /** Name */
@@ -34657,6 +34669,7 @@ export interface components {
         FollowUpPlanOut: {
             /** After */
             after: components["schemas"]["AfterOut"][];
+            first_call_from: components["schemas"]["CampaignRefOut"] | null;
             /** Happened */
             happened: components["schemas"]["HappenedOut"][];
             /** Held */
@@ -34838,7 +34851,7 @@ export interface components {
             /** Name */
             name: string | null;
             /** Starts Not */
-            starts_not: ("already_in" | "not_again" | "not_matched" | "with_colleague" | "stands_in_the_way") | null;
+            starts_not: ("already_in" | "not_again" | "not_matched" | "with_colleague" | "stands_in_the_way" | "a_campaigns") | null;
             /** Steps */
             steps: components["schemas"]["TryStepOut"][];
         };

@@ -247,6 +247,9 @@ describe("why somebody is on the list", () => {
     expect(say({ talked_at: at("2026-12-20", "10:00"), next: next({ purpose: "first_call", situation: "new" }) })).toBe("Last talked on 20 Dec");
     expect(say({ next: next({ purpose: "first_call", situation: "missed" }) })).toBe("You missed their call");
     expect(say({ next: next({ purpose: "try_again" }) })).toBe("Did not pick up");
+    expect(say({ next: next({ purpose: "campaign", source: "campaign" }) })).toBe("Your campaign calls them");
+    // A first call of a campaign has no time, and may come before what has one.
+    expect(say({ words: "Wants a corner plot", next: next({ purpose: "step" }), first_call_from: { id: "c1", name: "Diwali offer" } })).toBe("“Diwali offer” may call them before this");
     expect(say({ next: next({ purpose: "arranged", situation: null }) })).toBe("A call your team set up");
     expect(say({ next: null, view: "waiting", waits: { kind: "paused", at: null, by_name: null, follow_up: null } })).toBe("Their campaign is paused");
   });
