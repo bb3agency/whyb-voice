@@ -890,6 +890,8 @@ campaign_contacts(id, tenant_id, campaign_id, phone_e164, name, custom JSONB,
   status ENUM[pending,dialing,connected,no_answer,failed,dnc_blocked,completed,cut_short],
   attempts INT, last_attempt_at, next_attempt_at, last_call_id NULL → calls ON DELETE
   SET NULL, dedupe_hash, UNIQUE(campaign_id, phone_e164))
+  -- form_id, form_asked_at, call_before (D-1416): the linked form they filled in, when, and the
+  -- last moment they may be called for it. left_out ENUM[listed,added,late].
   -- cut_short (D-1149, c5a9e3f7b218): a fault of ours ended the conversation. Only the owner's
   -- Call again dials them; INDEX ix_campaign_contacts_cut_short (tenant_id, phone_e164) WHERE
   -- status = 'cut_short' finds them when another call with them is a conversation.
@@ -918,9 +920,21 @@ dnc_list(id, tenant_id NULL, phone_e164, scope ENUM[global,tenant], source, adde
   -- The PARTIAL unique index is the one that constrains global rows: NULLs are distinct
   -- in a unique index, so `UNIQUE(tenant_id, phone_e164)` never applied to them, and
   -- nothing noticed because until a1c8e40f27b9 nothing could write one.
-inbound_webhooks(id, tenant_id, source ENUM[meta_lead_ads,website_form,zoho,sheets,custom],
+inbound_webhooks(id, tenant_id, source ENUM[meta_lead_ads,website_form,zoho,sheets,custom,
+  indiamart,99acres,magicbricks,housing,leadsquared,google_form], name NULL,
+  campaign_id NULL,                         -- the one campaign that calls its people; FK
+                                            -- (tenant_id, campaign_id). NULL: the account's own
+                                            -- "Call new leads" (D-1416)
+  entry_kind ENUM[signed,address,sheet], seen_fields JSONB,  -- the form's field names, no answer
+  entries, entries_day, entries_today, last_entry_at, calls_day, calls_that_day,
   secret_ref TEXT, agent_id, mapping JSONB, active BOOL)   -- lead-in → instant call; the
                                             -- secret is sealed in the column (D-735)
+form_sheets(id, tenant_id, webhook_id UNIQUE, credential_id NULL, spreadsheet_id, worksheet,
+  time_column, time_zone NULL, next_read_at, last_read_at NULL, held_until NULL, failures,
+  problem NULL)                             -- the Google Sheet a Google Form saves to (D-1416)
+form_sheet_rows(id, tenant_id, webhook_id, row_key, UNIQUE(webhook_id, row_key))
+                                            -- the answers taken, by the time Google stamped on
+                                            -- each: nobody's name, number or words
 outbound_webhooks(id, tenant_id, kind ENUM[webhook,google_sheets], url TEXT,
   secret_ref TEXT, events TEXT[],           -- e.g. {lead.created, lead.updated, call.completed};
                                             -- a webhook's signing secret, sealed as the inbound

@@ -256,6 +256,23 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
     ),
     (
         "POST",
+        "/v1/campaigns/{own:campaign_id}/forms/google-sheet/read",
+        {"credential_id": "{their:credential_id}", "spreadsheet_id": _SHEET},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{own:campaign_id}/forms/google-sheet/link",
+        {
+            "credential_id": "{their:credential_id}",
+            "spreadsheet_id": _SHEET,
+            "worksheet": "Form responses 1",
+            "name": "Body ref",
+            "phone": "Mobile",
+        },
+    ),
+    ("POST", "/v1/lead-sources", {"source": "website_form", "campaign_id": "{their:campaign_id}"}),
+    (
+        "POST",
         "/v1/campaigns/{own:campaign_id}/left-out/put-back",
         {"contact_ids": ["{their:left_out_contact_id}"]},
     ),

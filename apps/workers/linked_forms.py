@@ -32,6 +32,10 @@ from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
+#: One look at one sheet.
+READ_JOB: Final = "read_form_sheet"
+assert READ_JOB == form_sheets.READ_JOB
+
 TICK_SECOND: Final = 40
 #: Under the minute between two ticks; what is not reached is first at the next one.
 TICK_BUDGET: Final = timedelta(seconds=45)
@@ -81,9 +85,9 @@ async def _one_account(tenant_id: UUID) -> tuple[int, int]:
     minute = int(time.time()) // 60
     for webhook_id, _turn in due:
         await enqueue(
-            form_sheets.READ_JOB,
+            READ_JOB,
             {"tenant_id": str(tenant_id), "webhook_id": str(webhook_id)},
-            job_id=job_id_for(form_sheets.READ_JOB, str(webhook_id), str(minute)),
+            job_id=job_id_for(READ_JOB, str(webhook_id), str(minute)),
         )
     return len(due), late
 
