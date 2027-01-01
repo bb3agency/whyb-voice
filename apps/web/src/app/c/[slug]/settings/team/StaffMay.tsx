@@ -1,17 +1,19 @@
 "use client";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { ListCard } from "@/components/callSentence";
 import { ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import { useSetStaffSwitches, useStaffSwitches, type StaffSwitches } from "@/lib/api/members";
 import { useClientRealm } from "@/lib/api/session";
 
-/** What the owner lets every member of staff do beyond the staff role (D-1305). */
+import { SWITCH_AT_THE_END } from "../cards";
+
+/** What the owner lets every member of staff do beyond the staff role (D-1305), at the foot of their card. */
 export function StaffMay({ canChange }: { canChange: boolean }) {
   const { session } = useClientRealm();
   const switches = useStaffSwitches(session);
   return (
-    <ListCard heading="h2" title="Staff may also">
+    <section aria-label="Staff may also" className="mt-2.5 rounded-[0.8125rem] bg-surface px-3.75 pt-3 pb-1">
+      <h3 className="text-body font-semibold text-(--place)">Staff may also</h3>
       {switches.isPending ? (
         <Skeleton rows={2} label="Checking what staff may do" />
       ) : switches.isError ? (
@@ -21,7 +23,7 @@ export function StaffMay({ canChange }: { canChange: boolean }) {
           onRetry={() => void switches.refetch()}
         />
       ) : (
-        <div className="divide-y divide-line">
+        <div className="mt-2 divide-y divide-line border-t border-line">
           <Row
             name="may_place_calls"
             label="Make calls"
@@ -38,7 +40,7 @@ export function StaffMay({ canChange }: { canChange: boolean }) {
           />
         </div>
       )}
-    </ListCard>
+    </section>
   );
 }
 
@@ -61,6 +63,7 @@ function Row({
   return (
     <div className="py-3">
       <ToggleSwitch
+        className={SWITCH_AT_THE_END}
         label={label}
         hint={hint}
         checked={switches[name]}

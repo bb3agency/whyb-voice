@@ -1815,6 +1815,18 @@ class PerformanceOutcomeOut(Strict):
     calls: int
 
 
+class PerformanceEndingOut(Strict):
+    """The calls that ended one way. Every call is in exactly one of these: they add up to
+    `funnel.calls`, and the `answered` ones to `funnel.connected`."""
+
+    #: The outcome tag, or the bare status of a call never tagged.
+    key: str
+    #: Whether somebody picked up, by the rule `funnel.connected` counts with. `running` is a call
+    #: that had not ended when this was read: neither answered nor missed yet.
+    pickup: Literal["answered", "not_answered", "running"]
+    calls: int
+
+
 class PerformanceOut(Strict):
     days: int
     funnel: PerformanceFunnelOut
@@ -1829,6 +1841,8 @@ class PerformanceOut(Strict):
     # VALUES, so this is a map and not the free-form passthrough the redaction
     # guardrail has to be told about.
     outcomes: dict[str, int]
+    #: The same calls, each ending split by whether somebody picked up; most calls first.
+    endings: list[PerformanceEndingOut]
     #: The same calls by the business's own outcome label, most calls first; a call with no
     #: business outcome counts under its platform word (`source` "platform").
     business_outcomes: list[PerformanceOutcomeOut]

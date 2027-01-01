@@ -10,10 +10,10 @@ import type { CallGroups, Durations, Heatmap, Stats, Summary, Timeline } from "@
 import type { Me } from "@/lib/api/client";
 import type { Performance } from "@/lib/api/performance";
 import { useClientSession } from "@/lib/api/session";
+import { formatDaysOfAxis } from "@/lib/istTime";
 
 import { REPLY_SPEED_FIXTURE, languageSpeed } from "./fixtures/proof";
 import { ownWordsRead, problem, renderClientPage, stillLoading } from "./harness";
-import { everyRowOpen } from "./rows";
 
 /**
  * The performance report — the screen an owner uses to decide whether the agent is worth
@@ -126,6 +126,9 @@ function durations(): Durations {
     bin_edges_s: Array.from({ length: 20 }, (_, i) => i * 30),
     groups: [{ key: "a1", label: "Front desk", calls: 10, counts, median_s: 95, p90_s: 151 }],
     other_calls: 0,
+    calls: 10,
+    median_s: 95,
+    p90_s: 151,
     window: WINDOW,
   };
 }
@@ -143,7 +146,13 @@ function performance(over: Partial<Performance> = {}): Performance {
     inbound: 30,
     outbound: 21,
     avg_duration_s: 154,
-    outcomes: { appointment_booked: 14, no_answer: 8, enquiry: 29 },
+    outcomes: { missed: 12, answered: 20, call_back_booked: 10, hung_up_early: 9 },
+    endings: [
+      { key: "answered", pickup: "answered", calls: 20 },
+      { key: "missed", pickup: "not_answered", calls: 12 },
+      { key: "call_back_booked", pickup: "answered", calls: 10 },
+      { key: "hung_up_early", pickup: "answered", calls: 9 },
+    ],
     busiest_hours_ist: Array.from({ length: 24 }, () => 0),
     business_outcomes: [],
     ...over,
@@ -170,14 +179,16 @@ function routes(over: Record<string, unknown> = {}) {
 const REPLY_SPEED_PATH = `/v1/analytics/reply-speed?days=30&to=${TODAY}`;
 const REPLY_SPEED = REPLY_SPEED_FIXTURE;
 
-everyRowOpen();
-
 /** The test-call switch, behind Filters. */
 async function testCallSwitch(): Promise<HTMLInputElement> {
   const filters = await screen.findByRole("button", { name: /^Filters/ });
   if (filters.getAttribute("aria-expanded") === "false") fireEvent.click(filters);
   return screen.getByRole<HTMLInputElement>("switch", { name: "Include test calls" });
 }
+
+/** One of the cards, by its name. */
+const card = (name: string | RegExp) => screen.findByRole("region", { name });
+const words = (node: HTMLElement) => (node.textContent ?? "").replace(/\s+/g, " ");
 
 /** A figure of the stats band: its label's parent holds the value, change and hint. */
 async function figure(label: string): Promise<string> {
@@ -270,13 +281,44 @@ describe("the performance report", () => {
     expect(row.textContent).toContain("10");
   });
 
-  it("draws the funnel and the outcomes for the chosen range", async () => {
+  it("says the usual length of every call, and how long 9 in 10 take, as the server measured them", async () => {
+    const two = durations();
+    await renderClientPage(
+      page,
+      routes({
+        [PATHS.durations]: {
+          ...two,
+          groups: [two.groups[0], { ...two.groups[0], key: "a2", label: "Recall", median_s: 300, p90_s: 400 }],
+          calls: 20,
+          median_s: 120,
+          p90_s: 372,
+        },
+      }),
+    );
+    const length = await card("Call length");
+    expect(await within(length).findByText("2:00")).toBeTruthy();
+    expect(within(length).getByText("A usual call. 9 in 10 end within 6:12")).toBeTruthy();
+  });
+
+  it("counts calls, the answered ones and the people interested on three tiles", async () => {
+    await renderClientPage(page, routes({ "/v1/own-words": ownWordsRead({ person: "NRI guest", people: "NRI guests" }) }));
+    const tiles = await card("Calls, answered and interested");
+    await within(tiles).findByText("21 we made, 30 came in");
+    expect(words(tiles)).toContain("51calls");
+    // The glance over them says the same rate to one decimal.
+    expect(within(tiles).getByText("76.5% of the calls")).toBeTruthy();
+    // The business's own word keeps its capitals inside a sentence (D-1334).
+    expect(words(tiles)).toMatch(/14NRI guests interested/);
+    // People are not a part of the calls, so their tile has no bar.
+    expect(tiles.querySelectorAll('[data-place="festival"] .overflow-hidden')).toHaveLength(2);
+  });
+
+  it("splits every call into picked up or not, and the parts add up to the tiles", async () => {
     await renderClientPage(page, routes());
-    const funnel = await screen.findByRole("table", { name: "Calls to leads" });
-    expect(funnel.textContent).toContain("51");
-    expect(funnel.textContent).toContain("14");
-    const outcomes = await screen.findByRole("table", { name: "How calls ended" });
-    expect(outcomes.textContent).toContain("Appointment booked");
+    const ended = await card("How calls ended");
+    await within(ended).findByText("Nobody picked up");
+    expect(words(ended)).toContain("Nobody picked up 12");
+    expect(words(ended)).toMatch(/Answered 39 ?Nothing more to do 20 ?Call-back booked 10 ?Hung up early 9$/);
   });
 
   it("leaves test calls out until the owner includes them (founder, 8 Nov 2026)", async () => {
@@ -301,7 +343,7 @@ describe("the performance report", () => {
     await waitFor(() =>
       expect(calls.some((call) => call.path === `/v1/performance?days=30&to=${TODAY}&test_calls=true`)).toBe(true),
     );
-    // …and so does "Who was on the call" (L3-16): one switch, every panel.
+    // …and so does the list of people (L3-16): one switch, every panel.
     await waitFor(() =>
       expect(
         calls.some((call) => call.path === `/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`),
@@ -323,10 +365,11 @@ describe("the performance report", () => {
         [`/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`]: groups(),
       }),
     );
-    expect((await screen.findByRole("table", { name: "How calls ended" })).textContent).toContain("Appointment booked");
+    expect(await screen.findByText("Nobody picked up")).toBeTruthy();
     const toggle = await testCallSwitch();
     await act(async () => fireEvent.click(toggle));
-    await waitFor(() => expect(screen.queryByRole("table", { name: "How calls ended" })).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Nobody picked up")).toBeNull());
+    expect(screen.queryByText("21 we made, 30 came in")).toBeNull();
   });
 
   it("still names what the figures are narrowed to when the lists did not load", async () => {
@@ -387,25 +430,51 @@ describe("the performance report", () => {
 
 describe("how fast the agent answered (D-944)", () => {
   it("leads with the usual wait of the dates chosen, splits it by language, and never shows a zero for an unmeasured week", async () => {
-    const { container } = await renderClientPage(page, routes());
-    expect(await screen.findByRole("heading", { name: "Reply speed" })).toBeTruthy();
-    expect((await screen.findByText("9 calls timed")).parentElement?.textContent).toContain("1.4 s");
-    expect(screen.getAllByText("1.4 s").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Too few calls").length).toBeGreaterThan(0);
-    expect(container.textContent).toContain("Telugu: 1.3 s");
-    expect(container.textContent).toContain("Hindi: 1.7 s");
-    // One mark for nothing to measure, in the figures and in the table.
-    expect(screen.queryByText("Not measured")).toBeNull();
-    expect(screen.getByText("Too few calls").parentElement?.textContent).toContain("—");
-    expect(container.textContent).not.toMatch(/\b0\.0 s\b/);
+    await renderClientPage(page, routes());
+    const speed = await card("Reply speed");
+    expect(await within(speed).findByText("1.4 seconds")).toBeTruthy();
+    expect(within(speed).getByText("9 calls timed")).toBeTruthy();
+    expect(within(speed).getByText("Too few calls to say how long the slowest waited.")).toBeTruthy();
+    expect(words(speed)).toContain("Telugu: 1.3 s");
+    expect(words(speed)).toContain("Hindi: 1.7 s");
+    expect(words(speed)).not.toMatch(/\b0\.0 s/);
+    // The week's own counts are of other calls than the tiles', so they are not said here.
+    expect(words(speed)).not.toMatch(/12|75%|1:24/);
+    const table = within(speed).getByRole("table", { name: "Reply speed, week by week" });
+    expect(within(table).getAllByRole("row").at(-1)?.textContent).toMatch(/0——$/);
   });
 
-  it("shows an empty state when there were no calls in the dates", async () => {
+  it("draws a week with no timed call as a gap, and says each week by its days inside the dates", async () => {
+    const from = addDays(TODAY, -29);
+    const monday = (weeksBack: number) => addDays(TODAY, -((new Date(`${TODAY}T00:00:00Z`).getUTCDay() + 6) % 7) - 7 * weeksBack);
+    const timed = (start: string, ms: number) => ({ ...languageSpeed("all", { calls_measured: 3, reply_typical_ms: ms }), week_start: start });
+    await renderClientPage(
+      page,
+      routes({
+        [REPLY_SPEED_PATH]: {
+          ...REPLY_SPEED,
+          whole: [languageSpeed("all", { calls: 30, calls_measured: 30, reply_typical_ms: 1600, reply_slow_ms: 8700 })],
+          weeks: [timed(monday(4), 2100), { ...languageSpeed("all"), week_start: monday(3) }, timed(monday(2), 1500), timed(monday(1), 2200), { ...languageSpeed("all"), week_start: monday(0) }],
+        },
+      }),
+    );
+    const speed = await card("Reply speed");
+    expect(await within(speed).findByText("8.7 seconds")).toBeTruthy();
+    expect(speed.querySelectorAll("svg circle[r='5']")).toHaveLength(3);
+    expect([...speed.querySelectorAll("svg line[stroke-dasharray]")]).toHaveLength(1);
+    const rows = within(speed).getAllByRole("rowheader").map((cell) => cell.textContent);
+    expect(rows).toHaveLength(5);
+    const first = monday(4) < from ? from : monday(4);
+    expect(rows[4]).toBe(formatDaysOfAxis(first, addDays(monday(4), 6)));
+    expect(rows[0]).toBe(formatDaysOfAxis(monday(0), TODAY));
+  });
+
+  it("says no call was timed where there is no figure", async () => {
     await renderClientPage(
       page,
       routes({ [REPLY_SPEED_PATH]: { ...REPLY_SPEED, weeks: REPLY_SPEED.weeks.slice(0, 3), whole: [languageSpeed("all")] } }),
     );
-    expect(await screen.findByText("No calls in these dates.")).toBeTruthy();
+    expect(await screen.findByText("No call was timed in these dates.")).toBeTruthy();
   });
 });
 
@@ -416,19 +485,37 @@ describe("the period table and who called (D-893 L7)", () => {
       page,
       routes({ [monthPath]: summary({ bucket: "month", rows: [] }) }),
     );
-    const table = await screen.findByRole("table", { name: /by week, newest first/ });
-    const rows = within(table).getAllByRole("row");
-    // The header, then the newest week first.
-    expect(rows[1].textContent).toContain("₹310");
-    expect(table.textContent).toContain("₹1,240.5");
-    expect(screen.getByText(/16 calls, 13 answered, 4 new leads, ₹1,550.5 spent/)).toBeTruthy();
+    const list = await screen.findByRole("list", { name: "Week by week, newest first" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(words(rows[0]!)).toMatch(/4 calls 4 answered 1 newly interested ₹310 spent$/);
+    expect(words(rows[1]!)).toMatch(/^19 – 25 Oct 12 calls 9 answered 3 newly interested ₹1,240.5 spent$/);
+    expect(screen.getByText(/16 calls, 13 answered, 4 newly interested, ₹1,550.5 spent/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show as table: Week by week" }));
+    const table = screen.getByRole("table", { name: "Calls, answered and newly interested by week, newest first" });
+    expect(within(table).getAllByRole("row")[1]!.textContent).toContain("₹310");
     await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Month" })));
     await waitFor(() => expect(calls.some((call) => call.path === monthPath)).toBe(true));
+    expect(await card("Month by month")).toBeTruthy();
   });
 
-  it("keeps the capitals of a business's own word inside a sentence (D-1334)", async () => {
-    await renderClientPage(page, routes({ "/v1/own-words": ownWordsRead({ person: "NRI guest", people: "NRI guests" }) }));
-    expect(await screen.findByText(/16 calls, 13 answered, 4 interested NRI guests/)).toBeTruthy();
+  it("draws every bar on one scale, the answered calls inside all of them", async () => {
+    await renderClientPage(page, routes());
+    const list = await screen.findByRole("list", { name: "Week by week, newest first" });
+    const widths = within(list).getAllByRole("listitem").map((row) => [...row.querySelectorAll<HTMLElement>("[style*=width]")].map((bar) => bar.style.width));
+    expect(widths[1]).toEqual(["100%", "75%"]);
+    expect(parseFloat(widths[0]![0]!)).toBeCloseTo(33.33, 1);
+    expect(widths[0]![1]).toBe("100%");
+  });
+
+  it("keeps a year of days short until all of them are asked for", async () => {
+    const byDay = `/v1/analytics/summary?${Q}&bucket=day`;
+    const rows = Array.from({ length: 366 }, (_, i) => ({ ...summary().rows[0]!, from_date: addDays(TODAY, i - 365), to_date: addDays(TODAY, i - 365) }));
+    await renderClientPage(page, routes({ [byDay]: summary({ bucket: "day", rows }) }));
+    await act(async () => fireEvent.click(await screen.findByRole("radio", { name: "Day" })));
+    const list = await screen.findByRole("list", { name: "Day by day, newest first" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(12);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 366" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(366);
   });
 
   it("says spend is for people who can see billing when the server withholds it", async () => {
@@ -448,14 +535,19 @@ describe("the period table and who called (D-893 L7)", () => {
 
   it("counts people with repeat calls and links every row: the lead, else the latest call", async () => {
     await renderClientPage(page, routes());
-    await screen.findByText("16 calls. 2 people had more than one call.");
-    const table = screen.getByRole("table", { name: "Calls by person, most calls first" });
-    const people = within(table).getAllByRole("row").slice(1);
+    const people = await card("Called more than once");
+    expect(await within(people).findByText("2 people")).toBeTruthy();
+    expect(within(people).getByText("with more than one of the 16 calls")).toBeTruthy();
+    const list = within(people).getByRole("list", { name: "Called more than once, most calls first" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(words(rows[0]!)).toMatch(/Ravi Kumar Call-back booked, 26 Oct.* 3 calls 2 answered$/);
     // Every row opens something, so no row reads as a link beside one that is not.
-    expect(people.map((row) => within(row).queryByRole("link")?.getAttribute("href"))).toEqual([
-      "/c/acme/leads/0192f0aa-0000-7000-8000-00000000000a",
-      "/c/acme/calls/0192f0aa-0000-7000-8000-0000000000c2",
-    ]);
+    const opens = (root: HTMLElement) => within(root).getAllByRole("link").map((link) => link.getAttribute("href"));
+    const both = ["/c/acme/leads/0192f0aa-0000-7000-8000-00000000000a", "/c/acme/calls/0192f0aa-0000-7000-8000-0000000000c2"];
+    expect(opens(list)).toEqual(both);
+    fireEvent.click(within(people).getByRole("button", { name: "See everyone" }));
+    const table = within(people).getByRole("table", { name: "Calls by person, most calls first" });
+    expect(opens(table)).toEqual(both);
     expect(within(table).getByRole("link", { name: "Number ending 07" })).toBeTruthy();
     expect(table.textContent).not.toMatch(/No lead yet|callers? called/);
   });
@@ -463,7 +555,7 @@ describe("the period table and who called (D-893 L7)", () => {
   it("keeps an operator's view-as session on the row links", async () => {
     window.history.replaceState(null, "", "/c/acme/performance?view=admin");
     await renderClientPage(page, routes());
-    const table = await screen.findByRole("table", { name: "Calls by person, most calls first" });
+    const table = await screen.findByRole("list", { name: "Called more than once, most calls first" });
     const hrefs = within(table)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
@@ -481,7 +573,8 @@ describe("the period table and who called (D-893 L7)", () => {
       ],
     });
     await renderClientPage(page, routes({ [PATHS.groups]: listed }));
-    const table = await screen.findByRole("table", { name: "Calls by person, most calls first" });
+    fireEvent.click(await screen.findByRole("button", { name: "See everyone" }));
+    const table = screen.getByRole("table", { name: "Calls by person, most calls first" });
     const [, lakshmi, unknown] = within(table).getAllByRole("row");
     expect(within(lakshmi).getByRole("link", { name: "Lakshmi Devi · ends 59" })).toBeTruthy();
     // "Needs you" asks for a person; the call itself ended with the business's own outcome.
@@ -503,7 +596,16 @@ describe("the period table and who called (D-893 L7)", () => {
     await renderClientPage(
       page,
       routes({
-        [PATHS.performance]: performance({ outcomes: { needs_you: 4, hung_up_early: 2, call_back_booked: 1, no_answer: 3, completed: 1 } }),
+        [PATHS.performance]: performance({
+          funnel: { calls: 11, connected: 8, qualified: 1 },
+          endings: [
+            { key: "needs_you", pickup: "answered", calls: 4 },
+            { key: "no_answer", pickup: "not_answered", calls: 3 },
+            { key: "hung_up_early", pickup: "answered", calls: 2 },
+            { key: "call_back_booked", pickup: "answered", calls: 1 },
+            { key: "completed", pickup: "answered", calls: 1 },
+          ],
+        }),
         [byOutcome]: {
           ...keyed,
           group_by: "outcome",
@@ -511,23 +613,24 @@ describe("the period table and who called (D-893 L7)", () => {
         },
       }),
     );
-    const ended = await screen.findByRole("table", { name: "How calls ended" });
-    expect(ended.textContent).toContain("Call-back booked");
+    const ended = await card("How calls ended");
+    await within(ended).findByText("Call-back booked");
     expect(ended.textContent).toContain("No answer");
-    const length = screen.getByRole("heading", { name: "Call length" }).closest("section") as HTMLElement;
+    const length = await card("Call length");
     await act(async () => fireEvent.click(within(length).getByRole("radio", { name: "Outcome" })));
     await screen.findByRole("rowheader", { name: "Hung up early" });
     const table = screen.getByRole("table", { name: "Call length" });
     expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([
       "Needs you",
       "Hung up early",
-      "Answered",
+      // Not "Answered", which on this page counts every call somebody picked up.
+      "Nothing more to do",
       "Not recorded",
     ]);
     expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
       "Outcome",
-      "Typical length",
-      "Most calls under",
+      "Usual length",
+      "9 in 10 end within",
       "Calls",
     ]);
     for (const shown of [ended, table, length]) {
@@ -540,9 +643,11 @@ describe("the period table and who called (D-893 L7)", () => {
       page,
       routes({ [PATHS.groups]: groups({ repeat_groups: 0, groups_total: 0, groups: [] }) }),
     );
-    // Once: the line that counts the calls says it, and no empty table stands under it.
-    expect((await screen.findByText(/Nobody had more than one call in this period\./)).textContent).toMatch(/^\d+ calls?\. Nobody/);
+    expect(await screen.findByText("Nobody had more than one call in this period.")).toBeTruthy();
     expect(screen.queryByText(/0 people/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "See everyone" })).toBeNull();
+    // The way to see everybody else stays.
+    expect(screen.getByRole("switch", { name: "Only people with more than one call" })).toBeTruthy();
   });
 });
 
@@ -557,7 +662,18 @@ describe("who was on the call", () => {
     );
     const by = await screen.findByRole("radiogroup", { name: "Count by" });
     fireEvent.click(within(by).getByRole("radio", { name: "Agent" }));
-    expect(await screen.findByText("9 calls across 1 agent.")).toBeTruthy();
+    const byAgents = await card("Calls by agent");
+    expect(await within(byAgents).findByText("1 agent")).toBeTruthy();
+    expect(within(byAgents).getByText("across 9 calls")).toBeTruthy();
+  });
+
+  it("does not call everyone repeat callers once the switch is off", async () => {
+    const everyone = PATHS.groups.replace("min_calls=2", "min_calls=1");
+    await renderClientPage(page, routes({ [everyone]: groups({ min_calls: 1, groups_total: 11 }) }));
+    await act(async () => fireEvent.click(await screen.findByRole("switch", { name: "Only people with more than one call" })));
+    const all = await card("Everyone on a call");
+    expect(await within(all).findByText("11 people")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Called more than once" })).toBeNull();
   });
 });
 
@@ -585,12 +701,12 @@ describe("the business's own words that cannot be read", () => {
   it("draws the panels in the general words, and asks a few times, never without end", async () => {
     const { calls } = await renderClientPage(page, routes({ "/v1/business-copy": problem(503) }));
     expect(await screen.findByRole("region", { name: "This period at a glance" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /^Calls to / })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "How calls ended" })).toBeTruthy();
     const asked = () => calls.filter((call) => call.path === "/v1/business-copy").length;
     const settled = asked();
     await act(() => new Promise((done) => setTimeout(done, 600)));
     expect(asked() - settled).toBeLessThanOrEqual(1);
-    expect(screen.getByRole("heading", { name: /^Calls to / })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "How calls ended" })).toBeTruthy();
   });
 });
 
@@ -619,10 +735,57 @@ describe("what the page is narrowed to", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filters, 1 on" }));
     expect(screen.queryByRole("combobox", { name: "Which way" })).toBeNull();
     await waitFor(() => expect(calls.some((call) => call.path.includes("direction=inbound"))).toBe(true));
-    // The two rows the filter does not reach say so.
-    expect(screen.getAllByText("Not filtered")).toHaveLength(2);
+    // Every card the filter does not reach says so, and the ones it does say nothing.
+    const marked = screen.getAllByText("Not filtered").map((mark) => mark.closest("section")?.getAttribute("aria-label"));
+    expect(marked).toEqual(["How calls ended", "Reply speed", "Goals and mistakes"]);
+    expect(within(await card("Calls, answered and interested")).getByText("Every call, not filtered")).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove: Incoming" })));
     expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
     expect(screen.queryByText("Not filtered")).toBeNull();
+    expect(screen.queryByText("Every call, not filtered")).toBeNull();
+  });
+});
+
+describe("goals and mistakes", () => {
+  const WEEKS = "/v1/analytics/quality-weeks?weeks=8";
+  const week = (from_date: string, to_date: string, over: object = {}) => ({
+    from_date, to_date, calls_read: 0, judged: 0, goal_reached: 0, calls_not_known: 0, calls_with_mistakes: 0, ...over,
+  });
+  const read = (goal_set: boolean, over: object = {}) => ({
+    goal_set,
+    gap_agents: [],
+    weeks: [week("2026-10-19", "2026-10-25", { calls_read: 8, calls_not_known: 2, calls_with_mistakes: 6, ...over }), week("2026-10-26", "2026-10-28", { calls_read: 2, calls_with_mistakes: 2 })],
+  });
+
+  it("says which weeks it counts, which are not the page's dates, and adds them up", async () => {
+    await renderClientPage(page, routes({ [WEEKS]: read(true, { judged: 5, goal_reached: 3 }) }));
+    const goals = await card("Goals and mistakes");
+    expect(await within(goals).findByText("The last 2 weeks, 19 Oct – 28 Oct 2026")).toBeTruthy();
+    expect(within(goals).getAllByRole("listitem").map(words)).toEqual([
+      "10calls read",
+      "3 of 5reached the campaign's goal",
+      "2could not answer something",
+      "8had a mistake",
+    ]);
+    expect(within(goals).getByRole("link", { name: "See what to fix" }).getAttribute("href")).toBe("/c/acme/improve");
+    fireEvent.click(within(goals).getByRole("button", { name: "Show as table: Goals and mistakes" }));
+    expect(within(goals).getAllByRole("row")[2]!.textContent).toContain("3 of 5 (60%)");
+  });
+
+  it("says no goal is set only when none is", async () => {
+    await renderClientPage(page, routes({ [WEEKS]: read(false) }));
+    expect(await screen.findByText("No goal set")).toBeTruthy();
+  });
+
+  it("does not say so of a campaign whose goal no call has answered yet", async () => {
+    await renderClientPage(page, routes({ [WEEKS]: read(true) }));
+    expect(await screen.findByText("Not clear yet")).toBeTruthy();
+    expect(screen.queryByText("No goal set")).toBeNull();
+  });
+
+  it("offers Improve only to a person it opens for", async () => {
+    await renderClientPage(page, routes({ "/v1/me": { ...ME, permissions: ["calls:read"] }, [WEEKS]: read(true) }));
+    await screen.findByText("Not clear yet");
+    expect(screen.queryByRole("link", { name: "See what to fix" })).toBeNull();
   });
 });

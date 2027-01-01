@@ -1,8 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { BillingAddressRow } from "@/app/c/[slug]/settings/BillingAddress";
-import { LinkRows } from "@/components/console/linkRows";
+import { BillingAddressCard } from "@/app/c/[slug]/settings/BillingAddress";
 import type { BillingAddress } from "@/lib/api/billingAddress";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -10,7 +9,7 @@ import { noReply, problem, renderClientPage, type ApiCall, type Routes } from ".
 import { BILLING_ADDRESS, OWNER_ME } from "./fixtures/sharedReads";
 
 /**
- * AN OWNER CHANGES THE BILLING ADDRESS (D-1232), in its own row of Settings. Nothing changes before
+ * AN OWNER CHANGES THE BILLING ADDRESS (D-1232), on its own card of Settings. Nothing changes before
  * the code from the new mailbox is entered, every refusal is said where the person is typing, and
  * nobody but an owner is shown it or has the read sent for them.
  */
@@ -26,13 +25,8 @@ const MOVED: BillingAddress = { ...BILLING_ADDRESS, address: NEW };
 const refusal = (code: string, title: string, remediation?: string) =>
   problem(422, { type: `https://whybvoice.com/problems/${code}`, title, detail: title, remediation, kind: "business_rule" });
 
-const ROW = (
-  <LinkRows heading="Account" fold={<BillingAddressRow />}>
-    {null}
-  </LinkRows>
-);
 const show = (routes: Routes = {}) =>
-  renderClientPage(ROW, {
+  renderClientPage(<BillingAddressCard />, {
     "/v1/me": OWNER_ME,
     [`GET ${PATH}`]: BILLING_ADDRESS,
     [`POST ${PATH}`]: waiting(),
@@ -40,11 +34,11 @@ const show = (routes: Routes = {}) =>
     ...routes,
   });
 
-/** Opens the row once its read is in. */
-const open = async () => {
-  const row = await screen.findByRole("button", { name: "Billing address" });
-  if (row.getAttribute("aria-expanded") !== "true") fireEvent.click(row);
+/** The card, once its read is in. */
+const card = async () => {
+  const region = await screen.findByRole("region", { name: "Billing address" });
   await waitFor(() => expect(screen.queryByText("Reading your billing address")).toBeNull());
+  return region;
 };
 const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
 const ask = async (address = NEW) => {
@@ -58,13 +52,9 @@ const posts = (calls: ApiCall[], path: string) => calls.filter((c) => c.method =
 describe("the billing address in Settings", () => {
   beforeEach(() => window.localStorage.clear());
 
-  it("says the address while folded, and changes it with the code from the new mailbox", async () => {
+  it("says the address, and changes it with the code from the new mailbox", async () => {
     const { calls } = await show();
-    const row = await screen.findByRole("button", { name: "Billing address" });
-    await waitFor(() => expect(row.closest("section")?.textContent).toContain(`Billing address${BILLING_ADDRESS.address}`));
-    expect(row.getAttribute("aria-expanded")).toBe("false");
-
-    await open();
+    expect((await card()).textContent).toContain(`Billing address${BILLING_ADDRESS.address}`);
     await press("Change");
     expect(document.activeElement).toBe(screen.getByLabelText("New billing address", { selector: "input" }));
     await ask();
@@ -102,7 +92,7 @@ describe("the billing address in Settings", () => {
         return { realm: "client", subject_id: "u1", mfa_complete: false, email_verified: true };
       },
     });
-    await open();
+    await card();
     await press("Change");
     await ask();
     const prompt = await screen.findByRole("alertdialog");
@@ -115,7 +105,7 @@ describe("the billing address in Settings", () => {
 
   it("refuses the address it already has before a code is spent on it", async () => {
     const { calls } = await show();
-    await open();
+    await card();
     await press("Change");
     await ask(BILLING_ADDRESS.address.toUpperCase());
     expect(await screen.findByText("Your billing emails already go to this address.")).toBeTruthy();
@@ -126,7 +116,7 @@ describe("the billing address in Settings", () => {
     await show({
       [`POST ${PATH}`]: refusal("email_address_not_confirmed", "Our emails to this address were stopped, and nobody here has confirmed it is theirs.", "Use another address, or ask us to look at this one."),
     });
-    await open();
+    await card();
     await press("Change");
     await ask();
     expect(await screen.findByText(/Our emails to this address were stopped/)).toBeTruthy();
@@ -139,7 +129,7 @@ describe("the billing address in Settings", () => {
       [`GET ${PATH}`]: waiting(LONG_AGO),
       [`POST ${PATH}/confirm`]: () => (++tries === 1 ? refusal("billing_code_wrong", "That code is not right") : MOVED),
     });
-    await open();
+    await card();
     await press("Enter the code");
     await typeCode("111111");
     expect(await screen.findByText("That code is not right")).toBeTruthy();
@@ -162,7 +152,7 @@ describe("the billing address in Settings", () => {
         return refusal(code, words, "Enter the new address again to get a new code.");
       },
     });
-    await open();
+    await card();
     await press("Enter the code");
     await typeCode("123456");
     const box = (await screen.findByLabelText("New billing address", { selector: "input" })) as HTMLInputElement;
@@ -178,7 +168,7 @@ describe("the billing address in Settings", () => {
       [`GET ${PATH}`]: () => (tries > 0 ? MOVED : waiting(LONG_AGO)),
       [`POST ${PATH}/confirm`]: () => (++tries === 1 ? noReply() : refusal("billing_code_expired", "That code is no longer valid.")),
     });
-    await open();
+    await card();
     await press("Enter the code");
     await typeCode("123456");
     await screen.findByRole("alert");
@@ -196,7 +186,7 @@ describe("the billing address in Settings", () => {
           ? refusal("billing_codes_too_many", "You have asked for many codes in the last hour.", "Wait an hour, then try again.")
           : waiting(),
     });
-    await open();
+    await card();
     await press("Enter the code");
     await press("Send a new code");
     expect(await screen.findByText("You have asked for many codes in the last hour.")).toBeTruthy();
@@ -208,9 +198,7 @@ describe("the billing address in Settings", () => {
 
   it("shows a change that waits when the page is opened again, to finish or to start over", async () => {
     const { calls, container } = await show({ [`GET ${PATH}`]: waiting() });
-    const row = await screen.findByRole("button", { name: "Billing address" });
-    await waitFor(() => expect(row.closest("section")?.textContent).toContain("Code to enter"));
-    await open();
+    expect((await card()).textContent).toContain("Code to enter");
     expect(screen.getByText("A new address waits for its code").closest("[data-notice]")?.textContent).toContain(NEW);
     await expectNoA11yViolations(container, "billing address, a change waiting");
     await press("Enter the code");
@@ -231,8 +219,8 @@ describe("the billing address in Settings", () => {
       [`GET ${PATH}`]: { ...BILLING_ADDRESS, address: null },
       [`POST ${PATH}`]: { ...waiting(), address: null },
     });
-    await open();
-    expect(screen.getByText("No billing address")).toBeTruthy();
+    await card();
+    expect(screen.getByText("None yet")).toBeTruthy();
     await press("Add an address");
     await ask();
     await typeCode("123456");
@@ -242,7 +230,7 @@ describe("the billing address in Settings", () => {
 
   it("says when it belongs to somebody who left the team", async () => {
     await show({ [`GET ${PATH}`]: { ...BILLING_ADDRESS, left_the_team: true } });
-    await open();
+    await card();
     expect(screen.getByText("This address belongs to someone who left your team.")).toBeTruthy();
     expect(screen.getByText("Left your team")).toBeTruthy();
   });
@@ -256,27 +244,30 @@ describe("the billing address in Settings", () => {
         return { bouncing: [] };
       },
     });
-    await open();
+    await card();
     expect(screen.getByText("Our emails to this address do not arrive.")).toBeTruthy();
+    expect(screen.getByText("Not arriving")).toBeTruthy();
+    // Nothing goes to it, so the card does not say that anything does.
+    expect(screen.queryByText("Invoices, receipts and account emails go here.")).toBeNull();
     await press("Try again");
     await waitFor(() => expect(screen.queryByText("Our emails to this address do not arrive.")).toBeNull());
   });
 
   it("says so when it did not load", async () => {
     await show({ [`GET ${PATH}`]: problem(503, { title: "Try again in a moment", detail: "We could not check that just now.", kind: "transient" }) });
-    await open();
+    await card();
     expect(await screen.findByText("Your billing address did not load.")).toBeTruthy();
-    expect(screen.queryByText("No billing address")).toBeNull();
+    expect(screen.queryByText("None yet")).toBeNull();
   });
 
   it.each([
     ["staff", { ...OWNER_ME, role: "staff", permissions: ["org:read"] }],
     ["one of our people viewing the account", { ...OWNER_ME, impersonating: true }],
   ])("is not drawn for %s, and the read is not sent", async (_who, me) => {
-    const { calls } = await renderClientPage(ROW, { "/v1/me": me });
+    const { calls } = await renderClientPage(<BillingAddressCard />, { "/v1/me": me });
     await waitFor(() => expect(calls.some((c) => c.path === "/v1/me")).toBe(true));
     await new Promise((done) => setTimeout(done, 50));
-    expect(screen.queryByRole("button", { name: "Billing address" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Billing address" })).toBeNull();
     expect(calls.some((c) => c.path.startsWith(PATH))).toBe(false);
   });
 });

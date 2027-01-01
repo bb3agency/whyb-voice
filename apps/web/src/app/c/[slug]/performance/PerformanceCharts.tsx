@@ -1,40 +1,44 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Table2 } from "lucide-react";
 
-import { BarChart } from "@/components/arc/bar-chart";
 import type { RidgeSeries } from "@/components/arc/ridgeline";
-import { formatCount, formatDuration } from "@/components/ui";
+import { InfoTip } from "@/components/console/infoTip";
+import { TEXT_ACTION_SM } from "@/components/console/section";
+import { formatCount } from "@/components/ui";
 import { hourWords } from "@/lib/clock";
 import type { Durations, Heatmap } from "@/lib/api/analytics";
 import type { Performance } from "@/lib/api/performance";
 import { endingLabel } from "@/lib/callReview";
-
-import { outcomeFill } from "../OutcomeSplit";
+import { lookup } from "@/lib/lookup";
 
 import { PERFORMANCE_COPY as COPY } from "./copy";
 
 /**
- * How the report's server figures become chart props. One subject: how the numbers are
- * DRAWN, kept out of the screen that decides which period to ask for.
+ * How the report's server figures become what the cards draw. One subject: how the numbers are
+ * READ, kept out of the screen that decides which period to ask for.
  */
 
-/** What each row's figures mean, behind its ⓘ. */
-export const funnelNote = (leadsLabel: string) =>
-  "Answered means someone picked up, even if they hung up early. Voicemail and missed calls do not count. " +
-  "Showed interest counts people reached in these dates who have now shown it, once each. " +
-  `${leadsLabel} above counts people who first showed interest in these dates, so the two can differ.`;
+/** What each card's figures mean, behind its ⓘ. */
+export const ANSWERED_NOTE = "Someone picked up, even if they hung up early. Voicemail and missed calls do not count.";
+export const interestedNote = (leadsLabel: string) =>
+  "People reached in these dates who have shown interest by now, once each. " +
+  `“${leadsLabel}” above and “newly interested” below count people who first showed it in these dates, so they can differ.`;
 export const OUTCOMES_NOTE =
-  "The tag your agent recorded, or how the call ended when it recorded none.";
+  "What your agent recorded, or how the call ended when it recorded nothing. " +
+  "“Nothing more to do” means the call was handled and nothing was left for you.";
 export const HEATMAP_NOTE =
   "Each square counts what started in that hour on that day of the week, Indian Standard Time.";
 export const DURATIONS_NOTE =
-  "Completed calls only. Typical length is the middle call, marked by the tick: half were " +
-  "shorter, half longer. Most calls under: 9 in 10 calls were shorter than this. The " +
-  "right-hand edge holds every call that ran longer.";
-/** The ridgeline's headings for the median and the 90th percentile, as `DURATIONS_NOTE` defines them. */
-export const TYPICAL_LENGTH = "Typical length";
-export const MOST_CALLS_UNDER = "Most calls under";
+  "Completed calls only. A usual call is the middle one, marked by the tick: half were shorter, " +
+  "half longer. The right-hand edge holds every call that ran longer.";
+export const PERIOD_NOTE =
+  `${COPY.periodNote} A bar is every call, its dark part the answered ones. ` +
+  "Newly interested counts people who first showed interest on those days.";
+/** The ridgeline's headings for the median and the 90th percentile. */
+export const TYPICAL_LENGTH = "Usual length";
+export const MOST_CALLS_UNDER = "9 in 10 end within";
 
 /** Said, rather than left for the reader to notice numbers moving under them. */
 export function Updating({ busy }: { busy: boolean }) {
@@ -46,112 +50,141 @@ export function Updating({ busy }: { busy: boolean }) {
   );
 }
 
-type PanelRead = {
-  /** The dates the bars cover, in words. */
-  period: string;
-  /** Why they did not load; null while they are waited for or shown. */
-  error: ReactNode;
-};
-
-/** Calls → answered → interested, each a bar against the top of the funnel. */
-export function Funnel({ title, funnel, period, error }: PanelRead & { title: string; funnel: Performance["funnel"] | undefined }) {
-  const stages = funnel
-    ? [
-        { label: "Calls", count: funnel.calls },
-        { label: "Answered", count: funnel.connected },
-        { label: "Showed interest", count: funnel.qualified },
-      ]
-    : [];
+/** The (i) after a card's name. */
+export function CardInfo({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <BarChart
-      title={title}
-      hideTitle
-      description={period}
-      loading={!funnel && !error}
-      error={error}
-      orientation="horizontal"
-      showValues
-      labelColumn="Stage"
-      categories={stages.map((stage) => stage.label)}
-      series={[
-        {
-          label: "Count",
-          values: stages.map((stage) => stage.count),
-          display: stages.map((stage) => formatCount(stage.count)),
-        },
-      ]}
-      empty={COPY.funnelEmpty}
-    />
+    <InfoTip label={name} className="-ml-1.5">
+      {children}
+    </InfoTip>
   );
 }
 
-/** Outcome → count, busiest first. */
-function outcomeRows(outcomes: Record<string, number> | undefined): [string, number][] {
-  return Object.entries(outcomes ?? {})
-    .filter(([, count]) => count > 0)
-    .sort(([, a], [, b]) => b - a);
+/** On a card the page's filters do not reach, while they are on. */
+export function NotFiltered({ plain = false }: { plain?: boolean }) {
+  return (
+    <span className={`shrink-0 rounded-md px-2 py-0.5 text-meta font-semibold text-ink-muted ${plain ? "bg-surface-muted" : "bg-surface"}`}>
+      {COPY.notFiltered}
+    </span>
+  );
 }
 
-/** The most frequent endings, for the folded row: "Answered 250, Missed 107". */
-export function outcomeWords(outcomes: Record<string, number>): string {
-  const rows = outcomeRows(outcomes);
-  if (rows.length === 0) return COPY.outcomesEmpty;
-  return rows.slice(0, 3).map(([outcome, count]) => `${endingLabel(outcome)} ${formatCount(count)}`).join(", ");
+/** A card's one figure and the line under it. */
+export function Headline({ children, under }: { children: ReactNode; under?: ReactNode }) {
+  return (
+    <div className="mt-3.5">
+      <p className="text-[1.5rem] leading-[1.9375rem] font-semibold tabular-nums text-ink [overflow-wrap:anywhere]">{children}</p>
+      {under ? <p className="mt-0.5 text-body text-ink-muted">{under}</p> : null}
+    </div>
+  );
 }
 
-const DAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+/** Opens the table of a card that draws its rows itself. */
+export function TableToggle({ name, shown, onChange }: { name: string; shown: boolean; onChange: (shown: boolean) => void }) {
+  const words = shown ? COPY.hideTable : COPY.asTable;
+  return (
+    <button
+      type="button"
+      aria-label={`${words}: ${name}`}
+      aria-expanded={shown}
+      onClick={() => onChange(!shown)}
+      className={`${TEXT_ACTION_SM} -mx-2 shrink-0`}
+    >
+      <Table2 aria-hidden className="h-3.5 w-3.5" />
+      {words}
+    </button>
+  );
+}
 
 /**
- * The busiest day of the week and the busiest hour, each over the whole period: "Mondays, 11am". One
- * that is level with another is left out, so the row never picks between two by their order.
+ * An ending in this page's words. The call log's "Answered" is the ending of a call that was dealt
+ * with, and here "Answered" counts every call somebody picked up, so the ending says what it means.
  */
-export function busiestWords(cells: Heatmap["cells"]): string | null {
-  const top = (key: "weekday" | "hour"): number | null => {
-    const sums = new Map<number, number>();
-    for (const cell of cells) sums.set(cell[key], (sums.get(cell[key]) ?? 0) + cell.count);
-    const [first, second] = [...sums].sort(([, a], [, b]) => b - a);
-    return first && first[1] > 0 && first[1] !== second?.[1] ? first[0] : null;
-  };
-  const [day, hour] = [top("weekday"), top("hour")];
+export function endedWords(key: string): string {
+  return key === "answered" ? COPY.nothingToDo : endingLabel(key);
+}
+
+type Pickup = Performance["endings"][number]["pickup"];
+
+export interface EndingGroup {
+  pickup: Pickup;
+  label: string;
+  calls: number;
+  /** What the group came to, most calls first; empty where that would only repeat the group. */
+  parts: { key: string; label: string; calls: number }[];
+}
+
+const GROUPS: readonly { pickup: Pickup; label: string }[] = [
+  { pickup: "not_answered", label: COPY.notAnswered },
+  { pickup: "answered", label: COPY.answered },
+  { pickup: "running", label: COPY.running },
+];
+
+/**
+ * Every call once, under whether somebody picked up. Whether they did is the server's answer for
+ * each call (`PerformanceEndingOut.pickup`) and never read off the ending's name: a call-back can be
+ * booked on a missed call.
+ */
+export function endingGroups(endings: Performance["endings"]): EndingGroup[] {
+  return GROUPS.flatMap(({ pickup, label }) => {
+    const mine = endings.filter((ending) => ending.pickup === pickup && ending.calls > 0);
+    const calls = mine.reduce((sum, ending) => sum + ending.calls, 0);
+    if (calls === 0 && pickup === "running") return [];
+    const parts = mine
+      .map(({ key, calls: n }) => ({
+        key,
+        label: pickup === "answered" && key === "missed" ? COPY.markedMissed : endedWords(key),
+        calls: n,
+      }))
+      .sort((a, b) => b.calls - a.calls);
+    const sayIt = pickup === "answered" || (pickup === "not_answered" && parts.some((part) => part.key !== "missed"));
+    return [{ pickup, label, calls, parts: sayIt ? parts : [] }];
+  });
+}
+
+const shade = (percent: number) => `color-mix(in oklab, var(--place) ${percent}%, var(--surface))`;
+
+/** The colour of an ending on its card: a call-back is amber as on every screen
+ *  (`lib/resultTone`), the rest are shades of the card's own, each beside its name. */
+const ENDING_FILL: Record<string, string> = {
+  needs_you: shade(100),
+  call_back_booked: "var(--result-callback)",
+  hung_up_early: shade(68),
+  transferred: shade(84),
+  answered: shade(42),
+};
+export const endingFill = (key: string): string => lookup(ENDING_FILL, key) ?? shade(26);
+export const GROUP_FILL: Record<Exclude<Pickup, "answered">, string> = {
+  not_answered: "color-mix(in oklab, var(--text) 24%, var(--place-tint))",
+  running: "color-mix(in oklab, var(--text) 10%, var(--place-tint))",
+};
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/**
+ * The busiest hour of the week, by its own square: "Thursdays, 1pm". Two hours that are level are
+ * named neither, so the card never picks between them by their order. Null where nothing was counted.
+ */
+export function busiestHour(cells: Heatmap["cells"]): { words: string; under: string } | null {
+  const total = cells.reduce((sum, cell) => sum + cell.count, 0);
+  if (total === 0) return null;
+  const most = Math.max(...cells.map((cell) => cell.count));
+  const level = cells.filter((cell) => cell.count === most);
+  const [first] = level;
+  if (!first || level.length > 1) {
+    return { words: COPY.busyNone, under: `${formatCount(level.length)} hours are level, with ${formatCount(most)} each` };
+  }
   // The server numbers weekdays 1 (Monday) to 7.
-  if (day !== null && hour !== null) return `${DAYS[day - 1]}, ${hourWords(hour)}`;
-  if (day !== null) return `Busiest on ${DAYS[day - 1]}`;
-  return hour === null ? null : `Busiest at ${hourWords(hour)}`;
+  const day = DAYS[first.weekday - 1];
+  if (total === 1) return { words: `${day}, ${hourWords(first.hour)}`, under: COPY.busyOnly };
+  return { words: `${day}s, ${hourWords(first.hour)}`, under: `The busiest hour, ${formatCount(most)} of ${formatCount(total)}` };
 }
 
-/** Whose calls run longest, by the typical call: "Asha longest, usually 2:45". */
-export function longestWords(rows: readonly RidgeSeries[]): string | null {
-  const timed = rows.flatMap((row) => (row.median != null && (row.count ?? 0) > 0 ? [{ label: row.label, median: row.median }] : []));
-  const [first, second] = timed.sort((a, b) => b.median - a.median);
-  if (!first) return null;
-  const usual = formatDuration(Math.round(first.median));
-  return !second || second.median === first.median ? `Usually ${usual}` : `${first.label} longest, usually ${usual}`;
-}
-
-export function Outcomes({ outcomes, period, error }: PanelRead & { outcomes: Record<string, number> | undefined }) {
-  const rows = outcomeRows(outcomes);
-  return (
-    <BarChart
-      title={COPY.outcomesTitle}
-      hideTitle
-      description={period}
-      loading={!outcomes && !error}
-      error={error}
-      orientation="horizontal"
-      showValues
-      labelColumn="Outcome"
-      categories={rows.map(([outcome]) => endingLabel(outcome))}
-      categoryFills={rows.map(([outcome]) => outcomeFill(outcome))}
-      series={[
-        {
-          label: "Calls",
-          values: rows.map(([, count]) => count),
-          display: rows.map(([, count]) => formatCount(count)),
-        },
-      ]}
-      empty={COPY.outcomesEmpty}
-    />
-  );
+/** What a usual call is beside: "9 in 10 end within 5:10". The 90th percentile of fewer than ten
+ *  calls is the longest of them, and is said as that. */
+export function lengthUnder(calls: number, p90: string): string {
+  if (calls === 1) return COPY.lengthOnly;
+  if (calls < 10) return `A usual call. ${calls === 2 ? "Both" : `All ${formatCount(calls)}`} ended within ${p90}`;
+  return `A usual call. 9 in 10 end within ${p90}`;
 }
 
 /**
@@ -164,7 +197,7 @@ export function Outcomes({ outcomes, period, error }: PanelRead & { outcomes: Re
 const DRAWN_PER_ROW = 1500;
 
 /** The durations read as ridgeline rows: one point per call at its bin's middle. */
-export function durationRows(data: Durations, colourOf: (agentId: string) => string | undefined): RidgeSeries[] {
+export function durationRows(data: Durations): RidgeSeries[] {
   const half = data.bin_s / 2;
   return data.groups.map((group) => {
     const scale = group.calls > DRAWN_PER_ROW ? DRAWN_PER_ROW / group.calls : 1;
@@ -174,10 +207,9 @@ export function durationRows(data: Durations, colourOf: (agentId: string) => str
       const at = (data.bin_edges_s[i] ?? i * data.bin_s) + half;
       for (let k = 0; k < drawn; k += 1) values.push(at);
     });
-    // An outcome arrives as its key; the words are the call log's.
-    const label = data.group_by === "outcome" ? endingLabel(group.key) : group.label;
-    const color = data.group_by === "agent" ? colourOf(group.key) : undefined;
-    return { label, values, median: group.median_s, p90: group.p90_s, count: group.calls, color };
+    // An outcome arrives as its key.
+    const label = data.group_by === "outcome" ? endedWords(group.key) : group.label;
+    return { label, values, median: group.median_s, p90: group.p90_s, count: group.calls, color: "var(--place)" };
   });
 }
 

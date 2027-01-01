@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { CalendarCheck, Plus, User, Users, type LucideIcon } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { OpenUnder, TIGHT_ON_TOUCH, ThingRow, ValueChip } from "@/components/callSentence";
+import { CardName, LightTile } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import { useSaveOwnWords, type OwnWordsRead } from "@/lib/api/ownWords";
 import { useClientSession } from "@/lib/api/session";
 import { OWN_WORD_MAX, capitalised, inSentence, withArticle, type OwnWordKey } from "@/lib/ownWords";
+import type { Place } from "@/lib/places";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { ChangeMark } from "./ChangeMark";
 
 /** One word on the page. Its box also holds the word for the other number, so "patients" is never left
  *  beside "member". */
 export interface WordRowSpec {
   readonly key: OwnWordKey;
   readonly label: string;
+  readonly icon: LucideIcon;
+  readonly place: Place;
   readonly boxes: readonly { readonly key: OwnWordKey; readonly label: string }[];
 }
 
@@ -25,11 +31,13 @@ const PEOPLE = [
 ] as const;
 
 export const WORD_ROWS: readonly WordRowSpec[] = [
-  { key: "people", label: "Everyone", boxes: PEOPLE },
-  { key: "person", label: "One person", boxes: PEOPLE },
+  { key: "people", label: "Everyone", icon: Users, place: "festival", boxes: PEOPLE },
+  { key: "person", label: "One person", icon: User, place: "evening", boxes: PEOPLE },
   {
     key: "booking",
     label: "A booking",
+    icon: CalendarCheck,
+    place: "sea",
     boxes: [
       { key: "booking", label: "One booking" },
       { key: "bookings", label: "Many bookings" },
@@ -40,7 +48,11 @@ export const WORD_ROWS: readonly WordRowSpec[] = [
 /** How the word reads where it is used: a menu entry and "Everyone" begin with a capital. */
 const shown = (key: OwnWordKey, word: string) => (key === "person" ? word : capitalised(word));
 
-export function WordRow({
+/** The same word over its tile, where one person has an article: "A patient". */
+const onTile = (key: OwnWordKey, word: string) => capitalised(key === "person" ? withArticle(word) : word);
+
+/** One of the business's words, large, with a button or a menu entry as it reads on the screens. */
+export function WordTile({
   row,
   words,
   open,
@@ -56,37 +68,41 @@ export function WordRow({
   onClose: () => void;
 }) {
   const [saved, setSaved] = useState(false);
-  const chip = useRef<HTMLButtonElement>(null);
+  const change = useRef<HTMLButtonElement>(null);
+  const value = useId();
   const close = () => {
     onClose();
-    chip.current?.focus();
+    change.current?.focus();
   };
+  const word = words[row.key];
   return (
-    <ThingRow
-      className={TIGHT_ON_TOUCH}
-      end={
-        <ValueChip
-          ref={chip}
-          mark="edit"
-          name={row.label}
-          open={open}
-          saved={saved}
-          onPress={
-            canWrite
-              ? () => {
-                  setSaved(false);
-                  onOpen();
-                }
-              : undefined
-          }
-        >
-          {shown(row.key, words[row.key])}
-        </ValueChip>
-      }
-    >
-      <span className="text-ink-muted">{row.label}</span>
-      <OpenUnder open={open}>
-        {open ? (
+    <LightTile>
+      <div className="flex items-center justify-between gap-2">
+        <CardName icon={row.icon} place={row.place}>
+          {row.label}
+        </CardName>
+        {canWrite ? (
+          <ChangeMark
+            ref={change}
+            name={row.label}
+            open={open}
+            saved={saved}
+            describedBy={value}
+            className="flex-row-reverse text-meta text-brand-strong dark:text-brand-bright"
+            onPress={() => {
+              setSaved(false);
+              onOpen();
+            }}
+          >
+            {open ? "Close" : "Change"}
+          </ChangeMark>
+        ) : null}
+      </div>
+      <p id={value} className="mt-3 text-figure text-ink [overflow-wrap:anywhere]">
+        {onTile(row.key, word)}
+      </p>
+      {open ? (
+        <div className="mt-3">
           <WordForm
             row={row}
             words={words}
@@ -96,9 +112,35 @@ export function WordRow({
             }}
             onCancel={close}
           />
-        ) : null}
-      </OpenUnder>
-    </ThingRow>
+        </div>
+      ) : (
+        <div aria-hidden className="mt-auto flex pt-3.5">
+          {row.key === "people" ? (
+            <Sample place={row.place}>
+              <Users className="size-4.25 shrink-0 text-(--place)" />
+              {capitalised(word)}
+            </Sample>
+          ) : (
+            <Sample>
+              <Plus className="size-4 shrink-0" />
+              Add {withArticle(word)}
+            </Sample>
+          )}
+        </div>
+      )}
+    </LightTile>
+  );
+}
+
+/** A menu entry in its place's colour, or a button, as the word stands on one. Not pressable. */
+function Sample({ place, children }: { place?: Place; children: ReactNode }) {
+  return (
+    <span
+      data-place={place}
+      className={`inline-flex min-w-0 items-center gap-2 rounded-[0.5625rem] px-3.5 py-1.75 text-body font-semibold [overflow-wrap:anywhere] ${place ? "bg-(--place-tint) text-ink" : "bg-action text-on-action"}`}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -135,7 +177,7 @@ function WordForm({ row, words, onDone, onCancel }: { row: WordRowSpec; words: O
         submit();
       }}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         {row.boxes.map(({ key, label }) => (
           <label key={key} className="block min-w-0">
             <span className={FIELD_LABEL}>{label}</span>

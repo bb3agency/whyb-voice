@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { OpenUnder, TIGHT_ON_TOUCH, ThingRow, ValueChip } from "@/components/callSentence";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
+import { PressPill } from "@/components/console/pressPill";
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, FIELD_LABEL, FilterChip, ProblemNotice } from "@/components/ui";
+import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import { useSaveLeadStages, type LeadStage, type LeadStages, type StageKey } from "@/lib/api/leadStages";
 import { useClientSession } from "@/lib/api/session";
+import type { Place } from "@/lib/places";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { ChangeMark } from "./ChangeMark";
 
 /** `crm.lead_definition.STAGE_LABEL_MAX_CHARS`. */
 export const STAGE_LABEL_MAX = 30;
@@ -32,7 +35,23 @@ export function stageMeaning(key: StageKey, booked: boolean): string {
   }
 }
 
-export function StageRow({
+/** Each stage in a colour of its own, which says nothing about it: its name and its meaning do. */
+const PLACE: Record<StageKey, Place> = {
+  new: "sea",
+  contacted: "evening",
+  interested: "festival",
+  hot: "rose",
+  won: "green",
+  lost: "sunrise",
+};
+
+/**
+ * One stage on the line of them: its place in the order, the business's name for it and what puts a
+ * person there, which never changes. Its form opens under the whole line, and on a phone under itself.
+ */
+export function StageStep({
+  at,
+  last,
   stage,
   all,
   booked,
@@ -43,6 +62,10 @@ export function StageRow({
   onOpen,
   onClose,
 }: {
+  /** Its place in the order, from 1. */
+  at: number;
+  /** The line goes no further: the one after it is not the next step but the other end. */
+  last: boolean;
   stage: LeadStage;
   all: LeadStages;
   booked: boolean;
@@ -56,38 +79,54 @@ export function StageRow({
   onClose: () => void;
 }) {
   const [saved, setSaved] = useState(false);
-  const chip = useRef<HTMLButtonElement>(null);
+  const change = useRef<HTMLButtonElement>(null);
+  const value = useId();
   const meaning = stageMeaning(stage.key, booked);
   const close = () => {
     onClose();
-    chip.current?.focus();
+    change.current?.focus();
   };
+  const name = (
+    <span id={value} className="min-w-0 [overflow-wrap:anywhere]">
+      {stage.label}
+    </span>
+  );
   return (
-    <ThingRow
-      className={TIGHT_ON_TOUCH}
-      end={
-        <ValueChip
-          ref={chip}
-          mark="edit"
-          name={meaning}
-          open={open}
-          saved={saved}
-          onPress={
-            canWrite
-              ? () => {
-                  setSaved(false);
-                  onOpen();
-                }
-              : undefined
-          }
+    <>
+      <li data-place={PLACE[stage.key]} className="relative flex min-w-0 gap-3.25 pb-4 @4xl:block @4xl:pb-0">
+        {last ? null : (
+          <span aria-hidden className="absolute top-8.5 bottom-0 left-3.75 w-0.5 bg-line @4xl:top-3.75 @4xl:right-0 @4xl:bottom-auto @4xl:left-9 @4xl:h-0.5 @4xl:w-auto" />
+        )}
+        <span
+          aria-hidden
+          className={`relative grid size-8 shrink-0 place-items-center rounded-full text-meta font-semibold tabular-nums ${open ? "bg-(--place) text-surface" : "bg-(--place-tint) text-(--place)"}`}
         >
-          {stage.label}
-        </ValueChip>
-      }
-    >
-      <span className="text-ink-muted">{meaning}</span>
-      <OpenUnder open={open}>
-        {open ? (
+          {at}
+        </span>
+        <div className="min-w-0 flex-1 @4xl:mt-2.5 @4xl:pr-2">
+          {canWrite ? (
+            <ChangeMark
+              ref={change}
+              name={meaning}
+              open={open}
+              saved={saved}
+              describedBy={value}
+              className="text-heading text-ink @max-4xl:w-full @max-4xl:justify-between touch:-my-2"
+              onPress={() => {
+                setSaved(false);
+                onOpen();
+              }}
+            >
+              {name}
+            </ChangeMark>
+          ) : (
+            <span className="text-heading text-ink">{name}</span>
+          )}
+          <p className="text-meta text-ink-muted">{meaning}</p>
+        </div>
+      </li>
+      {open ? (
+        <li data-place={PLACE[stage.key]} className="mb-4 rounded-[1.125rem] bg-(--place-tint) p-4 @4xl:order-last @4xl:col-span-full @4xl:mt-4.5 @4xl:mb-0">
           <StageForm
             stage={stage}
             all={all}
@@ -99,9 +138,9 @@ export function StageRow({
             }}
             onCancel={close}
           />
-        ) : null}
-      </OpenUnder>
-    </ThingRow>
+        </li>
+      ) : null}
+    </>
   );
 }
 
@@ -150,26 +189,31 @@ function StageForm({
         else onCancel();
       }}
     >
-      <label className="block max-w-sm">
-        <span className={FIELD_LABEL}>Name of this stage</span>
-        <input
-          ref={box}
-          value={name}
-          maxLength={STAGE_LABEL_MAX}
-          autoComplete="off"
-          enterKeyHint="done"
-          placeholder={stage.default_label}
-          onChange={(event) => setName(event.target.value)}
-          className={FIELD}
-        />
-      </label>
-      {offered.length > 0 ? (
-        <div role="group" aria-label={`Names for ${stage.label}`} className="flex flex-wrap gap-2">
-          {offered.map((one) => (
-            <FilterChip key={one} label={one} active={typed === one} onClick={() => setName(one)} />
-          ))}
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-end gap-x-6.5 gap-y-3">
+        <label className="block min-w-0 flex-[1_1_14rem] sm:max-w-sm">
+          <span className={FIELD_LABEL}>Name of this stage</span>
+          <input
+            ref={box}
+            value={name}
+            maxLength={STAGE_LABEL_MAX}
+            autoComplete="off"
+            enterKeyHint="done"
+            placeholder={stage.default_label}
+            onChange={(event) => setName(event.target.value)}
+            className={FIELD}
+          />
+        </label>
+        {offered.length > 0 ? (
+          <fieldset className="flex min-w-0 flex-[2_1_16rem] flex-wrap gap-2">
+            <legend className="sr-only">{`Names for ${stage.label}`}</legend>
+            {offered.map((one) => (
+              <PressPill key={one} type="radio" name={`names-${stage.key}`} pressed={typed === one} onPress={() => setName(one)}>
+                {one}
+              </PressPill>
+            ))}
+          </fieldset>
+        ) : null}
+      </div>
       {save.error ? <ProblemNotice error={save.error} /> : null}
       {isChangedElsewhere(save.error) ? (
         <LoadTheLatest
