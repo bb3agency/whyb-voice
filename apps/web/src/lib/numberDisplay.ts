@@ -137,6 +137,18 @@ export function shareText(part: number, whole = 1): string {
 }
 
 /**
+ * A part of a whole as the stats band says the same rate: "55.9%", "56%". The server's
+ * `core/shares.percent_tenths`, so the two never differ by a rounding.
+ */
+export function rateText(part: number, whole: number): string {
+  if (whole <= 0) return "0%";
+  const tenths = Math.round((part * 1000) / whole);
+  if (tenths === 0 && part > 0) return "0.1%";
+  if (tenths === 1000 && part < whole) return "99.9%";
+  return `${tenths / 10}%`;
+}
+
+/**
  * Rupees to the paisa, for the exceptions in the header only.
  * Exactly two decimals, from the digits: "10159" → "₹10,159.00". Digits past the paisa are
  * cut, not rounded, because the server already rounded every money field it sends

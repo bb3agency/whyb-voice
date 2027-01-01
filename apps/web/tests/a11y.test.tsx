@@ -1326,6 +1326,9 @@ function performanceAnalytics(): Routes {
         { key: "a2", label: "Recall", calls: 6, counts: Array.from({ length: 20 }, (_, i) => (i === 3 ? 6 : 0)), median_s: 105, p90_s: 110 },
       ],
       other_calls: 0,
+      calls: 18,
+      median_s: 100,
+      p90_s: 140,
       window: ANALYTICS_WINDOW,
     },
     [`/v1/analytics/summary?${q}&bucket=week`]: {
@@ -4228,7 +4231,13 @@ const CLIENT_SCREENS: Screen[] = [
         inbound: 30,
         outbound: 21,
         avg_duration_s: 154,
-        outcomes: { appointment_booked: 14, no_answer: 8, enquiry: 29 },
+        outcomes: { missed: 12, answered: 39 },
+        endings: [
+          { key: "answered", pickup: "answered", calls: 20 },
+          { key: "missed", pickup: "not_answered", calls: 11 },
+          { key: "call_back_booked", pickup: "answered", calls: 19 },
+          { key: "call_back_booked", pickup: "not_answered", calls: 1 },
+        ],
         busiest_hours_ist: [
           0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 3, 1, 0, 0, 4, 6, 9, 12, 7, 2, 0, 0,
           0,
