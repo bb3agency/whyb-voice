@@ -312,10 +312,10 @@ SpeedPeriod = Literal["24h", "7d", "30d", "90d"]
 
 
 class SpeedWindowOut(Strict):
-    """`24h` is the last 24 hours to the minute; `7d`, `30d` and `90d` are IST calendar days
-    ending today, both ends inclusive, as every other range here."""
+    """IST calendar days, both ends inclusive, as every other range here. `period` is set only
+    when one was asked for by name; `24h` is the last 24 hours to the minute."""
 
-    period: SpeedPeriod
+    period: SpeedPeriod | None
     start_at: datetime
     end_at: datetime
     timezone: Literal["Asia/Kolkata"] = "Asia/Kolkata"

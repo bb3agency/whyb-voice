@@ -115,6 +115,7 @@ from apps.api.compliance.processor_erasure import (
     quotable_ref,
     retired_erasure_refs,
 )
+from apps.api.compliance.retention_defaults import FINISHED_RECORD_DAYS
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
 from apps.api.compliance.subject_calls import LIST_ROW_OF_PERSON_SQL, SUBJECT_CALLS_SQL
 from apps.api.compliance.tenant_erasure import REQUIRED_STATUS, withdraw_open_erasure
@@ -5725,9 +5726,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
 #     re-delivers on a 90-day horizon;
 #   * an invoice is issued monthly and disputed within the month, so 90 days spans the
 #     longest window in which someone asks "was this delivery actually made";
-#   * and it matches `RECORDING_FLOOR_DAYS`, so the two never-tenant-scoped floors in
-#     this file are one number rather than two somebody has to reconcile.
-RELIABILITY_PRUNE_AFTER = timedelta(days=RECORDING_FLOOR_DAYS)
+#   * and it matches `RECORDING_FLOOR_DAYS`, the other never-tenant-scoped floor here.
+#
+# The Alarms screen's calendar starts at the same day (`ops/alerts_service`).
+RELIABILITY_PRUNE_AFTER = timedelta(days=FINISHED_RECORD_DAYS)
 
 _PRUNE_OUTBOX_SQL = """
 DELETE FROM outbox_messages WHERE id IN (

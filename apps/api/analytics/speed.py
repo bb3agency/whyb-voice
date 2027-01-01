@@ -37,7 +37,7 @@ from apps.api.analytics.schemas import (
     SpeedToLeadOut,
     SpeedWindowOut,
 )
-from apps.api.analytics.service import resolve_window
+from apps.api.analytics.window import Window, last_days
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.follow_ups.models import LIVE_RUN_STATUSES
@@ -110,19 +110,23 @@ _SOURCE_KINDS_SQL: Final = (
 
 
 @dataclass(frozen=True, slots=True)
-class _Span:
-    period: SpeedPeriod
+class SpeedSpan:
+    period: SpeedPeriod | None
     start_at: datetime
     end_at: datetime
 
 
-def speed_span(period: SpeedPeriod, *, now: datetime | None = None) -> _Span:
+def dated_span(window: Window) -> SpeedSpan:
+    return SpeedSpan(None, window.start_at, window.end_at)
+
+
+def speed_span(period: SpeedPeriod, *, now: datetime | None = None) -> SpeedSpan:
     """`24h` to the minute; the day periods are IST calendar days ending today."""
     moment = now or datetime.now(UTC)
     if period == "24h":
-        return _Span(period, moment - timedelta(hours=24), moment)
-    window = resolve_window(days=_PERIOD_DAYS[period], to=None, now=moment)
-    return _Span(period, window.start_at, window.end_at)
+        return SpeedSpan(period, moment - timedelta(hours=24), moment)
+    window = last_days(_PERIOD_DAYS[period], moment)
+    return SpeedSpan(period, window.start_at, window.end_at)
 
 
 def _figures(row: Any) -> dict[str, Any]:
@@ -139,10 +143,7 @@ def _figures(row: Any) -> dict[str, Any]:
     }
 
 
-async def speed_to_lead(
-    session: AsyncSession, *, period: SpeedPeriod, now: datetime | None = None
-) -> SpeedToLeadOut:
-    span = speed_span(period, now=now)
+async def speed_to_lead(session: AsyncSession, span: SpeedSpan) -> SpeedToLeadOut:
     rows = (
         await session.execute(
             text(_SPEED_SQL),
@@ -188,7 +189,7 @@ async def speed_to_lead(
             later_interested=int(total_row.later_interested),
         )
     return SpeedToLeadOut(
-        window=SpeedWindowOut(period=period, start_at=span.start_at, end_at=span.end_at),
+        window=SpeedWindowOut(period=span.period, start_at=span.start_at, end_at=span.end_at),
         total=total,
         sources=[
             SpeedSourceOut(
@@ -209,6 +210,8 @@ __all__ = [
     "MAX_SPEED_SOURCES",
     "SPEED_COMPARE_MIN_LEADS",
     "WITHIN_SECONDS",
+    "SpeedSpan",
+    "dated_span",
     "speed_span",
     "speed_to_lead",
 ]

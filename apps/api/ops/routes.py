@@ -86,7 +86,7 @@ An untenanted session would see zero rows there and report a cheerful nothing.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -102,9 +102,9 @@ from apps.api.agents.voice_sync import (
     load_voice_catalogue,
     sync_voice_catalogue,
 )
-from apps.api.analytics.proof import DEFAULT_WEEKS as SPEED_DEFAULT_WEEKS
 from apps.api.analytics.proof import MAX_WEEKS as SPEED_MAX_WEEKS
-from apps.api.analytics.proof import FleetReplySpeedOut, fleet_reply_speed
+from apps.api.analytics.proof import FleetReplySpeedOut, asked_window, fleet_reply_speed
+from apps.api.analytics.window import DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS
 from apps.api.billing.caps import read_caps, read_spend_counters, recompute_capped
 from apps.api.billing.service import current_billing_month, to_paise
 from apps.api.compliance.audit import verify_chain, write_audit
@@ -162,6 +162,9 @@ from apps.api.reliability.service import read_dead_letter_queue, replay_dead_let
 from apps.workers.recording_watch import RecopyRefusal, enqueue_recopy, recopy_target
 
 router = APIRouter(prefix="/v1/ops", tags=["ops"])
+
+#: The last day of a dated read. Left out, the read is the last `days` days to the minute.
+LastDay = Annotated[date | None, Query(description="The last IST day of the range (YYYY-MM-DD).")]
 
 GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 # THE TENANT-DIRECTORY SESSION, and the only route in this file that needs one. Every
@@ -1219,6 +1222,7 @@ async def read_reply_times(
         le=REPLY_MAX_WINDOW_DAYS,
         description="How many days of calls to include.",
     ),
+    to: LastDay = None,
     _: Principal = Depends(requires("ops:manage", realm="admin")),
 ) -> ReplyTimeReport:
     """The voice platform's per-call reply times, by client, agent, voice rung and IST day.
@@ -1232,23 +1236,36 @@ async def read_reply_times(
     being readable (`quality/routes.py` and `holds_routes.py` make the same argument).
     Opening one of the listed calls goes through view-as, which audits the entry.
     """
-    return await reply_time_report(session, days=days)
+    return await reply_time_report(session, days=days, to=to)
 
 
 @router.get(
     "/reply-speed-by-language",
     response_model=FleetReplySpeedOut,
     openapi_extra=permission_meta("ops:manage"),
-    summary="Every client's reply speed per IST week and language (D-944)",
+    summary="Every client's reply speed over a range, whole and per IST week, by language",
 )
 async def read_reply_speed_by_language(
     session: AdminSession,
-    weeks: int = Query(SPEED_DEFAULT_WEEKS, ge=1, le=SPEED_MAX_WEEKS),
+    days: int | None = Query(
+        None,
+        ge=1,
+        le=MAX_RANGE_DAYS,
+        description=f"How many IST days, ending on `to`; {DEFAULT_RANGE_DAYS} when left out.",
+    ),
+    to: date | None = Query(None, description="The last IST day. Today when left out."),
+    weeks: int | None = Query(
+        None,
+        ge=1,
+        le=SPEED_MAX_WEEKS,
+        deprecated=True,
+        description="The earlier way to ask; `days` or `to` wins over it.",
+    ),
     _: Principal = Depends(requires("ops:manage", realm="admin")),
 ) -> FleetReplySpeedOut:
     """The figures a public quality page would use, which nothing public serves while
     `public_quality_page_enabled` is off. No audit row, for `read_reply_times`' reason."""
-    return await fleet_reply_speed(session, weeks=weeks)
+    return await fleet_reply_speed(session, window=asked_window(days=days, to=to, weeks=weeks))
 
 
 @router.get(
@@ -1265,6 +1282,7 @@ async def read_copilot_quality(
         le=PIP_MAX_WINDOW_DAYS,
         description="How many days of answers to include.",
     ),
+    to: LastDay = None,
     realm: PipQualityRealm = Query("client", description="The client Pip or the admin Pip."),
     _: Principal = Depends(requires("ops:manage", realm="admin")),
 ) -> CopilotQualityReport:
@@ -1274,7 +1292,7 @@ async def read_copilot_quality(
     No step-up and no audit row, for `read_reply_times`' reasons: a read of counts, names
     and ids, refreshed while watching. Never a word anybody said.
     """
-    return await copilot_quality_report(session, realm=realm, days=days)
+    return await copilot_quality_report(session, realm=realm, days=days, to=to)
 
 
 RecopyOutcome = Literal["queued", "already_queued"] | RecopyRefusal
@@ -1395,6 +1413,7 @@ async def read_alerts(
         le=ALERTS_MAX_WINDOW_DAYS,
         description="How many days of alert episodes to include.",
     ),
+    to: LastDay = None,
     limit: int = Query(
         ALERTS_DEFAULT_LIMIT,
         ge=1,
@@ -1417,7 +1436,7 @@ async def read_alerts(
     in the payload belongs to a client: `detail` and `ids` were redacted at the write
     (`core/alert_records.py`, hard rule 6) and no row here is attributable to a tenant.
     """
-    return await alert_report(session, days=days, limit=limit)
+    return await alert_report(session, days=days, to=to, limit=limit)
 
 
 __all__ = [

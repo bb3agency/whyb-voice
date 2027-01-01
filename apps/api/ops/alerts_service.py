@@ -35,7 +35,7 @@ could hold something unsafe, which is exactly the belief that lets one land ther
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
@@ -43,6 +43,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.analytics.window import MAX_RANGE_DAYS, last_days, resolve_window, today_ist
+from apps.api.compliance.retention_defaults import FINISHED_RECORD_DAYS
 from apps.api.core import alarm_guide
 
 #: How many episodes one page carries. Generous, because the screen's value is seeing the
@@ -54,7 +56,7 @@ MAX_LIMIT = 500
 #: How far back the screen looks by default. Seven days spans "what happened over the
 #: weekend", which is the question an operator opens this with on a Monday.
 DEFAULT_WINDOW_DAYS = 7
-MAX_WINDOW_DAYS = 90
+MAX_WINDOW_DAYS = MAX_RANGE_DAYS
 
 Severity = Literal["page", "attention", "record"]
 
@@ -98,6 +100,9 @@ class AlertReport(BaseModel):
     """The screen's whole payload: the rows, and the counts that answer the question."""
 
     window_days: int
+    #: The first IST day the list is whole from: an alarm that cleared is kept this long, and one
+    #: still open for as long as it is open.
+    kept_from: date
     episodes: list[AlertEpisode]
     #: Open episodes by severity, over the WHOLE table and not only this page — an
     #: operator asking "is anything broken" must not get an answer that depends on how
@@ -116,10 +121,13 @@ _SELECT = """
 SELECT id, code, stage, severity, service, detail, ids,
        first_seen_at, last_seen_at, occurrences, emailed, emailed_at, whatsapp_sent_at, cleared_at
 FROM platform_alerts
--- The window limits CLEARED episodes only. An open one is listed however long ago it was
--- last seen: the open counts below are not windowed, and a screen that counted an alarm it
--- could not show said "still happening" above "No alarms in this window".
-WHERE (cleared_at IS NULL OR last_seen_at >= now() - make_interval(days => :days))
+-- An episode belongs to the dates it was seen in. Where they end now (`:open_too`), an open one
+-- is listed however long ago it was last seen: the open counts below are not windowed, and a
+-- screen that counted an alarm it could not show said "still happening" above "No alarms in this
+-- window".
+WHERE ((:open_too AND cleared_at IS NULL)
+       OR (last_seen_at >= :since
+           AND (CAST(:until AS timestamptz) IS NULL OR first_seen_at < :until)))
 -- A screen's own family of codes is filtered HERE, before the LIMIT, so a storm of unrelated
 -- alarms cannot push it off the page. `starts_with`, not LIKE: `_` in a prefix is a wildcard
 -- there.
@@ -162,17 +170,24 @@ async def alert_report(
     session: AsyncSession,
     *,
     days: int = DEFAULT_WINDOW_DAYS,
+    to: date | None = None,
     limit: int = DEFAULT_LIMIT,
     code_prefixes: tuple[str, ...] | None = None,
 ) -> AlertReport:
     """One window of alert episodes, plus the open counts. Two statements, no walk.
 
+    Without `to` the window is the last `days` days to the minute; with it, `days` IST days.
+
     `code_prefixes` narrows the episodes (not the open counts) to codes that start with one
     of them, for a screen that shows one family of alarms.
     """
     capped = min(max(limit, 1), MAX_LIMIT)
+    now = datetime.now(UTC)
+    window = None if to is None else resolve_window(days=days, to=to, now=now)
     params = {
-        "days": days,
+        "since": now - timedelta(days=days) if window is None else window.start_at,
+        "until": None if window is None else window.end_at,
+        "open_too": window is None or window.end == today_ist(now),
         "limit": capped + 1,
         "prefixes": list(code_prefixes) if code_prefixes is not None else None,
     }
@@ -181,6 +196,7 @@ async def alert_report(
     counts = (await session.execute(text(_OPEN_COUNTS))).all()
     return AlertReport(
         window_days=days,
+        kept_from=last_days(FINISHED_RECORD_DAYS, now).start,
         episodes=episodes,
         open_by_severity={row.severity: row.total for row in counts},
         open_unmailed_pages=sum(row.unmailed for row in counts),

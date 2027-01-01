@@ -9,6 +9,12 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+#: How long finished platform records are kept: cleared alarms, delivered messages
+#: (`workers/retention.prune_reliability_tables`).
+FINISHED_RECORD_DAYS: Final = 90
+#: How long the admin Pip's answer outcomes are kept (`workers/copilot_quality`).
+ADMIN_PIP_ANSWER_DAYS: Final = 90
+
 #: How long an agent may remember what a caller said on earlier calls: the period the owner's
 #: statement names (`caller_memory.CALLER_MEMORY_ATTESTATIONS`).
 CALLER_MEMORY_DAYS: Final = 180
@@ -66,4 +72,12 @@ DEFAULT_RETENTION_POLICIES: Final[tuple[dict[str, Any], ...]] = (
     # practice: a client raising this slider raises how long their agent remembers a person
     # who never chose us, which the spoken notice (D-507) does not restate.
     {"data_category": "caller_memory", "ttl_days": CALLER_MEMORY_DAYS, "action": "delete"},
+)
+
+#: How long what Pip did and how its answers went is kept: every client starts with it, and the
+#: admin Pip's notes and activity follow it.
+PIP_RECORD_DAYS: Final = next(
+    int(policy["ttl_days"])
+    for policy in DEFAULT_RETENTION_POLICIES
+    if policy["data_category"] == "copilot_memory"
 )
