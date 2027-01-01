@@ -72,6 +72,8 @@ def _daytime(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _today(monkeypatch: pytest.MonkeyPatch, day: date) -> None:
     monkeypatch.setattr(autodialer, "ist_today", lambda: day)
+    # A date is written without its year only in that year.
+    monkeypatch.setattr("whyb_shared.calling_window._this_year", lambda: day.year)
 
 
 async def _member(tenant_id: uuid.UUID, role: str = "owner") -> uuid.UUID:

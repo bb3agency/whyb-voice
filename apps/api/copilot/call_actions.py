@@ -27,6 +27,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import moment_words
 
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.billing.plans import IST
@@ -65,7 +66,7 @@ _BILLED: Final = "Billed per minute at your plan's rate."
 
 
 def _ist_words(instant: datetime) -> str:
-    return instant.astimezone(IST).strftime("%a %d %b %Y, %H:%M IST")
+    return f"{moment_words(instant)} IST"
 
 
 class _CallArgs(BaseModel):

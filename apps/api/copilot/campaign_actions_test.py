@@ -192,7 +192,7 @@ async def test_repeat_needs_a_click_and_sets_the_weekly_start() -> None:
         "campaign_repeat",
         {"campaign_id": str(campaign_id), "days": [2, 4], "at": "10:30", "until": None},
     )
-    assert "every Tue, Thu at 10:30 IST" in proposal.summary
+    assert "every Tue, Thu at 10:30 AM IST" in proposal.summary
     assert (await _row(tenant_id, "SELECT status FROM campaigns WHERE id = :i", i=campaign_id))[
         0
     ] == "draft"

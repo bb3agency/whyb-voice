@@ -52,12 +52,12 @@ import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import day_words
+from whyb_shared.calling_window import clock_words, day_words
 
 from apps.api.agents import roster
 from apps.api.agents.schemas import AgentOut
@@ -486,9 +486,9 @@ MAX_SUMMARY_ROWS: Final = 14
 
 
 def day_and_time(at: datetime) -> str:
-    """ "30 Dec 16:30", India time, with the year where that is not this one."""
+    """ "30 Dec, 4:30 PM", India time, with the year where that is not this one."""
     local = at.astimezone(IST)
-    return f"{day_words(local)} {local:%H:%M}"
+    return f"{day_words(local)}, {clock_words(local)}"
 
 
 def _span(first: date, last: date) -> str:
@@ -657,7 +657,11 @@ async def _business_snapshot(
     if any(hours):
         lines.append(
             "Busiest hours (IST): "
-            + ", ".join(f"{hour:02d}:00 ({hours[hour]} calls)" for hour in busiest if hours[hour])
+            + ", ".join(
+                f"{clock_words(time(hour))} ({hours[hour]} calls)"
+                for hour in busiest
+                if hours[hour]
+            )
             + "."
         )
     return _clean(" ".join(lines))

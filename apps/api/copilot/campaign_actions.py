@@ -26,7 +26,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import day_words
+from whyb_shared.calling_window import clock_span, clock_words, moment_words
 from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 
 from apps.api.agents import caller_help
@@ -163,7 +163,11 @@ def _retry_words(policy: object) -> str:
 
 
 def _hours_words(hours: Mapping[str, Any] | None) -> str:
-    return "the whole allowed window" if not hours else f"{hours['start']} to {hours['end']} IST"
+    return (
+        "the whole allowed window"
+        if not hours
+        else f"{clock_span(hours['start'], hours['end'])} IST"
+    )
 
 
 # =========================================================================================
@@ -486,9 +490,10 @@ async def _plan_repeat(session: AsyncSession, actor: ToolActor, args: Mapping[st
     )
     # A pattern the calendar refuses (08:00, a last day that has passed) is refused here, not
     # after the person has confirmed it.
+    at = datetime.strptime(parsed.at.strip(), "%H:%M").time()
     scheduling.checked_repeat(
         parsed.days,
-        datetime.strptime(parsed.at.strip(), "%H:%M").time(),
+        at,
         _until_instant(parsed.until),
     )
     days = sorted(set(parsed.days))
@@ -506,11 +511,11 @@ async def _plan_repeat(session: AsyncSession, actor: ToolActor, args: Mapping[st
         object_id=str(parsed.campaign_id),
         title="Repeat this campaign",
         summary=(
-            f"Start “{name}” every {words} at {parsed.at.strip()} IST{ends}, calling the "
+            f"Start “{name}” every {words} at {clock_words(at)} IST{ends}, calling the "
             f"people on it not yet reached. Every launch check runs again each time.{warning}"
         ),
         current=status,
-        proposed=f"Every {words} at {parsed.at.strip()} IST",
+        proposed=f"Every {words} at {clock_words(at)} IST",
         cost=_BILLED_PER_MINUTE,
         reversal="Stop the repeat on the campaign's screen. Calls already placed stay placed.",
         args={
@@ -538,8 +543,7 @@ async def _execute_repeat(
         at=datetime.strptime(parsed.at.strip(), "%H:%M").time(),
         until=_until_instant(parsed.until),
     )
-    start = result.next_occurrence_at.astimezone(IST)
-    first = f"{start:%a} {day_words(start)}, {start:%H:%M} IST"
+    first = f"{moment_words(result.next_occurrence_at)} IST"
     return Executed(
         applied=True,
         detail=f"It repeats; the next start is {first}.",

@@ -15,14 +15,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Annotated, Any, Final
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import day_words
+from whyb_shared.calling_window import clock_words, day_words
 
 from apps.api.billing.plans import IST
 from apps.api.copilot import routines
@@ -65,12 +65,12 @@ _NULLABLE_STR: Final = {"anyOf": [{"type": "string"}, {"type": "null"}]}
 def _when(days: int, at_minute: int) -> str:
     named = routines.days_of(days)
     spoken = "every day" if len(named) == 7 else ", ".join(_DAY_NAMES[d] for d in named)
-    return f"{spoken} at {at_minute // 60:02d}:{at_minute % 60:02d} IST"
+    return f"{spoken} at {clock_words(time(at_minute // 60, at_minute % 60))} IST"
 
 
 def _ist(instant: datetime) -> str:
     local = instant.astimezone(IST)
-    return f"{day_words(local)} {local:%H:%M}"
+    return f"{day_words(local)}, {clock_words(local)}"
 
 
 def _person(actor: ToolActor) -> UUID:

@@ -146,7 +146,7 @@ describe("a campaign that repeats", () => {
     const { container } = await openCampaign(REPEATING);
 
     await screen.findByText("Repeats");
-    expect(container.textContent).toContain("Calls every Tuesday at 10:00 IST");
+    expect(container.textContent).toContain("Calls every Tuesday at 10am IST");
     // The date a client can hold against their own calendar. Asserted on the weekday and
     // the date together: either alone would pass on a render that dropped the other.
     expect(container.textContent).toContain("Next: Tuesday, 18 Aug");

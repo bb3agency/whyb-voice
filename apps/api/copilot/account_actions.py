@@ -51,6 +51,7 @@ from uuid import UUID, uuid4
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import clock_words
 
 from apps.api.billing.display import display_inr
 from apps.api.billing.service import to_paise
@@ -1563,7 +1564,7 @@ class _CallingRulesArgs(BaseModel):
 def _rules_line(plan: Any) -> str:
     days = ",".join(plan.days)
     return (
-        f"{plan.hours_start:%H:%M}-{plan.hours_end:%H:%M} on {days}; "
+        f"{clock_words(plan.hours_start)} to {clock_words(plan.hours_end)} on {days}; "
         f"after hours {plan.after_hours}; answering machines "
         + ("detected" if plan.detect_machines else "not detected")
     )

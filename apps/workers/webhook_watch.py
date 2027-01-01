@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any, Final
 
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import moment_words
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
@@ -45,7 +45,7 @@ def _raise(status: HookStatus) -> str | None:
         )
         return "refusing"
     if status.state == "silent" and status.quiet_since is not None:
-        since = status.quiet_since.astimezone(IST).strftime("%d %b, %H:%M IST")
+        since = f"{moment_words(status.quiet_since)} IST"
         alert(
             "WORKER_STALL",
             "webhook_silent",

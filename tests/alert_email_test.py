@@ -126,8 +126,8 @@ def test_the_technical_lines_keep_their_greppable_shape() -> None:
 def test_times_are_shown_in_ist_in_both_parts() -> None:
     message = _compose()
     for part in (message.text, _visible(message.html)):
-        assert "15 Oct 2026, 03:12 IST" in part
-        assert "15 Oct 2026, 03:40 IST" in part
+        assert "15 Oct 2026, 3:12 AM IST" in part
+        assert "15 Oct 2026, 3:40 AM IST" in part
         assert "Occurrences" in part
     assert "21:42" not in message.text, "a UTC clock reading leaked into the mail"
 
@@ -170,7 +170,7 @@ def test_an_unreadable_alarm_history_is_said_rather_than_invented() -> None:
         reminder_every_s=None,
     )
     assert "3 (the alarm history could not be read)" in message.text
-    assert "15 Oct 2026, 03:40 IST" in message.text
+    assert "15 Oct 2026, 3:40 AM IST" in message.text
     assert "First seen" not in message.text
 
 
@@ -240,7 +240,7 @@ def test_the_clear_mail_names_the_episode_in_ist() -> None:
     assert message.subject == f"[whyb/prod/api] Cleared: {headline} ({CODE})"
     for part in (message.text, _visible(message.html)):
         assert "reported recovery" in part
-        assert "15 Oct 2026, 03:12 IST" in part
+        assert "15 Oct 2026, 3:12 AM IST" in part
         assert "28 minutes, 14 occurrences" in part
 
 

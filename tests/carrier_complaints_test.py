@@ -761,7 +761,7 @@ async def test_the_operator_reads_a_proof_deadline_in_ist(monkeypatch: pytest.Mo
     monkeypatch.setattr(jobs, "alert", lambda *_a, detail="", **_kw: said.append(detail))
     await jobs.check_complaint_deadlines({})
     [mine] = [line for line in said if complaint.reference_id in line]
-    assert "02 Jan 01:30 IST" in mine and "UTC" not in mine
+    assert "2 Jan 2026, 1:30 AM IST" in mine and "UTC" not in mine
 
 
 async def test_complaints_near_or_past_their_deadline_page_until_proof_is_sent() -> None:

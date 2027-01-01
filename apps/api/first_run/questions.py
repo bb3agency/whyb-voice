@@ -34,6 +34,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_words import LivePattern, say
+from whyb_shared.calling_window import clock_words
 from whyb_shared.verticals import FactSlot
 
 from apps.api.agents.call_rules import BASED_IN, CALLS_BETWEEN, OPEN, SERVES
@@ -391,9 +392,7 @@ def given_in(description: str) -> Given:
         facts=tuple(stated_facts(description)),
         rules=tuple(stated_rules(description)),
         calling_hours=(
-            None
-            if window is None
-            else f"{window[0].strftime('%H:%M')} to {window[1].strftime('%H:%M')}"
+            None if window is None else f"{clock_words(window[0])} to {clock_words(window[1])}"
         ),
     )
 

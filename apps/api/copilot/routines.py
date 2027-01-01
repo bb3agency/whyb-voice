@@ -41,6 +41,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import clock_words
 
 from apps.api.billing.plans import IST
 from apps.api.copilot import jobs
@@ -394,7 +395,7 @@ async def delete_routine(session: AsyncSession, *, routine_id: UUID, user_id: UU
 
 
 def _ist_clock(instant: datetime) -> str:
-    return instant.astimezone(IST).strftime("%H:%M")
+    return clock_words(instant.astimezone(IST))
 
 
 async def _record_run(

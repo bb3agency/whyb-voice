@@ -105,7 +105,7 @@ from whyb_shared.call_script import (
     substitute_variables,
     without_placed_opening,
 )
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, clock_words
 from whyb_shared.carrier import (
     ENGINE_NUMBER_PROVIDER,
     NOT_TAKEN_MESSAGE,
@@ -3061,7 +3061,7 @@ async def _refuse_during_maintenance(session: AsyncSession) -> None:
             detail=(
                 f"{window.reason} Publishing an agent changes what it says to callers, so "
                 f"it has to wait until the window closes (about "
-                f"{window.ends_at.astimezone(IST):%H:%M} IST). Nothing you have "
+                f"{clock_words(window.ends_at.astimezone(IST))} IST). Nothing you have "
                 "saved is lost — your changes are still here and will publish afterwards. "
                 "Your agents keep answering calls throughout."
             ),

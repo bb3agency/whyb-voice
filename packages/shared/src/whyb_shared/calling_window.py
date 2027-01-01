@@ -157,6 +157,11 @@ def clock_words(at: datetime | time) -> str:
     return f"{at.hour % 12 or 12}:{at.minute:02d} {'AM' if at.hour < 12 else 'PM'}"
 
 
+def clock_span(start: str, end: str) -> str:
+    """ "9:00 AM to 6:00 PM", from two times as they are stored ("09:00")."""
+    return f"{clock_words(time.fromisoformat(start))} to {clock_words(time.fromisoformat(end))}"
+
+
 def _this_year() -> int:
     return ist_wall_clock(datetime.now(UTC)).year
 

@@ -28,6 +28,8 @@ from datetime import datetime
 from html import escape
 from typing import TYPE_CHECKING, Any, Final
 
+from whyb_shared.calling_window import clock_words
+
 from apps.api.core import alarm_guide, brand, console_links
 from apps.api.core import email_layout as layout
 from apps.api.core.alarm_guide import clients_of
@@ -74,7 +76,8 @@ def ist(instant: datetime) -> str:
     used rather than it because voice-runtime raises alarms and `logging` is already
     resident there, where `billing` is a business module it never otherwise loads.
     """
-    return f"{instant.astimezone(LOG_TIMEZONE):%d %b %Y, %H:%M} IST"
+    local = instant.astimezone(LOG_TIMEZONE)
+    return f"{local:%d %b %Y}, {clock_words(local)} IST"
 
 
 def _env_tag(app_env: str, service: str) -> str:
