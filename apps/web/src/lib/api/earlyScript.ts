@@ -102,6 +102,8 @@ export const PAGE_READS: Readonly<Record<string, readonly string[]>> = {
     "/v1/compliance/dlt-registration",
   ],
   "/follow-ups": [
+    "/v1/follow-ups/people?view=next",
+    "/v1/follow-ups/situations",
     "/v1/follow-ups",
   ],
   "/improve": [

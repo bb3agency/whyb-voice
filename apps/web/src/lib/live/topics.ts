@@ -217,6 +217,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   appointments: [
     ...SUMMARY,
+    // A booking and its settings are two of the situations, and what is next for its person (D-1418).
+    "follow-ups",
     // One day's people, the strip of days, one person's history and the settings of their calls
     // (D-1332): `appointments`, `appointment_steps` and `appointment_settings` announce it.
     "appointments",
@@ -224,6 +226,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   callbacks: [
     ...SUMMARY,
+    // A call back is what is next for its person (D-1418).
+    "follow-ups",
     // The call-backs promised, on Improve.
     "account-improve",
     "callbacks",
@@ -573,6 +577,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "pins",
   ],
   integrations: [
+    // A WhatsApp connected or a message approved is what a situation waits for (D-1418).
+    "follow-ups",
     // Which calendar the bookings are kept in, and whether it can be reached.
     "appointment-settings",
     // Whether the messages to callers can go: the connection, the templates, a pasted key.
