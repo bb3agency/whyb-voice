@@ -63,7 +63,7 @@ export const WINDOW_CHOICES: readonly number[] = [1, 7, 30, MAX_WINDOW_DAYS];
  * answer.
  */
 export const alertKeys = {
-  report: (days: number) => ["admin", "ops", "alerts", days] as const,
+  report: (days: number, to?: string) => ["admin", "ops", "alerts", days, to] as const,
 };
 
 /**
@@ -84,10 +84,10 @@ export const alertKeys = {
  */
 export const ALERTS_POLL_MS = 60_000;
 
-export function useAlerts(days: number, enabled = true): UseQueryResult<AlertReport> {
+export function useAlerts(days: number, enabled = true, to?: string): UseQueryResult<AlertReport> {
   return useQuery({
-    queryKey: alertKeys.report(days),
-    queryFn: () => apiRequest<AlertReport>(adminSession(), `${ALERTS_PATH}?days=${days}`),
+    queryKey: alertKeys.report(days, to),
+    queryFn: () => apiRequest<AlertReport>(adminSession(), `${ALERTS_PATH}?days=${days}${to ? `&to=${to}` : ""}`),
     enabled,
     refetchInterval: livePoll(enabled ? ALERTS_POLL_MS : false),
   });

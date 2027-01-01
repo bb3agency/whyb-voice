@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePick, lastDays, useDateChoice } from "@/components/console/dateChoice";
+import { todayIST } from "@/components/arc/ist-dates";
 import Link from "next/link";
 import { Gauge, LayoutGrid, MessageCircleWarning, ThumbsDown, Wrench } from "lucide-react";
 
@@ -54,10 +56,11 @@ const REALM_OPTIONS: { value: PipRealm; label: string }[] = [
  * low score lists example answer ids to review. `ops:manage` gates the read.
  */
 export function PipQualityScreen() {
-  const [days, setDays] = useKeptState("ops.pip-quality:days", PIP_DEFAULT_WINDOW_DAYS);
+  const dates = useDateChoice("ops.pip-quality:dates", PIP_DEFAULT_WINDOW_DAYS);
+  const days = dates.days;
   const [realm, setRealm] = useKeptState<PipRealm>("ops.pip-quality:realm", "client");
   const access = useAdminAccess("ops:manage", "read Pip's quality scores");
-  const report = usePipQuality(realm, days, useMayRead(access));
+  const report = usePipQuality(realm, dates, useMayRead(access));
   const data = report.data;
 
   useCopilotSurface({
@@ -116,7 +119,7 @@ export function PipQualityScreen() {
       for (const item of items) {
         const value = asText(item.value);
         if (item.field_id === "pip-quality-days" && PIP_WINDOW_CHOICES.includes(Number(value))) {
-          setDays(Number(value));
+          dates.choose(lastDays(todayIST(), Number(value)));
         }
         if (item.field_id === "pip-quality-realm" && (value === "client" || value === "admin")) {
           setRealm(value);
@@ -138,13 +141,7 @@ export function PipQualityScreen() {
             onValueChange={(value) => setRealm(value === "admin" ? "admin" : "client")}
             options={REALM_OPTIONS}
           />
-          <SegmentedControl
-            fill
-            label="Window"
-            value={String(days)}
-            onValueChange={(value) => setDays(Number(value))}
-            options={PIP_WINDOW_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} days` }))}
-          />
+          <DatePick choice={dates} />
         </div>
       )}
 

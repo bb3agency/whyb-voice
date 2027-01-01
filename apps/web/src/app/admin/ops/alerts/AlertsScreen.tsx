@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePick, lastDays, useDateChoice } from "@/components/console/dateChoice";
+import { todayIST } from "@/components/arc/ist-dates";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { MailWarning } from "lucide-react";
@@ -14,7 +16,6 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageStack, Panel } from "@/components/console/panel";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   FIELD_INLINE,
   MonoValue,
@@ -41,7 +42,6 @@ import {
   type RecopyTarget,
 } from "@/lib/api/alerts";
 import { useMyWarnings, type AdminWarnings } from "@/lib/api/adminWarnings";
-import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { viewAsHref } from "@/lib/api/session";
@@ -82,9 +82,10 @@ import { useOpenRows } from "../useOpenRows";
  * like an outage.
  */
 export function AlertsScreen() {
-  const [days, setDays] = useKeptState("ops.alerts:days", DEFAULT_WINDOW_DAYS);
+  const dates = useDateChoice("ops.alerts:dates", DEFAULT_WINDOW_DAYS);
+  const days = dates.days;
   const access = useAdminAccess("ops:manage", "read the platform's alerts");
-  const report = useAlerts(days, useMayRead(access));
+  const report = useAlerts(days, useMayRead(access), dates.picked ? dates.to : undefined);
   // Error before data: a failed poll keeps the last answer, and its "nothing is happening"
   // would stand beside the error as if it were current.
   const data = report.error ? undefined : report.data;
@@ -162,7 +163,7 @@ export function AlertsScreen() {
       const window = items.find((item) => item.field_id === "alerts-window-days");
       if (window === undefined) return;
       const chosen = Number(asText(window.value));
-      if (WINDOW_CHOICES.includes(chosen)) setDays(chosen);
+      if (WINDOW_CHOICES.includes(chosen)) dates.choose(lastDays(todayIST(), chosen));
     },
   });
 
@@ -178,18 +179,9 @@ export function AlertsScreen() {
         </Panel>
       ) : (
         <>
-          <SegmentedControl
-            fill
-            label="Window"
-            className={BESIDE_TABS}
-            value={String(days)}
-            onValueChange={(value) => setDays(Number(value))}
-            options={WINDOW_CHOICES.map((choice) => ({
-              value: String(choice),
-              // The control is labelled "Window"; without "Last" all four fit across a phone.
-              label: windowLabel(choice),
-            }))}
-          />
+          <div className={`${BESIDE_TABS} flex`}>
+            <DatePick choice={dates} />
+          </div>
           {/* The row that must never be quiet: an alarm loud enough to email that did not
               email means the one mechanism that tells the operator failed. */}
           {data !== undefined && data.open_unmailed_pages > 0 && <NotEmailed count={data.open_unmailed_pages} />}

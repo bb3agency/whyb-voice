@@ -52,11 +52,11 @@ export const replyTimeKeys = {
  * One window's report. No poll: the server reads every client's calls for it, and a
  * distribution over days does not move inside a minute. `enabled` is `!access.refused`.
  */
-export function useReplyTimes(days: number, enabled = true): UseQueryResult<ReplyTimeReport> {
+export function useReplyTimes(dates: { days: number; to: string }, enabled = true): UseQueryResult<ReplyTimeReport> {
   return useQuery({
-    queryKey: replyTimeKeys.report(days),
+    queryKey: [...replyTimeKeys.report(dates.days), dates.to],
     queryFn: () =>
-      apiRequest<ReplyTimeReport>(adminSession(), `${REPLY_TIMES_PATH}?days=${days}`),
+      apiRequest<ReplyTimeReport>(adminSession(), `${REPLY_TIMES_PATH}?days=${dates.days}&to=${dates.to}`),
     enabled,
   });
 }

@@ -41,12 +41,12 @@ export function pipQualityUrl(realm: PipRealm, days: number): string {
 /** One realm's report over one window. No poll: a week of answers does not move in a minute. */
 export function usePipQuality(
   realm: PipRealm,
-  days: number,
+  dates: { days: number; to: string },
   enabled = true,
 ): UseQueryResult<PipQualityReport> {
   return useQuery({
-    queryKey: pipQualityKeys.report(realm, days),
-    queryFn: () => apiRequest<PipQualityReport>(adminSession(), pipQualityUrl(realm, days)),
+    queryKey: [...pipQualityKeys.report(realm, dates.days), dates.to],
+    queryFn: () => apiRequest<PipQualityReport>(adminSession(), `${pipQualityUrl(realm, dates.days)}&to=${dates.to}`),
     enabled,
   });
 }

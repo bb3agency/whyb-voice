@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Target } from "lucide-react";
 
 import { Metric, MetricRow } from "@/components/console/metric";
-import { SegmentedControl } from "@/components/interior/segmented-control";
+import { DatePick, useDateChoice } from "@/components/console/dateChoice";
 import { ProblemNotice, Skeleton, formatCount, formatINR, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useCostPerResult, type CostWindow } from "@/lib/api/proof";
@@ -17,9 +16,12 @@ import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
 import { say } from "@/lib/words/say";
 
+/** What the row opens on. */
+const USUAL_DAYS = 30;
+
 /**
  * WHAT EACH RESULT COST (D-944): rupees per answered call, per lead and per goal reached,
- * over the last 7 or 30 IST days. A lead is a person who showed interest, not everyone
+ * over the dates chosen (the last 30 IST days until the owner picks). A lead is a person who showed interest, not everyone
  * called, as an ad platform counts cost per lead. The goal is named by the owner's own call
  * outcomes (`goal_labels`); this screen never names it for them, and with none set it
  * links to where they are chosen. The server divides and rounds; a figure with nothing to
@@ -37,11 +39,11 @@ export function CostPerResult({
 }) {
   const stageLabel = useStageLabel();
   const words = leadWords(useOwnWords());
-  const [days, setDays] = useState<7 | 30>(30);
-  const cost = useCostPerResult(session, { enabled: allowed === true });
+  const dates = useDateChoice(`cost-per-result:${session.orgSlug}`, USUAL_DAYS);
+  const cost = useCostPerResult(session, { enabled: allowed === true, days: dates.days, to: dates.to });
   if (allowed !== true) return null;
 
-  const window = cost.data?.windows.find((w) => w.days === days);
+  const window = cost.data?.windows[0];
   const labels = cost.data?.goal_labels ?? [];
   return (
     <FoldSection
@@ -62,15 +64,7 @@ export function CostPerResult({
       }
     >
       <div className="mb-4 flex">
-        <SegmentedControl
-          label={say("Period")}
-          value={String(days)}
-          onValueChange={(next) => setDays(next === "7" ? 7 : 30)}
-          options={[
-            { value: "7", label: say("7 days") },
-            { value: "30", label: say("30 days") },
-          ]}
-        />
+        <DatePick choice={dates} />
       </div>
       {cost.error ? (
         <ProblemNotice what={say("What each result cost did not load.")} error={cost.error} onRetry={() => void cost.refetch()} />

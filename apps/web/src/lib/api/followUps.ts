@@ -289,11 +289,12 @@ export function useStopFollowUpRun(
 export function useFollowUpResults(
   session: Session,
   id: string,
+  dates: { days: number; to: string },
   enabled = true,
 ): UseQueryResult<FollowUpResultsOut> {
   return useQuery({
-    queryKey: followUpKeys.results(session.orgSlug, id),
-    queryFn: () => apiRequest<FollowUpResultsOut>(session, `${PATH}/${id}/results`),
+    queryKey: [...followUpKeys.results(session.orgSlug, id), dates.days, dates.to],
+    queryFn: () => apiRequest<FollowUpResultsOut>(session, `${PATH}/${id}/results?days=${dates.days}&to=${dates.to}`),
     enabled,
   });
 }

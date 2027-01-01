@@ -1,11 +1,12 @@
 "use client";
 
+import { DatePick, lastDays, useDateChoice } from "@/components/console/dateChoice";
+import { todayIST } from "@/components/arc/ist-dates";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
 import { PageStack, Panel } from "@/components/console/panel";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   DEFAULT_WINDOW_DAYS,
   ANSWER_NOTE,
@@ -16,7 +17,6 @@ import {
   useReplyTimes,
   windowLabel,
 } from "@/lib/api/replyTimes";
-import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
@@ -33,9 +33,10 @@ import { ReplyTimesReport } from "./ReplyTimesReport";
  */
 export function ReplyTimesScreen() {
   // Found again on the way back from a client or a call the report opened.
-  const [days, setDays] = useKeptState("ops.reply-times:days", DEFAULT_WINDOW_DAYS);
+  const dates = useDateChoice("ops.reply-times:dates", DEFAULT_WINDOW_DAYS);
+  const days = dates.days;
   const access = useAdminAccess("ops:manage", "read the voice response-time report");
-  const report = useReplyTimes(days, useMayRead(access));
+  const report = useReplyTimes(dates, useMayRead(access));
   const data = report.data;
 
   useCopilotSurface({
@@ -152,7 +153,7 @@ export function ReplyTimesScreen() {
       const window = items.find((item) => item.field_id === "reply-window-days");
       if (window === undefined) return;
       const chosen = Number(asText(window.value));
-      if (WINDOW_CHOICES.includes(chosen)) setDays(chosen);
+      if (WINDOW_CHOICES.includes(chosen)) dates.choose(lastDays(todayIST(), chosen));
     },
   });
 
@@ -161,17 +162,9 @@ export function ReplyTimesScreen() {
     <PageStack className="relative">
       <CampaignTop list />
       {access.refused ? null : (
-        <SegmentedControl
-          fill
-          label="Window"
-          className={BESIDE_TABS}
-          value={String(days)}
-          onValueChange={(value) => setDays(Number(value))}
-          options={WINDOW_CHOICES.map((choice) => ({
-            value: String(choice),
-            label: windowLabel(choice),
-          }))}
-        />
+        <div className={`${BESIDE_TABS} flex`}>
+          <DatePick choice={dates} />
+        </div>
       )}
 
       {access.refused ? (

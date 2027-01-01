@@ -1,18 +1,16 @@
 "use client";
 
 import { Download, Timer } from "lucide-react";
-import { useState } from "react";
 
 import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { WholeFigures } from "@/components/console/rowValue";
-import { SegmentedControl } from "@/components/interior/segmented-control";
+import { DatePick, useDateChoice } from "@/components/console/dateChoice";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, shareText } from "@/components/ui";
 import {
   useSpeedToLead,
   type SpeedFigures,
-  type SpeedPeriod,
   type SpeedSource,
   type SpeedToLead as SpeedToLeadData,
 } from "@/lib/api/analytics";
@@ -24,21 +22,16 @@ import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
 import { sourceLabel } from "./sourceKinds";
 
-const PERIODS: { value: SpeedPeriod; label: string }[] = [
-  { value: "24h", label: "1 day" },
-  { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "90d", label: "90 days" },
-];
+/** What the row opens on. */
+const USUAL_DAYS = 30;
 
 export const SPEED_COPY = {
   title: "How fast we called",
   info:
     "From the moment somebody reached us to our first call to them. Somebody who came outside your calling hours is timed from when you released them, or from when your hours opened. India time.",
-  period: "Period",
   loading: "Timing your first calls",
   error: "How fast people were called did not load.",
-  empty: "Nobody new from your sources in this period yet.",
+  empty: "Nobody new from your sources in these dates.",
   wait: "Typical wait",
   waitHint: "Half were called within this",
   minute: "Called within a minute",
@@ -123,8 +116,8 @@ export function SpeedToLead({
   added?: (sourceId: string) => string | null;
 }) {
   const own = useOwnWords();
-  const [period, setPeriod] = useState<SpeedPeriod>("7d");
-  const speed = useSpeedToLead(session, period);
+  const dates = useDateChoice(`speed-to-lead:${session.orgSlug}`, USUAL_DAYS);
+  const speed = useSpeedToLead(session, dates);
   const data = speed.data;
 
   const columns: DataColumn<SpeedSource>[] = [
@@ -147,15 +140,11 @@ export function SpeedToLead({
       tone="results"
       icon={Timer}
       info={SPEED_COPY.info}
-      value={data ? <WholeFigures>{speedWords(data.total, PERIODS.find((each) => each.value === period)?.label ?? "")}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
+      value={data ? <WholeFigures>{speedWords(data.total, dates.words)}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
     >
-      <SegmentedControl
-        label={SPEED_COPY.period}
-        value={period}
-        onValueChange={(next) => setPeriod(PERIODS.find((p) => p.value === next)?.value ?? "7d")}
-        options={PERIODS}
-        className="mb-4 max-[22.4375rem]:[&_[role=radio]]:px-1"
-      />
+      <div className="mb-4 flex">
+        <DatePick choice={dates} />
+      </div>
       {speed.error && !data ? (
         <ProblemNotice what={SPEED_COPY.error} error={speed.error} onRetry={() => void speed.refetch()} />
       ) : !data ? (
@@ -179,7 +168,7 @@ export function SpeedToLead({
               <button
                 type="button"
                 className={SECONDARY_BUTTON_SM}
-                onClick={() => saveCsv(tableCsv(HEADERS, data.sources.map((row) => sourceCells(row, added(row.source_id)))), `first-call-speed-${period}`)}
+                onClick={() => saveCsv(tableCsv(HEADERS, data.sources.map((row) => sourceCells(row, added(row.source_id)))), `first-call-speed-${dates.range.start}-to-${dates.to}`)}
               >
                 <Download aria-hidden className="h-3.5 w-3.5" />
                 {SPEED_COPY.download}

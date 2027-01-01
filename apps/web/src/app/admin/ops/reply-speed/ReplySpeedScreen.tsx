@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePick, lastDays, useDateChoice } from "@/components/console/dateChoice";
+import { todayIST } from "@/components/arc/ist-dates";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
@@ -10,7 +12,6 @@ import { LIST_TABLE_NAMED, ListCard } from "@/components/console/listTools";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import { NoticeBox, Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import {
   ALL_LANGUAGES,
@@ -21,7 +22,6 @@ import {
   type WeekSpeed,
 } from "@/lib/api/proof";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
@@ -30,6 +30,8 @@ import { formatDayShort } from "@/lib/istTime";
 
 /** Where seven columns are read as lines instead: under Tailwind's `sm`. */
 const PHONE = "(max-width: 639px)";
+/** Four weeks. */
+const USUAL_DAYS = 28;
 const WEEK_CHOICES = [4, 8, 12] as const;
 
 const COLUMNS: DataColumn<WeekSpeed>[] = [
@@ -69,9 +71,9 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
  * founder decides. Test calls are left out. `ops:manage`, like Response time.
  */
 export function ReplySpeedScreen() {
-  const [weeks, setWeeks] = useKeptState<number>("ops.reply-speed:weeks", 4);
+  const dates = useDateChoice("ops.reply-speed:dates", USUAL_DAYS);
   const access = useAdminAccess("ops:manage", "read the reply speed by language");
-  const report = useFleetReplySpeed(weeks, useMayRead(access));
+  const report = useFleetReplySpeed(dates, useMayRead(access));
   const data = report.data;
   const phone = useMediaQuery(PHONE);
   const rows = data ? [...data.weeks].reverse() : [];
@@ -90,7 +92,7 @@ export function ReplySpeedScreen() {
         id: "reply-speed-weeks",
         label: "Weeks",
         type: "select",
-        value: String(weeks),
+        value: String(Math.round(dates.days / 7)),
         options: WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` })),
       },
     ],
@@ -111,7 +113,7 @@ export function ReplySpeedScreen() {
       : [{ key: "report", label: "The report", value: report.error ? "could not be read" : "still loading" }],
     apply: (items) => {
       const chosen = Number(asText(items.find((item) => item.field_id === "reply-speed-weeks")?.value ?? ""));
-      if ((WEEK_CHOICES as readonly number[]).includes(chosen)) setWeeks(chosen);
+      if ((WEEK_CHOICES as readonly number[]).includes(chosen)) dates.choose(lastDays(todayIST(), chosen * 7));
     },
   });
 
@@ -127,13 +129,7 @@ export function ReplySpeedScreen() {
         <>
           {/* Level with the tabs where the page is wide enough for both. */}
           <div className="sm:w-fit xl:absolute xl:-top-13 xl:right-0">
-            <SegmentedControl
-              fill
-              label="Weeks"
-              value={String(weeks)}
-              onValueChange={(value) => setWeeks(Number(value))}
-              options={WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` }))}
-            />
+            <DatePick choice={dates} />
           </div>
           {data?.public_page_enabled ? (
             <Panel>

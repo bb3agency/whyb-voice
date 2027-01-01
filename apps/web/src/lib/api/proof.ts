@@ -31,18 +31,18 @@ export const DAILY_SUMMARY_PATH = "/v1/notifications/daily-summary";
 
 /** Three families (`lib/live/topics.ts`): each moves with different changes. */
 export const proofKeys = {
-  speed: (org: string, weeks: number) => ["reply-speed", org, weeks] as const,
+  speed: (org: string, days: number, to: string) => ["reply-speed", org, days, to] as const,
   cost: (org: string, range: { days?: number; to?: string } = {}) => ["cost-per-result", org, range] as const,
   summary: (org: string) => ["daily-summary", org] as const,
-  fleet: (weeks: number) => ["admin", "ops", "reply-speed", weeks] as const,
+  fleet: (days: number, to: string) => ["admin", "ops", "reply-speed", days, to] as const,
 };
 
 /** Every client's reply speed by language, for the admin console. `enabled` is `!refused`. */
-export function useFleetReplySpeed(weeks: number, enabled = true): UseQueryResult<FleetReplySpeed> {
+export function useFleetReplySpeed(dates: { days: number; to: string }, enabled = true): UseQueryResult<FleetReplySpeed> {
   return useQuery({
-    queryKey: proofKeys.fleet(weeks),
+    queryKey: proofKeys.fleet(dates.days, dates.to),
     queryFn: () =>
-      apiRequest<FleetReplySpeed>(adminSession(), `/v1/ops/reply-speed-by-language?weeks=${weeks}`),
+      apiRequest<FleetReplySpeed>(adminSession(), `/v1/ops/reply-speed-by-language?days=${dates.days}&to=${dates.to}`),
     enabled,
   });
 }
@@ -52,10 +52,10 @@ export const ALL_LANGUAGES = "all";
 /** Calls whose language neither the call nor its agent recorded. */
 export const UNKNOWN_LANGUAGE = "unknown";
 
-export function useReplySpeed(session: Session, weeks = 4): UseQueryResult<ReplySpeed> {
+export function useReplySpeed(session: Session, dates: { days: number; to: string }): UseQueryResult<ReplySpeed & { whole: WeekSpeed[] }> {
   return useQuery({
-    queryKey: proofKeys.speed(session.orgSlug, weeks),
-    queryFn: () => apiRequest<ReplySpeed>(session, `/v1/analytics/reply-speed?weeks=${weeks}`),
+    queryKey: proofKeys.speed(session.orgSlug, dates.days, dates.to),
+    queryFn: () => apiRequest<ReplySpeed & { whole: WeekSpeed[] }>(session, `/v1/analytics/reply-speed?days=${dates.days}&to=${dates.to}`),
     staleTime: 60_000,
   });
 }

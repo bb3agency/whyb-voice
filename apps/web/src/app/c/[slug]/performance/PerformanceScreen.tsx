@@ -511,7 +511,7 @@ export function PerformanceScreen() {
 
           {/* These two keep to their own weeks, whatever the dates above, so they stand last: the platform
               times calls per week (D-944). */}
-          <ReplySpeed session={session} />
+          <ReplySpeed session={session} days={days} to={range.end} />
           <QualityWeeks />
         </FoldGroup>
         </div>
