@@ -30,6 +30,9 @@ from apps.api.copilot.actions import (
     parse_args,
     principal_of,
 )
+from apps.api.copilot.id_kinds import unread_id
+from apps.api.copilot.tools import ReadTool, ToolContext, _clean
+from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
 from apps.api.core.rbac import holds
 
@@ -81,15 +84,24 @@ class _Chosen(BaseModel):
         return {"group": self.group, "reason": self.reason, "contact_ids": self.contact_ids}
 
 
-async def read_people(
-    session: AsyncSession, campaign_id: UUID, *, group: object, reason: object
-) -> str:
-    """The groups with why, and the people of one of them when it is named."""
-    campaign = await sorted_people.campaign_of(session, campaign_id)
+async def _read_people(session: AsyncSession, context: ToolContext, args: Mapping[str, Any]) -> str:
+    """`GET /v1/campaigns/{id}/sorted`, and one of its groups when it is named."""
+    del context
+    try:
+        campaign_id = UUID(str(args.get("campaign_id")))
+    except ValueError:
+        return "`campaign_id` must be an id from `campaigns_list`."
+    group, reason = args.get("group"), args.get("reason")
+    try:
+        campaign = await sorted_people.campaign_of(session, campaign_id)
+    except ProblemError as refused:
+        if refused.kind == "not_found":
+            return await unread_id(session, "campaign_id", campaign_id)
+        return refused.detail or refused.title
     seen = await sorted_people.overview(session, campaign)
     lines = [f"{counted(seen.called, 'person', 'people')} on the list."]
     for name, here in seen.groups.items():
-        why = ", ".join(f"{r.label} [{r.key}] {r.count}" for r in here.reasons)
+        why = ", ".join(f"{_clean(r.label)} [{r.key}] {r.count}" for r in here.reasons)
         left = f"; {here.to_call} left to call" if here.to_call else ""
         given = f"; {here.given} with the team" if here.given else ""
         done = f"; {here.left_out[1]} already {here.left_out[0]}" if here.left_out else ""
@@ -109,12 +121,39 @@ async def read_people(
             day = f"; asked for {person.call_on.isoformat()}" if person.call_on else ""
             came = f"; your team's call: {person.result}" if person.result else ""
             lines.append(
-                f"- {person.name or 'No name'} [contact_id {person.id}]: {person.why}{day}{came}"
+                f"- {_clean(person.name or 'No name')} [contact_id {person.id}]: "
+                f"{_clean(person.why)}{day}{_clean(came)}"
             )
     results = await people_moves.results_of(session, campaign.id)
     came_to = ", ".join(f"{r.label} [{r.key}]" for r in results)
     lines.append(f"A call by the team can come to: {came_to}.")
     return "\n".join(lines)
+
+
+CAMPAIGN_PEOPLE: Final = ReadTool(
+    name="campaign_people",
+    description=(
+        "A campaign's people after its calls: who is interested, undecided, not interested or not "
+        "reached, why, and who is left to call. Name a group to read its people."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "campaign_id": _ID,
+            "group": _or_null(
+                {"type": "string", "enum": list(sorted_people.PEOPLE_GROUPS)},
+                "The group whose people to name, or null.",
+            ),
+            "reason": _or_null(
+                {"type": "string"}, "Only those with this reason key of the group, or null."
+            ),
+        },
+        "required": ["campaign_id", "group", "reason"],
+        "additionalProperties": False,
+    },
+    permission="leads:read",
+    run=_read_people,
+)
 
 
 async def _count(session: AsyncSession, parsed: _Chosen, limit: int) -> tuple[int, int]:
@@ -474,4 +513,6 @@ CAMPAIGN_PEOPLE_ACTIONS: Final[tuple[ActionTool, ...]] = (
     CAMPAIGN_PERSON_RESULT,
 )
 
-__all__ = ["CAMPAIGN_PEOPLE_ACTIONS", "NAMED", "read_people"]
+CAMPAIGN_PEOPLE_READS: Final[tuple[ReadTool, ...]] = (CAMPAIGN_PEOPLE,)
+
+__all__ = ["CAMPAIGN_PEOPLE_ACTIONS", "CAMPAIGN_PEOPLE_READS", "NAMED"]

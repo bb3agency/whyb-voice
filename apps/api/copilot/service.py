@@ -63,6 +63,7 @@ from apps.api.copilot import (
     ask_data,
     attachments,
     brain,
+    campaign_people_actions,
     change_set,
     console_reads,
     coverage_actions,
@@ -1495,6 +1496,7 @@ def realm_read_tools(realm: CopilotRealm) -> tuple[tools_module.ReadTool, ...]:
         *console_reads.PROMO_READS,
         *follow_up_actions.FOLLOW_UP_READS,
         *appointment_actions.APPOINTMENT_READS,
+        *campaign_people_actions.CAMPAIGN_PEOPLE_READS,
     )
 
 

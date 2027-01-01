@@ -55,6 +55,7 @@ def test_the_console_reads_follow_the_first_reads_in_both_realms() -> None:
         "follow_ups_list",
         "follow_up_read",
         "appointments_list",
+        "campaign_people",
     ]
     assert client == [*[t.name for t in tools.READ_TOOLS], *console, "data_query", *client_only]
     client = client[: -len(client_only)]

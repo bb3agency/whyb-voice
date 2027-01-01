@@ -42,6 +42,7 @@ from apps.api.copilot.campaign_actions import (
     CAMPAIGN_ARCHIVE_ACTIONS,
     CAMPAIGN_CONSENT_SET,
 )
+from apps.api.copilot.campaign_people_actions import CAMPAIGN_PEOPLE_ACTIONS
 from apps.api.copilot.console_actions import CONSOLE_ACTIONS
 from apps.api.copilot.coverage_actions import COVERAGE_ACTIONS, JOB_ALERT_ACTIONS
 from apps.api.copilot.fact_actions import FACT_ACTIONS
@@ -201,6 +202,8 @@ def test_the_console_actions_are_appended_after_the_earlier_ones() -> None:
         + len(SCRIPT_DRAFT_ACTIONS)
         # The job alert actions APPEND.
         + len(JOB_ALERT_ACTIONS)
+        # D-1413: a campaign's people APPEND.
+        + len(CAMPAIGN_PEOPLE_ACTIONS)
     )
     assert names[-len(console) - later : -later] == console
     assert len(set(names)) == len(names)
@@ -265,7 +268,7 @@ async def test_lead_assign_runs_logs_its_prior_owner_and_undoes() -> None:
     ] == owner
     status, tier, prior, result = await _action_row(tenant_id, receipt.action_id)
     assert (status, tier) == ("done", "immediate")
-    assert prior == {"assigned_to": None}
+    assert prior == {"assigned_to": None, "to_call": False}
     assert result == {"assigned_to": str(owner)}
     assert ("lead.assigned", "lead", str(lead_id)) in await _audit(tenant_id)
 

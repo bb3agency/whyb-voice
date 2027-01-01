@@ -32,6 +32,9 @@ from apps.api.campaigns import (
 from apps.api.compliance import deletion
 from apps.api.compliance.export import build_subject_export
 from apps.api.compliance.service import add_to_dnc
+from apps.api.copilot.actions import ToolActor
+from apps.api.copilot.campaign_people_actions import CAMPAIGN_PEOPLE_ACTIONS, CAMPAIGN_PEOPLE_READS
+from apps.api.copilot.tools import ToolContext
 from apps.api.core.errors import ProblemError
 from apps.api.crm import handing
 from apps.api.db.base import uuid7
@@ -1103,3 +1106,43 @@ async def _thousand(made: Sorted) -> None:
                 for contact, _l, p, _g in people
             ],
         )
+
+
+# --- Pip ----------------------------------------------------------------------------------
+
+
+async def test_pip_reads_them_and_does_what_the_page_does() -> None:
+    made = await _sorted()
+    who = await made.person("undecided", reason="t_must_ask_family")
+    call_one = await made.person("interested", name="Ramesh")
+    priya = await made.member("Priya")
+    reads = {tool.name: tool for tool in CAMPAIGN_PEOPLE_READS}
+    acts = {tool.name: tool for tool in CAMPAIGN_PEOPLE_ACTIONS}
+    actor = ToolActor(tenant_id=made.tenant, user_id=made.owner, role="owner")
+    campaign = {"campaign_id": str(made.campaign)}
+
+    async def read(**args: Any) -> str:
+        async with tenant_session(made.tenant) as session:
+            return await reads["campaign_people"].run(
+                session, ToolContext(tenant_id=made.tenant, role="owner"), {**campaign, **args}
+            )
+
+    async def act(name: str, **args: Any) -> tuple[Any, Any]:
+        async with tenant_session(made.tenant) as session:
+            plan = await acts[name].plan(session, actor, {**campaign, **args})
+            return plan, await acts[name].execute(session, actor, plan.args)
+
+    seen = await read(group="undecided")
+    assert "Must ask family [t_must_ask_family] 1" in seen and f"contact_id {who.id}" in seen
+    assert who.phone not in seen
+    plan, _ = await act("campaign_people_share", group="undecided", user_ids=[str(priya)])
+    assert "1 person shared evenly among Priya" in plan.summary
+    assert (await who.lead_now())[1:] == (priya, True)
+    plan, _ = await act("campaign_person_result", contact_id=str(who.id), result="no_answer")
+    assert plan.proposed == "No answer" and "your team's call: No answer" in await read(
+        group="undecided"
+    )
+    _plan, done = await act("campaign_people_again", group="interested", aim="Offer one slot")
+    assert done.audit_summary == {"people": 1, "left_out": 0}
+    await act("campaign_person_move", contact_id=str(call_one.id), to="not_interested")
+    assert await call_one.where() == ("not_interested", False)
