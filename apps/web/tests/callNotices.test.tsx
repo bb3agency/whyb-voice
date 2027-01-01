@@ -150,6 +150,8 @@ describe("the account's call notices (D-1021)", () => {
     expect(document.getElementById(recording.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       "Calls are not recorded now, so nothing is said.",
     );
+    // The picture of the call's start agrees: neither notice is drawn in it.
+    expect(document.querySelectorAll("[data-said]")).toHaveLength(0);
   });
 });
 
