@@ -47,7 +47,7 @@ import { CampaignNotes } from "./CampaignNotes";
 import { campaignRun, nextTryWords } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
 import { CampaignReceipt } from "./CampaignReceipt";
-import type { PeopleGroup } from "@/lib/api/sortedPeople";
+import { useSortedPeople } from "@/lib/api/sortedPeople";
 import { CampaignResults, PlayedFigures, ResultFigures } from "./CampaignResults";
 import { CampaignSettings } from "./CampaignSettings";
 import { CampaignStateNotice } from "./CampaignStateNotice";
@@ -59,6 +59,7 @@ import {
   LAUNCHED_TABS,
   SCRIPT_SECTION,
   campaignTabFor,
+  groupSection,
   linkedCampaignTab,
   markSections,
   messageTabs,
@@ -97,7 +98,8 @@ const CampaignDays = dynamic(() => import("./CampaignTimeline").then((m) => m.Ca
   loading: panelLoading,
 });
 const CampaignCalls = dynamic(() => import("./CampaignCalls").then((m) => m.CampaignCalls), { loading: panelLoading });
-const SortedPeople = dynamic(() => import("./SortedPeople").then((m) => m.SortedPeople), { loading: panelLoading });
+const PeopleOfGroup = dynamic(() => import("./SortedPeople").then((m) => m.PeopleOfGroup), { loading: panelLoading });
+const LeftGroups = dynamic(() => import("./SortedPeople").then((m) => m.LeftGroups));
 const AfterTheCalls = dynamic(() => import("./SortedPeople").then((m) => m.AfterTheCalls));
 const CampaignLeads = dynamic(() => import("./CampaignLeads").then((m) => m.CampaignLeads), { loading: panelLoading });
 const CampaignQuestions = dynamic(() => import("./CampaignQuestions").then((m) => m.CampaignQuestions), {
@@ -123,6 +125,8 @@ function tabLabel(tab: CampaignTab, leads: string, plays: boolean): string {
       return "Progress";
     case "leads":
       return leads;
+    case "undecided":
+      return "Undecided";
     case "calls":
       return "Calls";
     case "improve":
@@ -207,8 +211,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const launched = status !== null && !["draft", "scheduled"].includes(status);
   const live = status === "running" || status === "paused";
   const own = useOwnWords();
-  const [group, setGroup] = useState<PeopleGroup>("interested");
   const results = useCampaignResults(session, campaignId, live, launched);
+  const sorted = useSortedPeople(session, campaignId);
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
   const questions = useCampaignQuestions(session, campaignId, launched && !plays);
   const list = { href: href(`/c/${slug}/campaigns`), label: "All campaigns" };
@@ -454,6 +458,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           total={data.total}
           plays={plays}
         />
+        {launched && !plays ? <LeftGroups slug={slug} campaignId={campaignId} /> : null}
       </FoldGroup>
     ),
     settings: () => (
@@ -522,8 +527,12 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
         <AfterTheCalls
           campaignId={campaignId}
           onOpen={(next) => {
-            setGroup(next);
-            selectTab("leads");
+            if (next === "interested") selectTab("leads");
+            else if (next === "undecided") selectTab("undecided");
+            else {
+              selectTab("people");
+              window.requestAnimationFrame(() => window.requestAnimationFrame(() => markSections([groupSection(next)], "focus")));
+            }
           }}
         />
         <AfterCutShort slug={slug} campaignId={campaignId}>
@@ -551,14 +560,11 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </FoldGroup>
     ),
     leads: () => (
-      <SortedPeople
-        slug={slug}
-        campaignId={campaignId}
-        start={group}
-        key={group}
-        interested={<CampaignLeads id={campaignId} name={data.name} results={results.data} />}
-      />
+      <PeopleOfGroup slug={slug} campaignId={campaignId} group="interested">
+        <CampaignLeads id={campaignId} name={data.name} results={results.data} />
+      </PeopleOfGroup>
     ),
+    undecided: () => <PeopleOfGroup slug={slug} campaignId={campaignId} group="undecided" />,
     // The calls and their recordings; who was called, person by person, is on People.
     calls: () => (
       <FoldGroup rows>
@@ -598,11 +604,12 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const counts: Partial<Record<CampaignTab, number | null>> = {
     checks: launched ? null : checksLeft,
     leads: results.data?.interested_leads,
+    undecided: sorted.data?.groups.undecided.count,
     improve: questions.data?.length,
   };
   const items: TabItem[] = shownTabs.map((tab) => ({
     value: tab,
-    label: tabLabel(tab, "Who to call", plays),
+    label: tabLabel(tab, own.sales ? own.People : "Interested", plays),
     accent: TAB_ACCENT,
     after: counts[tab] ? <TabCount value={counts[tab]} /> : undefined,
   }));

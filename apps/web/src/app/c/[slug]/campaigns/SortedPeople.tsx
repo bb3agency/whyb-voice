@@ -4,9 +4,14 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Ban, Bot, Check, ChevronLeft, ChevronRight, Download, MessageCircleQuestion, Minus, PhoneCall, PhoneMissed, Plus, Trophy, Users, type LucideIcon } from "lucide-react";
 
+import { DatePicker } from "@/components/arc/calendar";
 import { ChipGroup } from "@/components/arc/chip-group";
+import { addDays, todayIST } from "@/components/arc/ist-dates";
 import { AgentMark } from "@/components/console/agentMark";
 import { SegmentedControl } from "@/components/interior/segmented-control";
+import { SwipeActions } from "@/components/arc/swipe-actions";
+import { PERSON_NAME, PersonRow } from "@/components/console/personRow";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { Drawer } from "@/components/console/drawer";
 import { Panel } from "@/components/console/panel";
@@ -23,7 +28,11 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 import { formatDayShort } from "@/lib/istTime";
 import { lightGround } from "@/lib/light/palettes";
+
 import type { Place } from "@/lib/places";
+
+import { FoldSection } from "./FoldSection";
+import { groupSection } from "./campaignSections";
 
 const GROUP: Record<PeopleGroup, { label: string; hint: string; place: string; title: (n: string) => string; line: string }> = {
   interested: {
@@ -91,7 +100,7 @@ export function AfterTheCalls({ campaignId, onOpen }: { campaignId: string; onOp
           <p className="text-body text-ink-muted">Start with the interested ones.</p>
         </div>
         <button type="button" className={PRIMARY_BUTTON} onClick={() => onOpen("interested")}>
-          See who to call
+          See the interested
         </button>
       </div>
       <GroupTiles sorted={sorted.data} onChoose={onOpen} />
@@ -101,112 +110,267 @@ export function AfterTheCalls({ campaignId, onOpen }: { campaignId: string; onOp
 
 type Sheet = { kind: "agent" | "team"; count: number } | { kind: "result"; person: SortedPerson } | null;
 
-/**
- * Who to call after a campaign's calls: everybody sorted by what they said, one group at a time, with
- * what can be done with the whole group first and the people under it.
- */
-export function SortedPeople({ slug, campaignId, start = "interested", interested }: { slug: string; campaignId: string; start?: PeopleGroup; interested: ReactNode }) {
+const PHONE = "(max-width: 639px)";
+
+/** The panels one of the groups can open. */
+function Sheets({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; onClose: () => void }) {
+  return (
+    <>
+      <AgentAgain key={`agent-${sheet?.kind}`} sheet={sheet} sorted={sorted} onClose={onClose} />
+      <GiveToTeam key={`team-${sheet?.kind}`} sheet={sheet} onClose={onClose} />
+      <HowItWent sheet={sheet} sorted={sorted} onClose={onClose} />
+    </>
+  );
+}
+
+/** One group somebody acts on: what can be done with all of it, then the people. */
+export function PeopleOfGroup({ slug, campaignId, group, children }: { slug: string; campaignId: string; group: "interested" | "undecided"; children?: ReactNode }) {
   const { session, href } = useClientRealm();
+  const phone = useMediaQuery(PHONE);
   const sorted = useSortedPeople(session, campaignId);
-  const [group, setGroup] = useState<PeopleGroup>(start);
   const [reason, setReason] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [sheet, setSheet] = useState<Sheet>(null);
-  const listed = group === "undecided" || open;
-  const people = useSortedGroup(session, campaignId, group, reason, listed && group !== "interested");
+  const people = useSortedGroup(session, campaignId, group, reason, group === "undecided");
   if (!sorted.data) return <Skeleton rows={6} label="Loading your people" />;
   const here = sorted.data.groups[group];
-  const say = GROUP[group];
-  const choose = (next: PeopleGroup) => {
-    setGroup(next);
-    setReason(null);
-    setOpen(false);
-    setPicked(new Set());
-  };
-  const reasonCount = here.reasons.find((each) => each.key === reason)?.count;
-  const count = picked.size || (reasonCount ?? here.count);
-  const whom = picked.size ? `these ${formatCount(count)}` : reasonCount !== undefined ? `these ${formatCount(count)}` : `all ${formatCount(count)}`;
-  const agent = (main: boolean, words: string) => (
-    <button type="button" className={main ? PRIMARY_BUTTON : SECONDARY_BUTTON} onClick={() => setSheet({ kind: "agent", count })}>
-      <Bot aria-hidden className="h-4 w-4" /> {words}
-    </button>
-  );
-  const team = (main: boolean) => (
-    <button type="button" className={main ? PRIMARY_BUTTON : SECONDARY_BUTTON} onClick={() => setSheet({ kind: "team", count })}>
-      <Users aria-hidden className="h-4 w-4" /> My team calls {whom}
-    </button>
-  );
+  const narrowed = here.reasons.find((each) => each.key === reason);
+  const count = picked.size || (narrowed?.count ?? here.count);
+  const whom = picked.size || narrowed ? `these ${formatCount(count)}` : `all ${formatCount(count)}`;
+  const agent = () => setSheet({ kind: "agent", count });
+  const team = () => setSheet({ kind: "team", count });
+  const callHref = (id: string) => href(`/c/${slug}/calls/${id}`);
+  const undecided = group === "undecided";
+
+  if (phone)
+    return (
+      <div className="flex flex-col gap-4">
+        <div style={lightGround(undecided ? "festival" : "green")} className="rounded-[1.375rem] p-2.5">
+          <div className="rounded-[0.9375rem] bg-surface p-4">
+            <p className="flex items-baseline gap-2">
+              <span className="text-[2.25rem] leading-none font-semibold tracking-tight tabular-nums text-ink">{formatCount(here.count)}</span>
+              <span className="text-body text-ink-muted">{undecided ? "said neither yes nor no" : "said yes, or want the next step"}</span>
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <PhoneAction icon={Bot} label="Agent calls" main={undecided} onPress={agent} />
+              <PhoneAction icon={Users} label="My team calls" main={!undecided} onPress={team} />
+            </div>
+          </div>
+        </div>
+        {undecided ? (
+          <ByReason
+            reasons={here.reasons}
+            people={people.data?.items}
+            open={reason}
+            onOpen={setReason}
+            callHref={callHref}
+            onAgent={() => setSheet({ kind: "agent", count: 1 })}
+            onTeam={() => setSheet({ kind: "team", count: 1 })}
+            onResult={(person) => setSheet({ kind: "result", person })}
+          />
+        ) : null}
+        {children}
+        <Sheets sheet={sheet} sorted={sorted.data} onClose={() => setSheet(null)} />
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-(--panel-gap)">
-      <GroupTiles sorted={sorted.data} chosen={group} onChoose={choose} />
       <Panel className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-heading text-ink">{say.title(formatCount(here.count))}</h2>
-            <p className="text-body text-ink-muted">{say.line}</p>
+            <h2 className="text-heading text-ink">{GROUP[group].title(formatCount(here.count))}</h2>
+            <p className="text-body text-ink-muted">{GROUP[group].line}</p>
           </div>
-          <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:flex-auto">
-            {group === "interested" ? (
-              <>
-                {agent(false, `Agent calls ${whom}`)}
-                {team(true)}
-              </>
-            ) : group === "undecided" ? (
-              <>
-                {team(false)}
-                {agent(true, `Agent calls ${whom} again`)}
-              </>
-            ) : group === "not_reached" ? (
-              <>
-                <button type="button" className={SECONDARY_BUTTON}>
-                  <Download aria-hidden className="h-4 w-4" /> Download
-                </button>
-                <button type="button" className={SECONDARY_BUTTON} onClick={() => setSheet({ kind: "agent", count: here.can_try ?? count })}>
-                  <Bot aria-hidden className="h-4 w-4" /> Try {formatCount(here.can_try ?? count)} once more
-                </button>
-              </>
-            ) : (
-              <button type="button" className={SECONDARY_BUTTON}>
-                <Download aria-hidden className="h-4 w-4" /> Download
-              </button>
-            )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={undecided ? PRIMARY_BUTTON : SECONDARY_BUTTON} onClick={agent}>
+              <Bot aria-hidden className="h-4 w-4" /> Agent calls {whom}
+            </button>
+            <button type="button" className={`${undecided ? SECONDARY_BUTTON : PRIMARY_BUTTON} ${undecided ? "-order-1" : ""}`} onClick={team}>
+              <Users aria-hidden className="h-4 w-4" /> My team calls {whom}
+            </button>
           </div>
         </div>
-        {group !== "interested" ? (
-          <ChipGroup
-            mode="single"
-            label="Why"
-            value={reason}
-            onChange={(next) => {
-              setReason(next ?? null);
-              setPicked(new Set());
-            }}
-            allLabel="Everyone"
-            chips={here.reasons.map((each) => ({ value: each.key, label: `${each.label} ${formatCount(each.count)}` }))}
-          />
+        {undecided ? (
+          <>
+            <ChipGroup
+              mode="single"
+              label="Why"
+              value={reason}
+              onChange={(next) => {
+                setReason(next ?? null);
+                setPicked(new Set());
+              }}
+              allLabel="Everyone"
+              chips={here.reasons.map((each) => ({ value: each.key, label: `${each.label} ${formatCount(each.count)}` }))}
+            />
+            <PeopleRows
+              people={people.data?.items}
+              total={people.data?.total ?? 0}
+              picked={picked}
+              onPick={setPicked}
+              callHref={callHref}
+              onResult={(person) => setSheet({ kind: "result", person })}
+            />
+          </>
         ) : null}
-        {group === "interested" ? null : listed ? (
-          <PeopleRows
-            people={people.data?.items}
-            total={people.data?.total ?? 0}
-            picked={picked}
-            onPick={setPicked}
-            callHref={(id) => href(`/c/${slug}/calls/${id}`)}
-            onResult={(person) => setSheet({ kind: "result", person })}
-          />
+      </Panel>
+      {children}
+      <Sheets sheet={sheet} sorted={sorted.data} onClose={() => setSheet(null)} />
+    </div>
+  );
+}
+
+function PhoneAction({ icon: Icon, label, main, onPress }: { icon: LucideIcon; label: string; main: boolean; onPress: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className={`press flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-body font-semibold ${main ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong"}`}
+    >
+      <Icon aria-hidden className="size-4.5 shrink-0" /> {label}
+    </button>
+  );
+}
+
+/** How many of a reason stand under its name before the rest are asked for. */
+const FIRST = 2;
+const REASON_PLACES: readonly Place[] = ["festival", "sea", "rose", "evening", "garden", "sunrise"];
+
+/** On a phone: the reasons as the headings, a few people under each, in the rows of every other list. */
+function ByReason({
+  reasons,
+  people,
+  open,
+  onOpen,
+  callHref,
+  onAgent,
+  onTeam,
+  onResult,
+}: {
+  reasons: Sorted["groups"]["undecided"]["reasons"];
+  people: SortedPerson[] | undefined;
+  open: string | null;
+  onOpen: (reason: string | null) => void;
+  callHref: (id: string) => string;
+  onAgent: () => void;
+  onTeam: () => void;
+  onResult: (person: SortedPerson) => void;
+}) {
+  if (!people) return <Skeleton rows={6} />;
+  return (
+    <div className="flex flex-col gap-3">
+      {reasons.map((reason, at) => {
+        if (open && open !== reason.key) return null;
+        const of = people.filter((person) => person.reason === reason.key);
+        const shown = open ? of : of.slice(0, FIRST);
+        return (
+          <section key={reason.key} data-place={REASON_PLACES[at % REASON_PLACES.length]} className="overflow-hidden rounded-card border border-line bg-surface [--panel-x:0.875rem]">
+            <button
+              type="button"
+              aria-expanded={open === reason.key}
+              onClick={() => onOpen(open ? null : reason.key)}
+              className="press flex w-full items-center gap-2 bg-(--place-tint) px-3.5 py-2.5 text-left"
+            >
+              <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{reason.label}</span>
+              <span className="text-body font-semibold tabular-nums text-(--place)">{formatCount(reason.count)}</span>
+              <ChevronRight aria-hidden className={`size-4 text-(--place) transition-transform ${open ? "rotate-90" : ""}`} />
+            </button>
+            <ul aria-label={reason.label} className="divide-y divide-line">
+              {shown.map((person) => (
+                <li key={person.id}>
+                  <SwipeActions
+                    label={person.name}
+                    ends="none"
+                    primary={{ id: "agent", label: "Agent calls", icon: <Bot className="size-5" />, onSelect: onAgent }}
+                    secondary={[
+                      person.with_name
+                        ? { id: "result", label: "Add result", icon: <Check className="size-5" />, onSelect: () => onResult(person) }
+                        : { id: "team", label: "My team", icon: <Users className="size-5" />, onSelect: onTeam },
+                    ]}
+                  >
+                    <div className="pr-1.5">
+                      <PersonRow
+                        name={
+                          <Link href={callHref(person.call_id)} className={PERSON_NAME}>
+                            {person.name}
+                          </Link>
+                        }
+                        when={{ words: person.call_on ? `Call ${formatDayShort(person.call_on)}` : "" }}
+                      >
+                        <span className="truncate text-body text-ink-muted">{person.why}</span>
+                        {person.with_name ? (
+                          <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-meta font-semibold text-ink-muted">{person.result ?? person.with_name.split(" ")[0]}</span>
+                        ) : null}
+                      </PersonRow>
+                    </div>
+                  </SwipeActions>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      <p className="text-center text-meta text-ink-muted">{open ? "Press the heading for every reason." : "Press a reason to see everyone in it. Swipe a person to act."}</p>
+    </div>
+  );
+}
+
+/** Those nobody has to act on, as rows under the campaign's people. */
+export function LeftGroups({ slug, campaignId }: { slug: string; campaignId: string }) {
+  const { session } = useClientRealm();
+  const sorted = useSortedPeople(session, campaignId);
+  if (!sorted.data) return null;
+  return (
+    <>
+      <LeftGroup slug={slug} campaignId={campaignId} group="not_reached" sorted={sorted.data} />
+      <LeftGroup slug={slug} campaignId={campaignId} group="not_interested" sorted={sorted.data} />
+    </>
+  );
+}
+
+function LeftGroup({ slug, campaignId, group, sorted }: { slug: string; campaignId: string; group: "not_reached" | "not_interested"; sorted: Sorted }) {
+  const { session, href } = useClientRealm();
+  const [reason, setReason] = useState<string | null>(null);
+  const [listed, setListed] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const people = useSortedGroup(session, campaignId, group, reason, listed);
+  const here = sorted.groups[group];
+  return (
+    <FoldSection
+      id={groupSection(group)}
+      title={GROUP[group].label}
+      tone={group === "not_reached" ? "test" : "people"}
+      icon={group === "not_reached" ? PhoneMissed : Ban}
+      value={`${formatCount(here.count)}: ${here.reasons.map((each) => `${each.label.charAt(0).toLowerCase()}${each.label.slice(1)} ${formatCount(each.count)}`).join(", ")}`}
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-body text-ink-muted">{GROUP[group].line}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={SECONDARY_BUTTON_SM}>
+              <Download aria-hidden className="h-3.5 w-3.5" /> CSV
+            </button>
+            {here.can_try ? (
+              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setSheet({ kind: "agent", count: here.can_try! })}>
+                <PhoneCall aria-hidden className="h-3.5 w-3.5" /> Try {formatCount(here.can_try)} once more
+              </button>
+            ) : null}
+          </div>
+        </div>
+        {listed ? (
+          <>
+            <ChipGroup mode="single" label="Why" value={reason} onChange={(next) => setReason(next ?? null)} allLabel="Everyone" chips={here.reasons.map((each) => ({ value: each.key, label: `${each.label} ${formatCount(each.count)}` }))} />
+            <PeopleRows people={people.data?.items} total={people.data?.total ?? 0} picked={new Set()} onPick={() => undefined} callHref={(id) => href(`/c/${slug}/calls/${id}`)} onResult={() => undefined} />
+          </>
         ) : (
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
+          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setListed(true)}>
             Show the people
           </button>
         )}
-      </Panel>
-      {group === "interested" ? interested : null}
-      <AgentAgain key={sheet?.kind} sheet={sheet} sorted={sorted.data} onClose={() => setSheet(null)} />
-      <GiveToTeam sheet={sheet} onClose={() => setSheet(null)} />
-      <HowItWent sheet={sheet} sorted={sorted.data} onClose={() => setSheet(null)} />
-    </div>
+      </div>
+      <Sheets sheet={sheet} sorted={sorted} onClose={() => setSheet(null)} />
+    </FoldSection>
   );
 }
 
@@ -558,21 +722,27 @@ function GiveToTeam({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
   );
 }
 
-/** How a result is drawn and what it does; what it is called is the business's own. */
-const KIND: Record<"won" | "thinking" | "no_answer" | "lost", { place: Place; icon: LucideIcon; does: string }> = {
-  won: { place: "green", icon: Trophy, does: "Done" },
-  thinking: { place: "festival", icon: MessageCircleQuestion, does: "Call again" },
-  no_answer: { place: "sea", icon: PhoneMissed, does: "Call again" },
-  lost: { place: "rose", icon: Ban, does: "No more calls" },
+/** What a result does to the person, which is all we know of it: how many there are and what each is
+ *  called is the business's own list. */
+const DOES: Record<"done" | "again" | "no_reply" | "stop", { place: Place; icon: LucideIcon; words: string }> = {
+  done: { place: "green", icon: Trophy, words: "Done" },
+  again: { place: "festival", icon: MessageCircleQuestion, words: "Call again" },
+  no_reply: { place: "sea", icon: PhoneMissed, words: "Call again" },
+  stop: { place: "rose", icon: Ban, words: "No more calls" },
 };
 
 /** What came of a call somebody of the team made on their own phone. */
 function HowItWent({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; onClose: () => void }) {
-  const [result, setResult] = useState("thinking");
-  const [day, setDay] = useState("2027-01-04");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
   if (sheet?.kind !== "result") return null;
   const person = sheet.person;
-  const again = result === "thinking" || result === "no_answer";
+  const result = sorted.results.find((each) => each.key === chosen);
+  const again = result?.does === "again" || result?.does === "no_reply";
+  const today = todayIST();
+  // The day they named first, then the two nearest: any other is in the calendar.
+  const near = [...new Set([...(person.call_on ? [person.call_on] : []), addDays(today, 1), addDays(today, 3)])];
+  const on = day ?? near[0]!;
   return (
     <Drawer
       open
@@ -583,8 +753,8 @@ function HowItWent({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; o
       title={`How did it go with ${person.name}?`}
       footer={
         <div className="flex grow flex-wrap items-center justify-between gap-3">
-          <p className="text-meta text-ink-muted">{again ? `You are reminded on ${formatDayShort(day)}` : result === "won" ? "Counted as a result of this campaign" : "Taken off the list"}</p>
-          <button type="button" className={PRIMARY_BUTTON} onClick={onClose}>
+          <p className="text-meta text-ink-muted">{!result ? "Choose what came of it" : again ? `You are reminded on ${formatDayShort(on)}` : result.does === "done" ? "Counted as a result of this campaign" : "Taken off the list"}</p>
+          <button type="button" className={PRIMARY_BUTTON} disabled={!result} onClick={onClose}>
             Save
           </button>
         </div>
@@ -599,20 +769,22 @@ function HowItWent({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; o
         </div>
         <div role="radiogroup" aria-label="How did it go?" className="grid grid-cols-2 gap-2">
           {sorted.results.map((each) => (
-            <Pick key={each.kind} place={KIND[each.kind].place} icon={KIND[each.kind].icon} label={each.label} hint={KIND[each.kind].does} on={result === each.kind} onPick={() => setResult(each.kind)} />
+            <Pick key={each.key} place={DOES[each.does].place} icon={DOES[each.does].icon} label={each.label} hint={DOES[each.does].words} on={chosen === each.key} onPick={() => setChosen(each.key)} />
           ))}
         </div>
         {again ? (
           <section>
             <h3 className={SECTION}>Call again on</h3>
-            <ChipGroup
-              mode="single"
-              label="Call again on"
-              className="mt-2.5"
-              value={day}
-              onChange={(next) => setDay(next ?? day)}
-              chips={["2027-01-02", "2027-01-04", "2027-01-08", "2027-01-18"].map((each, at) => ({ value: each, label: at === 0 ? "Tomorrow" : formatDayShort(each) }))}
-            />
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <ChipGroup
+                mode="single"
+                label="Call again on"
+                value={near.includes(on) ? on : null}
+                onChange={(next) => setDay(next)}
+                chips={near.map((each) => ({ value: each, label: each === addDays(today, 1) ? "Tomorrow" : formatDayShort(each) }))}
+              />
+              <DatePicker label="Another day" hideLabel value={near.includes(on) ? null : on} onChange={(next) => setDay(next)} min={today} placeholder="Another day" className="w-44" />
+            </div>
           </section>
         ) : null}
         <label className="block">

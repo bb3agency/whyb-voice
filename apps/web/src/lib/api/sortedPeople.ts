@@ -27,7 +27,7 @@ export interface SortedPeople {
   aims: { key: string; label: string; fits: number }[];
   own_example: string;
   /** What a call by the team can come to, in the business's own names. */
-  results: { kind: "won" | "thinking" | "no_answer" | "lost"; label: string }[];
+  results: { key: string; label: string; does: "done" | "again" | "no_reply" | "stop" }[];
   /** How many calls fall on which day, when each is made on the day asked for. */
   days: { day: string; count: number }[];
 }
