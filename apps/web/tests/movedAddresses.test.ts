@@ -35,6 +35,7 @@ describe("addresses that moved", () => {
       "/spend": "/billing?tab=usage",
       "/invoice": "/billing?tab=statements",
       "/verification": "/verify-business",
+      "/settings/models": "/settings",
       "/settings/phone-numbers": `/phone-number?section=${EXISTING_SECTION}`,
       "/setup/existing-number": "/phone-number/existing-number",
       "/setup": `/settings/business?mode=${STEPS_MODE}`,
