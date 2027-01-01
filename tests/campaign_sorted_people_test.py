@@ -626,7 +626,10 @@ async def test_a_round_takes_the_place_of_the_call_back_they_were_promised() -> 
             language=None,
         )
     named = (await made.seen()).groups["undecided"]
-    assert (named.first_day, named.named_a_day) == (at.date(), 1)
+    assert (named.last_day, named.named_a_day) == (at.date(), 1)
+    no = await made.person("not_interested")
+    with pytest.raises(ProblemError, match="may not be"):
+        await made.again(contact_ids=[no.id])
     booked = await made.again(group="undecided", when="asked", day=None)
     assert booked.first_day == booked.last_day == at.date()
     first, second = await made.waiting()
@@ -1118,7 +1121,7 @@ async def test_pip_reads_them_and_does_what_the_page_does() -> None:
     priya = await made.member("Priya")
     reads = {tool.name: tool for tool in CAMPAIGN_PEOPLE_READS}
     acts = {tool.name: tool for tool in CAMPAIGN_PEOPLE_ACTIONS}
-    actor = ToolActor(tenant_id=made.tenant, user_id=made.owner, role="owner")
+    actor = ToolActor(tenant_id=made.tenant, user_id=made.owner, role="owner", impersonating=False)
     campaign = {"campaign_id": str(made.campaign)}
 
     async def read(**args: Any) -> str:

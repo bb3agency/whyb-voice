@@ -128,10 +128,12 @@ from apps.workers.extraction import (
 )
 from apps.workers.redaction import redact, spoken_digit_runs
 from whyb_shared.business_outcomes import STARTING_OUTCOMES
+from whyb_shared.call_answer import AnswerBrief
 from whyb_shared.extraction import (
     DEFAULT_EXTRACTION_LANGUAGE,
     ExtractionField,
     ExtractionSchemaSpec,
+    MomentsBrief,
 )
 
 from scripts.evidence_redact import scrub_text
@@ -481,13 +483,21 @@ async def run_case(
     # pipeline passes `snapshot.started_at`: a day the caller named from today ("repu",
     # "naalai marunaal") is worked out against it, so a case can pin the date it resolves to.
     called_at = case.get("called_at")
+    # `campaign` is what a campaign's call is also asked for its person's answer by; the lines are
+    # numbered for it, as in the pipeline, since an answer rests on them.
+    campaign = AnswerBrief(**case["campaign"]) if "campaign" in case else None
     output = await extract_call(
         spec,
         transcript,
         extractor=extractor,
         languages=languages,
+        moments=MomentsBrief() if campaign else None,
         outcomes=STARTING_OUTCOMES if refused_outcomes else (),
-        setting=CallSetting(called_at=datetime.fromisoformat(called_at)) if called_at else None,
+        setting=CallSetting(
+            called_at=datetime.fromisoformat(called_at) if called_at else None, answer=campaign
+        )
+        if called_at or campaign
+        else None,
     )
     usage_after = getattr(extractor, "last_usage", None)
     # Compared by identity: a pass that never reached the model (an empty transcript)
@@ -526,6 +536,10 @@ async def run_case(
     expected_outcome = case.get("expect_outcome")
     if expected_outcome and output.outcome_tag != expected_outcome:
         result.fail(OUTCOME, f"outcome: expected {expected_outcome}, got {output.outcome_tag}")
+
+    answer = output.campaign_answer
+    if answer is not None and answer.group != case.get("expect_group"):
+        result.fail(OUTCOME, f"group: expected {case.get('expect_group')}, got {answer.group}")
 
     if output.business_outcome in refused_outcomes:
         result.fail(OUTCOME, f"business outcome: {output.business_outcome} is ruled out")

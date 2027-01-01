@@ -24,7 +24,7 @@ import json
 from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from importlib import resources
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
@@ -36,7 +36,9 @@ from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.agents.call_outcomes import outcomes_in_use
 from apps.api.campaigns import answer_reasons
+from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.results import _OUTCOME_SQL
+from apps.api.campaigns.scheduling import first_dial_not_before
 from apps.api.campaigns.service import ON_THE_LIST_SQL
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.errors import ProblemError
@@ -45,6 +47,7 @@ from apps.api.crm.handing import with_somebody_sql
 from apps.api.crm.note_language import shown_line, shown_note
 from apps.api.crm.outcomes import said_no_sql
 from apps.api.engine.number_gone import those_with_no_such_number
+from apps.api.ingest.lead_policy import business_holidays
 
 PeopleGroup = Literal["interested", "undecided", "not_interested", "not_reached"]
 PEOPLE_GROUPS: Final[tuple[PeopleGroup, ...]] = get_args(PeopleGroup)
@@ -169,6 +172,8 @@ CALL_ON: Final = (
     "COALESCE(p.result_day, (p.call_back_at AT TIME ZONE 'Asia/Kolkata')::date, "
     "CAST(p.answer ->> 'again_on' AS date))"
 )
+#: The day they would be called on then: never one that has gone by.
+_WOULD_CALL: Final = f"GREATEST({CALL_ON}, CAST(:soonest AS date))"
 #: Still to be called by somebody: an action on a whole group takes these and nobody else.
 _TO_CALL: Final = (
     "(NOT p.unclear AND NOT p.done AND NOT p.stopped AND NOT p.never AND NOT p.held "
@@ -253,6 +258,16 @@ async def _gone(session: AsyncSession, campaign_id: UUID) -> list[UUID]:
     return list(await those_with_no_such_number(session, [r[0] for r in rows]))
 
 
+async def _soonest(session: AsyncSession, campaign_id: UUID) -> date:
+    """The first day the campaign's hours let anybody be called."""
+    hours = await session.scalar(
+        text(f"SELECT {effective_hours_sql('c')} FROM campaigns c WHERE c.id = :cid"),
+        {"cid": campaign_id},
+    )
+    opens = first_dial_not_before(datetime.now(UTC), hours, await business_holidays(session))
+    return ist_wall_clock(opens).date()
+
+
 @dataclass(slots=True)
 class Reason:
     key: str
@@ -270,7 +285,8 @@ class Group:
     given: int = 0
     #: Those who already did what the campaign is for, in the business's own word.
     left_out: tuple[str, int] | None = None
-    #: The first and last day somebody of `to_call` named, and how many did.
+    #: The first and last day of calling `to_call` on the day each asked for, and how many named
+    #: one: the rest are called as soon as the campaign's hours allow.
     first_day: date | None = None
     last_day: date | None = None
     named_a_day: int = 0
@@ -331,12 +347,12 @@ async def overview(
                 f"count(*) FILTER (WHERE {_TO_CALL}), "
                 "count(*) FILTER (WHERE p.held AND NOT p.unclear), "
                 f"count({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
-                f"min({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
-                f"max({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
+                f"min({_WOULD_CALL}) FILTER (WHERE {_TO_CALL}), "
+                f"max({_WOULD_CALL}) FILTER (WHERE {_TO_CALL}), "
                 f"count(*) FILTER (WHERE {MINE} AND NOT {NOT_NOW}) "
                 "FROM people p GROUP BY 1, 2, 3, 4, 5"
             ),
-            {**campaign.params, "me": me},
+            {**campaign.params, "me": me, "soonest": await _soonest(session, campaign.id)},
         )
     ).all()
     words = _Reasons(campaign)
@@ -557,12 +573,14 @@ async def chosen(
 ) -> tuple[list[Chosen], int]:
     """Whom an action takes, and how many it was asked for and leaves out. A group or a reason
     takes those still to be called (`_TO_CALL`), never anybody who was not clear. People ticked by
-    hand are taken whatever their group while they may be called at all: somebody looked at each."""
+    hand may be the not clear too, since somebody looked at each. Whoever said no is not called
+    again either way; a wrong reading is put right by moving them first."""
     if contact_ids is not None:
         params: dict[str, Any] = {**campaign.params, "ids": list(contact_ids)}
         which = "WHERE p.id = ANY(CAST(:ids AS uuid[]))"
         may = (
             "NOT p.done AND NOT p.stopped AND NOT p.never AND NOT p.held AND p.included "
+            "AND p.grp <> 'not_interested' "
             "AND p.status NOT IN ('pending', 'dialing') AND p.reason IS DISTINCT FROM 'gone'"
         )
     else:

@@ -66,11 +66,11 @@ class LeftOut(Strict):
 
 
 class DaysOut(Strict):
-    """When they would be called on the day each asked for."""
+    """The first and last day of calling them, each on the day they asked for; null for nobody."""
 
     first: date | None
     last: date | None
-    #: How many named a day; the rest would be called first.
+    #: How many named a day; the rest are called on the first.
     named: int
 
 

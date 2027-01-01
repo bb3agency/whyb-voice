@@ -97,6 +97,12 @@ and again within about a second each time a call ends.
    Somebody who rings back and talks with an agent, or is reached by a call back about it, is not tried
    again, unless the campaign plays a message they have not heard.
 
+7. **When everybody was called**, the list is sorted by what each person answered: interested,
+   undecided (with the campaign's own reasons), not interested, not reached. Calls we could not make
+   out are put aside and not guessed. The owner can have the agent call some again, once each: it is
+   told what that person said, when, where it stopped and what to do this time. Or the people are
+   shared among the team, and then no agent rings them.
+
 The campaign's page says how many calls at once it can have now and why, and when it should end, as a
 time and a range worked out from how its own calls and others like them have gone.
 

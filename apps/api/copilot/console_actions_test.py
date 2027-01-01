@@ -269,7 +269,7 @@ async def test_lead_assign_runs_logs_its_prior_owner_and_undoes() -> None:
     status, tier, prior, result = await _action_row(tenant_id, receipt.action_id)
     assert (status, tier) == ("done", "immediate")
     assert prior == {"assigned_to": None, "to_call": False}
-    assert result == {"assigned_to": str(owner)}
+    assert result == {"assigned_to": str(owner), "to_call": True}
     assert ("lead.assigned", "lead", str(lead_id)) in await _audit(tenant_id)
 
     async with _client() as http:
