@@ -206,7 +206,7 @@ export function ScriptHead({
       </TintCard>
       {/* On a phone they share the width, so none falls to a line of its own. A ⋯ at the end keeps
           inside it: it stands on its own box here, not on a row's empty padding. */}
-      <div className="flex flex-wrap items-stretch gap-2 max-sm:[&>button:not([aria-haspopup])]:flex-auto max-sm:[&>button:not([aria-haspopup])]:justify-center max-sm:[&>button:not([aria-haspopup])]:px-2! [&>button[aria-haspopup]]:mr-0!">
+      <div className="flex flex-wrap items-stretch gap-2 max-sm:[&>button:not([aria-haspopup])]:flex-auto max-sm:[&>button:not([aria-haspopup])]:justify-center max-sm:[&>button:not([aria-haspopup])]:px-1! [&>button[aria-haspopup]]:mr-0!">
         {actions}
       </div>
     </div>
