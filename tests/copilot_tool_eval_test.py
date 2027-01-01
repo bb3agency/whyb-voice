@@ -101,7 +101,9 @@ def test_a_provider_without_a_credential_refuses_rather_than_scoring(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(service, "chat_leg", lambda *, model: None)
-    assert harness.main(["--provider=google", "--model=gemini-3.1-flash-lite"]) == harness.CANNOT_RUN
+    assert (
+        harness.main(["--provider=google", "--model=gemini-3.1-flash-lite"]) == harness.CANNOT_RUN
+    )
     assert "CANNOT RUN" in capsys.readouterr().out
 
 

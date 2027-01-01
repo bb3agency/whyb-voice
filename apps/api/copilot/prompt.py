@@ -3,13 +3,12 @@
 THE ORDER IS THE DESIGN, and every part of it is measured guidance rather than taste.
 
 1. **A byte-identical static prefix comes FIRST** — this module's `SYSTEM_PROMPT` and
-   `set_fields_tool()`, neither of which varies by screen, tenant or request. Azure's
-   prompt caching keys on a leading run of identical tokens with a floor around 1024, so a
-   prefix that changed per screen would give this feature a cache hit rate of zero on
-   every request. A tool schema built per screen — the tempting design, since a screen's
-   `select` options are exactly what a schema `enum` wants — is the specific thing that
-   destroys it, which is why the tool takes an opaque `value` and the enums are stated in
-   the SCREEN block instead. See `set_fields_tool`.
+   `set_fields_tool()`, neither of which varies by screen, tenant or request. Prompt
+   caching keys on a leading run of identical tokens, so a prefix that changed per screen would
+   give this feature a cache hit rate of zero on every request. A tool schema built per screen —
+   the tempting design, since a screen's `select` options are exactly what a schema `enum` wants —
+   is the specific thing that destroys it, which is why the tool takes an opaque `value` and the
+   enums are stated in the SCREEN block instead. See `set_fields_tool`.
 
 1b. **THE CONSOLE'S SCREEN DIRECTORY IS PART OF THAT STATIC PREFIX** (`screens.py`, D-522).
    Every client sees the same console, so the list of what exists and what it is called is
@@ -165,10 +164,8 @@ MAX_SCREEN_CHARS: Final = 200_000
 #:      from is commercial and contractual — clients bring no BYOK, the accounts are the
 #:      founder's — and the client-facing disclosure of sub-processors is a versioned
 #:      document (`/legal/subprocessors`, which does name every provider), not something a
-#:      chat surface improvises. The sentence can also be FALSE: the product runs three
-#:      declared legs (`azure_openai`, `openai`, `google`) and which one serves an account
-#:      depends on its configured model, so a hard-coded "powered by X" would be wrong for
-#:      some tenants and is deliberately not what replaces it.
+#:      chat surface improvises. The sentence can also be FALSE: the standby answers for
+#:      another company, so a hard-coded "powered by X" is deliberately not what replaces it.
 #:   3. It showed the system prompt was not authoritative over identity at all — the same
 #:      weakness anywhere else instructions could be talked over.
 #:
@@ -623,13 +620,8 @@ def set_fields_tool() -> dict[str, Any]:
     `minimum`, `minItems` or `uniqueItems`. All format validation is Pydantic's, on our
     side, in `schemas.py` and `service.validate_fill`.
 
-    **`strict` IS REQUESTED AND NOTHING DEPENDS ON IT.** Microsoft's own documentation and
-    its model-catalogue row disagree about whether `gpt-4o-mini` supports Structured
-    Outputs, and this environment holds no Azure credential, so THAT DISAGREEMENT IS
-    UNRESOLVED HERE — no call was made against the deployment and none is claimed. The
-    design does not need it resolved: `AzureOpenAIExtractor` already degrades on any 400,
-    and every tool call is re-validated server-side whether or not the model was
-    constrained.
+    **`strict` IS REQUESTED AND NOTHING DEPENDS ON IT.** Every tool call is re-validated
+    server-side whether or not the model was constrained.
 
     A FUNCTION RATHER THAN A CONSTANT so that mypy checks the shape and nothing can mutate
     the dict a previous request sent. The contents are a literal — stable key order comes

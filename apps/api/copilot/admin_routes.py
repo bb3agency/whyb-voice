@@ -2,7 +2,7 @@
 
 **THIS ROUTE CLOSES THE DEFERRAL `copilot/routes.py` WROTE DOWN.** That file refused the
 admin realm with one line and named the reason: *"an admin-realm copilot would either spend
-the founder's Azure credential with no ledger row — which hard rule 7 forbids in as many
+the founder's credential with no ledger row — which hard rule 7 forbids in as many
 words — or charge whichever client's page happened to be open for an operator's typing …
 what closes it is a platform-payer AI ledger in `billing/`, which is a money surface with
 its own migration and its own append-only rules."* The ledger is `platform_ai_usage`

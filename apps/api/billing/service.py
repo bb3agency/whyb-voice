@@ -2669,16 +2669,11 @@ _ROW_TIER_SQL: Final = f"COALESCE(meta->>'{LEDGER_RUNG_KEY}', '{UNATTRIBUTED_RUN
 #: WHICH LANGUAGE MODEL A ROW'S MINUTES CARRY A SURCHARGE FOR — the model's own name when
 #: the plan's `llm_model_surcharge` applies to it, and `''` when it does not (D-455).
 #:
-#: **THE SQL TWIN OF `rates.llm_surcharge_applies`, and the two are held together by a
-#: test rather than by care** (`tests/llm_model_surcharge_test.py` evaluates this
-#: expression against every model x source pair and compares it with the Python predicate).
-#: There has to be a twin: this reader groups a whole month in the database, while
-#: `pipeline._meter` has to place ONE call in the same buckets in Python before the month
-#: is re-read. Both spellings are built from the same two constants in `billing/rates.py`,
-#: so neither can be edited into a different rule without the other noticing.
+#: No row written since D-1411 carries one: `tests/llm_model_surcharge_test.py` holds this
+#: expression to the rule over every model and source an old row can name.
 #:
 #: Both halves of the D-454 stamp are read and each refuses on its own — a row that names
-#: no model, names the base-rate model, or was chosen by the PLATFORM rather than by the
+#: no model, names the plan rate's own reference, or was chosen by the PLATFORM rather than by the
 #: client carries no surcharge. A row written before the stamp existed has neither key,
 #: `->>` yields NULL, and the row falls to `''`: the same "an unproven row is never billed
 #: the dearer thing" asymmetry the rung reader applies to a call with no stamped rung.
@@ -4621,12 +4616,8 @@ async def margin_for_tenant(
     trial_view = bool(usage["trial"]["active"])
     # THROUGH `month_charges_inr`, which is also what the client's own panel publishes as
     # `month_charges_inr`. Revenue and "what the client owes" are the same number seen from
-    # two sides, and they used to be two expressions in two modules. The model surcharge is
-    # REVENUE and belongs on this side of the margin — it is also the only revenue here that
-    # moves with our own cost, since a client on the dearer model raises `cost_inr` through
-    # an Azure invoice we cannot see per tenant, so it is what keeps the two moving together
-    # at all (D-455). Left UNQUANTIZED: the subtraction and `margin_pct`'s division both
-    # happen before anything is rounded.
+    # two sides. A past month's model surcharge is revenue and is in it (D-455). Left UNQUANTIZED:
+    # the subtraction and `margin_pct`'s division both happen before anything is rounded.
     revenue = month_charges_inr(
         monthly_fee_inr=usage["monthly_fee_inr"],
         # WHAT THE PREPAID WALLET WAS ACTUALLY CHARGED (D-547), read from the same lot

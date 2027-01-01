@@ -24,7 +24,7 @@ describe("the shape of a page on its way", () => {
     ["/c/acme", "columns"],
     ["/c/acme/calls", "list"],
     ["/c/acme/settings/team", "columns"],
-    ["/c/acme/settings/models", "page"],
+    ["/c/acme/settings/business", "page"],
     ["/c/acme/billing/", "columns"],
     ["/c/acme/agents/new", "page"],
   ])("%s is %s", (pathname, expected) => {

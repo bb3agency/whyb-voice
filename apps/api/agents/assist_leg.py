@@ -94,7 +94,7 @@ def _google_leg(model: str) -> TenantModelLeg:
 
 
 #: Raised when no Pip Gemini model can serve, so the assistant answers on the Sarvam standby
-#: (or Azure, when configured) instead of Gemini.
+#: instead of Gemini.
 GEMINI_UNAVAILABLE_ALARM = "assistant_gemini_unavailable"
 
 #: Recorded when the Gemini model Pip wanted cannot serve and another Pip Gemini model

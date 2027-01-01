@@ -158,8 +158,8 @@ class EngineCatalogueOut(BaseModel):
     #: client, who reads no model names (D-679).
     default_model_label: str | None = None
     voices: list[EngineCatalogueVoiceOut]
-    #: The models an operator may put an agent on. Always empty to a client, who chooses a
-    #: tier instead (`/v1/organization/llm-defaults`).
+    #: The models an operator may put an agent on. Always empty to a client, who chooses
+    #: none.
     models: list[EngineCatalogueModelOut]
 
 

@@ -40,7 +40,6 @@ import {
   agentReadiness,
   clientVoiceTuning,
   LEGAL_READY,
-  clientLlmTiers,
   prepaidWallet,
   spendThisMonth,
   noVoiceNotes,
@@ -259,24 +258,6 @@ const page = (
   />
 );
 
-/**
- * The model catalogue this screen's `AgentModel` panel reads (D-454).
- *
- * ROUTED EVEN THOUGH THIS FILE IS NOT ABOUT THE MODEL PANEL, and the omission was not
- * harmless. The panel fires `GET /v1/organization/llm-defaults` on every render of this
- * screen — `agentLlmView` is non-null the moment the agent fixture carries the three llm
- * fields, which it has since D-454 — and an unrouted request THROWS in this harness by
- * design ("an unstubbed endpoint is a hole in the test's premise"). So every test in this
- * file was rendering a second, spurious `role="alert"`, and the one assertion that reads a
- * SINGLE alert ("does not report an agent as settled when the pending read failed") failed
- * with "Found multiple elements" whenever that alert won the race.
- *
- * Deliberately minimal — one addressable model, no surcharge. What the panel SAYS is
- * `clientLlmModel.test.tsx`'s subject and it carries the fixtures for it; this exists so
- * the panel behaves the way it does in production while the rest of the screen is tested.
- */
-const LLM_DEFAULTS = clientLlmTiers();
-
 function routes(over: Record<string, unknown> = {}) {
   return {
     "/v1/me": OWNER,
@@ -293,7 +274,6 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/inbound-lines/line-1/notes": JOB_NOTES,
     "/v1/campaigns/camp-1/notes": JOB_NOTES,
     "/v1/campaigns/camp-2/notes": JOB_NOTES,
-    "/v1/organization/llm-defaults": LLM_DEFAULTS,
     // The Actions tab's reads, so the panel renders rather than raising its own alert —
     // these tests are about the pending/voice surface, not actions.
     "/v1/agents/agent-1/actions": {
@@ -2709,15 +2689,11 @@ describe("progressive disclosure defaults", () => {
     expect(screen.getByRole("menuitem", { name: "Show me around" }).getAttribute("href")).toContain("tour=1");
   });
 
-  it("opens call handling and the model in Settings from their old addresses", async () => {
+  it("opens call handling in Settings from its old address", async () => {
     openSection("calls");
     await renderClientPage(page, routes());
     await waitFor(() => expect(isOpen("Settings")).toBe(true));
     expect(await screen.findByRole("heading", { level: 3, name: "How it handles calls" })).toBeTruthy();
-    // Folded, it still says which level the agent is on.
-    const level = screen.getByRole("button", { name: "Change: How well it thinks" });
-    expect(level.getAttribute("aria-expanded")).toBe("false");
-    expect(level.textContent).toBe(agent().llm_tier_label);
   });
 
   it("never hides a compliance control behind one", async () => {

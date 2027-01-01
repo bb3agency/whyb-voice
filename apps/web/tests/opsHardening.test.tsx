@@ -297,6 +297,7 @@ const MODEL_PRICES: ModelPrices = {
       withheld_reason: null,
       used_by: [],
       off_call_only: false,
+      removed: false,
     },
   ],
   as_of: "2026-08-23T00:00:00Z",
@@ -333,6 +334,7 @@ const DASHBOARD_DATA_USE: DashboardDataUseList = {
     {
       provider: "azure_openai",
       eligible: true,
+      removed: false,
       blocked_reason: null,
       vendor_account_ref: "whyb-eastus2",
       paid_tier_confirmed: true,

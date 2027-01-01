@@ -432,9 +432,8 @@ class EmbeddingPriceOut(BaseModel):
     attested_by: str | None
     source_note: str | None
     #: The CATALOGUE's own input price, pre-filled into the form GREYED.
-    #: `reference_verified` is False for every encoder today — OpenAI's price page was
-    #: never read from this deployment — so the label reads "unverified — confirm against
-    #: your vendor invoice".
+    #: `reference_verified` is False for every encoder today, so the label reads "unverified —
+    #: confirm against your vendor invoice".
     reference_input_usd_per_mtok: str
     reference_verified: bool
 

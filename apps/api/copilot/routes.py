@@ -335,7 +335,7 @@ async def ask_copilot(
     this repository is metered per TENANT — `require_ai_assist` takes a `tenant_id`,
     `record_ai_assist_usage` writes `usage_events` (a tenant-scoped RLS table) — so an
     operator with `principal.tenant_id is None` would have meant either spending the
-    founder's Azure credential with no ledger row (hard rule 7 forbids it in as many words)
+    founder's credential with no ledger row (hard rule 7 forbids it in as many words)
     or charging whichever client's page happened to be open for an operator's typing.
 
     **BOTH HALVES WERE ANSWERED, AND THE SECOND ONE WAS ANSWERED THE WAY THIS PARAGRAPH
@@ -929,7 +929,7 @@ async def ask_copilot(
     except Exception as failure:
         # A PROVIDER THAT DIED MID-ANSWER IS SPEND, AND THIS ARM USED TO THROW IT AWAY.
         # It returned before the metering block, so a run that really had sent tokens to
-        # Azure and then failed was money paid with no `usage_event` behind it — invisible
+        # a provider and then failed was money paid with no `usage_event` behind it — invisible
         # to the account's ceiling and to the platform brake, which is the shape of metering
         # outage `meter_assist` fires an alert for when it can see one. `_record` runs first
         # so the ledger lands before the person is told; the log line stays, because the

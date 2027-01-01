@@ -23,12 +23,11 @@
   `call_opening_wait_ms`, not a constant: while it is unset the field is never sent and no
   client may set a wait of its own.
 
-Each resolves agent -> organisation -> WHYB Voice, the order the language model already uses
-(`agents/llm_models.resolve_llm_model`): NULL on `agents` inherits the account's value, NULL
-on `organizations` inherits WHYB Voice's level (`platform_settings`): a constant here, or the
-console's value where an operator may change it without a deploy. The resolution is this
-module's and nobody else's, so the publish path (`service._to_config`), the screens and the
-copilot read one answer.
+Each resolves agent -> organisation -> WHYB Voice: NULL on `agents` inherits the account's value,
+NULL on `organizations` inherits WHYB Voice's level (`platform_settings`): a constant here, or the
+console's value where an operator may change it without a deploy. The resolution is this module's
+and nobody else's, so the publish path (`service._to_config`), the screens and the copilot read one
+answer.
 
 Four settings need a value that is a CHOICE distinct from inheriting, so they spell it:
 `nudge_after_seconds` and `reask_after_ms` 0 are "never ask", `nudge_phrase` '' and

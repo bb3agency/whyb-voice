@@ -832,7 +832,7 @@ async def _ask_strict_then_plain(
 #: surfaces now read (this one, the script assist, the in-app copilot); a second
 #: definition beside this one would be a second answer to "did the provider tell us what
 #: this cost", on a question hard rule 7 does not allow two answers to. Existing importers
-#: — `crm/assist.py`, `tests/azure_extraction_test.py` — reach them through this module
+#: — `crm/assist.py`, `tests/gemini_extraction_test.py` — reach them through this module
 #: exactly as before.
 
 

@@ -165,8 +165,8 @@ def uploads_unavailable() -> ProblemError:
 
 def pdf_unavailable() -> ProblemError:
     """A PDF turn that neither Gemini reading the PDF nor Gemini reading its text could
-    answer (D-781). Never routed to another provider: Azure only serves when the console
-    configured it, and a PDF is not sent to a company Pip does not read PDFs with."""
+    answer (D-781). Never routed to the standby: a PDF is not sent to a company Pip does not
+    read PDFs with."""
     return ProblemError(
         kind="dependency",
         code="copilot_pdf_unavailable",
@@ -1001,10 +1001,8 @@ def content_parts(text_part: str, attached: Attached) -> str | list[dict[str, ob
     TEXT FIRST, PICTURES AFTER: Google's tip for one image is to put the text before it
     (ai.google.dev/gemini-api/docs/image-understanding, read 15 Oct 2026), and its OpenAI
     compatibility example sends a text part then an `image_url` part carrying a base64
-    `data:` URL (ai.google.dev/gemini-api/docs/openai, updated 2026-10-13). Azure takes the
-    same `image_url` shape (learn.microsoft.com/en-us/azure/foundry/openai/how-to/
-    gpt-with-vision, updated 2026-07-31). No `detail` key: Google documents none on that
-    surface, and Azure's default `auto` picks by the image's size.
+    `data:` URL (ai.google.dev/gemini-api/docs/openai, updated 2026-10-13). No `detail` key:
+    Google documents none on that surface.
     """
     if not attached.pictures and not attached.pdfs:
         return text_part

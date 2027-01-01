@@ -311,10 +311,7 @@ def ocr_leg() -> chat.ChatLeg:
     What travels here is stronger than a screen: a photograph of a printed page a client
     uploaded, which in this market is a clinic's own list and can carry a patient's name.
     So the gate is the same one, asked through the half of it that is about the vendor
-    rather than about a chat surface — `client_content_data_use_reason`, which
-    `dashboard_leg_reason` now also calls. Asking `dashboard_leg_reason` itself would
-    refuse OCR on `NO_DASHBOARD_LEG_REASON`, an engineering fact about a surface this
-    module does not use.
+    rather than about a chat surface — `client_content_data_use_reason`.
 
     It is asked FIRST, for `credit_routes.grant_credits`' reason in a different register:
     when several grounds are true at once, report the one whose remedy is not "install a

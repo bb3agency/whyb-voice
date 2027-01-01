@@ -161,8 +161,7 @@ describe("what a client reads names no vendor and no setting", () => {
 /**
  * A CLIENT NEVER READS WHICH LANGUAGE MODEL ANSWERS, OR WHOSE IT IS (D-679, D-680).
  *
- * A client chooses a TIER — Standard, Plus, Pro — and the server resolves it to a model
- * (`apps/api/agents/llm_tiers.py`). Two halves, because the failure has two shapes:
+ * We choose the model (D-1411). Two halves, because the failure has two shapes:
  *
  * 1. **Copy.** A sentence on a client surface naming a model family or the company behind it
  *    ("runs on GPT", "powered by Gemini"). Swept over the same roots as the voice rule.
@@ -177,8 +176,6 @@ const MODEL_VENDOR =
 
 /** Every client-realm route whose response or body describes an agent's language model. */
 const MODEL_ROUTES: readonly [string, string][] = [
-  ["/v1/organization/llm-defaults", "get"],
-  ["/v1/organization/llm-defaults", "put"],
   ["/v1/agents", "get"],
   ["/v1/agents/{agent_id}", "get"],
   ["/v1/agents/{agent_id}", "patch"],
@@ -225,8 +222,7 @@ describe("what a client reads names no language model and no model vendor", () =
       .map((entry) => report(entry, MODEL_VENDOR.exec(entry.text)?.[0] ?? ""));
     expect(
       found,
-      "a client chooses an AI model TIER (Standard, Plus, Pro), never a model or its " +
-        "maker. Render the tier label the API sent (`agents/llm_tiers.py`).",
+      "we choose the AI model, and a client is told neither its name nor its maker.",
     ).toEqual([]);
   });
 
@@ -256,24 +252,22 @@ describe("what a client reads names no language model and no model vendor", () =
     }
     expect(
       leaks,
-      "the client realm reads tiers; real models stay on `/v1/admin/organizations/{org_id}/" +
-        "llm-defaults` (D-680)",
+      "real models stay on `/v1/admin/organizations/{org_id}/llm-defaults` (D-680)",
     ).toEqual([]);
   });
 
   it("is reading the routes it claims to read", async () => {
     // THE PREMISE: a walk that silently stopped resolving refs would find no fields and
-    // pass. The tier fields must be visible to the same walk.
+    // pass. A nested field must be visible to the same walk.
     const spec = (await import("@/lib/api/openapi.json")).default as unknown as SchemaNode;
     const paths = spec.paths as Record<string, Record<string, SchemaNode>>;
-    const response = (paths["/v1/organization/llm-defaults"].get.responses as SchemaNode)[
+    const response = (paths["/v1/usage"].get.responses as SchemaNode)[
       "200"
     ] as SchemaNode;
     const fields = schemaFields(
       spec,
       ((response.content as SchemaNode)["application/json"] as SchemaNode).schema,
     );
-    expect(fields).toContain("ClientLlmDefaultsOut.effective_tier");
-    expect(fields).toContain("LlmTierOptionOut.label");
+    expect(fields).toContain("UsageOut.llm_surcharge_tiers");
   });
 });

@@ -313,19 +313,10 @@ def assert_rate_is_meterable(rate: Decimal, *, subject: str, unit: str) -> Decim
     )
 
 
-# --- the LLM leg, which stopped being free (D-400) and now has TWO prices (D-410) ----
+# --- the LLM leg, which stopped being free (D-400) -------------------------------------
 #
 # D-36 priced the in-call LLM leg at ₹0.00 because Sarvam 105B is free per token, and
-# TRD §10 has reasoned the whole margin from that zero since. D-400 ended the zero by
-# moving the leg to a paid account; D-410 moved it again, to Azure OpenAI (South India then,
-# `eastus2` since D-449). THE REGION MOVE DID NOT MOVE THESE NUMBERS and deliberately was
-# not made an excuse to re-derive them: they are the same GLOBAL STANDARD list prices
-# `LLM_MODELS[model].price` has always carried, and the gap between that and what we
-# actually buy — a Regional Standard deployment, reported at roughly 5-10% more — is still
-# carried as an unpaid gate rather than folded in as a multiplier. Whether Azure's regional
-# list differs between `southindia` and `eastus2` is a question the first invoice answers
-# (OPERATIONS §2); inventing a factor for it here would make every derived figure in
-# TRD §10 unfalsifiable, which is the exact failure that gate exists to avoid.
+# TRD §10 reasoned the whole margin from that zero until the leg moved to a paid account.
 # This block is where the replacement number comes from, in the same shape as the TTS
 # card above: one statement of the vendor's price, everything else derived, and the doc
 # that quotes it checked against it.
@@ -639,11 +630,9 @@ def inr_llm_inr_per_ktok(model: str) -> Mapping[str, Decimal] | None:
 
 # --- THE OPERATOR-ATTESTED BILLING PRICE ---------------------------------------------
 #
-# **WHY A BILL IS PRICED FROM AN ATTESTATION AND NOT FROM A PAGE.** This product now runs on
-# three vendors, and the founder holds all three accounts and installs all three keys. The
-# only figure that is TRUE for this subscription is the one on this subscription's invoice:
-# Azure's mandated Regional Standard deployment is vendor-confirmed at +10% over the Global
-# list price the reference card carries, Google's 3.6/3.7 Flash carry a dated 2x step on
+# **WHY A BILL IS PRICED FROM AN ATTESTATION AND NOT FROM A PAGE.** The only figure that is TRUE
+# for this account is the one on this account's invoice: Google's 3.6/3.7 Flash carry a dated 2x
+# step on
 # 1 Jan 2027, and negotiated rates, committed-use discounts and promotional tiers appear on
 # no published page at all. So the authoritative number is a FIRST-PARTY reading of a real
 # invoice, and hard rule 7 is satisfied by it in a way no page-scrape could satisfy it.
@@ -806,7 +795,7 @@ def llm_price_is_billable(model: str) -> bool:
         return spec.price.evidence.verified
     # THE ENCODER CATALOGUE IS ASKED SECOND AND UNDER THE SAME TWO GROUNDS (D-608), never
     # under a looser one. `EMBEDDING_MODELS` carries a one-legged price whose evidence is
-    # `verified=False` today — OpenAI's price page was never read here — so this arm returns
+    # `verified=False` today, so this arm returns
     # False for every encoder until an operator attests, which is why the dashboard's vector
     # arm is off on a fresh deployment and says so in one log line rather than embedding for
     # free.
@@ -980,23 +969,11 @@ def llm_cost_inr_per_minute(minutes: int, *, model: str) -> Decimal:
     "what did we pay" and "what does the client owe", and this function answers the first.
 
     WHAT A CLIENT ACTUALLY PAYS FOR A MINUTE is `prepaid_billed_inr` on the prepaid motion
-    and `billing.service.priced_overage` on the managed one, PLUS the model surcharge their
-    plan quotes (`plans.llm_model_surcharge`, D-455). **None of the three takes a model,
-    and that is still the whole point**: minutes are billed at the plan's rate, and the
-    upgrade is billed at the plan's SURCHARGE — a rate a founder set, never a figure
-    derived from this function.
-
-    **THIS PARAGRAPH USED TO END "and moves their bill by exactly zero", WHICH WAS TRUE AND
-    WAS THE DEFECT.** D-454 gave clients the choice and nothing priced it, so a client
-    moving onto a model that costs us 2.7x paid nothing more. D-455 is the repricing;
-    what has NOT changed is that this figure is still ours and is still not the client's
-    price. A screen that prints it beside the words "what you pay" is wrong twice — it
-    states a number nobody is charged, and it publishes our supplier cost and hence our
-    margin to the client it is a margin on. The client-facing figure is
-    `client_surcharge_inr_per_minute` (`agents/llm_routes.py`), and this one appears only
-    on the operator's console; `tests/llm_cost_model_test.py` pins that no function
-    deciding a client's bill can be told which model ran, so the two cannot be quietly
-    reconciled the wrong way round.
+    and `billing.service.priced_overage` on the managed one. Neither takes a model: minutes are
+    billed at the plan's rate, and no model adds a charge (D-1411). This figure is ours and appears
+    only on the operator's console, because a client's screen that printed it would publish our
+    margin; `tests/llm_cost_model_test.py` pins that no function deciding a client's bill can be
+    told which model ran.
 
     **IT PRICES FROM THE CATALOGUE REFERENCE, NOT FROM THE ATTESTED FIGURE**, and that is
     the one thing to know before reusing it. Its readers are TRD §10.1's published per-model
@@ -1006,8 +983,7 @@ def llm_cost_inr_per_minute(minutes: int, *, model: str) -> Decimal:
     and absent in CI, so pricing this from it would make a documentation gate unrunnable
     anywhere the console had not been filled in, and would make TRD's published economics
     move when an operator typed. What a minute actually COSTS this account is
-    `llm_inr_per_ktok`, and the gap between the two is the known +10% Regional Standard
-    premium named at `_LLM_INR_PER_KTOK`.
+    `llm_inr_per_ktok`.
 
     Rounded ONCE, at the end. Quantizing per turn would round 6·N times and drift.
     """
@@ -1021,8 +997,8 @@ def llm_cost_inr_per_minute(minutes: int, *, model: str) -> Decimal:
 def own_model_reference_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
     """`llm_reference_inr_per_ktok` for a model our calls may run on our key (D-817).
 
-    That leg also runs `own_model_call` models no client may choose, which the reference card
-    leaves out because it is held equal to the choosable set (`PRICED_LLM_MODELS`); their
+    That leg also runs `own_model_call` models, which the reference card leaves out because it
+    is held to the ones selectable on merit (`PRICED_LLM_MODELS`); their
     figure is derived here from the same catalogue list price by the same conversion. A
     margin guard, never a charge: what a call costs is metered at `llm_inr_per_ktok`.
     """
@@ -1169,8 +1145,8 @@ _SECONDS_PER_MINUTE: Final[Decimal] = _SECONDS_PER_HOUR / _MINUTES_PER_HOUR
 #                               because the curve is quadratic in call length
 #                               (`llm_cost_inr_per_minute`), so 10 min is the worst of the
 #                               three the doc publishes; the model is the one the plan
-#                               rate is frozen against (`BASE_RATE_LLM_MODEL` below is
-#                               this same constant — `tests/cost_floor_test.py` pins it).
+#                               rate is frozen against (`PLAN_RATE_MODEL_REFERENCE`;
+#                               `tests/cost_floor_test.py` pins it).
 #   TTS                  ₹1.4580 ESTIMATE over VENDOR-PUBLISHED — `TTS_INR_PER_10K_CHARS`
 #                               at the TOP of `TTS_ASSUMED_CHARS_PER_CALL_MINUTE` (540
 #                               chars/min, itself unmeasured — pilot gate 12).

@@ -81,7 +81,7 @@ ChatMessage = Mapping[str, Any]
 #: The only `object` value an OpenAI-compatible stream frame may carry and still be a
 #: piece of the completion.
 #:
-#: **AZURE EMITS FRAMES THAT ARE NOT.** With the asynchronous content filter enabled, the
+#: **A PROVIDER MAY EMIT FRAMES THAT ARE NOT.** With Azure's asynchronous content filter the
 #: first frame of a stream is an annotation carrying `prompt_filter_results` and NOTHING
 #: else: `{"id":"","choices":[],"created":0,"model":"","object":"",...}` — verbatim, from
 #: Microsoft's own `microsoft/semantic-kernel` issue #3650 (read 27 Aug 2026;
@@ -201,7 +201,7 @@ def usage_from_body(body: Mapping[str, Any]) -> TokenUsage | None:
     generate-content, read 28 Dec 2026); on the OpenAI-compatible surface `completion_tokens`
     is REPORTED to count the visible words only while `total_tokens` includes the thinking
     (discuss.ai.google.dev topic 214088, 16 Dec 2026). Read from the total, the figure is right
-    whichever way the vendor counts, and on Azure and Sarvam, whose total is the plain sum, it
+    whichever way the vendor counts, and on Sarvam, whose total is the plain sum, it
     is `completion_tokens` unchanged. `completion_tokens_details` is never added: it is a
     breakdown of `completion_tokens`, and adding it would count the same tokens twice.
     """
@@ -812,7 +812,7 @@ def _stream_frames(line: str) -> Mapping[str, Any] | None:
     """One `data:` line as a frame, or None for everything else.
 
     Returns None for the SSE comment lines, the blank separators, `[DONE]`, and any frame
-    whose `object` is not `CHUNK_OBJECT` — see that constant for the Azure annotation frame
+    whose `object` is not `CHUNK_OBJECT` — see that constant for the annotation frame
     this last clause exists for.
     """
     if not line.startswith("data:"):

@@ -172,7 +172,6 @@ import BusinessProfilePage from "@/app/c/[slug]/settings/business/page";
 import LeadDetailsPage from "@/app/c/[slug]/settings/lead-details/page";
 import YourWordsPage from "@/app/c/[slug]/settings/your-words/page";
 import SettingsPage from "@/app/c/[slug]/settings/page";
-import ClientLlmModelPage from "@/app/c/[slug]/settings/models/page";
 import CloseAccountPage from "@/app/c/[slug]/settings/close-account/page";
 import TeamPage from "@/app/c/[slug]/settings/team/page";
 import BillingPage from "@/app/c/[slug]/billing/page";
@@ -256,7 +255,6 @@ import {
   NOTIFICATIONS_PATH,
   OWN_NUMBERS_OFF,
   OWN_NUMBERS_STATUS_PATH,
-  clientLlmTiers,
   adminOverviewSummaryReads,
   LEAD_FIELDS_CORE_ONLY,
   AGENT_SPEND_PATH,
@@ -2126,34 +2124,10 @@ const FEATURE_FLAGS = {
   ],
 };
 
-/**
- * `GET /v1/admin/organizations/{org_id}/llm-defaults`, populated so every shape on the
- * model screen renders: a client with a default OF THEIR OWN (so the "in effect / from
- * this client's own choice" row and the price comparisons appear), a platform default to
- * fall back to, and a second priced option to compare it against.
- */
+/** `GET /v1/admin/organizations/{org_id}/llm-defaults`: what each of the client's agents runs. */
 const LLM_DEFAULTS = {
-  default_llm_model: "gpt-4.1-mini",
-  chosen_on: "account",
-  effective_default: "gpt-4.1-mini",
-  available: [
-    {
-      model: "gpt-4o-mini",
-      provider: "azure-openai",
-      platform_cost_inr_per_minute: "0.2400",
-      client_surcharge_inr_per_minute: "0",
-      is_platform_default: true,
-    },
-    {
-      model: "gpt-4.1-mini",
-      provider: "azure-openai",
-      platform_cost_inr_per_minute: "0.4830",
-      client_surcharge_inr_per_minute: "1.5000",
-      is_platform_default: false,
-    },
-  ],
-  // Each agent's real model, which the admin Agents screen reads (D-680).
-  agents: [],
+  effective_default: "gemini-3.1-flash-lite",
+  agents: [{ agent_id: "agent-1", llm_model_effective: "gemini-3.1-flash-lite" }],
 };
 
 /** One row of the weekly QA spot-check queue (SURFACES §1). */
@@ -2785,7 +2759,6 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/kb/notes": { notes: [] },
       "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
       "/v1/business-profile": businessProfileFixture(),
-      "/v1/organization/llm-defaults": clientLlmTiers(),
       "/v1/agents/lanes": LANES,
       "/v1/agents/agent-1/readiness": agentReadiness(),
       "/v1/agents/agent-1/jobs": agentJobs(),
@@ -4283,7 +4256,6 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/team-alerts/contacts": teamAlertReads()["/v1/team-alerts/contacts"],
       "/v1/organization/call-notices": { ai_disclosure_enabled: true, recording_notice_enabled: false },
       "/v1/organization/notes-language": NOTES_LANGUAGE,
-      "/v1/organization/llm-defaults": clientLlmTiers(),
       "/v1/dnc?limit=500": [],
       "/v1/legal/readiness": LEGAL_READINESS,
       "/v1/compliance/kyc": KYC_RECORD_D692,
@@ -4364,15 +4336,6 @@ const CLIENT_SCREENS: Screen[] = [
         delivery_available: false,
         delivery_unavailable_reason: "no_credential",
       },
-    },
-  },
-  {
-    file: "c/[slug]/settings/models/page.tsx",
-    realm: "client",
-    element: () => <ClientLlmModelPage params={slug} />,
-    routes: {
-      "/v1/me": ME,
-      "/v1/organization/llm-defaults": clientLlmTiers(),
     },
   },
   {

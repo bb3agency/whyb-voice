@@ -6,15 +6,14 @@
     POST /v1/ops/dashboard-data-use/{provider}  attest one leg; step-up
                                                  `attest_dashboard_data_use:<provider>`
 
-WHY THIS EXISTS AND WHY IT IS AN ATTESTATION RATHER THAN A CHECK (D-477). The dashboard AI
-assistant prefers the provider a CLIENT's own agents run on, and whether it MAY is a question
-about the vendor's terms for OUR account — not about a model's merit, not about a credential
-being present. Every Google-owned host is egress-blocked from this deployment (re-measured
-27 Aug 2026), and no primary source about any vendor's data-use position could be read from
-here. So the answer arrives the way the LLM price already does and the way the Azure
-resource's region already does (OPERATIONS §2 gates 20/20c): a person reads it in the vendor's
-console and puts their name to it, with the account it is about captured as a first-class
-field so the claim can be re-checked later rather than only re-made.
+WHY THIS EXISTS AND WHY IT IS AN ATTESTATION RATHER THAN A CHECK (D-477). Whether the
+dashboard AI assistant MAY send a client's content to a provider is a question about the vendor's
+terms for OUR account — not about a model's merit, not about a credential being present. Every
+Google-owned host is egress-blocked from this deployment (re-measured 27 Aug 2026), and no primary
+source about any vendor's data-use position could be read from here. So the answer arrives the way
+the LLM price already does: a person reads it in the vendor's console and puts their name to it,
+with the account it is about captured as a first-class field so the claim can be re-checked later
+rather than only re-made.
 
 **IT IS THREE FACTS, NOT A SIGNATURE**, and `ops/models.PlatformDashboardDataUse` argues each
 one at length: the vendor project the key belongs to, whether that project is on the paid
@@ -101,7 +100,7 @@ def attest_confirmation(provider: str) -> str:
 
     A named function with a test pinning the literal, like `model_price_routes
     .attest_confirmation`: it is an ops procedure a runbook prints. Bound to the PROVIDER, so
-    a header captured for Google cannot be replayed against OpenAI.
+    a header captured for Google cannot be replayed against another company.
     """
     return f"attest_dashboard_data_use:{provider}"
 

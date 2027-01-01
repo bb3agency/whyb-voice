@@ -145,8 +145,8 @@ def _validate_fields(fields: list[ExtractionField]) -> None:
 
 
 #: The agent row, LOCKED, so the "did this actually change?" read and the write that depends
-#: on it are one atomic step — the same instrument `llm_routes._write_default` and
-#: `lifecycle.update_agent` use, and for the same reason: two owners saving at once would
+#: on it are one atomic step — the same instrument `lifecycle.update_agent`
+#: uses, and for the same reason: two owners saving at once would
 #: each read the old list, each conclude they changed it, and each insert a version.
 #: RLS scopes the row to this session's tenant (`agents` policy), so no `WHERE tenant_id`.
 _AGENT_FOR_UPDATE = (

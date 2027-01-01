@@ -882,7 +882,7 @@ async def preview(session: AsyncSession, source_id: UUID) -> list[dict[str, Any]
     # `section` and `body` let a screen print each chunk under its heading once, instead of
     # the heading line `with_title` put at the top of every chunk for search.
     # THE GLOSS IS SHOWN AND IT IS SHOWN AS A MACHINE'S WORK. `gloss_model` travels with it
-    # so the screen can say WHICH model tier wrote it rather than asserting "machine-generated"
+    # so the screen can say WHICH model class wrote it rather than asserting "machine-generated"
     # as a convention the API merely hopes the client honours. A reviewer who can see it can
     # report a bad one; a reviewer who cannot would be approving text they never read.
     return [

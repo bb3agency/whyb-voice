@@ -750,8 +750,7 @@ class EmbeddingOfferability:
     credential_installed: bool
     price_attested: bool
     #: The catalogue figure is a first-hand vendor reading (`EmbeddingPrice.evidence
-    #: .verified`). False today — OpenAI's price page was never read from this container —
-    #: which is exactly why an attestation is the only door.
+    #: .verified`). False today, which is exactly why an attestation is the only door.
     reference_verified: bool
 
     @property

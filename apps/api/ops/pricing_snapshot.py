@@ -124,8 +124,8 @@ _EMPTY = PricingSnapshot(
     installed_providers=frozenset(),
     dashboard_data_use=frozenset(),
     # THE PICKER'S OWN DEFAULT, not an empty set, and the difference is a screen with no
-    # voices on it. The three LLM fields above fail safe when empty ("nothing attested,
-    # Azure-only"); this one does not — an empty set refuses EVERY voice, including the
+    # voices on it. The three LLM fields above fail safe when empty (nothing attested);
+    # this one does not — an empty set refuses EVERY voice, including the
     # Sarvam tier, whose cost the engine meters and which needs no attestation at all. So
     # the cold snapshot is built from the one function that states that rule
     # (`voice_offer.default_tts_price_is_billable`) rather than from a second spelling of
@@ -300,8 +300,8 @@ def uninstall_pricing_readers() -> None:
 async def _poll_forever() -> None:
     # Refresh first, then sleep, for `platform_config._poll_forever`'s reason: a process
     # that just started is the one most likely to be serving the empty default, and making
-    # it wait a full interval before its first read would offer Azure-only for 30s after
-    # every deploy for no reason. `refresh_pricing_snapshot` never raises, so this loop
+    # it wait a full interval before its first read would keep the assistant off our Gemini for
+    # 30s after every deploy for no reason. `refresh_pricing_snapshot` never raises, so this loop
     # cannot die.
     while True:
         await refresh_pricing_snapshot()

@@ -252,7 +252,7 @@ describe("the commercials screen", () => {
   it("offers no retainer terms — every client buys prepaid credits (D-707)", async () => {
     await renderWithTerms();
 
-    await screen.findByLabelText(/AI model surcharge/);
+    await screen.findByLabelText(/Minute limit/);
     expect(screen.queryByLabelText(/Second overage rate/)).toBeNull();
     expect(screen.queryByLabelText(/Included minutes/)).toBeNull();
     expect(screen.queryByLabelText(/Setup fee/)).toBeNull();

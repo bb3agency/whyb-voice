@@ -339,13 +339,12 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
 
 # --- THE TTS LEG: a second table, the same doctrine ----------------------------------
 #
-# `ModelLifecycle` is LLM-shaped — its `provider` is an `LlmProvider` and half its fields are
-# Azure deployment facts — so the TTS models get their own record rather than a stretched
-# one. What they share is the part hard rule 11 was written about: `retirement_stance`, the
-# same three readings, the same refusal to let "nobody looked" wear the shape of "the vendor
-# announced nothing". `scripts/check_model_lifecycle` checks this table against
-# `apps.api.agents.voices.TtsModel` exactly as it checks `MODEL_LIFECYCLE` against
-# `LLM_MODEL_NAMES` — one script, second table (plan §4.C.6).
+# `ModelLifecycle` is LLM-shaped (its `provider` is an `LlmProvider`), so the TTS models get their
+# own record rather than a stretched one. What they share is the part hard rule 11 was written
+# about: `retirement_stance`, the same three readings, the same refusal to let "nobody looked" wear
+# the shape of "the vendor announced nothing". `scripts/check_model_lifecycle` checks this table
+# against `apps.api.agents.voices.TtsModel` exactly as it checks `MODEL_LIFECYCLE` against
+# `GOOGLE_DIRECT_MODELS` — one script, second table (plan §4.C.6).
 
 
 @dataclass(frozen=True, slots=True)

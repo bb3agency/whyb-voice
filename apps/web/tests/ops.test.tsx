@@ -370,6 +370,7 @@ function modelPrices(): ModelPrices {
         withheld_reason: null,
         used_by: [],
         off_call_only: false,
+        removed: false,
       },
     ],
     as_of: "2026-08-23T00:00:00Z",
@@ -384,6 +385,7 @@ function dashboardDataUse(): DashboardDataUseList {
       {
         provider: "azure_openai",
         eligible: true,
+        removed: false,
         blocked_reason: null,
         vendor_account_ref: "whyb-eastus2",
         paid_tier_confirmed: true,
@@ -395,6 +397,7 @@ function dashboardDataUse(): DashboardDataUseList {
       {
         provider: "google",
         eligible: false,
+        removed: false,
         blocked_reason:
           "This platform cannot yet build a dashboard chat request for Google.",
         vendor_account_ref: null,
@@ -2687,17 +2690,10 @@ describe("the platform configuration panel", () => {
     expect(screen.getByRole("heading", { name: "Other" })).toBeTruthy();
   });
 
-  /**
-   * THE DEFECT FOUND ON 7 OCT 2026. `llm_tier_standard_model` defaults to
-   * `gemini-2.5-flash-lite`, and the dialog offered only the two Azure models, so the
-   * value in force could not be chosen and the select showed a different one. The options
-   * are now the validator's whole set, served with each model's offer state.
-   */
+  /** The options are the validator's whole set, served with each model's offer state. */
   it("offers every model the server accepts and pre-selects the value in force", async () => {
     const MODEL_LABELS: Record<string, string> = {
-      "gpt-4o-mini": "GPT-4o mini",
-      "gpt-4.1-mini": "GPT-4.1 mini",
-      "gpt-5.4-mini": "GPT-5.4 mini",
+      "gemini-3.1-flash-lite": "Gemini 3.1 Flash Lite",
       "gemini-2.5-flash": "Gemini 2.5 Flash",
       "gemini-2.5-flash-lite": "Gemini 2.5 Flash Lite",
       "gemini-3.8-flash": "Gemini 3.8 Flash",
@@ -2709,29 +2705,27 @@ describe("the platform configuration panel", () => {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             configField({
-              key: "llm_tier_standard_model",
-              env_var: "LLM_TIER_STANDARD_MODEL",
+              key: "copilot_fast_model",
+              env_var: "COPILOT_FAST_MODEL",
               value: "gemini-2.5-flash-lite",
               default: "gemini-2.5-flash-lite",
               kind: "enum",
               options: [
-                option("gpt-4o-mini", "azure_openai"),
-                option("gpt-4.1-mini", "azure_openai"),
-                option("gpt-5.4-mini", "openai", "this platform holds no API key"),
+                option("gemini-3.1-flash-lite", "google"),
                 option("gemini-2.5-flash", "google"),
                 option("gemini-2.5-flash-lite", "google"),
                 option("gemini-3.8-flash", "google", "cannot switch thinking off"),
               ],
               control: control("select"),
-              ...placed("ai-models", "Standard tier model"),
+              ...placed("ai-models", "Quick answers model"),
             }),
           ],
         }),
       }),
     );
 
-    await screen.findByText("Standard tier model");
-    fireEvent.click(screen.getByRole("button", { name: "Change Standard tier model" }));
+    await screen.findByText("Quick answers model");
+    fireEvent.click(screen.getByRole("button", { name: "Change Quick answers model" }));
     const select = (await screen.findByRole("combobox", {
       name: /New value/,
     })) as HTMLSelectElement;
@@ -3375,6 +3369,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
           reference_verified: false,
           withheld_reason: WITHHELD,
           off_call_only: false,
+          removed: false,
         },
       ],
     };
@@ -3422,6 +3417,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
           withheld_reason: OFF_CALLS,
           used_by: ["pip", "photo_reading"],
           off_call_only: true,
+          removed: false,
         },
       ],
     };
@@ -3446,6 +3442,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
       reference_verified: false,
       withheld_reason: OFF_CALLS,
       off_call_only: true,
+      removed: false,
       ...extra,
     });
     const prices: ModelPrices = {
@@ -3485,6 +3482,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
               reference_verified: false,
               withheld_reason: null,
               off_call_only: false,
+              removed: false,
             },
           ],
         },
