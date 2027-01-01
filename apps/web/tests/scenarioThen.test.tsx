@@ -43,7 +43,7 @@ const RYTU: CallScript = {
   ],
 };
 
-const view = (opts: { wide?: boolean; readOnly?: boolean; script?: CallScript } = {}) => {
+const view = (opts: { selected?: string; wide?: boolean; readOnly?: boolean; script?: CallScript } = {}) => {
   const onChange = vi.fn();
   const rendered = renderClientPage(
     <ToastProvider>
@@ -55,7 +55,7 @@ const view = (opts: { wide?: boolean; readOnly?: boolean; script?: CallScript } 
         limits={DEFAULT_LIMITS}
         issues={[]}
         languages={["te-IN"]}
-        selected={null}
+        selected={opts.selected ?? null}
         readOnly={opts.readOnly ?? false}
         wide={opts.wide ?? true}
         onSelect={() => {}}
@@ -121,13 +121,13 @@ describe("the call's own order on the canvas", () => {
     expect(next.stages?.find((s) => s.id === "farms")?.otherwise).toBe("");
   });
 
-  it("shows the same chip, marked automatic, when the steps are stacked", async () => {
-    const { container } = await view({ wide: false }).rendered;
-    await screen.findByText("Step 1");
-    const chip = (id: string) => container.querySelector<HTMLElement>(`[data-then-chip="${id}"]`);
-    expect(chip("login")?.textContent).toBe("Then step 2(automatic)");
-    expect(chip("expenses")?.textContent).toBe("Then end of call(automatic)");
-    expect(within(chip("login") as HTMLElement).queryByRole("button")).toBeNull();
+  it("is said where a reply goes when the steps are stacked, marked automatic", async () => {
+    await view({ wide: false, selected: "login" }).rendered;
+    const sheet = within(await screen.findByRole("dialog", { name: "1.1 Login" }));
+    fireEvent.click(sheet.getByRole("radio", { name: "Goes to 1" }));
+    expect(sheet.getByText("Then step 2 (automatic)")).toBeTruthy();
+    expect(sheet.getByRole("checkbox", { name: /Offer a call-back/, checked: true })).toBeTruthy();
+    expect(sheet.queryByRole("button", { name: /^Remove (the link|Otherwise)/ })).toBeNull();
   });
 
   it("passes axe on the canvas and stacked", async () => {
@@ -135,9 +135,10 @@ describe("the call's own order on the canvas", () => {
     await screen.findByRole("button", { name: /Reply 1\.1/ });
     await expectNoA11yViolations(wide.container, "call flow with the call's own order");
     wide.unmount();
-    const narrow = await view({ wide: false }).rendered;
-    await screen.findByText("Step 1");
-    await expectNoA11yViolations(narrow.container, "stacked call flow with then chips");
+    const narrow = await view({ wide: false, selected: "login" }).rendered;
+    fireEvent.click(await screen.findByRole("radio", { name: "Goes to 1" }));
+    await expectNoA11yViolations(narrow.container, "stacked call flow");
+    await expectNoA11yViolations(screen.getByRole("dialog"), "a reply's sheet, on where it goes");
   });
 });
 

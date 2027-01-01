@@ -7,12 +7,12 @@
  * boxes it can go on to, drawn as arrows into the left of their boxes. A way out that
  * ends the call (call back, end, hand over) is not an arrow but a chip on its own box,
  * "Busy → Offer a call back" (founder, 25 Nov 2026: a line per end crossed every step and
- * overwhelmed a non-technical owner). A box is chosen with a click (its editor opens beside
- * the picture), and a right click or its ••• offers what can be done to it, "Pick where it
+ * overwhelmed a non-technical owner). A box is chosen with a click: its editor slides in beside
+ * the picture (`StepPanel`), or rises as a sheet on a phone. And a right click or its ••• offers what can be done to it, "Pick where it
  * goes next" first: it opens the box's "What can happen next" list, so linking never needs a
  * drag. Dragging from the box's dot onto another box links them too, on a mouse; a link is
- * removed where it is drawn or from its chip (`Columns`),
- * from its box's menu, or from the "Next" chips when stacked.
+ * removed where it is drawn or from its chip (`Columns`), from its box's menu, or under
+ * "Goes to" in its editor.
  *
  * The call's opening is the first box, left of step 1 and linked into it, because every call
  * starts with those words and whether now suits; its "Not now" chip names the end it reaches.
@@ -21,8 +21,8 @@
  * How the links are routed is `flowLayout`'s.
  *
  * Laid out by the steps, not by hand: the columns ARE the structure, so a picture somebody
- * dragged out of shape cannot disagree with the call order. Below the desktop width the
- * columns stack, and the links read as "Next: 3.1, 3.2" in each box.
+ * dragged out of shape cannot disagree with the call order. Below the desktop width each step is a
+ * card with its replies as rows, and where a reply leads is read in its editor.
  */
 
 import {
@@ -65,13 +65,15 @@ import type { AgentDirection } from "@/lib/api/agents";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { OPENING_LINE_MAX, STEP_OUTCOME_MAX, type CallScript } from "@/lib/api/script";
 import { lookup } from "@/lib/lookup";
+import type { Place } from "@/lib/places";
 
 import { HearLine, type FlowAgent } from "./LineCoach";
-import { StepPanel } from "./StepPanel";
+import { NOT_WRITTEN } from "./ScriptHead";
+import { StepPanel, flowBox } from "./StepPanel";
 import { POINTER_FINE, useMedia } from "../agents/[agentId]/script/useMedia";
 import { GeneratePart, type GeneratePartProps } from "../agents/[agentId]/script/GeneratePart";
 import { StepExamplesEditor, WarningLines, type ExamplesAsk } from "../agents/[agentId]/script/StepExamplesEditor";
-import { partWarnings, stageWarnings, type LineWarning } from "../agents/[agentId]/script/stepExamples";
+import { isExamplePath, partWarnings, stageWarnings, type LineWarning } from "../agents/[agentId]/script/stepExamples";
 
 import { languageName } from "./ScriptLanguages";
 import {
@@ -122,6 +124,17 @@ import {
 /** A coloured block of the scenario editor: each kind of content keeps its own colour. */
 const SECTION = "rounded-lg p-3.5";
 
+/** The line a check was about still stands in the step: an edit that changed it settles the check. */
+function lineStands(warning: LineWarning, section: Placed["section"]): boolean {
+  if (warning.text == null) return true;
+  const plain = (text: string) => text.replace(/\s+/g, " ").trim();
+  const holds = (value: unknown): boolean =>
+    typeof value === "string"
+      ? plain(value) === plain(warning.text ?? "")
+      : typeof value === "object" && value !== null && Object.values(value).some(holds);
+  return holds(section);
+}
+
 /** The editor's "What can happen next" list, which "Pick where it goes next" lands on. */
 export function nextListId(sectionId: string): string {
   return `sc-next-${sectionId}`;
@@ -129,9 +142,20 @@ export function nextListId(sectionId: string): string {
 
 export const PICK_NEXT = "Pick where it goes next";
 
-/** Choose a reply, then put the focus in its "What can happen next" list once the editor shows. */
-function pickNext(onSelect: (id: string) => void, sectionId: string): void {
-  onSelect(sectionId);
+/** The parts of a reply's editor, a tab each. */
+export type EditorPart = "does" | "talk" | "next";
+
+/** Opens one part of a box's editor from outside it: an unfinished field, or a line "Show me" is for. */
+export type PartAsk = { section: string; part: EditorPart; /** The language whose line it is. */ tag?: string; seq: number };
+
+/** The part that holds a field, by the name `validate` or a finding's path gives it. */
+export function partOfField(field: string): EditorPart {
+  if (/^qa([-.]|$)/.test(field)) return "talk";
+  return /^(branch(es)?([-.]|$)|otherwise)/.test(field) ? "next" : "does";
+}
+
+/** Put the focus in a reply's "What can happen next" list, once its editor shows it. */
+function focusNext(sectionId: string): void {
   window.requestAnimationFrame(() =>
     window.requestAnimationFrame(() => {
       const list = document.getElementById(nextListId(sectionId));
@@ -141,12 +165,12 @@ function pickNext(onSelect: (id: string) => void, sectionId: string): void {
   );
 }
 
-const OUTCOME_HINT =
+export const OUTCOME_HINT =
   "What must be true before the call moves on. The agent gets there however the call goes; the replies are only examples.";
 /** An empty outcome is Pip's to write (D-1036), never a box asking the owner to invent it. */
 export const OUTCOME_PLACEHOLDER = "Pip writes this from the step.";
 export const OUTCOME_WRITING = "Pip is writing this";
-const THEN_HINT = "A dashed line is the call moving on to the next step by itself, once the step is done.";
+export const THEN_HINT = "A dashed line is the call moving on to the next step by itself, once the step is done.";
 
 /**
  * Where a scenario goes when none of its ways out applies, in the canvas's words: "Then
@@ -234,7 +258,7 @@ function ExitChip({
       ) : (
         <>
           <Icon aria-hidden className="h-3 w-3 shrink-0" />
-          <span aria-hidden className="shrink-0 font-emphasis text-ink">
+          <span aria-hidden className={`font-emphasis text-ink ${scenario ? "min-w-0 truncate" : "shrink-0"}`}>
             {short}
           </span>
           <span className="sr-only">{end}</span>
@@ -256,23 +280,20 @@ function ExitChip({
 
 /**
  * A step's outcome (founder, 23 Nov 2026): what the agent must reach before the call leaves
- * the step, by whichever scenario. `compact` is the canvas column, which has room for the
- * field but not the hint, so the hint is read with it by a screen reader and shown once
- * above the canvas instead. While Pip writes an empty one (`writing`), the app's loader sits
+ * the step, by whichever scenario. A column has room for the field but not the hint, so the
+ * hint is read with it by a screen reader and stands once behind the flow's (i). While Pip writes an empty one (`writing`), the app's loader sits
  * beside the label; the box stays editable.
  */
 function StepOutcomeField({
   step,
   value,
   readOnly,
-  compact,
   writing,
   onChange,
 }: {
   step: number;
   value: string;
   readOnly: boolean;
-  compact: boolean;
   writing: boolean;
   onChange: (next: string) => void;
 }) {
@@ -293,15 +314,12 @@ function StepOutcomeField({
           </span>
         )}
       </div>
-      <p
-        id={`${id}-hint`}
-        className={compact ? "sr-only" : "text-meta text-ink-muted"}
-      >
+      <p id={`${id}-hint`} className="sr-only">
         {OUTCOME_HINT}
       </p>
       <textarea
         id={id}
-        className={`${FIELD} ${compact ? "resize-none text-meta" : ""}`}
+        className={`${FIELD} resize-none text-meta`}
         rows={2}
         value={value}
         maxLength={STEP_OUTCOME_MAX}
@@ -342,6 +360,16 @@ export function flowOpening(script: CallScript, direction: AgentDirection): Flow
   };
 }
 
+const OPENING_TITLE: Record<OpeningKey, string> = {
+  opening_line: "First thing it says",
+  outbound_opening_line: "First thing it says when it calls",
+};
+
+function bringIntoView(key: string): void {
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  flowBox(key)?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: still ? "auto" : "smooth" });
+}
+
 type Menu = { x: number; y: number; id: string | null; step: number };
 
 export function ScenarioFlow({
@@ -363,9 +391,12 @@ export function ScenarioFlow({
   writeExamples,
   warnings = [],
   foot,
+  ask = null,
 }: {
-  /** Save and Discard, at the panel's foot while there is something to save. */
+  /** Save and Discard, at the editor's foot while there is something to save. */
   foot?: ReactNode;
+  /** Each new one opens that part of that box's editor. */
+  ask?: PartAsk | null;
   /** "Let Pip write examples" for one scenario in one language; absent where Pip cannot. */
   writeExamples?: (item: Placed, language: string) => ExamplesAsk;
   /** Pip rewrites the opening line alone, as Edit script's part does; absent where Pip cannot.
@@ -402,6 +433,20 @@ export function ScenarioFlow({
   const opening = useMemo(() => flowOpening(script, direction), [script, direction]);
   const [menu, setMenu] = useState<Menu | null>(null);
   const toasts = useToast();
+  // Which part of the chosen box is open. Another box opens on what it does.
+  const [opened, setOpened] = useState<{ id: string; part: EditorPart; tag?: string } | null>(null);
+  useEffect(() => {
+    if (ask) setOpened({ id: ask.section, part: ask.part, tag: ask.tag });
+  }, [ask]);
+  const select = (id: string | null) => {
+    setOpened(null);
+    onSelect(id);
+  };
+  const pickNext = (id: string) => {
+    onSelect(id);
+    setOpened({ id, part: "next" });
+    focusNext(id);
+  };
 
   // Where a link goes, as people read it: "3.1 Setup farms", or an end's own words.
   const named = (target: string) => {
@@ -466,23 +511,22 @@ export function ScenarioFlow({
     if (full) return;
     const made = addScenario(script, step, opts);
     onChange(made.script);
-    onSelect(made.id);
+    select(made.id);
   };
   const remove = (id: string) => {
     onChange(deleteScenario(script, id));
-    if (selected === id) onSelect(null);
+    if (selected === id) select(null);
   };
 
   const chosen = items.find((p) => p.section.id === selected) ?? null;
-  // The chosen box is brought into what the panel leaves of the flow.
+  // The chosen box is brought into what the panel leaves of the flow, once the flow has made way.
   useEffect(() => {
-    if (!wide || !selected) return;
-    const at = window.setTimeout(() => document.querySelector(`[data-scenario="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }), 60);
-    return () => window.clearTimeout(at);
+    if (!wide || !selected) return undefined;
+    const frame = window.requestAnimationFrame(() => bringIntoView(selected));
+    return () => window.cancelAnimationFrame(frame);
   }, [selected, wide]);
   const editor = selected === OPENING_KEY ? (
     <OpeningEditor
-      panel
       opening={opening}
       script={script}
       language={languages[0] ?? null}
@@ -490,6 +534,7 @@ export function ScenarioFlow({
       agent={agent}
       hear={hear}
       warnings={warnings}
+      stacked={!wide}
       rewrite={rewriteOpening}
       onChange={onChange}
     />
@@ -506,8 +551,12 @@ export function ScenarioFlow({
       readOnly={readOnly}
       agent={agent}
       hear={hear}
-      wide={false}
-      panel
+      stacked={!wide}
+      part={opened?.id === chosen.section.id ? opened.part : "does"}
+      onPart={(part) => setOpened({ id: chosen.section.id, part })}
+      tag={opened?.id === chosen.section.id ? opened.tag : undefined}
+      named={(id) => named(id).full}
+      onUnlink={readOnly ? undefined : unlink}
       writeExamples={writeExamples}
       warnings={warnings}
       onChange={onChange}
@@ -527,14 +576,14 @@ export function ScenarioFlow({
     if (item) {
       list.push({
         label: `Edit ${item.label}`,
-        run: () => onSelect(item.section.id),
+        run: () => select(item.section.id),
       });
       // The way to link two replies without dragging (redesign plan §6): dragging from the
       // box's dot stays as a shortcut on a mouse, never the only way.
       list.push({
         label: PICK_NEXT,
         icon: <CornerDownRight className="h-3.5 w-3.5" />,
-        run: () => pickNext(onSelect, item.section.id),
+        run: () => pickNext(item.section.id),
       });
       list.push({
         label: "Add another reply below",
@@ -630,7 +679,7 @@ export function ScenarioFlow({
         readOnly={readOnly}
         full={full}
         issues={issues}
-        onSelect={onSelect}
+        onSelect={select}
         onAdd={add}
         onMenu={openMenu}
         writing={outcomesPending}
@@ -662,71 +711,68 @@ export function ScenarioFlow({
         selected={selected}
         readOnly={readOnly}
         full={full}
-        onSelect={onSelect}
+        issues={issues}
+        onSelect={select}
         onAdd={add}
         onMenu={openMenu}
         writing={outcomesPending}
         outcome={(step) => outcomeOf(script, step)}
         onOutcome={(step, text) => onChange(setOutcome(script, step, text))}
-        editor={editor}
-        opening={opening}
-        onUnlink={readOnly ? undefined : unlink}
-        named={(id) => named(id).full}
       />
     );
 
+  const title = selected === OPENING_KEY ? OPENING_TITLE[opening.key] : chosen?.section.name.trim() || "Untitled";
+  const done = (
+    <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => select(null)}>
+      Done
+    </button>
+  );
+
   return (
     <>
-      {wide ? (
-        <div className="mt-3">
-          <div className="min-w-0">
-            {picture}
-          </div>
-          {editor ? (
-            <StepPanel
-              label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
-              badge={selected === OPENING_KEY ? "Start" : (chosen?.label ?? "")}
-              title={selected === OPENING_KEY ? "First thing it says" : chosen?.section.name.trim() || "New reply"}
-              onClose={() => onSelect(null)}
-              footer={
-                <>
-                  {chosen && !readOnly ? (
-                    <button type="button" className="press mr-auto inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-meta font-semibold text-danger hover:bg-danger/[0.07]" onClick={() => remove(chosen.section.id)}>
-                      <Trash2 aria-hidden className="size-4" />
-                      Remove
-                    </button>
-                  ) : (
-                    <span className="mr-auto" />
-                  )}
-                  {foot ?? (
-                    <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onSelect(null)}>
-                      Done
-                    </button>
-                  )}
-                </>
-              }
-            >
-              {editor}
-            </StepPanel>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          <div className="mt-4">{picture}</div>
-          {editor ? (
-            <Drawer
-              open
-              onClose={() => onSelect(null)}
-              dirty={false}
-              initialFocus="container"
-              title={selected === OPENING_KEY ? "First thing it says" : `${chosen?.label ?? ""} ${chosen?.section.name.trim() || "New reply"}`}
-              footer={foot ?? <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onSelect(null)}>Done</button>}
-            >
-              <div className="-m-4">{editor}</div>
-            </Drawer>
-          ) : null}
-        </>
-      )}
+      <div className={wide ? "mt-3 min-w-0" : "mt-4"}>{picture}</div>
+      {editor && selected && wide ? (
+        <StepPanel
+          at={selected}
+          label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
+          badge={selected === OPENING_KEY ? "Start" : (chosen?.label ?? "")}
+          title={title}
+          onClose={() => select(null)}
+          footer={
+            <>
+              {chosen && !readOnly ? (
+                <button
+                  type="button"
+                  aria-label={`Remove this reply (${chosen.label})`}
+                  className="press -ml-2 mr-auto inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-meta font-semibold text-danger hover:bg-danger/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                  onClick={() => remove(chosen.section.id)}
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                  Remove
+                </button>
+              ) : (
+                <span className="mr-auto" />
+              )}
+              {foot ?? done}
+            </>
+          }
+        >
+          {editor}
+        </StepPanel>
+      ) : null}
+      {editor && !wide ? (
+        // The steps keep what is typed here whether it is closed or saved, so closing asks nothing.
+        <Drawer
+          open
+          onClose={() => select(null)}
+          dirty={false}
+          initialFocus="container"
+          title={chosen ? `${chosen.label} ${title}` : title}
+          footer={foot ?? done}
+        >
+          {editor}
+        </Drawer>
+      ) : null}
       {full && !readOnly && (
         <p className="mt-2 text-meta text-ink-muted">
           {limits.maxSections} replies in all is the most a call can hold.
@@ -954,7 +1000,6 @@ function Columns({
                   step={step}
                   value={outcome(step)}
                   readOnly={readOnly}
-                  compact
                   writing={writing}
                   onChange={(text) => onOutcome(step, text)}
                 />
@@ -1064,6 +1109,7 @@ function Columns({
             <Fragment key={p.section.id}>
             <div
               data-scenario={p.section.id}
+              data-box={p.section.id}
               className={`absolute rounded-card ${hovered === p.section.id ? "ring-2 ring-brand ring-offset-2" : ""}`}
               style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
               {...point(p.section.id)}
@@ -1124,12 +1170,7 @@ function Columns({
                       onGo={
                         lookup(END_NAMES, x.target) || x.target === p.section.id
                           ? undefined
-                          : () => {
-                              onSelect(x.target);
-                              document
-                                .querySelector(`[data-scenario="${CSS.escape(x.target)}"]`)
-                                ?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "center" });
-                            }
+                          : () => onSelect(x.target)
                       }
                       removeLabel={`Remove the link from ${named(p.section.id)} to ${named(x.target)}`}
                       onRemove={
@@ -1266,6 +1307,7 @@ function OpeningNode({
 }) {
   return (
     <div
+      data-box={OPENING_KEY}
       className="absolute rounded-card"
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
       {...pointer}
@@ -1304,25 +1346,64 @@ function OpeningNode({
   );
 }
 
-/** One step on a phone: its number on the line that runs down the call, what ends it, and its replies. */
-const STEP_TURNS = ["evening", "sea", "rose", "festival", "garden", "sunrise"] as const;
+/** The steps' colours in turn: neighbours differ, and a colour says nothing about a step. */
+const STEP_TURNS: readonly Place[] = ["evening", "sea", "rose", "festival", "garden", "sunrise"];
 
-function PhoneStep({ step, outcome, field, readOnly, children }: { step: number; outcome: string; field: ReactNode; readOnly: boolean; children: ReactNode }) {
+/** One step where the columns have no room: its number, what ends it, and its replies as rows. */
+function StepCard({
+  step,
+  outcome,
+  writing,
+  readOnly,
+  onOutcome,
+  children,
+}: {
+  step: number;
+  outcome: string;
+  /** Pip is writing the outcome of each step that has none. */
+  writing: boolean;
+  readOnly: boolean;
+  onOutcome: (text: string) => void;
+  children: ReactNode;
+}) {
   const [editing, setEditing] = useState(false);
+  const said = outcome.trim();
   return (
-    <section aria-label={`Step ${step}`} data-place={STEP_TURNS[(step - 1) % STEP_TURNS.length]} className="rounded-[1.125rem] bg-(--place-tint) p-2">
+    <section
+      aria-label={`Step ${step}`}
+      data-place={STEP_TURNS[(step - 1) % STEP_TURNS.length]}
+      className="rounded-[1.125rem] bg-(--place-tint) p-2"
+    >
       <div className="flex items-start gap-3 px-2 pb-3 pt-2">
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-body font-semibold tabular-nums text-(--place)">{step}</span>
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-body font-semibold tabular-nums text-(--place)">
+          {step}
+        </span>
         <div className="min-w-0 flex-1">
-          {editing ? field : (
+          {editing ? (
+            <StepOutcomeField step={step} value={outcome} readOnly={readOnly} writing={writing} onChange={onOutcome} />
+          ) : (
             <>
               <p className="text-meta text-ink-muted">Done when</p>
-              <p className="text-body font-semibold text-ink">{outcome || "The agent decides"}</p>
+              {said ? (
+                <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{said}</p>
+              ) : writing ? (
+                <p className="text-body text-ink-muted">
+                  <TextShimmer>{OUTCOME_WRITING}</TextShimmer>
+                </p>
+              ) : (
+                <p className="text-body text-ink-muted">{readOnly ? NOT_WRITTEN : OUTCOME_PLACEHOLDER}</p>
+              )}
             </>
           )}
         </div>
         {readOnly ? null : (
-          <button type="button" aria-label={editing ? `Close step ${step}` : `Change when step ${step} is done`} onClick={() => setEditing(!editing)} className="press -my-1.5 -mr-1.5 grid size-11 shrink-0 place-items-center rounded-full text-(--place)">
+          <button
+            type="button"
+            aria-label={editing ? `Close “Done when”, step ${step}` : `Change “Done when”, step ${step}`}
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
+            className="press -my-1.5 -mr-1.5 grid size-11 shrink-0 place-items-center rounded-full text-(--place) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
             {editing ? <X aria-hidden className="size-4" /> : <Pencil aria-hidden className="size-4" />}
           </button>
         )}
@@ -1332,86 +1413,83 @@ function PhoneStep({ step, outcome, field, readOnly, children }: { step: number;
   );
 }
 
-/** Below the desktop width: each step a block of scenario cards, the editor under the chosen one. */
+/** Below the desktop width: each step a card, its replies the rows of it. */
 function Stacked({
   items,
   steps,
   selected,
   readOnly,
   full,
+  issues,
   onSelect,
   onAdd,
   onMenu,
-  editor,
   outcome,
   onOutcome,
   writing,
-  opening,
-  onUnlink,
-  named,
 }: {
-  opening: FlowOpening;
-  onUnlink?: (from: string, to: string, via?: LinkVia) => void;
-  named: (id: string) => string;
   items: Placed[];
   steps: number;
   selected: string | null;
   readOnly: boolean;
   full: boolean;
+  issues: Issue[];
   onSelect: (id: string | null) => void;
   onAdd: (step: number) => void;
   onMenu: (e: ReactMouseEvent, id: string | null, step: number) => void;
-  editor: React.ReactNode;
   outcome: (step: number) => string;
   onOutcome: (step: number, text: string) => void;
   writing: boolean;
 }) {
-  const labelOf = (target: string) =>
-    lookup(END_NAMES, target) ?? items.find((p) => p.section.id === target)?.label ?? MISSING_STEP;
   return (
     <div className="space-y-3">
       {Array.from({ length: steps }, (_, i) => i + 1).map((step) => (
-        <PhoneStep
-          key={step}
-          step={step}
-          outcome={outcome(step)}
-          field={
-            <StepOutcomeField step={step} value={outcome(step)} readOnly={readOnly} compact writing={writing} onChange={(text) => onOutcome(step, text)} />
-          }
-          readOnly={readOnly}
-        >
+        <StepCard key={step} step={step} outcome={outcome(step)} writing={writing} readOnly={readOnly} onOutcome={(text) => onOutcome(step, text)}>
           <ul className="divide-y divide-line overflow-hidden rounded-[0.9375rem] bg-surface">
             {items
               .filter((p) => p.step === step)
-              .map((p) => (
-                <li key={p.section.id}>
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    data-next={p.section.branches.map((b) => labelOf(b.target)).join(" ")}
-                    className="press flex w-full items-center gap-3 px-3.5 py-3 text-left"
-                    onClick={() => onSelect(p.section.id)}
-                    onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
-                  >
-                    <span className="shrink-0 self-start rounded-md bg-(--place-tint) px-1.5 py-0.5 text-meta font-semibold tabular-nums text-(--place)">{p.label}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{p.section.name}</span>
-                      <span className="block truncate text-meta text-ink-muted">{p.section.instruction}</span>
-                    </span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
-                  </button>
-                </li>
-              ))}
+              .map((p) => {
+                const wrong = issues.some((i) => i.section === p.section.id);
+                return (
+                  <li key={p.section.id}>
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-expanded={selected === p.section.id}
+                      className="press flex w-full items-center gap-3 px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+                      onClick={() => onSelect(p.section.id)}
+                      onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
+                    >
+                      <span className="shrink-0 self-start rounded-md bg-(--place-tint) px-1.5 py-0.5 text-meta font-semibold tabular-nums text-(--place)">
+                        {p.label}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{p.section.name.trim() || "Untitled"}</span>
+                        <span className="block truncate text-meta text-ink-muted">{p.section.instruction.trim() || "No description yet."}</span>
+                        {p.section.mode === "say" ? <span className="block text-meta text-ink-muted">Word for word</span> : null}
+                        {wrong ? <span className="block text-meta text-danger">Needs finishing</span> : null}
+                      </span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
+                    </button>
+                  </li>
+                );
+              })}
             {!readOnly ? (
               <li>
-                <button type="button" disabled={full} onClick={() => onAdd(step)} className="press flex w-full items-center gap-2 px-3.5 py-3 text-body font-semibold text-brand-strong disabled:opacity-50">
+                <button
+                  type="button"
+                  disabled={full}
+                  aria-label={`Add a reply to step ${step}`}
+                  onClick={() => onAdd(step)}
+                  className="press flex w-full items-center gap-2 px-3.5 py-3 text-body font-semibold text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand disabled:opacity-50"
+                >
                   <Plus aria-hidden className="size-4" />
                   Add a reply
                 </button>
               </li>
             ) : null}
           </ul>
-        </PhoneStep>
+        </StepCard>
       ))}
       {!readOnly && (
         <button
@@ -1437,8 +1515,8 @@ function Stacked({
  * woven into the saved opening server-side (D-971).
  */
 function OpeningEditor({
-  panel = false,
   opening,
+  stacked,
   script,
   language,
   readOnly,
@@ -1448,9 +1526,9 @@ function OpeningEditor({
   rewrite,
   onChange,
 }: {
-  /** In the panel beside the flow, whose head already names it. */
-  panel?: boolean;
   opening: FlowOpening;
+  /** The opening has no box of its own on the page, so where "not now" goes is said here. */
+  stacked: boolean;
   script: CallScript;
   /** The campaign's main language, the one the opening is said in. */
   language: string | null;
@@ -1464,14 +1542,11 @@ function OpeningEditor({
   const id = useId();
   const [key] = useState<OpeningKey>(opening.key);
   const placedCall = key === "outbound_opening_line";
-  const label = placedCall ? "First thing it says when it calls" : "First thing it says";
+  const label = OPENING_TITLE[key];
   const value = script[key] ?? "";
   const how = placedCall ? "Who, the business, why it calls." : "As callers should hear it.";
   return (
-    <div className="space-y-4 p-4">
-      <span hidden={panel} className="inline-flex rounded-full bg-brand-strong px-2 py-0.5 text-meta font-semibold text-white [&[hidden]]:hidden">
-        {placedCall ? "First thing it says when it calls" : "First thing it says"}
-      </span>
+    <div className="space-y-4">
       <div data-place="green" className={`${SECTION} bg-(--place-tint)/60`}>
         <label htmlFor={id} className="block text-meta font-emphasis text-ink">
           {label}
@@ -1497,11 +1572,16 @@ function OpeningEditor({
       {rewrite && !readOnly && (
         <GeneratePart {...rewrite} what={label} sendAs={placedCall ? "Opening line when it calls" : "Opening line"} />
       )}
+      {stacked ? (
+        <ul aria-label="If now does not suit" className="flex">
+          <ExitChip when="Not now" target={opening.notNow} self={false} />
+        </ul>
+      ) : null}
     </div>
   );
 }
 
-/** A scenario's own editor: number, step, name, description, scripts, Q&A, next scenarios. */
+/** A scenario's own editor, a tab each for what it does, the answers it has ready and where it goes. */
 function ScenarioEditor({
   item,
   items,
@@ -1513,21 +1593,30 @@ function ScenarioEditor({
   readOnly,
   agent,
   hear,
-  wide,
-  panel = false,
+  stacked,
+  part,
+  onPart,
+  tag,
+  named,
+  onUnlink,
   writeExamples,
   warnings,
   onChange,
   onDelete,
 }: {
-  /** In the panel beside the flow: its three parts are tabs, and its name and Remove are the panel's. */
-  panel?: boolean;
+  /** The flow is a list of cards, with no lines or chips to say where this goes, and no room at the
+   *  sheet's foot for Remove. */
+  stacked: boolean;
+  part: EditorPart;
+  onPart: (part: EditorPart) => void;
+  /** The language whose line to open on, when one was asked for. */
+  tag?: string;
+  named: (id: string) => string;
+  onUnlink?: (from: string, to: string, via?: LinkVia) => void;
   writeExamples?: (item: Placed, language: string) => ExamplesAsk;
   warnings: readonly LineWarning[];
   agent: FlowAgent | null;
   hear: WriteAccess;
-  /** Under the picture at full width: three columns. */
-  wide: boolean;
   item: Placed;
   items: Placed[];
   steps: number;
@@ -1541,7 +1630,6 @@ function ScenarioEditor({
 }) {
   const s = item.section;
   const id = s.id;
-  const [part, setPart] = useState<"does" | "talk" | "next">("does");
   const patch = (p: Parameters<typeof updateSection>[2]) =>
     onChange(updateSection(script, id, p));
   const scripts = s.scripts ?? {};
@@ -1587,7 +1675,10 @@ function ScenarioEditor({
   ];
   const written = (tag: string) =>
     Boolean((scripts[tag] ?? (tag === main ? legacy : "")).trim());
-  const [scriptTag, setScriptTag] = useState(scriptTags[0] ?? english);
+  const [scriptTag, setScriptTag] = useState(tag ?? scriptTags[0] ?? english);
+  useEffect(() => {
+    if (tag) setScriptTag(tag);
+  }, [tag]);
   const shownTag = scriptTags.includes(scriptTag) ? scriptTag : (scriptTags[0] ?? english);
   const unwritten = scriptTags.filter((t) => !written(t)).length;
   const scriptBox = (tag: string) => (
@@ -1660,43 +1751,52 @@ function ScenarioEditor({
     </label>
   );
 
-  // Two columns side by side, English left and the local language beside it; the right
-  // column holds where the call goes next (founder, 17 Nov 2026).
-  const pair = wide ? "grid gap-x-6 gap-y-3 lg:grid-cols-2" : "space-y-3";
   const toLocal = local ? languageName(local) : "";
 
+  // A tab somebody has not opened says that something in it waits: one dot for a part the server
+  // would refuse, another for a line the checks ask about.
+  const about = stageWarnings(warnings, id, null).concat(warnings.filter((w) => isExamplePath(w.path) && w.path.startsWith(`stages.${id}.`)));
+  const partOf = (w: LineWarning) => partOfField(w.path.slice(`stages.${id}.`.length));
+  const mark = (of: EditorPart) =>
+    issues.some((i) => partOfField(i.field) === of)
+      ? { dot: "bg-danger", dotLabel: "needs finishing" }
+      : about.some((w) => partOf(w) === of && lineStands(w, s))
+        ? { dot: "bg-warn", dotLabel: "to check" }
+        : {};
+  const shown = (of: EditorPart) => ({ hidden: part !== of });
+  const ways = next.length + (s.otherwise ? 1 : 0);
+  // Ways out the lists below have no box for: one back into itself or to a reply that was removed,
+  // and the Otherwise. Each keeps its own ×, as on its card.
+  const loose: { target: string; when: string; via: LinkVia }[] = [
+    ...s.branches
+      .filter((b) => b.target === id || (!lookup(END_NAMES, b.target) && !items.some((p) => p.section.id === b.target)))
+      .map((b) => ({ target: b.target, when: b.when.trim(), via: "branch" as const })),
+    ...(s.otherwise ? [{ target: s.otherwise, when: "Otherwise", via: "otherwise" as const }] : []),
+  ];
+
   return (
-    <div className="space-y-5 p-4">
-      {/* The checks' findings on this scenario that belong to no one box below. */}
+    <div className="space-y-5">
+      <SegmentedControl
+        label="Part of this reply"
+        value={part}
+        onValueChange={(to) => {
+          if (to === "does" || to === "talk" || to === "next") onPart(to);
+        }}
+        options={[
+          { value: "does", label: "What it does", ...mark("does") },
+          { value: "talk", label: qa.length ? `Questions ${qa.length}` : "Questions", ...mark("talk") },
+          { value: "next", label: ways ? `Goes to ${ways}` : "Goes to", ...mark("next") },
+        ]}
+      />
+      {/* The checks' findings on this part that belong to no one box below. */}
       <WarningLines
-        warnings={stageWarnings(warnings, id, null, null, ["instruction", `scripts.${shownTag}`])}
+        warnings={stageWarnings(warnings, id, null, null, ["instruction", `scripts.${shownTag}`]).filter((w) => partOf(w) === part)}
         idBase={`sc-${id}-warn`}
       />
-      {panel ? (
-        <SegmentedControl
-          label="Part of this reply"
-          value={part}
-          onValueChange={(next) => setPart(next as typeof part)}
-          options={[
-            { value: "does", label: "What it does" },
-            { value: "talk", label: qa.length ? `Questions ${qa.length}` : "Questions" },
-            { value: "next", label: next.length ? `Goes to ${next.length}` : "Goes to" },
-          ]}
-        />
-      ) : null}
-      <div hidden={panel && part !== "does"} className="flex flex-wrap items-center gap-3">
-        {panel ? null : (
-          <span className="rounded-md bg-brand-soft px-2 py-0.5 text-meta font-semibold tabular-nums text-brand-strong">
-            Reply {item.label}
-          </span>
-        )}
-        {panel && !(agent && !agent.id) ? null : (
-          <div className="min-w-0 flex-1">
-            {agent && !agent.id ? agent.missing : null}
-          </div>
-        )}
+      <div {...shown("does")} className="space-y-3">
+        {agent && !agent.id ? agent.missing : null}
         <label className="flex items-center gap-2 text-meta font-emphasis text-ink">
-          {panel ? "In step" : "Step"}
+          In step
           <select
             className="rounded border border-line bg-surface px-1.5 py-0.5 text-meta touch:min-h-11 touch:px-3"
             value={item.step}
@@ -1714,16 +1814,7 @@ function ScenarioEditor({
         </label>
       </div>
 
-      <div
-        className={
-          wide
-            ? "grid gap-x-6 gap-y-6 lg:grid-cols-[minmax(0,1fr)_16rem]"
-            : "space-y-5"
-        }
-      >
-        {/* English and the local language, side by side. */}
-        <div className="min-w-0 space-y-5">
-          <div hidden={panel && part !== "does"} data-place="evening" className={`${SECTION} bg-(--place-tint)/60`}>
+          <div {...shown("does")} data-place="evening" className={`${SECTION} bg-(--place-tint)/60`}>
             <label className={label()} htmlFor={`sc-name-${id}`}>
               What the caller might say
             </label>
@@ -1772,7 +1863,7 @@ function ScenarioEditor({
             </div>
           </div>
 
-          <div hidden={panel && part !== "does"} data-place="rose" className={`${SECTION} bg-(--place-tint)/60`}>
+          <div {...shown("does")} data-place="rose" className={`${SECTION} bg-(--place-tint)/60`}>
             {scriptTags.length > 1 ? (
               <div className="mb-3">
                 <SegmentedControl
@@ -1816,7 +1907,7 @@ function ScenarioEditor({
             </div>
           </div>
 
-          <div hidden={panel && part !== "does"}>
+          <div {...shown("does")}>
           <ToggleSwitch
             label="Say it word for word"
             hint="On: the agent says the script line word for word. Off: it says it in its own words."
@@ -1850,7 +1941,7 @@ function ScenarioEditor({
           </div>
 
           <fieldset
-            hidden={panel && part !== "talk"}
+            {...shown("talk")}
             data-place="festival"
             className={`min-w-0 ${SECTION} bg-(--place-tint)/60`}
           >
@@ -1888,11 +1979,12 @@ function ScenarioEditor({
                         </button>
                       )}
                     </div>
-                    <div className={pair}>
+                    <div className="space-y-3">
                       <label className="block text-meta text-ink-muted">
                         Caller (English)
                         <input
                           className={`${FIELD} mt-0.5`}
+                          aria-invalid={(issue(`qa-${i}`) && !row.question.trim()) || undefined}
                           placeholder="What the caller says"
                           value={row.question}
                           maxLength={300}
@@ -1921,6 +2013,7 @@ function ScenarioEditor({
                           Agent (English)
                           <textarea
                             className={`${FIELD} mt-0.5 min-h-14`}
+                            aria-invalid={(issue(`qa-${i}`) && !row.answer.trim()) || undefined}
                             placeholder="What the agent answers"
                             value={row.answer}
                             maxLength={1000}
@@ -1983,14 +2076,12 @@ function ScenarioEditor({
               </p>
             )}
           </fieldset>
-        </div>
 
-        {/* Right: where the call goes next. */}
         <fieldset
           id={nextListId(id)}
-          hidden={panel && part !== "next"}
+          {...shown("next")}
           data-place="sea"
-          className={`min-w-0 self-start ${SECTION} bg-(--place-tint)/60`}
+          className={`min-w-0 ${SECTION} bg-(--place-tint)/60`}
         >
           <legend className={`${label()} float-left w-full`}>
             What can happen next
@@ -1998,6 +2089,28 @@ function ScenarioEditor({
           <p className="text-meta text-ink-muted">
             Where the call can go from here. Up to {limits.maxBranches}.
           </p>
+          {issues.filter((i) => partOfField(i.field) === "next").map((i) => (
+            <p key={i.field} className="mt-1 text-meta text-danger">{i.message}</p>
+          ))}
+          {loose.length > 0 ? (
+            <ul aria-label="Other ways out" className="mt-2 flex flex-col items-start gap-1.5">
+              {loose.map((way) => (
+                <ExitChip
+                  key={`${way.via}-${way.target}`}
+                  when={way.when}
+                  target={way.target}
+                  self={way.target === id}
+                  scenario={lookup(END_NAMES, way.target) ? undefined : named(way.target)}
+                  removeLabel={
+                    way.via === "otherwise"
+                      ? `Remove Otherwise from ${named(id)} to ${named(way.target)}`
+                      : `Remove the link from ${named(id)} to ${named(way.target)}`
+                  }
+                  onRemove={onUnlink && (() => onUnlink(id, way.target, way.via))}
+                />
+              ))}
+            </ul>
+          ) : null}
           <div className="mt-2 space-y-3">
             {Array.from({ length: steps }, (_, i) => i + 1).map((step) => {
               const choices = items.filter(
@@ -2027,19 +2140,31 @@ function ScenarioEditor({
               <p className="text-meta font-semibold text-ink-muted">
                 End points
               </p>
-              {SPECIAL_TARGETS.map((t) => nextChoice(t, END_NAMES[t]))}
+              {SPECIAL_TARGETS.map((t) => {
+                const when = s.branches.find((b) => b.target === t)?.when.trim();
+                return nextChoice(
+                  t,
+                  <span className="min-w-0">
+                    {END_NAMES[t]}
+                    {stacked && when ? <span className="block text-ink-muted [overflow-wrap:anywhere]">{when}</span> : null}
+                  </span>,
+                );
+              })}
             </div>
           </div>
-          {s.branches.length === 0 && (
+          {ways === 0 ? (
             <p className="mt-2 text-meta text-ink-muted">
               With none chosen, the call goes on to the next reply in order.
             </p>
-          )}
+          ) : stacked && !s.otherwise ? (
+            <p data-then={id} className="mt-2 text-meta text-ink-muted">
+              {thenWords(item, steps, named)} (automatic)
+            </p>
+          ) : null}
         </fieldset>
-      </div>
 
-      {!readOnly && !panel && (
-        <div className="border-t border-line pt-4">
+      {!readOnly && stacked && (
+        <div {...shown("does")} className="border-t border-line pt-4">
           <button
             type="button"
             className={`${SECONDARY_BUTTON_SM} border-danger! text-danger!`}

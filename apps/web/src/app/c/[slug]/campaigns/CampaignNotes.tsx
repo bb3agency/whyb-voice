@@ -23,10 +23,9 @@ import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Menu, type MenuItem } from "@/components/arc/menu";
 import { RowCards } from "@/components/callSentence";
-import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
-import { LeadSuggestions } from "@/components/leadFields/LeadSuggestions";
+import { LeadSuggestions, SuggestionsLine } from "@/components/leadFields/LeadSuggestions";
 import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useCampaigns } from "@/lib/api/campaigns";
@@ -436,8 +435,15 @@ function NotesEditor({
     );
   };
 
-  const waiting = (suggestions.query.data?.suggestions.length ?? 0) > 0;
-  const suggested = (
+  return (
+    <form
+      className="space-y-3"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        setSavedFrom("save");
+        submit();
+      })}
+    >
       <LeadSuggestions
         api={suggestions}
         canWrite={canWrite}
@@ -449,21 +455,9 @@ function NotesEditor({
         }}
         savingAgain={save.isPending}
       />
-  );
-
-  return (
-    <form
-      className="space-y-3"
-      noValidate
-      onSubmit={valid.onSubmit(() => {
-        setSavedFrom("save");
-        submit();
-      })}
-    >
-      {waiting ? suggested : null}
       {savedFrom === "again" && saveRefusal}
       {importError != null && <ProblemNotice error={importError} />}
-      <Panel className="border-0! bg-transparent! p-0! shadow-none!">
+      <div>
         {imported && dirty && (
           <p role="status" className="border-b border-line py-3 text-meta text-ink-muted">
             Loaded from {imported}. Save to keep it.
@@ -562,8 +556,8 @@ function NotesEditor({
             <p className="text-meta text-ink-muted">{takeEffect(data.applied_now)} What is already written down stays.</p>
           </div>
         ) : null}
-      </Panel>
-      {waiting ? null : suggested}
+      </div>
+      <SuggestionsLine api={suggestions} canWrite={canWrite} audience={source.audience} />
     </form>
   );
 }

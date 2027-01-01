@@ -22,7 +22,7 @@ import { OUTCOMES } from "@/lib/callFilters";
 import { outcomeLabel } from "@/lib/callReview";
 import { lightGround } from "@/lib/light/palettes";
 import { lookup } from "@/lib/lookup";
-import type { Place } from "@/lib/places";
+import { cardPlace, type Place } from "@/lib/places";
 
 type Look = { icon: LucideIcon; tone: string; one?: string; many?: string };
 
@@ -87,9 +87,6 @@ export function ResultTiles({ tags, callsHref }: { tags: Readonly<Record<string,
   );
 }
 
-/** The cards' colours in turn: neighbours differ, and a colour says nothing about an answer. */
-const TURNS: readonly Place[] = ["evening", "sunrise", "sea", "rose", "festival", "garden"];
-
 export type Question = {
   key: string;
   title: string;
@@ -105,7 +102,7 @@ export function AnswerCards({ questions }: { questions: readonly Question[] }) {
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {questions.map((question, at) => (
-        <AnswerCard key={question.key} question={question} place={TURNS[at % TURNS.length]!} />
+        <AnswerCard key={question.key} question={question} place={cardPlace(at)} />
       ))}
     </div>
   );

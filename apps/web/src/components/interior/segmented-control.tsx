@@ -28,6 +28,8 @@ export type SegmentedOption = {
   count?: string;
   /** A colour class for a 6px dot before the label, when each option is a coloured state. */
   dot?: string;
+  /** What the dot says, for somebody who cannot see it. */
+  dotLabel?: string;
   disabled?: boolean;
 };
 
@@ -196,6 +198,7 @@ function LongRow({ options, label, value, onValueChange, className = "" }: Segme
           >
             {option.dot ? <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${option.dot}`} /> : null}
             {option.label}
+            {option.dotLabel ? <span className="sr-only">, {option.dotLabel}</span> : null}
             {option.count !== undefined && (
               <span className={`tabular-nums text-[0.75rem] ${checked ? "text-brand-strong dark:text-brand-bright" : "text-ink-faint"}`}>{option.count}</span>
             )}
@@ -297,6 +300,7 @@ function Track({
             >
               {option.dot ? <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${option.dot}`} /> : null}
               {option.label}
+              {option.dotLabel ? <span className="sr-only">, {option.dotLabel}</span> : null}
               {option.count !== undefined && (
                 <span
                   className={`tabular-nums text-[0.75rem] ${checked ? "text-ink-muted" : "text-ink-faint"}`}

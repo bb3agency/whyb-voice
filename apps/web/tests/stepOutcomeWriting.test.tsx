@@ -12,6 +12,8 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  chooseIn,
+  openDoneWhen,
   openRows,
 } from "./campaignFixtures";
 import { noReply, renderClientPage, type Routes } from "./harness";
@@ -70,7 +72,9 @@ describe("a step's outcome, written by Pip", () => {
       routes(workspaceFixture({ script: SCRIPT })),
     );
     await openRows();
-    await screen.findAllByRole("textbox", { name: /Done when…/ });
+    // Each step's card says so before its box is opened.
+    expect(await screen.findAllByText(OUTCOME_PLACEHOLDER)).toHaveLength(2);
+    await openDoneWhen(1);
     for (const box of outcomeBoxes()) expect(box.placeholder).toBe(OUTCOME_PLACEHOLDER);
     expect(screen.queryByText(OUTCOME_WRITING)).toBeNull();
   });
@@ -91,6 +95,7 @@ describe("a step's outcome, written by Pip", () => {
     expect(writing.length).toBeGreaterThan(0);
     expect(writing[0]?.getAttribute("role")).toBe("status");
     // The owner can still type in it while Pip writes.
+    await openDoneWhen(1);
     expect(outcomeBoxes().every((box) => !box.readOnly)).toBe(true);
 
     await waitFor(() => expect(outcomeBoxes().some((box) => box.value === WRITTEN)).toBe(true), {
@@ -148,7 +153,7 @@ describe("giving the outcomes back to Pip", () => {
       },
     );
     await openRows();
-    fireEvent.click(await screen.findByRole("button", { name: "Let Pip rewrite every “Done when…”" }));
+    await chooseIn(/Ask Pip/, "Rewrite every “Done when…”");
     await screen.findByRole("dialog");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Rewrite them" }));
@@ -163,7 +168,8 @@ describe("giving the outcomes back to Pip", () => {
       routes(workspaceFixture({ script: setOutcome(SCRIPT, 1, WRITTEN), step_outcomes_by_owner: false })),
     );
     await openRows();
-    await screen.findAllByRole("textbox", { name: /Done when…/ });
-    expect(screen.queryByRole("button", { name: "Let Pip rewrite every “Done when…”" })).toBeNull();
+    fireEvent.keyDown(await screen.findByRole("button", { name: /Ask Pip/ }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Plan what callers might say" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Rewrite every “Done when…”" })).toBeNull();
   });
 });

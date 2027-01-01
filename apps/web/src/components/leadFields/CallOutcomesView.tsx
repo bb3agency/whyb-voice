@@ -10,23 +10,34 @@
  * edits them here. A call keeps the name it was given, so an edit never rewrites a past call.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, ChevronUp, CircleCheck, CircleSlash, Clock, Flag, PenLine, Plus, Trash2, PhoneOff, type LucideIcon } from "lucide-react";
-
-import { Drawer } from "@/components/console/drawer";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  CircleCheck,
+  CircleSlash,
+  Clock,
+  Flag,
+  PenLine,
+  PhoneOff,
+  Plus,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FilterSelect } from "@/components/arc/filter-toolbar";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { Drawer } from "@/components/console/drawer";
 import { SavedTick } from "@/components/console/savedTick";
 import { useFormValidation } from "@/components/formValidation";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { stageLabel as platformStageLabel } from "@/lib/goalStage";
 import {
-  DISCLOSURE_LIST,
-  Disclosure,
   FIELD,
   FIELD_LABEL,
   ProblemNotice,
@@ -52,11 +63,15 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { LeadPart } from "./LeadPart";
 import { OutcomeDot } from "@/app/c/[slug]/calls/callColumns";
 import { businessOutcomeKind } from "@/lib/callReview";
+import type { Place } from "@/lib/places";
 import { AUTOSAVE_DELAY_MS } from "@/lib/autosave";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { examplesFor, type VerticalExamples } from "@/lib/verticalExamples";
 
 type OutcomeExamples = Pick<VerticalExamples, "outcomeLabel" | "outcomeMeaning">;
+
+/** The stage that is the business's goal, whatever it calls it (`lib/goalStage`). */
+const GOAL_STAGE: LeadMove = "hot";
 
 /** How far a call can move the lead. Never Won or Lost: those are a person's. */
 export const LEAD_MOVES: readonly LeadMove[] = ["contacted", "interested", "hot"];
@@ -358,21 +373,49 @@ type EditorWrites = {
   examples?: OutcomeExamples;
 };
 
-const ENDING_LOOK: Record<LeadMove, { place: string; icon: LucideIcon }> = {
+/** What an ending means for the person, as its card's colour and mark: the goal, still open, or spoken
+ *  to and nothing more. */
+const ENDING_LOOK: Record<LeadMove, { place: Place; icon: LucideIcon }> = {
   hot: { place: "green", icon: CircleCheck },
   interested: { place: "sea", icon: Clock },
   contacted: { place: "rose", icon: CircleSlash },
 };
 
-/** What an ending means for the person, as a mark: the goal, still open, or finished. */
-function EndingMark({ stage }: { stage: LeadMove }) {
-  const { icon: Icon } = ENDING_LOOK[stage] ?? ENDING_LOOK.contacted;
+function EndingCard({ row, stage, onOpen }: { row: OutcomeRow; stage: string; onOpen: () => void }) {
+  const { place, icon: Icon } = ENDING_LOOK[row.lead_status];
+  const meaning = row.meaning.trim();
   return (
-    <span className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
-      <Icon aria-hidden className="size-4.5" />
-    </span>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      data-place={place}
+      onClick={onOpen}
+      className="press flex h-full w-full flex-col rounded-[1.125rem] bg-(--place-tint) p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:p-4.5"
+    >
+      <span className="flex w-full items-center gap-2.5">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
+          <Icon className="size-4.5" />
+        </span>
+        <span className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{row.label.trim() || UNNAMED}</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-(--place)" />
+      </span>
+      {meaning ? <span className="mt-2.5 block text-body text-ink [overflow-wrap:anywhere]">{meaning}</span> : null}
+      <span className="mt-auto flex w-full items-center gap-1.5 pt-3 text-meta text-ink-muted">
+        <ArrowRight aria-hidden className="size-3.5 shrink-0" />
+        <span className="sr-only">Moves them to </span>
+        <span className="min-w-0 rounded-full bg-surface px-2.5 py-0.5 font-semibold text-ink [overflow-wrap:anywhere]">{stage}</span>
+        {row.lead_status === GOAL_STAGE ? (
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 pl-2 font-semibold text-(--place)">
+            <Flag aria-hidden className="size-3.5" />
+            Your goal
+          </span>
+        ) : null}
+      </span>
+    </button>
   );
 }
+
+const UNNAMED = "New outcome";
 
 function OutcomesEditor({
   job,
@@ -386,6 +429,7 @@ function OutcomesEditor({
   const moveWords = leadMoveWords(useStageLabel());
   const [rows, setRows] = useState<OutcomeRow[]>(() => toRows(job));
   const validation = useFormValidation();
+  /** The outcome whose drawer is open. */
   const [opened, setOpened] = useState<string | null>(null);
   // The stored list these rows were opened on. A save names its digest, so it moves only when
   // the rows take in a newer list: never under typing, or the next save would write over
@@ -487,21 +531,15 @@ function OutcomesEditor({
     });
   }
 
-  /** The outcome just added: open, with the cursor in its name. */
-  const [added, setAdded] = useState<string | null>(null);
   const [leftBlank, setLeftBlank] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<OutcomeRow | null>(null);
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (added) form.current?.querySelector<HTMLInputElement>(`[data-outcome="${added}"]`)?.focus();
-  }, [added]);
   const add = () => {
     const id = uid();
     setRows((current) => [
       ...current,
       { uid: id, key: null, label: "", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" },
     ]);
-    setAdded(id);
+    setOpened(id);
   };
   const remove = (id: string) => setRows((current) => current.filter((row) => row.uid !== id));
   // The list saves itself, so a delete is final within a second: asked first, except for an
@@ -511,16 +549,43 @@ function OutcomesEditor({
     else setDeleting(row);
   };
 
+  const at = rows.findIndex((each) => each.uid === opened);
+  const row = rows[at];
+  const close = () => setOpened(null);
+  const named = row?.label.trim() || "this outcome";
+  const submitNow = validation.onSubmit(() => {
+    if (disabled || !dirty || problem || isPending || conflict) return;
+    send(wire);
+  });
+  // How the saving stands, said where the typing is: in the open drawer, which covers the list.
+  const trouble =
+    save.error || conflict ? (
+      <div className="w-full space-y-3">
+        {save.error && <ProblemNotice error={save.error} />}
+        {conflict && <LoadTheLatest onLoad={loadLatest} />}
+      </div>
+    ) : null;
+  const state = (
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3" role="status" aria-live="polite">
+      <SavedTick at={save.isSuccess && !dirty ? save.submittedAt : 0} />
+      <span className="text-meta text-ink-muted">
+        {conflict
+          ? "Not saved yet. Load the latest first."
+          : problem
+            ? `Not saved yet: ${problem}`
+            : isPending || (dirty && wire !== refused)
+              ? "Saving…"
+              : dirty
+                ? "Not saved. Change it to try again."
+                : naming
+                  ? "Name the new outcome to save it."
+                  : "Changes save on their own. Sorted calls keep their outcome."}
+      </span>
+    </div>
+  );
+
   return (
-    <form
-      ref={form}
-      noValidate
-      className="space-y-4"
-      onSubmit={validation.onSubmit(() => {
-        if (disabled || !dirty || problem || isPending || conflict) return;
-        send(wire);
-      })}
-    >
+    <form noValidate className="space-y-4" onSubmit={submitNow}>
       <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{originLine(job)}</p>
       {canWrite && canAskForDraft(job) && (
         <div className="space-y-2">
@@ -542,139 +607,12 @@ function OutcomesEditor({
       {rows.length === 0 ? (
         <p className="text-body text-ink-muted">No outcomes of your own. Calls still get sorted.</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {rows.map((row, index) => {
-            const named = row.label.trim() || "this outcome";
-            return (
-              <li key={row.uid}>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  data-place={ENDING_LOOK[row.lead_status].place}
-                  onClick={() => setOpened(row.uid)}
-                  className="press flex h-full w-full flex-col rounded-[1.125rem] bg-(--place-tint) p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:p-4.5"
-                >
-                  <span className="flex w-full items-center gap-2.5">
-                    <EndingMark stage={row.lead_status} />
-                    <span className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{row.label.trim() || "New ending"}</span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-(--place)" />
-                  </span>
-                  {row.meaning.trim() ? <span className="mt-2.5 block text-body text-ink">{row.meaning.trim()}</span> : null}
-                  <span className="mt-auto flex items-center gap-1.5 pt-3 text-meta text-ink-muted">
-                    <ArrowRight aria-hidden className="size-3.5" />
-                    <span className="sr-only">Moves them to </span>
-                    <span className="rounded-full bg-surface px-2.5 py-0.5 font-semibold text-ink">{moveWords[row.lead_status]}</span>
-                    {row.lead_status === "hot" ? <span className="ml-auto inline-flex items-center gap-1 font-semibold text-(--place)"><Flag aria-hidden className="size-3.5" />Your goal</span> : null}
-                  </span>
-                </button>
-                {(opened ?? added) === row.uid ? (
-                <Drawer
-                  open
-                  onClose={() => { setOpened(""); }}
-                  dirty={false}
-                  title={row.label.trim() || "New ending"}
-                  footer={<button type="button" className={SECONDARY_BUTTON} onClick={() => setOpened("")}>Done</button>}
-                >
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
-                  <div>
-                    <label className="block">
-                      <span className={FIELD_LABEL}>Outcome name</span>
-                      <input
-                        {...validation.field(`label-${row.uid}`, "Give this outcome a name.")}
-                        required
-                        data-outcome={row.uid}
-                        onBlur={() => setLeftBlank(row.label.trim() === "" ? row.uid : null)}
-                        maxLength={40}
-                        value={row.label}
-                        disabled={disabled}
-                        onChange={(event) => patch(row.uid, { label: event.target.value })}
-                        placeholder={`${examples.outcomeLabel}`}
-                        className={FIELD}
-                      />
-                    </label>
-                    {validation.error(`label-${row.uid}`)}
-                    {leftBlank === row.uid && row.label.trim() === "" && !validation.message(`label-${row.uid}`) ? (
-                      <p className="mt-1 text-meta text-danger">Give this outcome a name.</p>
-                    ) : null}
-                  </div>
-                  <label className="block">
-                    <span className={FIELD_LABEL}>Moves them to</span>
-                    <select
-                      value={row.lead_status}
-                      disabled={disabled}
-                      onChange={(event) => patch(row.uid, { lead_status: event.target.value as LeadMove })}
-                      className={FIELD}
-                    >
-                      {LEAD_MOVES.map((value) => (
-                        <option key={value} value={value}>
-                          {moveWords[value]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <label className="mt-3 block">
-                  <span className={FIELD_LABEL}>What it means</span>
-                  {/* A box that grows with its text (two lines where the browser cannot), not a
-                      one-line input: the meaning is a sentence of up to 200 letters, and a
-                      one-line box showed a phone only its first thirty. It stays one line of
-                      text: a typed or pasted line break becomes a space. */}
-                  <textarea
-                    rows={2}
-                    maxLength={200}
-                    value={row.meaning}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      patch(row.uid, { meaning: event.target.value.replace(/\s*\r?\n\s*/g, " ") })
-                    }
-                    placeholder={`${examples.outcomeMeaning}`}
-                    className={`${FIELD} field-sizing-content min-h-16 resize-none`}
-                  />
-                </label>
-                {/* Two short lines that tell close outcomes apart: what makes a call this
-                    one, and the nearest call that is not. Read by the call notes as written. */}
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block">
-                    <span className={FIELD_LABEL}>Counts when</span>
-                    <input
-                      maxLength={CONDITION_MAX}
-                      value={row.counts_when}
-                      disabled={disabled}
-                      onChange={(event) => patch(row.uid, { counts_when: event.target.value })}
-                      placeholder="They say yes to it"
-                      className={FIELD}
-                    />
-                  </label>
-                  <label className="block">
-                    <span className={FIELD_LABEL}>Not when</span>
-                    <input
-                      maxLength={CONDITION_MAX}
-                      value={row.not_when}
-                      disabled={disabled}
-                      onChange={(event) => patch(row.uid, { not_when: event.target.value })}
-                      placeholder="They only want time to think"
-                      className={FIELD}
-                    />
-                  </label>
-                </div>
-                  <div className="mt-4 flex items-center gap-2">
-                    <button type="button" onClick={() => move(index, -1)} disabled={disabled || index === 0} aria-label={`Move ${named} up`} title="Move up" className={SECONDARY_BUTTON_SM}>
-                      <ChevronUp aria-hidden className="h-4 w-4" />
-                    </button>
-                    <button type="button" onClick={() => move(index, 1)} disabled={disabled || index === rows.length - 1} aria-label={`Move ${named} down`} title="Move down" className={SECONDARY_BUTTON_SM}>
-                      <ChevronDown aria-hidden className="h-4 w-4" />
-                    </button>
-                    <span aria-hidden className="mx-1 h-5 w-px bg-line" />
-                    <button type="button" onClick={() => askDelete(row)} disabled={disabled} aria-label={`Delete ${named}`} className={SECONDARY_BUTTON_SM}>
-                      <Trash2 aria-hidden className="h-4 w-4" />
-                      Delete
-                    </button>
-                  </div>
-                </Drawer>
-                ) : null}
-              </li>
-            );
-          })}
+        <ul aria-label="How its calls can end" className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {rows.map((each) => (
+            <li key={each.uid}>
+              <EndingCard row={each} stage={moveWords[each.lead_status]} onOpen={() => setOpened(each.uid)} />
+            </li>
+          ))}
         </ul>
       )}
 
@@ -687,6 +625,135 @@ function OutcomesEditor({
         <Plus aria-hidden className="h-4 w-4" />
         {rows.length >= max ? `At most ${max} outcomes` : "Add an outcome"}
       </button>
+
+      {row ? (
+        <Drawer
+          key={row.uid}
+          open
+          onClose={close}
+          // The list keeps what is typed and saves it by itself, so closing asks nothing.
+          dirty={false}
+          title={row.label.trim() || UNNAMED}
+          footer={
+            <>
+              {trouble}
+              {state}
+              <button type="button" className={SECONDARY_BUTTON} onClick={close}>
+                Done
+              </button>
+            </>
+          }
+        >
+          <form
+            noValidate
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              // The drawer stands outside the list in the page and inside it in React.
+              event.stopPropagation();
+              submitNow(event);
+            }}
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
+              <div>
+                <label className="block">
+                  <span className={FIELD_LABEL}>Outcome name</span>
+                  <input
+                    {...validation.field(`label-${row.uid}`, "Give this outcome a name.")}
+                    required
+                    onBlur={() => setLeftBlank(row.label.trim() === "" ? row.uid : null)}
+                    maxLength={40}
+                    value={row.label}
+                    disabled={disabled}
+                    onChange={(event) => patch(row.uid, { label: event.target.value })}
+                    placeholder={`${examples.outcomeLabel}`}
+                    className={FIELD}
+                  />
+                </label>
+                {validation.error(`label-${row.uid}`)}
+                {leftBlank === row.uid && row.label.trim() === "" && !validation.message(`label-${row.uid}`) ? (
+                  <p className="mt-1 text-meta text-danger">Give this outcome a name.</p>
+                ) : null}
+              </div>
+              <label className="block">
+                {/* The dot the call log draws for calls filed here, so the colour is learnt where it
+                    is chosen. */}
+                <span className={`${FIELD_LABEL} flex items-center gap-1.5`}>
+                  Moves them to
+                  <OutcomeDot kind={businessOutcomeKind(row.key, row.lead_status)} />
+                </span>
+                <select
+                  value={row.lead_status}
+                  disabled={disabled}
+                  onChange={(event) => patch(row.uid, { lead_status: event.target.value as LeadMove })}
+                  className={FIELD}
+                >
+                  {LEAD_MOVES.map((value) => (
+                    <option key={value} value={value}>
+                      {moveWords[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="mt-3 block">
+              <span className={FIELD_LABEL}>What it means</span>
+              {/* A box that grows with its text (two lines where the browser cannot), not a
+                  one-line input: the meaning is a sentence of up to 200 letters, and a
+                  one-line box showed a phone only its first thirty. It stays one line of
+                  text: a typed or pasted line break becomes a space. */}
+              <textarea
+                rows={2}
+                maxLength={200}
+                value={row.meaning}
+                disabled={disabled}
+                onChange={(event) =>
+                  patch(row.uid, { meaning: event.target.value.replace(/\s*\r?\n\s*/g, " ") })
+                }
+                placeholder={`${examples.outcomeMeaning}`}
+                className={`${FIELD} field-sizing-content min-h-16 resize-none`}
+              />
+            </label>
+            {/* Two short lines that tell close outcomes apart: what makes a call this
+                one, and the nearest call that is not. Read by the call notes as written. */}
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className={FIELD_LABEL}>Counts when</span>
+                <input
+                  maxLength={CONDITION_MAX}
+                  value={row.counts_when}
+                  disabled={disabled}
+                  onChange={(event) => patch(row.uid, { counts_when: event.target.value })}
+                  placeholder="They say yes to it"
+                  className={FIELD}
+                />
+              </label>
+              <label className="block">
+                <span className={FIELD_LABEL}>Not when</span>
+                <input
+                  maxLength={CONDITION_MAX}
+                  value={row.not_when}
+                  disabled={disabled}
+                  onChange={(event) => patch(row.uid, { not_when: event.target.value })}
+                  placeholder="They only want time to think"
+                  className={FIELD}
+                />
+              </label>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <button type="button" onClick={() => move(at, -1)} disabled={disabled || at === 0} aria-label={`Move ${named} up`} title="Move up" className={SECONDARY_BUTTON_SM}>
+                <ChevronUp aria-hidden className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => move(at, 1)} disabled={disabled || at === rows.length - 1} aria-label={`Move ${named} down`} title="Move down" className={SECONDARY_BUTTON_SM}>
+                <ChevronDown aria-hidden className="h-4 w-4" />
+              </button>
+              <span aria-hidden className="mx-1 h-5 w-px bg-line" />
+              <button type="button" onClick={() => askDelete(row)} disabled={disabled} aria-label={`Delete ${named}`} className={SECONDARY_BUTTON_SM}>
+                <Trash2 aria-hidden className="h-4 w-4" />
+                Delete
+              </button>
+            </div>
+          </form>
+        </Drawer>
+      ) : null}
       {deleting ? (
         <ConfirmDialog
           title={`Delete “${deleting.label.trim() || "this outcome"}”?`}
@@ -704,29 +771,14 @@ function OutcomesEditor({
         </ConfirmDialog>
       ) : null}
 
-      {/* Held at the foot of the screen: the list saves itself, and the box being typed in can be
-          three screens above the end of the section. Below 0 by the page's own foot room. */}
-      <div className="sticky -bottom-4 z-sticky space-y-3 lg:-bottom-8 border-t border-line bg-surface py-3">
-      {save.error && <ProblemNotice error={save.error} />}
-      {conflict && <LoadTheLatest onLoad={loadLatest} />}
-
-      <div className="flex flex-wrap items-center gap-3" role="status" aria-live="polite">
-        <SavedTick at={save.isSuccess && !dirty ? save.submittedAt : 0} />
-        <span className="text-meta text-ink-muted">
-          {conflict
-            ? "Not saved yet. Load the latest first."
-            : problem
-              ? `Not saved yet: ${problem}`
-              : isPending || (dirty && wire !== refused)
-                ? "Saving…"
-                : dirty
-                  ? "Not saved. Change it to try again."
-                  : naming
-                    ? "Name the new outcome to save it."
-                    : "Changes save on their own. Sorted calls keep their outcome."}
-        </span>
-      </div>
-      </div>
+      {/* In the flow of the page, not held at the foot of the window: held there it stood over the
+          first line whenever only the top of the section was in view. */}
+      {row ? null : (
+        <div className="space-y-3 border-t border-line pt-3">
+          {trouble}
+          {state}
+        </div>
+      )}
     </form>
   );
 }

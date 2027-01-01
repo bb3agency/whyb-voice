@@ -11,6 +11,10 @@ import { lookup } from "./lookup";
 export const PLACES = ["sunrise", "garden", "sea", "festival", "evening", "rose", "green"] as const satisfies readonly LightName[];
 export type Place = (typeof PLACES)[number];
 
+/** Cards of the same kind, coloured in turn: neighbours differ, and a colour says nothing about a card. */
+export const CARD_TURNS: readonly Place[] = ["evening", "sunrise", "sea", "rose", "festival", "garden"];
+export const cardPlace = (at: number): Place => CARD_TURNS[at % CARD_TURNS.length]!;
+
 /** By the first word after `/c/<slug>/`, and by the second under `settings`. */
 const CLIENT: Readonly<Record<string, Place>> = {
   "": "sunrise",

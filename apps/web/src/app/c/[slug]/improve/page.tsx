@@ -2,7 +2,6 @@
 
 import { use } from "react";
 
-import { ImproveMock } from "@/components/improve/account/ImproveMock";
 import { CompareCard } from "@/components/improve/account/CompareCard";
 import { ContactHealthCard } from "@/components/improve/account/ContactHealthCard";
 import { CostPerResultCard } from "@/components/improve/account/CostPerResultCard";
@@ -44,7 +43,6 @@ export default function ImprovePage({ params }: { params: Promise<{ slug: string
       </Panel>
     );
   }
-  if (process.env.NODE_ENV === "development") return <ImproveMock />;
   return <ImproveCards slug={slug} />;
 }
 

@@ -90,7 +90,6 @@ function CalledBy({ source, onFields }: { source: LeadSource; onFields?: (source
       {caller.called && caller.agent_name ? (
         <p className="text-body text-ink">
           <AgentName id={caller.agent_id} name={caller.agent_name} />
-          <span className="block text-meta text-ink-muted">{source.id.endsWith("1") ? "Farm Diary campaign" : "New-enquiry calls"}</span>
         </p>
       ) : (
         <p>

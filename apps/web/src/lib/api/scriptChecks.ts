@@ -62,10 +62,7 @@ export function useScriptChecks(
  */
 export function findingWarnings(findings: readonly ScriptFinding[]): LineWarning[] {
   return findings.map((f) => {
-    const parts = f.path.split(".");
-    const keyed = parts[0] === "stages" && f.stage_id && /^\d+$/.test(parts[1] ?? "")
-      ? ["stages", f.stage_id, ...parts.slice(2)].join(".")
-      : f.path;
+    const keyed = keyedPath({ stageId: f.stage_id, path: f.path }) ?? f.path;
     const { short, rest } = splitDetail(f.detail || f.message);
     return {
       path: keyed,
@@ -116,6 +113,13 @@ export function showRequestOf(event: Event): ShowRequest {
   return { stageId: detail?.stageId ?? null, path: detail?.path ?? null };
 }
 
+/** The path `findingWarnings` gives the finding asked for: its step by id, not by place. */
+export function keyedPath({ stageId, path }: ShowRequest): string | null {
+  if (!path) return null;
+  const parts = path.split(".");
+  return parts[0] === "stages" && stageId && /^\d+$/.test(parts[1] ?? "") ? ["stages", stageId, ...parts.slice(2)].join(".") : path;
+}
+
 /** A finding on the line the call opens with. */
 export function isOpeningFinding(request: ShowRequest): boolean {
   return /^(outbound_)?opening_line(\.|$)/.test(request.path ?? "");
@@ -125,12 +129,16 @@ export function isOpeningFinding(request: ShowRequest): boolean {
  * Scroll the first flagged line on the page into view, tint it for a moment and put the
  * focus near it. `fallback` is where to go when no line carries its finding on screen (a
  * finding on a step whose editor shows it elsewhere): the owner still lands on the part,
- * rather than a press that moves nothing.
+ * rather than a press that moves nothing. `path` is the finding asked for, as `findingWarnings`
+ * spells it, where more than one may be on screen.
  */
-export function scrollToFirstFinding(fallback?: () => HTMLElement | null): void {
+export function scrollToFirstFinding(fallback?: () => HTMLElement | null, path?: string): void {
   window.requestAnimationFrame(() =>
     window.requestAnimationFrame(() => {
-      const first = document.querySelector<HTMLElement>("[data-script-finding]") ?? fallback?.() ?? null;
+      // One in a part that is not open (another tab of the same editor) cannot be scrolled to.
+      const shown = Array.from(document.querySelectorAll<HTMLElement>("[data-script-finding]")).filter((at) => !at.closest("[hidden]"));
+      const asked = path ? shown.find((at) => at.dataset.scriptFinding?.split(" ").includes(path)) : undefined;
+      const first = asked ?? shown[0] ?? fallback?.() ?? null;
       if (!first) return;
       first.scrollIntoView?.({ block: "center" });
       first.classList.add("value-flash");

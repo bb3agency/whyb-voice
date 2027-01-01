@@ -12,6 +12,7 @@ import {
   FIXTURE_AGENT_ID,
   FIXTURE_CAMPAIGN_ID,
   scriptVersionsFixture,
+  openDoneWhen,
   settingsFixture,
   workspaceFixture,
   openRows,
@@ -66,8 +67,7 @@ const routes = (put: unknown): Routes => ({
 
 const editOutcome = async () => {
   await openRows();
-  const box = (await screen.findByLabelText("Done when…, step 1")) as HTMLTextAreaElement;
-  fireEvent.change(box, { target: { value: "The person is logged in." } });
+  fireEvent.change(await openDoneWhen(1), { target: { value: "The person is logged in." } });
 };
 
 describe("Save flow", () => {
@@ -161,7 +161,7 @@ describe("steps changed and not saved", () => {
   it("give way to Edit script when nothing in them is changed", async () => {
     await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
     await openRows();
-    await screen.findByLabelText("Done when…, step 1");
+    await openDoneWhen(1);
     fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
     expect(await screen.findByText("Edit your script")).toBeTruthy();
     expect(screen.queryByLabelText("Done when…, step 1")).toBeNull();
@@ -203,11 +203,8 @@ describe("Show me on the compliance check's script line (C13-a)", () => {
     await waitFor(() => expect((show as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(show);
     expect(fold.getAttribute("aria-expanded")).toBe("true");
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole("region", { name: "First thing it says" })).getByRole("button", { expanded: true }),
-      ).toBeTruthy(),
-    );
+    const sheet = await screen.findByRole("dialog", { name: "First thing it says" });
+    expect(within(sheet).getByRole("textbox", { name: "First thing it says" })).toBeTruthy();
   });
 
   it("opens Edit script on a part the flow does not hold", async () => {

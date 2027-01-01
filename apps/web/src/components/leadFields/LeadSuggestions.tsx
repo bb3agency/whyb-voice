@@ -65,6 +65,53 @@ function rowName(s: LeadSuggestion): string {
   return s.kind === "remove_fields" ? `${title(s)}, ${evidence(s)}` : title(s);
 }
 
+const CHECKING = "Checking what it’s for, the script and recent calls…";
+
+/** Nothing to answer and nothing that went wrong: one line says so, under the list (`SuggestionsLine`). */
+function isQuiet({ query, accept, acceptAll, dismiss, check, kept }: LeadSuggestionsApi): boolean {
+  return (
+    query.data?.suggestions.length === 0 && !kept && !check.error && !dismiss.error && latestFailure(accept, acceptAll) == null
+  );
+}
+
+function CheckButton({ api: { check, checkHeld }, label }: { api: LeadSuggestionsApi; label: string }) {
+  const checking = useActionFeedback(check, { errorDisplay: "inline" });
+  return (
+    <ActionButton
+      variant="text"
+      className="shrink-0"
+      status={checking.status}
+      retryable={checking.retryable}
+      pendingLabel="Starting…"
+      disabled={checkHeld !== null}
+      title={checkHeld ?? undefined}
+      onClick={() => check.mutate()}
+    >
+      {label}
+    </ActionButton>
+  );
+}
+
+/**
+ * While there is nothing to answer: when it was last checked, and the button to check again. Apart
+ * from the card above the list, which stays mounted to say what the last answer did.
+ */
+export function SuggestionsLine({ api, canWrite, audience }: { api: LeadSuggestionsApi; canWrite: boolean; audience: "client" | "operator" }) {
+  const data = api.query.data;
+  if (!data || !isQuiet(api)) return null;
+  const reading = data.state === "queued" || data.state === "running";
+  return (
+    <div data-place="evening" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-(--place-tint)/45 px-4 py-2.5">
+      <Sparkles aria-hidden className="size-4 shrink-0 text-(--place)" />
+      <p role="status" aria-live="polite" className="min-w-0 flex-1 text-meta text-ink">
+        {reading ? <span className="text-shimmer">{CHECKING}</span> : <Status state={data.state} checkedAt={data.checked_at} audience={audience} />}
+      </p>
+      {canWrite && !reading ? <CheckButton api={api} label={data.state === "none" ? "Check now" : "Check again"} /> : null}
+    </div>
+  );
+}
+
+/** The changes that wait for an answer, over the list they would change. */
 export function LeadSuggestions({
   api,
   canWrite,
@@ -82,7 +129,7 @@ export function LeadSuggestions({
   onSaveAgain: () => void;
   savingAgain: boolean;
 }) {
-  const { query, accept, acceptAll, undo, dismiss, check, checkHeld } = api;
+  const { query, accept, acceptAll, undo, dismiss, check } = api;
   useActionFeedback(undo, { errorTitle: "Could not put it back", successToast: "Put back" });
   const accepting = useActionFeedback(accept, {
     errorDisplay: "inline",
@@ -99,7 +146,6 @@ export function LeadSuggestions({
     successToast: "Turned down",
     successDescription: "It will not be offered again.",
   });
-  const checkingNow = useActionFeedback(check, { errorDisplay: "inline" });
   const failed = latestFailure(accept, acceptAll);
   const data = query.data;
   if (!data) {
@@ -117,32 +163,10 @@ export function LeadSuggestions({
   const suggestions = data.suggestions;
   const count = suggestions.length;
 
-  const checkAgain = (label: string) => (
-    <ActionButton
-      variant="text"
-      className="shrink-0"
-      status={checkingNow.status}
-      retryable={checkingNow.retryable}
-      pendingLabel="Starting…"
-      disabled={checkHeld !== null}
-      title={checkHeld ?? undefined}
-      onClick={() => check.mutate()}
-    >
-      {label}
-    </ActionButton>
-  );
+  const checkAgain = (label: string) => <CheckButton api={api} label={label} />;
   const mayCheck = canWrite && !reading;
 
-  if (count === 0 && !api.kept && !check.error && failed == null)
-    return (
-      <div data-place="evening" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-(--place-tint)/45 px-4 py-2.5">
-        <Sparkles aria-hidden className="size-4 shrink-0 text-(--place)" />
-        <div role="status" aria-live="polite" className="min-w-0 flex-1 text-meta text-ink">
-          {reading ? <span className="text-shimmer">Pip is checking your script and recent calls…</span> : <Status state={data.state} checkedAt={data.checked_at} audience={audience} />}
-        </div>
-        {mayCheck ? checkAgain(data.state === "none" ? "Check now" : "Check again") : null}
-      </div>
-    );
+  if (isQuiet(api)) return null;
 
   return (
     <ListCard
@@ -179,7 +203,7 @@ export function LeadSuggestions({
     >
       <p role="status" aria-live="polite" className="py-3 text-body text-ink-muted empty:hidden">
         {reading ? (
-          <span className="text-shimmer">Checking what it’s for, the script and recent calls…</span>
+          <span className="text-shimmer">{CHECKING}</span>
         ) : count ? null : (
           <Status state={data.state} checkedAt={data.checked_at} audience={audience} />
         )}

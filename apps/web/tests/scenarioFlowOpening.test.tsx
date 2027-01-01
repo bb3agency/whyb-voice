@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ScenarioFlow } from "@/app/c/[slug]/campaigns/ScenarioFlow";
@@ -123,13 +123,6 @@ describe("the opening in the call flow", () => {
     expect(next.outbound_opening_line).toBe(PLACED);
   });
 
-  it("leads the stacked steps on a phone", async () => {
-    await view({ wide: false });
-    const opening = await screen.findByRole("region", { name: "First thing it says" });
-    expect(opening.textContent).toContain(OPENING);
-    expect(opening.textContent).toContain("Next: 1.1");
-    expect(opening.textContent).toContain("Not now: Offer a call-back");
-  });
 });
 
 describe("the opening's own editor", () => {
@@ -183,11 +176,10 @@ describe("the opening's own editor", () => {
     expect(screen.queryByRole("button", { name: /Ask Pip to change/ })).toBeNull();
   });
 
-  it("opens under the opening on a phone", async () => {
+  it("opens in a sheet on a phone, with where \"not now\" goes", async () => {
     await view({ wide: false, selected: OPENING_KEY });
-    const opening = await screen.findByRole("region", { name: "First thing it says" });
-    const box = screen.getByRole("textbox", { name: "First thing it says" });
-    expect(opening.contains(box)).toBe(true);
-    expect(screen.getByRole("button", { expanded: true }).textContent).toContain(OPENING);
+    const sheet = await screen.findByRole("dialog", { name: "First thing it says" });
+    expect((within(sheet).getByRole("textbox", { name: "First thing it says" }) as HTMLTextAreaElement).value).toBe(OPENING);
+    expect(within(sheet).getByRole("list", { name: "If now does not suit" }).textContent).toContain("Offer a call-back");
   });
 });

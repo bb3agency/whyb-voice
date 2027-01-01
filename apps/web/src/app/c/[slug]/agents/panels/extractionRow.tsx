@@ -10,55 +10,96 @@
  */
 
 import { useState } from "react";
-
-import { AlignLeft, CalendarDays, ChevronDown, ChevronUp, Hash, ListChecks, MessageCircleQuestion, Pencil, Phone, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
+import {
+  AlignLeft,
+  CalendarDays,
+  ChevronDown,
+  ChevronUp,
+  Hash,
+  ListChecks,
+  MessageCircleQuestion,
+  Pencil,
+  ToggleLeft,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   SECONDARY_BUTTON_SM,
-
   ToggleSwitch,
 } from "@/components/ui";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { FormValidation } from "@/components/formValidation";
 import { hasKey } from "@/lib/lookup";
+import { cardPlace } from "@/lib/places";
 
 import { FIELD_TYPE_COPY, parseEnumValues, type DraftRow, type FieldType } from "./extractionDraft";
 import type { VerticalExamples } from "@/lib/verticalExamples";
 import { plainWords } from "@/lib/plainWords";
 
-/** What an answer to it is, after its name: "Preferred day one of 7 answers". */
-const ANSWER_WORDS: Record<Exclude<FieldType, "enum">, string> = {
-  text: "in their words",
-  number: "a number",
-  bool: "yes or no",
-  date: "a date",
+/** What an answer to it is, for one that has no list of answers, and the mark that stands for it. */
+const ANSWER: Record<Exclude<FieldType, "enum">, { words: string; icon: LucideIcon }> = {
+  text: { words: "In their words", icon: AlignLeft },
+  number: { words: "A number", icon: Hash },
+  bool: { words: "Yes or no", icon: ToggleLeft },
+  date: { words: "A date", icon: CalendarDays },
 };
-function answerWords(row: DraftRow): string {
-  if (row.type === "enum") {
-    const answers = parseEnumValues(row.enumText).length;
-    return answers === 1 ? "one answer" : `one of ${answers} answers`;
-  }
-  return hasKey(ANSWER_WORDS, row.type) ? ANSWER_WORDS[row.type] : plainWords(row.type);
+/** A type this build does not name is said by its own word. */
+const answerOf = (type: string) =>
+  hasKey(ANSWER, type) ? ANSWER[type] : { words: plainWords(type).replace(/^./, (c) => c.toUpperCase()), icon: AlignLeft };
+
+/** A detail as a card: its name on its colour, the answers it takes, and whether the agent has to ask. */
+function DetailCard({ row, index, named, onOpen }: { row: DraftRow; index: number; named: string; onOpen: () => void }) {
+  const answers = row.type === "enum" ? [...new Set(parseEnumValues(row.enumText))] : null;
+  const { words, icon: Icon } = answers ? { words: "No answers yet", icon: ListChecks } : answerOf(row.type);
+  return (
+    <li data-place={cardPlace(index)} className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
+          <Icon className="size-4.5" />
+        </span>
+        <b className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{named}</b>
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Change ${named}`}
+          className="press -my-1.5 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-(--place) hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-11"
+        >
+          <Pencil aria-hidden className="size-4" />
+        </button>
+      </div>
+      {answers && answers.length > 0 ? (
+        <ul aria-label={`Answers for ${named}`} className="mt-3 flex flex-wrap gap-1.5">
+          {answers.map((answer) => (
+            <li key={answer} className="max-w-full rounded-full bg-surface px-3 py-1 text-meta text-ink [overflow-wrap:anywhere]">
+              {answer}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-body text-ink">{words}</p>
+      )}
+      {row.required ? (
+        <p className="mt-auto flex items-center gap-1.5 pt-3 text-meta font-semibold text-(--place)">
+          <MessageCircleQuestion aria-hidden className="size-3.5" />
+          Always asks
+        </p>
+      ) : null}
+    </li>
+  );
 }
 
 /**
- * One editable variable, as a stacked card so it works on a phone with no sideways scroll.
+ * One editable variable: a card until somebody changes it, then its form in the card's place, across
+ * the list's width.
  *
  * Every control is wrapped in its own `<label>` (implicit association) rather than carrying
  * an `id` — two editors of two agents on one screen would collide on any id scheme, and the
  * wrapping label is what keeps the axe sweep (`tests/a11y.test.tsx`) green without one.
  */
-/** In the order the Outcomes section colours the same questions. */
-const CARD_TURNS = ["evening", "sunrise", "sea", "rose", "festival", "garden"] as const;
-const TYPE_ICONS: Record<string, LucideIcon> = { enum: ListChecks, number: Hash, date: CalendarDays, boolean: ToggleLeft, phone: Phone };
-function TypeIcon({ type }: { type: string }) {
-  const Icon = TYPE_ICONS[type] ?? AlignLeft;
-  return <Icon className="size-4.5" />;
-}
-
 export function FieldEditorRow({
   row,
   index,
@@ -102,41 +143,9 @@ export function FieldEditorRow({
   noun?: string;
 }) {
   const named = row.label.trim() || `this ${noun}`;
-  // A saved variable is a one-line row until somebody edits it; a new one opens ready to
-  // fill. Five fully-open editors were most of this screen's length.
+  // A new one opens ready to fill. Five fully-open editors were most of this screen's length.
   const [open, setOpen] = useState(row.isNew);
-  if (!open) {
-    return (
-      <li data-place={CARD_TURNS[index % CARD_TURNS.length]} className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5">
-        <div className="flex items-center gap-2.5">
-          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
-            <TypeIcon type={row.type} />
-          </span>
-          <b className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{named}</b>
-          <button type="button" onClick={() => setOpen(true)} aria-label={`Change ${named}`} className="press -my-1.5 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-(--place) hover:bg-ink/[0.06] touch:size-11">
-            <Pencil aria-hidden className="size-4" />
-          </button>
-        </div>
-        {row.type === "enum" ? (
-          <ul aria-label={`Answers for ${named}`} className="mt-3 flex flex-wrap gap-1.5">
-            {parseEnumValues(row.enumText).map((answer) => (
-              <li key={answer} className="rounded-full bg-surface px-3 py-1 text-meta text-ink">
-                {answer}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-body text-ink">{answerWords(row).replace(/^./, (c) => c.toUpperCase())}</p>
-        )}
-        {row.required ? (
-          <p className="mt-auto flex items-center gap-1.5 pt-3 text-meta font-semibold text-(--place)">
-            <MessageCircleQuestion aria-hidden className="size-3.5" />
-            Always asks
-          </p>
-        ) : null}
-      </li>
-    );
-  }
+  if (!open) return <DetailCard row={row} index={index} named={named} onOpen={() => setOpen(true)} />;
 
   return (
     <li className="col-span-full rounded-[1.125rem] bg-surface p-4">

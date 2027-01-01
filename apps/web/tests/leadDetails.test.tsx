@@ -412,6 +412,14 @@ describe("the core in the business's own words", () => {
 });
 
 describe("how calls end (D-836)", () => {
+  /** An ending's card on the list, and the drawer it is changed in. */
+  const card = (name: string) => screen.findByRole("button", { name: new RegExp(`^${name}`), hidden: true });
+  const openEnding = async (name: string) => {
+    fireEvent.click(await card(name));
+    return within(await screen.findByRole("dialog", { name }));
+  };
+  const nameBox = (ending: ReturnType<typeof within>) => ending.getByRole("textbox", { name: "Outcome name" });
+
   it("shows one campaign's or line's endings at a time, and the chosen one's", async () => {
     const reminders = {
       ...STARTING_LINE,
@@ -427,10 +435,10 @@ describe("how calls end (D-836)", () => {
       "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE, reminders] }),
     });
     await screen.findByRole("heading", { name: "How calls end" });
-    expect(screen.queryByDisplayValue("Will pay today")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Will pay today/ })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Campaign or line" }), { target: { value: "c1" } });
-    expect(screen.getByDisplayValue("Will pay today")).toBeTruthy();
-    expect(screen.queryByDisplayValue("Wants to buy or book")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Will pay today/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Wants to buy or book/ })).toBeNull();
   });
 
   it("keeps the AI draft of the outcomes from an operator viewing the account", async () => {
@@ -454,9 +462,8 @@ describe("how calls end (D-836)", () => {
     });
     await screen.findByRole("heading", { name: "How calls end" });
     expect(screen.getByText(/Writing yours now/)).toBeTruthy();
-    expect(screen.getByDisplayValue("Wants to buy or book")).toBeTruthy();
     // How far it moves the lead, in the owner's words, never Won or Lost.
-    const moves = screen.getAllByRole("combobox", { name: "Moves them to" })[0] as HTMLSelectElement;
+    const moves = (await openEnding("Wants to buy or book")).getByRole<HTMLSelectElement>("combobox", { name: "Moves them to" });
     expect([...moves.options].map((o) => o.text)).toEqual(["Contacted", "Interested", "Goal reached"]);
   });
 
@@ -497,6 +504,7 @@ describe("how calls end (D-836)", () => {
       "PUT /v1/call-outcomes/line/l1": owned,
     });
     await screen.findByRole("heading", { name: "How calls end" });
+    await openEnding("Not interested");
     const bin = () => screen.getByRole("button", { name: /^Delete .*Not interested/, hidden: true });
     fireEvent.click(bin());
     const ask = await screen.findByRole("dialog", { name: /Delete “Not interested”/ });
@@ -526,7 +534,11 @@ describe("how calls end (D-836)", () => {
     });
     await screen.findByRole("heading", { name: "How calls end" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
-    fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name", hidden: true })[0], { target: { value: "Wants to buy" } });
+    // Left without a name: it waits on the list and says so.
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await card("New outcome")).toBeTruthy();
+    expect(screen.getByText("Name the new outcome to save it.")).toBeTruthy();
+    fireEvent.change(nameBox(await openEnding("Wants to buy or book")), { target: { value: "Wants to buy" } });
     await waitFor(
       () => {
         const put = calls.find((c) => c.method === "PUT");
@@ -637,11 +649,14 @@ describe("how calls end (D-836)", () => {
     });
     const puts = () => calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
     const name = async (value: string) => {
-      fireEvent.change((await screen.findAllByRole("textbox", { name: "Outcome name" }))[0], { target: { value } });
+      fireEvent.change(await screen.findByRole("textbox", { name: "Outcome name" }), { target: { value } });
     };
     await screen.findByRole("heading", { name: "How calls end" });
+    await openEnding("Wants to buy or book");
     await name("Wants an order");
-    await screen.findByText(/Someone else changed how/, undefined, { timeout: 4000 });
+    // Said in the drawer that is open, where the typing is.
+    const said = await screen.findByText(/Someone else changed how/, undefined, { timeout: 4000 });
+    expect(said.closest("[role=dialog]")).not.toBeNull();
     // Typing on is held too: every save from the old list would be refused the same way.
     await name("Wants to order");
     await new Promise((resolve) => setTimeout(resolve, 1600));
@@ -677,9 +692,7 @@ describe("how calls end (D-836)", () => {
       "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
     });
     await screen.findByRole("heading", { name: "How calls end" });
-    fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name" })[1], {
-      target: { value: "wants to buy or book" },
-    });
+    fireEvent.change(nameBox(await openEnding("Not interested")), { target: { value: "wants to buy or book" } });
     expect(screen.getByText(/Two outcomes have the same name./)).toBeTruthy();
     // Past the autosave pause: a list with a problem is never sent.
     await new Promise((resolve) => setTimeout(resolve, 1600));

@@ -121,14 +121,20 @@ export function PipNote({
 }
 
 /** No files or notes picked: Pip writes from everything the agents know; one button to pick some. */
-export function NoSourcesHint() {
+export function NoSourcesHint({ onLeave }: { /** It stands in a sheet over the section it goes to. */ onLeave?: () => void }) {
   const openSection = useOpenCampaignSection();
-  const pick = () => {
+  const go = () => {
     openSection(MATERIALS_SECTION);
     document
       .getElementById(MATERIALS_SECTION)
       ?.querySelector<HTMLElement>("input, button")
       ?.focus({ preventScroll: true });
+  };
+  const pick = () => {
+    if (!onLeave) return go();
+    onLeave();
+    // After the sheet has given the focus back, so it ends on the section and not on the row.
+    window.requestAnimationFrame(go);
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

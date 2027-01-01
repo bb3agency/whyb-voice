@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CampaignNotes, JobNotes, lineNotesTakeEffect, notesTakeEffect } from "@/app/c/[slug]/campaigns/CampaignNotes";
@@ -64,7 +64,8 @@ describe("a campaign's What it notes", () => {
     const row = await screen.findByRole("button", { name: "Endings" });
     expect((await screen.findAllByText("Will pay today")).length).toBeGreaterThan(0);
     if (row.getAttribute("aria-expanded") === "false") fireEvent.click(row);
-    fireEvent.change(screen.getByDisplayValue("Will pay today"), { target: { value: "Pays today" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Will pay today/ }));
+    fireEvent.change(await screen.findByDisplayValue("Will pay today"), { target: { value: "Pays today" } });
     await waitFor(() => expect(calls.some((call) => call.method === "PUT" && call.path === path)).toBe(true), { timeout: 4000 });
     expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}")).toMatchObject({
       outcomes: [{ key: "will_pay", label: "Pays today" }],
@@ -163,7 +164,7 @@ describe("a campaign's What it notes", () => {
     expect(link.className).toContain("touch:min-h-11");
   });
 
-  it("shows a detail as one line, and Save only once something changed", async () => {
+  it("shows a detail as a card with its answers, and Save only once something changed", async () => {
     const days = { ...FIELD, label: "Preferred day", type: "enum" as const, enum_values: ["Monday", "Tuesday"], required: true };
     await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
       "/v1/me": OWNER_ME,
@@ -171,7 +172,9 @@ describe("a campaign's What it notes", () => {
       [notesPath]: notesFixture({ fields: [days] }),
     });
     const change = await screen.findByRole("button", { name: "Change Preferred day" });
-    expect(change.closest("li")?.textContent).toContain("Preferred day one of 2 answers, must ask");
+    const answers = within(screen.getByRole("list", { name: "Answers for Preferred day" })).getAllByRole("listitem");
+    expect(answers.map((answer) => answer.textContent)).toEqual(["Monday", "Tuesday"]);
+    expect(change.closest("li")?.textContent).toContain("Always asks");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     fireEvent.click(change);
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Best day" } });

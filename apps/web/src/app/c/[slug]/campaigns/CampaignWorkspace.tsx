@@ -16,12 +16,14 @@
  *     (`tests/noticeStyle.test.tsx`).
  */
 
+import { ChevronRight, Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { RowCards } from "@/components/callSentence";
+import { Drawer } from "@/components/console/drawer";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -40,14 +42,14 @@ import {
   type CampaignWorkspace as Workspace,
   type ScriptAsk,
 } from "@/lib/api/campaignWorkspace";
-import type { AgentDirection } from "@/lib/api/agents";
+import { useAgents } from "@/lib/api/agents";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
-import { sectionsOf } from "../agents/[agentId]/script/scriptModel";
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
@@ -66,18 +68,14 @@ import { SOURCES_HINT, SOURCES_INFO } from "./AddSource";
 import { GENERATE_LABEL, PipGenerateBand } from "./PipGenerateBand";
 import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaignSections";
 import { CopyScript, ScriptMenu } from "./CopyScript";
-import { ScriptHead } from "./ScriptHead";
-import { ChevronRight, Sparkles } from "lucide-react";
-import { Drawer } from "@/components/console/drawer";
-import { useMediaQuery } from "@/lib/useMediaQuery";
+import { ScriptHead, stepCount } from "./ScriptHead";
 import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
 import { FoldSection, useFoldHidden } from "./FoldSection";
 import { useTaskBox } from "./taskBox";
 import { SourcePicker, useChosenNames } from "./SourcePicker";
-import { CampaignFlow, FLOW_PART } from "./CampaignFlow";
+import { CampaignFlow, FLOW_PART, type FlowAsk } from "./CampaignFlow";
 import { restoredToast } from "./ScriptVersions";
-import { openingOf, placed } from "./scenarioModel";
 import { ScriptLanguagePick, languageName } from "./ScriptLanguages";
 import { mainTaskPlaceholder } from "./NewCampaignSteps";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
@@ -105,6 +103,7 @@ const CANVAS_PARTS: readonly PartKey[] = ["opening_line", "outbound_opening_line
 export const MAIN_TASK_HINT = "What should this campaign achieve?";
 export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. Pip writes the script from it.";
 export const SCRIPT_HINT = "What the agent says on each call.";
+const OPENS_WITH = ["opening_line"] as const;
 const SCRIPT_LOCKED = "You cannot change this campaign's script.";
 export const SCRIPT_INFO =
   "Pip writes it from what this campaign is for and its files and notes; change anything, any time. Only this campaign's calls say it; your agent's own script stays as it is.";
@@ -173,7 +172,10 @@ function GenerateScript({
   ask,
   onAsk,
   notice,
+  onLeave,
 }: Props & {
+  /** Called before it goes to another section, where it stands in a sheet over them. */
+  onLeave?: () => void;
   asking: Asking;
   onAsking: (next: Asking) => void;
   /** The section's one request to Pip, so Generate waits on a part rewrite and the reverse. */
@@ -223,38 +225,58 @@ function GenerateScript({
         disabled={!canWrite || withheld !== null || savingLanguage || !hasTask || (space.proposal != null && !(failed && retryable(space.proposal.reason)))}
         reason={reason}
         refusal={withheld ?? refusal}
-        label={space.script != null ? "Write it again" : GENERATE_LABEL}
-        {...(space.script != null ? { heading: "Want a different script?", from: "Pip writes it again from the goal, files and notes.", again: true } : {})}
+        {...(space.script != null ? WRITE_AGAIN : { label: GENERATE_LABEL })}
         inline
-        // The notice under it holds the one Try again.
-        {...(space.script == null ? { again: failed && retryable(space.proposal?.reason) } : {})}
+        // With a script there, or a Try again in the notice under it, this is not the main act.
+        again={space.script != null || (failed && retryable(space.proposal?.reason))}
       />
       {notice}
       {hasTask && <PipNote value={asking.note} disabled={held} onChange={(note) => onAsking({ ...asking, note })} />}
-      {hasTask && space.source_ids.length === 0 && <NoSourcesHint />}
+      {hasTask && space.source_ids.length === 0 && <NoSourcesHint onLeave={onLeave} />}
     </div>
   );
 }
 
-/** Pip's offer to write it again: open on a wide page, one row that opens a sheet on a phone. */
-function AgainInSheet({ phone, children }: { phone: boolean; children: ReactNode }) {
+/** What the band says once there is a script: another one, from the same things. */
+export const WRITE_AGAIN = {
+  heading: "Want a different script?",
+  from: "Pip writes it again from the goal, files and notes.",
+  label: "Write it again",
+} as const;
+
+const PHONE = "(max-width: 639px)";
+
+/**
+ * Pip's offer to write it again, under a script that is there: in view on a wide page, and one row
+ * that opens a sheet on a phone, where it would push the steps a screen down. What came of the last
+ * ask (`notice`) stands on the page either way: asking closes the sheet.
+ */
+function WriteAgain({ notice, children }: { notice: ReactNode; children: (at: { notice?: ReactNode; close?: () => void }) => ReactNode }) {
+  const phone = useMediaQuery(PHONE);
   const [open, setOpen] = useState(false);
-  if (!phone) return <div className="mt-3">{children}</div>;
+  const close = () => setOpen(false);
+  if (!phone) return <div className="mt-3">{children({ notice })}</div>;
   return (
-    <>
-      <button type="button" data-place="evening" onClick={() => setOpen(true)} className="press mt-3 flex w-full items-center gap-3 rounded-[1.125rem] bg-(--place-tint) p-4 text-left">
+    <div className="mt-3 space-y-3">
+      <button
+        type="button"
+        data-place="evening"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="press flex w-full items-center gap-3 rounded-[1.125rem] bg-(--place-tint) p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
         <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
           <Sparkles className="size-4.5" />
         </span>
         <span className="min-w-0 flex-1 text-body font-semibold text-(--place)">Let Pip write a new one</span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-(--place)" />
       </button>
-      {open ? (
-        <Drawer open fit onClose={() => setOpen(false)} title="Write it again" initialFocus="container">
-          {children}
-        </Drawer>
-      ) : null}
-    </>
+      {notice}
+      {/* The tone and the note are kept by the section, so closing loses nothing. */}
+      <Drawer open={open} fit dirty={false} onClose={close} title="Write it again" initialFocus="container">
+        {children({ close })}
+      </Drawer>
+    </div>
   );
 }
 
@@ -432,6 +454,9 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const [flowDirty, setFlowDirty] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
   const [asking, setAsking] = useState<Asking>({ tone: "", note: "" });
+  // The script's first card opens the flow at the opening or at its steps.
+  const [flowAsk, setFlowAsk] = useState<FlowAsk | null>(null);
+  const agent = useAgents(session).data?.find((each) => each.id === space.agent_id) ?? null;
   //: The draft the owner chose to review part by part instead of in the live view.
   const [reviewing, setReviewing] = useState<string | null>(null);
   const proposal = space.proposal;
@@ -500,7 +525,6 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   // Closing the editor (Save changes, Close, or keeping Pip's script) swaps a long list for
   // the short read, which would leave the view far below the section. Bring the section
   // back into view and put the focus on Edit script, so the owner is where they were.
-  const phone = useMediaQuery("(max-width: 639px)");
   const editButton = useRef<HTMLButtonElement>(null);
   const backToScript = () =>
     window.requestAnimationFrame(() => {
@@ -603,7 +627,26 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     </>
   );
 
-  const steps = script ? Math.max(0, ...placed(sectionsOf(script)).map((reply) => reply.step)) : 0;
+  const steps = script ? stepCount(script) : 0;
+  // A script to read, and nothing of Pip's or the owner's standing in its place.
+  const reading = script != null && !undecided && !editing;
+  const generate = (over: { notice?: ReactNode; close?: () => void }) => (
+    <GenerateScript
+      campaignId={campaignId}
+      space={space}
+      canWrite={canWrite}
+      refusal={refusal}
+      asking={asking}
+      onAsking={setAsking}
+      ask={ask}
+      onAsk={(body) => {
+        over.close?.();
+        askFeedback.run(body);
+      }}
+      notice={over.notice}
+      onLeave={over.close}
+    />
+  );
   const writing = proposal?.status === "drafting";
   return (
     <FoldSection
@@ -628,21 +671,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
       {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and read it. */}
       <div className="mb-4 space-y-4 empty:hidden">
         {/* While Pip writes, its progress stands here instead. */}
-        {space.proposal?.status !== "drafting" && !(script && !undecided && !editing) && (
-          <GenerateScript
-            campaignId={campaignId}
-            space={space}
-            canWrite={canWrite}
-            refusal={refusal}
-            asking={asking}
-            onAsking={setAsking}
-            ask={ask}
-            onAsk={(asked) => askFeedback.run(asked)}
-            notice={asked}
-          />
-        )}
-        {space.proposal?.status === "drafting" && asked}
-        {script && !undecided && !editing ? null : (
+        {proposal?.status === "drafting" ? asked : reading ? null : generate({ notice: asked })}
+        {reading ? null : (
           <CopyScript campaignId={campaignId} script={script} canWrite={canWrite} refusal={refusal} busy={undecided} />
         )}
       </div>
@@ -704,54 +734,45 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         </div>
       )}
 
-      {!undecided && !editing && (script || (hasTask && !proposal)) && (
+      {(reading || (!undecided && !editing && hasTask && !proposal)) && (
         <div>
           {script ? (
             <>
               <ScriptHead
-                agent={{ id: space.agent_id, name: null }}
+                agent={agent}
                 script={script}
-                counts={{ steps, replies: sectionsOf(script).length }}
-                onOpening={canWrite ? () => window.dispatchEvent(new CustomEvent("mock-opening")) : undefined}
-                onGoal={canWrite ? openEditor : undefined}
-                onSteps={() => document.getElementById("call-steps")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                // A campaign only places calls, and they open on `opening_line` (`openingOf`).
+                openings={OPENS_WITH}
+                onOpening={canWrite ? () => setFlowAsk({ at: "opening" }) : undefined}
+                onGoal={canWrite ? () => openPart("goal") : undefined}
+                onSteps={() => setFlowAsk({ at: "steps" })}
                 onFacts={canWrite ? () => openPart("faqs") : undefined}
                 onAnswers={canWrite ? () => openPart("objections") : undefined}
-                actions={<>
-                <button
-                  ref={editButton}
-                  type="button"
-                  className={SECONDARY_BUTTON_SM}
-                  disabled={!canWrite}
-                  title={refusal}
-                  onClick={openEditor}
-                >
-                  Edit script
-                </button>
-                <RehearseDock
-                  session={session}
-                  holder={{ kind: "campaign", id: campaignId }}
-                  script={script}
-                  canWrite={canWrite}
-                  refusal={refusal}
-                  onFix={(instruction) => askFeedback.run({ instruction })}
-                />
-                <ScriptMenu campaignId={campaignId} script={script} disabled={!canWrite} />
-                </>}
+                actions={
+                  <>
+                    <button
+                      ref={editButton}
+                      type="button"
+                      className={SECONDARY_BUTTON_SM}
+                      disabled={!canWrite}
+                      title={refusal}
+                      onClick={openEditor}
+                    >
+                      Edit script
+                    </button>
+                    <RehearseDock
+                      session={session}
+                      holder={{ kind: "campaign", id: campaignId }}
+                      script={script}
+                      canWrite={canWrite}
+                      refusal={refusal}
+                      onFix={(instruction) => askFeedback.run({ instruction })}
+                    />
+                    <ScriptMenu campaignId={campaignId} script={script} canWrite={canWrite} refusal={refusal} />
+                  </>
+                }
               />
-              <AgainInSheet phone={phone}>
-                <GenerateScript
-                  campaignId={campaignId}
-                  space={space}
-                  canWrite={canWrite}
-                  refusal={refusal}
-                  asking={asking}
-                  onAsking={setAsking}
-                  ask={ask}
-                  onAsk={(asked) => askFeedback.run(asked)}
-                  notice={asked}
-                />
-              </AgainInSheet>
+              <WriteAgain notice={asked}>{generate}</WriteAgain>
             </>
           ) : hasTask ? (
             // Before it has a purpose, the band above already says what comes first.
@@ -764,6 +785,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
       {script && (flowDirty || (!undecided && !editing)) && (
         <CampaignFlow
           key={flowKey}
+          ask={flowAsk}
           onDirty={setFlowDirty}
           campaignId={campaignId}
           agentId={space.agent_id}
@@ -797,75 +819,5 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         />
       )}
     </FoldSection>
-  );
-}
-
-/**
- * A short read of the saved script, named exactly as Edit script names the same parts
- * (`scriptDiff.PARTS`), so the owner recognises each one when they open it to change it.
- */
-export function ScriptSummary({
-  script,
-  direction,
-  onOpen,
-}: {
-  script: CallScript;
-  direction: AgentDirection;
-  /** Opens one part in Edit script; left out for a person who may not change it. */
-  onOpen?: (part: PartKey) => void;
-}) {
-  const { line: opening, placed: outbound } = openingOf(script, direction);
-  const steps =
-    script.stages.length > 0
-      ? script.stages.map((s, i) => s.name.trim() || `Step ${i + 1}`)
-      : script.steps.map((s) => (s.instruction.length > 80 ? `${s.instruction.slice(0, 80)}…` : s.instruction));
-  const counted = (part: PartKey, words: string) =>
-    onOpen ? (
-      <button
-        type="button"
-        // Its press area runs past the row, so the words stand level with the row's name.
-        className={`${TEXT_ACTION} -my-1.5 touch:-my-3`}
-        onClick={() => onOpen(part)}
-      >
-        {words}
-      </button>
-    ) : (
-      words
-    );
-  return (
-    <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-body max-sm:[&>dt:not(:first-child)]:mt-3 sm:grid-cols-[10rem_1fr] sm:gap-y-3">
-      {opening && (
-        <>
-          <dt className="text-meta font-emphasis text-ink-muted">
-            {outbound ? "First thing it says when it calls" : "First thing it says"}
-          </dt>
-          <dd className="text-ink">“{opening}”</dd>
-        </>
-      )}
-      {script.goal && (
-        <>
-          <dt className="text-meta font-emphasis text-ink-muted">The goal</dt>
-          <dd className="text-ink">{script.goal}</dd>
-        </>
-      )}
-      {steps.length > 0 && (
-        <>
-          <dt className="text-meta font-emphasis text-ink-muted">Steps</dt>
-          <dd>
-            <ol className="list-decimal space-y-0.5 pl-5 text-ink">
-              {steps.map((name, i) => (
-                <li key={`${name}-${i}`}>{name}</li>
-              ))}
-            </ol>
-          </dd>
-        </>
-      )}
-      <dt className="text-meta font-emphasis text-ink-muted">Quick facts</dt>
-      <dd className="text-ink">{counted("faqs", script.faqs.length === 1 ? "1 fact" : `${script.faqs.length} facts`)}</dd>
-      <dt className="text-meta font-emphasis text-ink-muted">If they say no or not now</dt>
-      <dd className="text-ink">
-        {counted("objections", script.objections.length === 1 ? "1 answer" : `${script.objections.length} answers`)}
-      </dd>
-    </dl>
   );
 }

@@ -1,10 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Megaphone, PhoneCall } from "lucide-react";
 import Link from "next/link";
-
-import { PickTiles } from "../campaigns/PickTiles";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
@@ -91,7 +88,6 @@ export function AddSourceDrawer({
   const [phoneTyped, setPhoneField] = useState<string | null>(null);
   const [nameTyped, setNameField] = useState<string | null>(null);
   const [consentField, setConsentField] = useState("");
-  const [goes, setGoes] = useState<"all" | "campaign">("campaign");
   const [appSecret, setAppSecret] = useState("");
   const [issued, setIssued] = useState<IssuedSecret | null>(null);
   const [addedId, setAddedId] = useState<string | undefined>(undefined);
@@ -297,31 +293,10 @@ export function AddSourceDrawer({
               </label>
             )}
 
-            <PickTiles
-              legend="Who calls them?"
-              name={`${formId}-goes`}
-              value={goes}
-              options={[
-                { value: "all", label: "New-enquiry calls", mark: <span aria-hidden data-place="green" className="grid size-10 place-items-center rounded-lg bg-(--place-tint) text-(--place)"><PhoneCall className="size-5" /></span>, hint: "For a form about your whole business." },
-                { value: "campaign", label: "One campaign", mark: <span aria-hidden data-place="rose" className="grid size-10 place-items-center rounded-lg bg-(--place-tint) text-(--place)"><Megaphone className="size-5" /></span>, hint: "For a form about one offer. Nobody else calls them." },
-              ]}
-              onChange={(next) => setGoes(next as typeof goes)}
-            />
-            {goes === "campaign" ? (
-              <label className="block">
-                <span className={FIELD_LABEL}>Campaign</span>
-                <select className={FIELD}>
-                  <option>Farm Diary, registered farmers</option>
-                  <option>January health camp</option>
-                </select>
-                <span className={FIELD_HINT}>Paused: they wait. Ended: your new-enquiry calls take them.</span>
-              </label>
-            ) : null}
-
             {/* Consent is not a formality on this path: a lead that does not affirm it is
                 saved and never dialled (FLOWS §4). The sentence stays visible. */}
             <div className="text-meta text-ink-muted">
-              <p hidden={goes === "campaign"}>
+              <p>
                 Your{" "}
                 <Link href={href(`/c/${session.orgSlug}/follow-ups`)} className="font-emphasis text-brand-strong hover:underline">
                   Call new {own.people}
