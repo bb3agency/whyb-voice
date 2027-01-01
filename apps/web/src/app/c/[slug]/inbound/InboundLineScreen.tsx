@@ -89,7 +89,6 @@ import { RecordLoading } from "../ClientPageTop";
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
-import { sectionsOf } from "../agents/[agentId]/script/scriptModel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ChecksUnread, ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
@@ -101,8 +100,8 @@ import {
 } from "@/lib/api/scriptChecks";
 import { TestCallForm } from "../campaigns/CampaignBoosters";
 import { CampaignTop } from "../campaigns/CampaignTop";
-import { MATERIALS_TITLE, PURPOSE_TITLE, ScriptSummary } from "../campaigns/CampaignWorkspace";
-import { placed } from "../campaigns/scenarioModel";
+import { MATERIALS_TITLE, PURPOSE_TITLE, WRITE_AGAIN } from "../campaigns/CampaignWorkspace";
+import { ScriptHead, stepCount } from "../campaigns/ScriptHead";
 import { useTaskBox } from "../campaigns/taskBox";
 import { JobNotes, lineNotesTakeEffect } from "../campaigns/CampaignNotes";
 import { AnswersBeforeStart } from "../campaigns/AnswersBeforeStart";
@@ -148,6 +147,8 @@ const ScriptPartsEditor = dynamic(
 // which open with the script's line for calls it makes: offered only where one is written. It has
 // no call flow canvas, so its steps and opening line are edited in Edit script.
 const WITH_PLACED_OPENING: readonly PartKey[] = ["outbound_purpose"];
+const OPENS_ANSWERING = ["opening_line"] as const;
+const OPENS_BOTH_WAYS = ["opening_line", "outbound_opening_line"] as const;
 const ANSWERS_ONLY: readonly PartKey[] = ["outbound_purpose", "outbound_opening_line"];
 
 const NAME_MAX = 80;
@@ -688,9 +689,26 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   const liveDraft =
     proposal != null && (proposal.status === "drafting" || readyReview !== null) && reviewing !== proposal.id;
 
-  const steps = script ? Math.max(0, ...placed(sectionsOf(script)).map((reply) => reply.step)) : 0;
+  const steps = script ? stepCount(script) : 0;
   const language = line.call_languages?.[0];
   const writing = proposal?.status === "drafting";
+  // A script to read, and nothing of Pip's or the owner's standing in its place.
+  const reading = script != null && !undecided && !editing;
+  // While Pip writes, its progress stands here instead, then its script to review. After a
+  // failed try the notice below says why and holds the one Try again.
+  const band = proposal == null && (
+    <PipGenerateBand
+      onGenerate={() => askFeedback.run(undefined)}
+      busy={ask.isPending}
+      disabled={!canWrite || withheld !== null || !hasTask}
+      reason={reason}
+      refusal={withheld ?? refusal}
+      {...(script ? WRITE_AGAIN : { label: GENERATE_LABEL })}
+      again={script != null}
+      inline
+      plain={!reading}
+    />
+  );
   const draftWaits = undecided && !writing ? "Draft to check" : undefined;
   return (
     <FoldSection
@@ -713,22 +731,12 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       defaultOpen={(hasTask && script == null) || proposal != null}
     >
       <div className="mb-4 space-y-2 empty:hidden">
-        {/* While Pip writes, its progress stands here instead, then its script to review. After a
-            failed try the notice below says why and holds the one Try again. */}
-        {proposal == null && (
-          <PipGenerateBand
-            onGenerate={() => askFeedback.run(undefined)}
-            busy={ask.isPending}
-            disabled={!canWrite || withheld !== null || !hasTask}
-            reason={reason}
-            refusal={withheld ?? refusal}
-            label={script ? "Write it again" : GENERATE_LABEL}
-            again={script != null}
-            inline
-            plain
-          />
+        {reading ? null : (
+          <>
+            {band}
+            {ask.error != null && <ProblemNotice error={ask.error} />}
+          </>
         )}
-        {ask.error != null && <ProblemNotice error={ask.error} />}
       </div>
 
       {saveRefusal && !editing && !readyReview && <div className="mb-3">{saveRefusal}</div>}
@@ -798,45 +806,59 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
         </div>
       )}
 
-      {!undecided && !editing && (script || (hasTask && !proposal)) && (
+      {(reading || (!undecided && !editing && hasTask && !proposal)) && (
         <div>
           {script ? (
             <>
-              {/* A line may be answered by a "both" agent, whose placed-call line is real (D-920). */}
-              <ScriptSummary script={script} direction="both" onOpen={canWrite ? openPart : undefined} />
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <button
-                  ref={editButton}
-                  type="button"
-                  className={SECONDARY_BUTTON_SM}
-                  disabled={!canWrite}
-                  title={refusal}
-                  onClick={openEditor}
-                >
-                  Edit script
-                </button>
-                <RehearseDock
-                  session={session}
-                  holder={{ kind: "line", id: line.id }}
-                  script={script}
-                  canWrite={canWrite}
-                  refusal={refusal}
-                  onFix={(instruction) => askFeedback.run({ instruction })}
-                  phoneMenu={versions.data !== undefined && versions.data.versions.length > 1 ? [{ id: "versions", label: "Versions", onSelect: () => setVersionsOpen(true) }] : []}
-                />
-                <ScriptVersions
-                  versions={versions.data}
-                  noun="script"
-                  readOnly={!canWrite}
-                  dirty={false}
-                  list={{ open: versionsOpen, onOpenChange: setVersionsOpen }}
-                  restore={restoreFeedback}
-                  onRestore={(input) => restore.mutateAsync(input)}
-                />
-                {line.published_at && (
-                  <span className="text-meta text-ink-muted">Live since {formatIST(line.published_at)}</span>
-                )}
-              </div>
+              <ScriptHead
+                agent={{ id: line.agent_id, name: line.agent_name }}
+                script={script}
+                // A line may be answered by a "both" agent, whose placed-call line is real (D-920).
+                openings={script.outbound_opening_line?.trim() ? OPENS_BOTH_WAYS : OPENS_ANSWERING}
+                onOpening={canWrite ? openPart : undefined}
+                onGoal={canWrite ? () => openPart("goal") : undefined}
+                onFacts={canWrite ? () => openPart("faqs") : undefined}
+                onAnswers={canWrite ? () => openPart("objections") : undefined}
+                actions={
+                  <>
+                    <button
+                      ref={editButton}
+                      type="button"
+                      className={SECONDARY_BUTTON_SM}
+                      disabled={!canWrite}
+                      title={refusal}
+                      onClick={openEditor}
+                    >
+                      Edit script
+                    </button>
+                    <RehearseDock
+                      session={session}
+                      holder={{ kind: "line", id: line.id }}
+                      script={script}
+                      canWrite={canWrite}
+                      refusal={refusal}
+                      onFix={(instruction) => askFeedback.run({ instruction })}
+                      phoneMenu={versions.data !== undefined && versions.data.versions.length > 1 ? [{ id: "versions", label: "Versions", onSelect: () => setVersionsOpen(true) }] : []}
+                    />
+                    <ScriptVersions
+                      versions={versions.data}
+                      noun="script"
+                      readOnly={!canWrite}
+                      dirty={false}
+                      list={{ open: versionsOpen, onOpenChange: setVersionsOpen, phoneMenu: true }}
+                      restore={restoreFeedback}
+                      onRestore={(input) => restore.mutateAsync(input)}
+                    />
+                  </>
+                }
+              />
+              {band || ask.error != null ? (
+                <div data-place="evening" className="mt-3 space-y-3 rounded-xl bg-(--place-tint)/45 p-4 [&>section]:border-0 [&>section]:p-0">
+                  {band}
+                  {ask.error != null && <ProblemNotice error={ask.error} />}
+                </div>
+              ) : null}
+              {line.published_at && <p className="mt-3 text-meta text-ink-muted">Live since {formatIST(line.published_at)}</p>}
               {versions.isError && versions.data === undefined && (
                 <div className="mt-3">
                   <ProblemNotice what="The saved versions did not load." error={versions.error} onRetry={() => void versions.refetch()} />

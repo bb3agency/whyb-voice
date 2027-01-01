@@ -1,10 +1,13 @@
 "use client";
 
+import { ClipboardPaste, Copy, FileInput } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
-import { CopyButton } from "@/components/interior/copy-button";
+import { CopyButton, copyText } from "@/components/interior/copy-button";
+import { RowMenu } from "@/components/arc/menu";
+import { useToast } from "@/components/arc/toast";
 import { ModalDialog } from "@/components/modalDialog";
 
 import { useCopyScript, usePasteScript, useScriptCopySources, type ScriptCopySource } from "@/lib/api/campaignWorkspace";
@@ -62,6 +65,48 @@ export function CopyScript({
       {open === "copy" && <PickSource campaignId={campaignId} onClose={() => setOpen(null)} />}
       {open === "paste" && <PasteDialog campaignId={campaignId} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+/** The same three beside a script that is there, behind one ⋯. */
+export function ScriptMenu({
+  campaignId,
+  script,
+  canWrite,
+  refusal,
+}: {
+  campaignId: string;
+  script: CallScript;
+  canWrite: boolean;
+  refusal: string | undefined;
+}) {
+  const [open, setOpen] = useState<"copy" | "paste" | null>(null);
+  const toasts = useToast();
+  const copy = async () => {
+    const copied = await copyText(JSON.stringify(script));
+    toasts.toast(copied ? { kind: "success", title: "Script copied" } : { kind: "error", title: "Could not copy" });
+  };
+  const held = canWrite ? {} : { disabled: true, detail: refusal };
+  return (
+    <>
+      <RowMenu
+        label="the script"
+        className="border border-line bg-surface"
+        items={[
+          {
+            id: "from",
+            label: "Start from another script",
+            icon: <FileInput aria-hidden className="size-4" />,
+            onSelect: () => setOpen("copy"),
+            ...held,
+          },
+          { id: "paste", label: "Paste a script", icon: <ClipboardPaste aria-hidden className="size-4" />, onSelect: () => setOpen("paste"), ...held },
+          { id: "copy", label: "Copy this script", icon: <Copy aria-hidden className="size-4" />, onSelect: () => void copy() },
+        ]}
+      />
+      {open === "copy" && <PickSource campaignId={campaignId} onClose={() => setOpen(null)} />}
+      {open === "paste" && <PasteDialog campaignId={campaignId} onClose={() => setOpen(null)} />}
+    </>
   );
 }
 

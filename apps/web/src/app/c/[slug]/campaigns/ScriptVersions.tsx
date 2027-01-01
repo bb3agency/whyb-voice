@@ -57,8 +57,9 @@ export function ScriptVersions({
   readOnly: boolean;
   /** Unsaved changes on the page: a restore would throw them away, so it waits. */
   dirty: boolean;
-  /** Everything stays inside the Versions list, which the page opens too (a phone's ⋯ menu). */
-  list?: { open: boolean; onOpenChange: (open: boolean) => void };
+  /** Everything stays inside the Versions list, which the page holds open. `phoneMenu`: on a phone
+   *  the page's own ⋯ menu opens it, in place of the button. */
+  list?: { open: boolean; onOpenChange: (open: boolean) => void; phoneMenu?: boolean };
   restore: ActionFeedback<ScriptRestore>;
   onRestore: (input: ScriptRestore) => Promise<unknown>;
 }) {
@@ -95,7 +96,7 @@ export function ScriptVersions({
       {versions.versions.length > 1 && (
         <button
           type="button"
-          className={`${SECONDARY_BUTTON_SM} ${list ? "max-sm:hidden" : ""}`}
+          className={`${SECONDARY_BUTTON_SM} ${list?.phoneMenu ? "max-sm:hidden" : ""}`}
           onClick={() => setListOpen(true)}
         >
           Versions

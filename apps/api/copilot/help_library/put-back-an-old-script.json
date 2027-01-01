@@ -22,7 +22,7 @@
   "notes": [
     "What you have now stays in [[Versions]], so you can switch back.",
     "[[Versions]] shows once the script has been saved more than once.",
-    "On a phone it is in the menu beside the script."
+    "On an inbound line on a phone, it is in the menu beside the script."
   ],
   "screen": "/c/{slug}/inbound",
   "permission": "org:manage",

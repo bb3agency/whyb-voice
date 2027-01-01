@@ -80,6 +80,39 @@ export function openFold(id: string): void {
   window.dispatchEvent(new CustomEvent(OPEN_SECTION_EVENT, { detail: id }));
 }
 
+/** What a person does to move the page themselves. */
+const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+/** Longer than the sections over it take to load. */
+const LANDING_MS = 4000;
+
+/**
+ * Brings a section a link names to the top, and keeps it there while the ones over it fill in and
+ * push it down, until the page is moved by hand. Returns what stops it.
+ */
+function landOn(section: HTMLElement | null): () => void {
+  if (!section) return () => {};
+  const until = performance.now() + LANDING_MS;
+  let landed: number | null = null;
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    MOVES.forEach((move) => window.removeEventListener(move, stop, true));
+  };
+  const put = () => {
+    // Nothing to scroll to while its tab is not the open one.
+    if (section.getClientRects().length > 0 && section.getBoundingClientRect().top !== landed) {
+      section.scrollIntoView?.({ block: "start" });
+      landed = section.getBoundingClientRect().top;
+    }
+    if (performance.now() < until) frame = requestAnimationFrame(put);
+    else stop();
+  };
+  MOVES.forEach((move) => window.addEventListener(move, stop, { capture: true, passive: true }));
+  section.scrollIntoView?.({ block: "start" });
+  frame = requestAnimationFrame(put);
+  return stop;
+}
+
 function readFold(key: string): boolean | null {
   try {
     const value = window.localStorage.getItem(key);
@@ -293,14 +326,18 @@ export function FoldSection({
     const openNamed = () => {
       if (id == null || window.location.hash.slice(1) !== id) return false;
       setOpenState(true);
-      sectionRef.current?.scrollIntoView?.({ block: "start" });
+      stopLanding = landOn(sectionRef.current);
       return true;
     };
+    let stopLanding = () => {};
     const saved = readFold(storageKey);
     if (!openNamed() && saved != null) setOpenState(saved);
     // The same link pressed on the page itself changes only the address's end.
     window.addEventListener("hashchange", openNamed);
-    return () => window.removeEventListener("hashchange", openNamed);
+    return () => {
+      stopLanding();
+      window.removeEventListener("hashchange", openNamed);
+    };
   }, [storageKey, id]);
   const wasFound = useRef(false);
   useEffect(() => {

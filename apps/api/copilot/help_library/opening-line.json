@@ -21,7 +21,7 @@
     "Under [[First words on each job]], press [[Change]] beside the line or campaign. If it has none, press [[Write them]].",
     "On an inbound line, open [[Script]] and press [[Edit script]].",
     "Tap [[First thing it says]], change the words and press [[Save]].",
-    "On a campaign, change it in the call steps under [[Script]]."
+    "On a campaign, open [[Script]], press the pencil on [[First thing it says]], and press [[Save flow]]."
   ],
   "notes": [
     "If your call notices are on, the greeting also says it is an AI or that the call is recorded. Those are set in [[Call notices]].",
@@ -41,6 +41,8 @@
     "apps/web/src/app/c/[slug]/inbound/InboundLineScreen.tsx",
     "apps/web/src/app/c/[slug]/campaigns/CampaignWorkspace.tsx",
     "apps/web/src/app/c/[slug]/campaigns/ScenarioFlow.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/ScriptHead.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignFlow.tsx",
     "apps/web/src/lib/clientNav.ts",
     "apps/api/inbound/routes.py"
   ]

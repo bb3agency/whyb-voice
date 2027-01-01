@@ -14,6 +14,7 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  openDoneWhen,
   openRows,
 } from "./campaignFixtures";
 import { noReply, renderClientPage, type ApiCall, type Routes } from "./harness";
@@ -137,8 +138,8 @@ describe("Say it word for word", () => {
 describe("Done when…", () => {
   it("shows above each step's scenarios, counts to 300 and saves with the flow", async () => {
     const view = await render();
-    const box = (await screen.findByLabelText("Done when…, step 1")) as HTMLTextAreaElement;
-    expect(screen.getByLabelText("Done when…, step 2")).toBeTruthy();
+    const box = await openDoneWhen(1);
+    expect(await openDoneWhen(2)).toBeTruthy();
     expect(box.maxLength).toBe(STEP_OUTCOME_MAX);
     expect(screen.getAllByText(/What must be true before the call moves on/).length).toBeGreaterThan(0);
     fireEvent.change(box, { target: { value: "They know who is calling." } });

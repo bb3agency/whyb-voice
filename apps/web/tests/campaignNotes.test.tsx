@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CampaignNotes, JobNotes, lineNotesTakeEffect, notesTakeEffect } from "@/app/c/[slug]/campaigns/CampaignNotes";
@@ -64,7 +64,8 @@ describe("a campaign's What it notes", () => {
     const row = await screen.findByRole("button", { name: "Endings" });
     expect((await screen.findAllByText("Will pay today")).length).toBeGreaterThan(0);
     if (row.getAttribute("aria-expanded") === "false") fireEvent.click(row);
-    fireEvent.change(screen.getByDisplayValue("Will pay today"), { target: { value: "Pays today" } });
+    fireEvent.click(screen.getByRole("button", { name: "Change Will pay today" }));
+    fireEvent.change(await screen.findByDisplayValue("Will pay today"), { target: { value: "Pays today" } });
     await waitFor(() => expect(calls.some((call) => call.method === "PUT" && call.path === path)).toBe(true), { timeout: 4000 });
     expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}")).toMatchObject({
       outcomes: [{ key: "will_pay", label: "Pays today" }],
@@ -163,7 +164,7 @@ describe("a campaign's What it notes", () => {
     expect(link.className).toContain("touch:min-h-11");
   });
 
-  it("shows a detail as one line, and Save only once something changed", async () => {
+  it("shows a detail as a card with its answers, and Save only once something changed", async () => {
     const days = { ...FIELD, label: "Preferred day", type: "enum" as const, enum_values: ["Monday", "Tuesday"], required: true };
     await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
       "/v1/me": OWNER_ME,
@@ -171,7 +172,9 @@ describe("a campaign's What it notes", () => {
       [notesPath]: notesFixture({ fields: [days] }),
     });
     const change = await screen.findByRole("button", { name: "Change Preferred day" });
-    expect(change.closest("li")?.textContent).toContain("Preferred day one of 2 answers, must ask");
+    const answers = within(screen.getByRole("list", { name: "Answers for Preferred day" })).getAllByRole("listitem");
+    expect(answers.map((answer) => answer.textContent)).toEqual(["Monday", "Tuesday"]);
+    expect(change.closest("li")?.textContent).toContain("Always asks");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     fireEvent.click(change);
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Best day" } });
@@ -179,6 +182,47 @@ describe("a campaign's What it notes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.getByRole("button", { name: "Change Preferred day" })).toBeTruthy();
+  });
+
+  it("says in words what an answer is where there is no list, and asks only what must be asked", async () => {
+    const fields = [
+      { ...FIELD, key: "n", label: "Acres", type: "number" as const },
+      { ...FIELD, key: "b", label: "Has a car", type: "bool" as const },
+      { ...FIELD, key: "t", label: "Village" },
+    ];
+    await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields }),
+    });
+    const text = async (name: string) => (await screen.findByRole("region", { name })).textContent;
+    expect(await text("Acres")).toContain("A number");
+    expect(await text("Has a car")).toContain("Yes or no");
+    expect(await text("Village")).toContain("In their words");
+    expect(screen.queryByText("Always asks")).toBeNull();
+  });
+
+  it("stands suggestions over the list while there are some, and one line under it when there are none", async () => {
+    const suggestion = {
+      id: "s1", callers: 6, field_key: "visit_day", field_label: "Visit day", field_type: "enum", kind: "add_choices",
+      reason: "Callers asked.", source: "calls", values: ["Sunday"],
+    };
+    const given = (suggestions: unknown[]) => ({
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields: [FIELD] }),
+      [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/lead-suggestions`]: { state: "done", suggestions, checked_at: "2026-12-02T07:46:00Z" },
+    });
+    const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const some = await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, given([suggestion]));
+    const accept = await screen.findByRole("button", { name: "Accept: Add to Visit day" });
+    expect(after(accept, screen.getByRole("list", { name: "Details its calls note" }))).toBe(true);
+    some.unmount();
+    await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, given([]));
+    const line = await screen.findByText(/^Nothing to change, checked/);
+    expect(after(screen.getByRole("list", { name: "Details its calls note" }), line)).toBe(true);
+    expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+    expect(screen.queryByText("Suggestions")).toBeNull();
   });
 
   it("imports another active campaign's list as an unsaved change, saved only by Save", async () => {

@@ -6,7 +6,7 @@
  *
  * It is the script's own sections drawn as steps (columns) of scenarios, not a second copy of
  * the call (`ScenarioFlow`, founder 17 Nov 2026), so what is drawn is what the agent follows. Changes stay here until Save, which writes the script the
- * same way Edit script does. "Let Pip map the scenarios" asks for the steps rewritten as the
+ * same way Edit script does. "Plan what callers might say" asks for the steps rewritten as the
  * likely ways the call goes, each with its way out; that comes back as a draft to review
  * above, like any script Pip writes.
  */
@@ -16,6 +16,7 @@ import {
   Maximize2,
   Plus,
   Redo2,
+  Sparkles,
   Undo2,
   Workflow,
   X,
@@ -23,6 +24,8 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { Menu } from "@/components/arc/menu";
+import { InfoTip } from "@/components/console/infoTip";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
 import {
@@ -39,6 +42,7 @@ import {
   SHOW_FINDING_EVENT,
   findingWarnings,
   isOpeningFinding,
+  keyedPath,
   scrollToFirstFinding,
   showRequestOf,
   useScriptChecks,
@@ -57,11 +61,13 @@ import {
   limitsFrom,
   sectionsOf,
   validate,
+  type Issue,
 } from "../agents/[agentId]/script/scriptModel";
 import { DESKTOP, useMedia } from "../agents/[agentId]/script/useMedia";
 import { OPENING_KEY } from "./flowLayout";
-import { ScenarioFlow } from "./ScenarioFlow";
+import { OUTCOME_HINT, ScenarioFlow, THEN_HINT, partOfField, type PartAsk } from "./ScenarioFlow";
 import { ScriptVersions } from "./ScriptVersions";
+import { BesidePanel, PanelHost } from "./StepPanel";
 import { ChooseAgentPrompt, useFlowAgent } from "./FlowAgentBar";
 import { addScenario, placed, withPipOutcomes, type Placed } from "./scenarioModel";
 import { examplesAsk } from "../agents/[agentId]/script/stepExamples";
@@ -72,6 +78,15 @@ const FOLD_KEY = "whyb:fold:call-flow";
 const HISTORY = 100;
 /** Changes closer together than this (typing a sentence) undo as one. */
 const MERGE_MS = 800;
+
+/** Something outside the flow opens it: the opening's editor, or the steps themselves. Each new
+ *  object is a new press. */
+export type FlowAsk = { at: "opening" | "steps" };
+
+/** The language a field's line is in: "examples-te-IN-turn-0", or a finding's "scripts.te-IN". */
+function tagOfField(field: string): string | undefined {
+  return /^(?:examples|scripts)[-.]([a-z]{2,3}(?:-[A-Z]{2})?)/.exec(field)?.[1];
+}
 
 /** The part name the server recognises for "map the call's scenarios as steps". */
 export const FLOW_PART = "flow";
@@ -100,7 +115,10 @@ export function CampaignFlow({
   onRewriteOutcomes,
   onWriteExamples,
   onDirty,
+  ask = null,
 }: {
+  /** A press elsewhere on the page that the flow answers. */
+  ask?: FlowAsk | null;
   /** Whether steps are changed and not saved, so the page keeps them on screen. */
   onDirty?: (dirty: boolean) => void;
   /** Pip rewrites one part (its name as the part, a language, what to change): a scenario's
@@ -148,6 +166,14 @@ export function CampaignFlow({
   const desktop = useMedia(DESKTOP);
   const [draft, setDraft] = useState<CallScript>(script);
   const [selected, setSelected] = useState<string | null>(null);
+  // The part of the chosen box's editor something outside it needs: an unfinished field, a finding.
+  const [part, setPart] = useState<PartAsk | null>(null);
+  const openPart = (section: string, field: string) =>
+    setPart({ section, part: partOfField(field), tag: tagOfField(field) });
+  const choose = (id: string | null) => {
+    setSelected(id);
+    setPart(null);
+  };
   // Folded or open is remembered per browser, like the Set up sections; full screen is not.
   const [folded, setFoldedState] = useState(false);
   const [full, setFull] = useState(false);
@@ -262,12 +288,40 @@ export function CampaignFlow({
       const request = showRequestOf(event);
       const opening = isOpeningFinding(request);
       if (!request.stageId && !opening) return;
+      const path = keyedPath(request) ?? undefined;
       setFoldedState(false);
       setSelected(request.stageId ?? OPENING_KEY);
-      scrollToFirstFinding(() => root.current);
+      if (request.stageId) openPart(request.stageId, path?.split(".").slice(2).join(".") ?? "");
+      scrollToFirstFinding(() => root.current, path);
     };
     window.addEventListener(SHOW_FINDING_EVENT, show);
     return () => window.removeEventListener(SHOW_FINDING_EVENT, show);
+  }, []);
+
+  const asked = useRef(ask);
+  useEffect(() => {
+    if (!ask || ask === asked.current) return;
+    asked.current = ask;
+    setFoldedState(false);
+    if (ask.at === "opening") {
+      choose(OPENING_KEY);
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      root.current?.scrollIntoView?.({ block: "start", behavior: still ? "auto" : "smooth" });
+      root.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    });
+  }, [ask]);
+  // The panel stands over the page, so it goes when the flow does: its section folded, another tab.
+  useEffect(() => {
+    const flow = root.current;
+    if (!flow || typeof ResizeObserver === "undefined") return undefined;
+    const watch = new ResizeObserver(() => {
+      if (flow.getClientRects().length === 0) setSelected(null);
+    });
+    watch.observe(flow);
+    return () => watch.disconnect();
   }, []);
 
   const sections = sectionsOf(draft);
@@ -300,10 +354,11 @@ export function CampaignFlow({
     const steps = Math.max(0, ...placed(sections).map((p) => p.step));
     const made = addScenario(draft, steps + 1);
     commit(made.script);
-    setSelected(made.id);
+    choose(made.id);
   };
 
   const [confirmRewrite, setConfirmRewrite] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const toolbar = (
     <>
       {!readOnly && (
@@ -316,7 +371,7 @@ export function CampaignFlow({
             onClick={undo}
           >
             <Undo2 aria-hidden className="h-3.5 w-3.5" />
-            <span className="max-sm:sr-only">Undo</span>
+            <span className="sr-only">Undo</span>
           </button>
           <button
             type="button"
@@ -326,43 +381,64 @@ export function CampaignFlow({
             onClick={redo}
           >
             <Redo2 aria-hidden className="h-3.5 w-3.5" />
-            <span className="max-sm:sr-only">Redo</span>
+            <span className="sr-only">Redo</span>
           </button>
         </>
       )}
-      {onMapScenarios && (
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={readOnly || asking || dirty}
-          title={dirty ? "Save or discard your changes first." : refusal}
-          onClick={onMapScenarios}
-        >
-          {mapping ? "Pip is planning…" : "Let Pip plan what callers might say"}
-        </button>
-      )}
+      {onMapScenarios || (outcomesByOwner && onRewriteOutcomes) ? (
+        <Menu
+          label="What Pip can do with the steps"
+          align="end"
+          items={[
+            ...(onMapScenarios
+              ? [
+                  {
+                    id: "plan",
+                    label: "Plan what callers might say",
+                    detail: "Pip fills each step with likely replies.",
+                    disabled: asking || dirty,
+                    hint: dirty ? "Save first" : asking ? "Pip is writing" : undefined,
+                    onSelect: onMapScenarios,
+                  },
+                ]
+              : []),
+            ...(outcomesByOwner && onRewriteOutcomes
+              ? [
+                  {
+                    id: "done",
+                    label: "Rewrite every “Done when…”",
+                    detail: "The ones you typed too.",
+                    disabled: dirty || outcomesPending,
+                    hint: dirty ? "Save first" : outcomesPending ? "Pip is writing" : undefined,
+                    onSelect: () => setConfirmRewrite(true),
+                  },
+                ]
+              : []),
+          ]}
+          trigger={
+            <button type="button" className={SECONDARY_BUTTON_SM} disabled={readOnly || mapping} title={readOnly ? refusal : undefined}>
+              <span data-place="evening" aria-hidden className="text-(--place)">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              {mapping ? "Pip is planning…" : "Ask Pip"}
+              <ChevronDown aria-hidden className="h-3.5 w-3.5" />
+            </button>
+          }
+        />
+      ) : null}
       <ScriptVersions
         versions={versions}
         noun="flow"
         readOnly={readOnly}
         dirty={dirty}
+        list={{ open: versionsOpen, onOpenChange: setVersionsOpen }}
         restore={restore}
         onRestore={onRestore}
       />
-      {outcomesByOwner && onRewriteOutcomes && (
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={readOnly || dirty || outcomesPending}
-          title={dirty ? "Save or discard your changes first." : undefined}
-          onClick={() => setConfirmRewrite(true)}
-        >
-          Let Pip rewrite every “Done when…”
-        </button>
-      )}
       <button
         type="button"
-        className={SECONDARY_BUTTON_SM}
+        // Stacked, the steps end in their own "Add step".
+        className={`${SECONDARY_BUTTON_SM} max-lg:hidden`}
         disabled={readOnly || sections.length >= limits.maxSections}
         title={refusal}
         onClick={addStep}
@@ -379,6 +455,73 @@ export function CampaignFlow({
     <ChooseAgentPrompt campaignId={campaignId} />,
   );
 
+  // Where the save stands: at the foot of the open editor, or under the flow when none is open.
+  const save = async () => {
+    const first = issues.find((i) => i.section === selected) ?? issues[0];
+    if (first) {
+      showIssue(first);
+      return;
+    }
+    sent.current = JSON.stringify(draft);
+    try {
+      await onSave(draft, base.current);
+    } catch {
+      // Refused: the reason shows beside this button (`saveError`).
+      sent.current = null;
+    }
+  };
+  // Opens the box and the part of it that is not finished, with the cursor in the field.
+  const showIssue = (issue: Issue) => {
+    if (!issue.section) return;
+    setSelected(issue.section);
+    openPart(issue.section, issue.field);
+    focusUnfinished();
+  };
+  const discard = () => {
+    base.current = { expectedDigest: stamp, editedFrom: script };
+    setDraft(script);
+    setPast([]);
+    setFuture([]);
+  };
+  const saveControls = (foot: boolean) => {
+    const refused =
+      saveError == null ? null : isScriptChangedElsewhere(saveError) && onReload ? (
+        <ScriptChangedElsewhere error={saveError} onReload={onReload} />
+      ) : (
+        <ProblemNotice error={saveError} />
+      );
+    const keep = (
+      <ActionButton variant="primary-sm" status={saving ? "pending" : "idle"} pendingLabel="Saving…" onClick={save}>
+        Save flow
+      </ActionButton>
+    );
+    const drop = (
+      <ActionButton variant="secondary-sm" disabled={saving} onClick={discard}>
+        Discard changes
+      </ActionButton>
+    );
+    const unfinished = issues.length > 0 ? <p className="text-meta text-danger">{issues[0].message}</p> : null;
+    return foot ? (
+      <>
+        {refused || unfinished ? (
+          <div className="order-first w-full space-y-2">
+            {unfinished}
+            {refused}
+          </div>
+        ) : null}
+        {drop}
+        {keep}
+      </>
+    ) : (
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {keep}
+        {drop}
+        {unfinished}
+        {refused ? <div className="w-full">{refused}</div> : null}
+      </div>
+    );
+  };
+
   // The steps and the chosen scenario's editor; on a phone the steps stack.
   const body = () => (
     <>
@@ -394,7 +537,7 @@ export function CampaignFlow({
       readOnly={readOnly}
       outcomesPending={outcomesPending}
       wide={desktop}
-      onSelect={setSelected}
+      onSelect={choose}
       onChange={commit}
       onUndo={undo}
       writeExamples={writeExamples}
@@ -402,68 +545,21 @@ export function CampaignFlow({
       // A campaign only places calls and they open on `opening_line` (`openingOf`).
       direction="outbound"
       warnings={warnings}
+      ask={part}
+      foot={dirty ? saveControls(true) : undefined}
     />
     </>
   );
 
-  const saveBar = () =>
-    dirty ? (
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {dirty && (
-          <>
-            <ActionButton
-              variant="primary-sm"
-              status={saving ? "pending" : "idle"}
-              pendingLabel="Saving…"
-              disabled={issues.length > 0}
-              title={issues[0]?.message}
-              onClick={async () => {
-                sent.current = JSON.stringify(draft);
-                try {
-                  await onSave(draft, base.current);
-                } catch {
-                  // Refused: the reason shows beside this button (`saveError`).
-                  sent.current = null;
-                }
-              }}
-            >
-              Save flow
-            </ActionButton>
-            <button
-              type="button"
-              className={SECONDARY_BUTTON_SM}
-              onClick={() => {
-                base.current = { expectedDigest: stamp, editedFrom: script };
-                setDraft(script);
-                setPast([]);
-                setFuture([]);
-              }}
-            >
-              Discard changes
-            </button>
-            {issues.length > 0 && (
-              <span className="text-meta text-danger">{issues[0].message}</span>
-            )}
-            {saveError != null && (
-              <div className="w-full">
-                {isScriptChangedElsewhere(saveError) && onReload ? (
-                  <ScriptChangedElsewhere error={saveError} onReload={onReload} />
-                ) : (
-                  <ProblemNotice error={saveError} />
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    ) : null;
+  const saveBar = () => (dirty && !selected ? saveControls(false) : null);
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Ctrl+Z / Ctrl+Y for the buttons in it
-    <div ref={root} className="mt-6 border-t border-line pt-5" onKeyDown={onKeys}>
+    <div ref={root} className="mt-5 scroll-mt-20" onKeyDown={onKeys}>
+      <BesidePanel open={desktop && !folded && !full && selected !== null}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-body font-semibold text-ink">
+          <h3 className="flex items-center gap-1 text-body font-semibold text-ink">
             <button
               type="button"
               aria-expanded={!folded}
@@ -485,15 +581,14 @@ export function CampaignFlow({
                 </span>
               </span>
             </button>
+            {folded ? null : (
+              <InfoTip label="the call steps">
+                <p>{HOW_IT_READS[desktop ? "wide" : "stacked"]}</p>
+                <p>“Done when…”: {OUTCOME_HINT}</p>
+                {desktop ? <p>{THEN_HINT}</p> : null}
+              </InfoTip>
+            )}
           </h3>
-          {!folded && (
-            <p className="mt-0.5 text-meta text-ink-muted">
-              {desktop
-                ? "Each column is a step of the call; each box is something the caller might say."
-                : "Each box is something the caller might say, step by step."}{" "}
-              Choose a box to change it, then pick where it goes next.
-            </p>
-          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!folded && toolbar}
@@ -504,7 +599,7 @@ export function CampaignFlow({
               onClick={() => setFull(true)}
             >
               <Maximize2 aria-hidden className="h-3.5 w-3.5" />
-              Open full screen
+              <span className="sr-only">Open full screen</span>
             </button>
           )}
         </div>
@@ -516,6 +611,7 @@ export function CampaignFlow({
           {saveBar()}
         </>
       )}
+      </BesidePanel>
 
       {confirmRewrite && rewriteOutcomes && onRewriteOutcomes && (
         <ConfirmDialog
@@ -545,7 +641,13 @@ export function CampaignFlow({
       )}
 
       {full && (
-        <FullScreen title="Call steps" onClose={() => setFull(false)}>
+        <FullScreen
+          title="Call steps"
+          editing={selected !== null}
+          // Escape closes the editor first, then this.
+          onEscape={() => (selected === null ? setFull(false) : choose(null))}
+          onClose={() => setFull(false)}
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="text-meta text-ink-muted">
               Choose a box to change it, then pick where it goes next. Save keeps the changes.
@@ -567,15 +669,22 @@ export function CampaignFlow({
  */
 function FullScreen({
   title,
+  editing,
+  onEscape,
   onClose,
   children,
 }: {
   title: string;
+  /** A box's editor is open over its right side. */
+  editing: boolean;
+  onEscape: () => void;
   onClose: () => void;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useFocusTrap(panel, true, onClose, "container");
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(panel.current), []);
+  useFocusTrap(panel, true, onEscape, "container");
   useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -591,35 +700,57 @@ function FullScreen({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="flex h-full flex-col rounded-card bg-app p-5 shadow-card"
+        className="relative flex h-full flex-col overflow-hidden rounded-card bg-app p-5 shadow-card"
       >
-        <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-          <h2 className="flex items-center gap-1.5 text-heading text-ink">
-            <Workflow aria-hidden className="h-5 w-5 text-ink-muted" />
-            {title}
-          </h2>
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            onClick={onClose}
-            aria-label="Close full screen"
-          >
-            <X aria-hidden className="h-3.5 w-3.5" />
-            Close
-          </button>
-        </div>
-        <ScrollRegion
-          label={title}
-          edgeCue={false}
-          className="min-h-0 flex-1 overflow-y-auto"
-        >
-          {children}
-        </ScrollRegion>
+        <PanelHost.Provider value={host}>
+          {/* The head makes way too, or the editor would stand over its Close. */}
+          <BesidePanel open={editing} className="flex min-h-0 flex-1 flex-col">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+              <h2 className="flex items-center gap-1.5 text-heading text-ink">
+                <Workflow aria-hidden className="h-5 w-5 text-ink-muted" />
+                {title}
+              </h2>
+              <button
+                type="button"
+                className={SECONDARY_BUTTON_SM}
+                onClick={onClose}
+                aria-label="Close full screen"
+              >
+                <X aria-hidden className="h-3.5 w-3.5" />
+                Close
+              </button>
+            </div>
+            <ScrollRegion
+              label={title}
+              edgeCue={false}
+              className="min-h-0 flex-1 overflow-y-auto"
+            >
+              {children}
+            </ScrollRegion>
+          </BesidePanel>
+        </PanelHost.Provider>
       </div>
     </div>,
     document.body,
   );
 }
+
+/** Puts the cursor in the unfinished field once the editor has opened on its part. */
+function focusUnfinished(frames = 20): void {
+  window.requestAnimationFrame(() => {
+    const field = Array.from(document.querySelectorAll<HTMLElement>("[aria-invalid='true']")).find(
+      (each) => each.closest("aside, [role=dialog]") && !each.closest("[hidden]"),
+    );
+    if (field) field.focus();
+    else if (frames > 0) focusUnfinished(frames - 1);
+  });
+}
+
+/** How to read the picture, in each of its two shapes. */
+const HOW_IT_READS = {
+  wide: "Each column is a step of the call; each box is something the caller might say.",
+  stacked: "Each card is a step of the call; each row is something the caller might say.",
+} as const;
 
 function flowCount(sections: ReturnType<typeof sectionsOf>): string {
   const items = placed(sections);

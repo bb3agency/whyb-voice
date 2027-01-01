@@ -313,7 +313,7 @@ function ExampleInput({
 export function WarningLines({ warnings, idBase }: { warnings: readonly LineWarning[]; idBase: string }) {
   if (warnings.length === 0) return null;
   return (
-    <ul className="mt-1 space-y-1" data-testid="line-warnings" data-script-finding="">
+    <ul className="mt-1 space-y-1" data-testid="line-warnings" data-script-finding={warnings.map((w) => w.path).join(" ")}>
       {warnings.map((w, i) => (
         <WarningLine key={`${w.path}-${i}`} id={`${idBase}-${i}`} warning={w} />
       ))}

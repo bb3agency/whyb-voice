@@ -12,6 +12,7 @@ import type { ScriptRestore } from "@/lib/api/scriptVersions";
 import { EMPTY_SCRIPT, type CallScript, type ConversationStage } from "@/lib/api/script";
 
 import { expectNoA11yViolations } from "./a11y";
+import { windowIs } from "./campaignFixtures";
 import { noReply, renderClientPage } from "./harness";
 
 /** A link made on the call-flow canvas can be removed there too. */
@@ -76,7 +77,7 @@ const targetsOf = (script: CallScript | undefined, id: string) =>
   script?.stages?.find((s) => s.id === id)?.branches?.map((b) => b.target);
 
 const view = (
-  opts: { wide?: boolean; readOnly?: boolean; onUndo?: () => void; script?: CallScript } = {},
+  opts: { selected?: string; wide?: boolean; readOnly?: boolean; onUndo?: () => void; script?: CallScript } = {},
 ) => {
   const onChange = vi.fn();
   const rendered = renderClientPage(
@@ -89,7 +90,7 @@ const view = (
         limits={DEFAULT_LIMITS}
         issues={[]}
         languages={["te-IN"]}
-        selected={null}
+        selected={opts.selected ?? null}
         readOnly={opts.readOnly ?? false}
         wide={opts.wide ?? true}
         onSelect={() => {}}
@@ -227,34 +228,56 @@ describe("unlinking on the canvas", () => {
     expect(container.querySelector('path[data-link="a-0"]')).not.toBeNull();
   });
 
-  it("removes a link from its chip when the steps are stacked", async () => {
-    const { onChange } = view({ wide: false });
-    const remove = await screen.findByRole("button", { name: /Remove the link from 1\.1 Android installation to End the call/ });
-    fireEvent.click(remove);
+  const goesTo = async (name: string) => {
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.click(sheet.getByRole("radio", { name }));
+    return sheet;
+  };
+
+  it("removes a link by its tick when the steps are stacked, where the reply's words for it stand", async () => {
+    const { onChange } = view({ wide: false, selected: "a" });
+    const sheet = await goesTo("Goes to 2");
+    const end = sheet.getByRole("checkbox", { name: /End the call/ });
+    expect(end.closest("label")?.textContent).toContain("Done");
+    fireEvent.click(end);
     expect(targetsOf(changed(onChange), "a")).toEqual(["b"]);
   });
 
-  it("keeps the stacked chips but no remove buttons when read only", async () => {
-    const { rendered } = view({ wide: false, readOnly: true });
-    const { container } = await rendered;
-    await screen.findByText("Step 1");
-    expect(container.querySelectorAll("[data-next-chip]")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /Remove the link/ })).toBeNull();
+  it("removes what no tick stands for with its own × when stacked: an Otherwise, and a link to a reply that is gone", async () => {
+    const script = {
+      ...LINKED,
+      stages: [stage({ id: "a", name: "Android installation", otherwise: "end", branches: [{ when: "Lost", target: "gone" }] }), LINKED.stages[1]!],
+    };
+    const { onChange } = view({ wide: false, selected: "a", script });
+    const sheet = await goesTo("Goes to 2");
+    fireEvent.click(sheet.getByRole("button", { name: "Remove Otherwise from 1.1 Android installation to End the call" }));
+    const [next] = onChange.mock.calls[0] as [CallScript];
+    expect(next.stages[0]?.otherwise).toBe("");
+    fireEvent.click(sheet.getByRole("button", { name: "Remove the link from 1.1 Android installation to A removed step" }));
+    expect(targetsOf(onChange.mock.calls[1]?.[0] as CallScript, "a")).toEqual([]);
   });
 
-  it("passes axe with the link controls on the canvas and in the chips", async () => {
+  it("shows where a stacked reply goes but lets nobody change it when read only", async () => {
+    view({ wide: false, readOnly: true, selected: "a" });
+    const sheet = await goesTo("Goes to 2");
+    for (const box of sheet.getAllByRole<HTMLInputElement>("checkbox")) expect(box.disabled).toBe(true);
+    expect(sheet.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+
+  it("passes axe with the link controls on the canvas, and stacked", async () => {
     const wide = await view().rendered;
     fireEvent.click(wide.container.querySelector('path[data-link-hit="a-0"]') as SVGPathElement);
     await expectNoA11yViolations(wide.container, "call flow with link controls");
     wide.unmount();
     const narrow = await view({ wide: false }).rendered;
-    await screen.findByText("Step 1");
-    await expectNoA11yViolations(narrow.container, "stacked call flow with next chips");
+    await screen.findByRole("region", { name: "Step 1" });
+    await expectNoA11yViolations(narrow.container, "stacked call flow");
   });
 });
 
 describe("undo after an unlink", () => {
   it("the canvas's Undo puts the link back", async () => {
+    windowIs(1440);
     const restore: ActionFeedback<ScriptRestore> = { status: "idle", run: () => {}, error: null, retryable: true, reset: () => {} };
     await renderClientPage(
       <ToastProvider>
@@ -282,8 +305,11 @@ describe("undo after an unlink", () => {
         "/v1/campaigns/campaign-1/script/checks": { findings: [], blocks_live: false },
       },
     );
-    const chipsOf = () =>
-      Array.from(document.querySelectorAll<HTMLElement>("[data-next-chip]")).map((c) => c.dataset.nextChip);
+    // The flow's own links, a line and a chip, as its boxes show them.
+    const chipsOf = () => [
+      ...Array.from(document.querySelectorAll('path[data-link="a-0"][data-via="branch"]')).map(() => "b"),
+      ...Array.from(document.querySelectorAll<HTMLElement>('[data-scenario="a"] [data-exit]')).map((c) => c.dataset.exit),
+    ];
     expect(chipsOf()).toEqual(["b", "end"]);
     fireEvent.click(await screen.findByRole("button", { name: REMOVE_A_B }));
     expect(chipsOf()).toEqual(["end"]);

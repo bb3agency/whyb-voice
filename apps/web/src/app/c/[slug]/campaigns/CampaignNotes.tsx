@@ -16,18 +16,17 @@
  */
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ListChecks } from "lucide-react";
+import { ChevronDown, ListChecks, Plus } from "lucide-react";
 import Link from "next/link";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Menu, type MenuItem } from "@/components/arc/menu";
 import { RowCards } from "@/components/callSentence";
-import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
-import { LeadSuggestions } from "@/components/leadFields/LeadSuggestions";
-import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { LeadSuggestions, SuggestionsLine } from "@/components/leadFields/LeadSuggestions";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useCampaigns } from "@/lib/api/campaigns";
 import {
@@ -297,7 +296,7 @@ function ImportMenu({
       trigger={
         <button
           type="button"
-          className={`${TEXT_ACTION} mx-0`}
+          className={SECONDARY_BUTTON_SM}
           disabled={disabled}
           title={title}
           onPointerDown={want}
@@ -458,7 +457,7 @@ function NotesEditor({
       />
       {savedFrom === "again" && saveRefusal}
       {importError != null && <ProblemNotice error={importError} />}
-      <Panel className="py-1!">
+      <div>
         {imported && dirty && (
           <p role="status" className="border-b border-line py-3 text-meta text-ink-muted">
             Loaded from {imported}. Save to keep it.
@@ -475,7 +474,8 @@ function NotesEditor({
             <p className="text-meta text-ink-muted">Calls still note name, number and a summary.</p>
           </div>
         ) : (
-          <ul aria-label="Details its calls note" className="divide-y divide-line border-b border-line">
+          // Two to a row where the place has the room, which an operator's drawer has not.
+          <ul aria-label="Details its calls note" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(18rem,calc(50%-0.375rem))),1fr))] gap-3">
             {rows.map((row, index) => (
               <FieldEditorRow
                 eg={eg}
@@ -494,14 +494,15 @@ function NotesEditor({
             ))}
           </ul>
         )}
-        <div className="-mx-2 flex flex-wrap items-center py-1.5 sm:gap-x-2">
+        <div className="flex flex-wrap items-center gap-2 pt-3">
           <button
             type="button"
-            className={`${TEXT_ACTION} mx-0`}
+            className={SECONDARY_BUTTON_SM}
             disabled={disabled}
             title={refusal}
             onClick={() => setRows((current) => [...current, blankRow()])}
           >
+            <Plus aria-hidden className="size-3.5" />
             Add a detail
           </button>
           <ImportMenu
@@ -556,7 +557,8 @@ function NotesEditor({
             <p className="text-meta text-ink-muted">{takeEffect(data.applied_now)} What is already written down stays.</p>
           </div>
         ) : null}
-      </Panel>
+      </div>
+      <SuggestionsLine api={suggestions} canWrite={canWrite} audience={source.audience} />
     </form>
   );
 }

@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ScenarioFlow } from "@/app/c/[slug]/campaigns/ScenarioFlow";
@@ -162,9 +163,23 @@ describe("Pick where it goes next, with no drag", () => {
     expect(onSelect).toHaveBeenCalledWith("a");
   });
 
+  it("opens that box's editor on where it goes, with the focus in the list", async () => {
+    function Host() {
+      const [selected, setSelected] = useState<string | null>(null);
+      return flow({ selected, onSelect: setSelected });
+    }
+    await renderClientPage(<Host />, {});
+    fireEvent.click(await screen.findByRole("button", { name: "More for reply 1.1" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pick where it goes next" }));
+    const list = await screen.findByRole("group", { name: "What can happen next" });
+    expect(list.closest("[hidden]")).toBeNull();
+    await waitFor(() => expect(list.contains(document.activeElement)).toBe(true));
+  });
+
   it("links two replies by a tick in What can happen next", async () => {
     const onChange = vi.fn();
     await renderClientPage(flow({ selected: "a", onChange }), {});
+    fireEvent.click(await screen.findByRole("radio", { name: "Goes to" }));
     const list = await screen.findByRole("group", { name: "What can happen next" });
     fireEvent.click(within(list).getByRole("checkbox", { name: /2\.1 Second/ }));
     const next = onChange.mock.calls.at(-1)?.[0] as CallScript | undefined;

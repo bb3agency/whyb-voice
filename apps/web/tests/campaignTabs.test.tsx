@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { Me } from "@/lib/api/client";
@@ -101,6 +101,44 @@ describe("the campaign page's tabs", () => {
     at("#campaign-alerts");
     await renderClientPage(campaignPage(), routes(progressFixture()));
     await waitFor(() => expect(selected()).toBe("Settings"));
+  });
+});
+
+describe("a link to a job's own notes or endings", () => {
+  const endings = {
+    "/v1/call-outcomes": {
+      max_outcomes: 8,
+      jobs: [
+        {
+          kind: "campaign",
+          id: CAMPAIGN_ID,
+          name: "Payment reminders",
+          agent_id: AGENT_ID,
+          agent_name: "Asha",
+          starting: false,
+          draft: "done",
+          digest: "o1",
+          outcomes: [{ key: "pays", label: "Will pay today", meaning: "", counts_when: "", not_when: "", lead_status: "hot" }],
+        },
+      ],
+    },
+  };
+
+  it.each([
+    [`campaign-notes-${CAMPAIGN_ID}`, "Notes"],
+    ["campaign-endings", "Endings"],
+  ])("opens #%s on the Script tab, unfolded", async (id, title) => {
+    window.localStorage.clear();
+    at(`#${id}`);
+    await renderClientPage(campaignPage(), routes(progressFixture(LAUNCHED), endings));
+    await waitFor(() => expect(selected()).toBe("Script"));
+    const row = await waitFor(() => {
+      const found = document.getElementById(id);
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const fold = within(row).getByRole("button", { name: title });
+    await waitFor(() => expect(fold.getAttribute("aria-expanded")).toBe("true"));
   });
 });
 

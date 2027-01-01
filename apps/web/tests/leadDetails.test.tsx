@@ -20,7 +20,7 @@ import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launc
 
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
-import { problem, renderClientPage } from "./harness";
+import { PLATFORM_LEAD_STAGES, problem, renderClientPage } from "./harness";
 
 /** A line's list and its endings on the line's own page, the one place either is changed. */
 const LineNotes = ({ offered }: { offered?: ComponentProps<typeof JobNotes>["offered"] }) => (
@@ -569,6 +569,50 @@ describe("the core in the business's own words", () => {
 });
 
 describe("how calls end (D-836)", () => {
+  /** An ending's card on the list, and the drawer it is changed in. */
+  const card = (name: string) => screen.findByRole("button", { name: `Change ${name}`, hidden: true });
+  const openEnding = async (name: string) => {
+    fireEvent.click(await card(name));
+    return within(await screen.findByRole("dialog", { name }));
+  };
+  const nameBox = (ending: ReturnType<typeof within>) => ending.getByRole("textbox", { name: "Outcome name" });
+
+  it("says your goal only on an ending that reaches the goal stage, by the business's own name for it", async () => {
+    const [buy, not] = STARTING_LINE.outcomes;
+    await renderClientPage(<LineEndings />, {
+      "/v1/me": OWNER,
+      "/v1/lead-stages": {
+        ...PLATFORM_LEAD_STAGES,
+        stages: PLATFORM_LEAD_STAGES.stages.map((stage) => (stage.key === "hot" ? { ...stage, label: "Visit booked", named: true } : stage)),
+      },
+      "/v1/call-outcomes": callOutcomes({
+        jobs: [{ ...STARTING_LINE, outcomes: [{ ...buy!, lead_status: "hot" as const }, { ...not!, lead_status: "contacted" as const }] }],
+      }),
+    });
+    const cards = within(await screen.findByRole("list", { name: "How its calls can end" })).getAllByRole("listitem");
+    await waitFor(() => expect(cards[0]?.textContent).toContain("Visit booked"));
+    expect(cards.map((each) => each.textContent?.includes("Your goal"))).toEqual([true, false]);
+    // Nothing is held over the list: what saving did is in the page's own flow.
+    expect(screen.getByText(/Changes save on their own/).closest(".sticky")).toBeNull();
+  });
+
+  it("moves an ending from its drawer, and closing puts the focus back on its card", async () => {
+    await renderClientPage(<LineEndings />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
+      "PUT /v1/call-outcomes/line/l1": STARTING_LINE,
+    });
+    const opener = await card("Not interested");
+    opener.focus();
+    const ending = await openEnding("Not interested");
+    fireEvent.click(ending.getByRole("button", { name: "Move Not interested up" }));
+    const names = () => within(screen.getByRole("list", { name: "How its calls can end", hidden: true })).getAllByRole("heading", { hidden: true }).map((each) => each.textContent);
+    expect(names()).toEqual(["Not interested", "Wants to buy or book"]);
+    fireEvent.click(ending.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Change Not interested");
+  });
+
   it("keeps the AI draft of the outcomes from an operator viewing the account", async () => {
     window.history.replaceState(null, "", "/c/acme/settings/lead-details?view=admin");
     await renderClientPage(<LineEndings />, {
@@ -588,9 +632,8 @@ describe("how calls end (D-836)", () => {
     });
     await screen.findByRole("heading", { name: "Endings" });
     expect(screen.getByText(/Writing yours now/)).toBeTruthy();
-    expect(screen.getByDisplayValue("Wants to buy or book")).toBeTruthy();
     // How far it moves the lead, in the owner's words, never Won or Lost.
-    const moves = screen.getAllByRole("combobox", { name: "Moves them to" })[0] as HTMLSelectElement;
+    const moves = (await openEnding("Wants to buy or book")).getByRole<HTMLSelectElement>("combobox", { name: "Moves them to" });
     expect([...moves.options].map((o) => o.text)).toEqual(["Contacted", "Interested", "Goal reached"]);
   });
 
@@ -629,6 +672,7 @@ describe("how calls end (D-836)", () => {
       "PUT /v1/call-outcomes/line/l1": owned,
     });
     await screen.findByRole("heading", { name: "Endings" });
+    await openEnding("Not interested");
     const bin = () => screen.getByRole("button", { name: /^Delete .*Not interested/, hidden: true });
     fireEvent.click(bin());
     const ask = await screen.findByRole("dialog", { name: /Delete “Not interested”/ });
@@ -657,7 +701,11 @@ describe("how calls end (D-836)", () => {
     });
     await screen.findByRole("heading", { name: "Endings" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
-    fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name", hidden: true })[0], { target: { value: "Wants to buy" } });
+    // Left without a name: it waits on the list and says so.
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await card("New outcome")).toBeTruthy();
+    expect(screen.getByText("Name the new outcome to save it.")).toBeTruthy();
+    fireEvent.change(nameBox(await openEnding("Wants to buy or book")), { target: { value: "Wants to buy" } });
     await waitFor(
       () => {
         const put = calls.find((c) => c.method === "PUT");
@@ -765,11 +813,14 @@ describe("how calls end (D-836)", () => {
     });
     const puts = () => calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
     const name = async (value: string) => {
-      fireEvent.change((await screen.findAllByRole("textbox", { name: "Outcome name" }))[0], { target: { value } });
+      fireEvent.change(await screen.findByRole("textbox", { name: "Outcome name" }), { target: { value } });
     };
     await screen.findByRole("heading", { name: "Endings" });
+    await openEnding("Wants to buy or book");
     await name("Wants an order");
-    await screen.findByText(/Someone else changed how/, undefined, { timeout: 4000 });
+    // Said in the drawer that is open, where the typing is.
+    const said = await screen.findByText(/Someone else changed how/, undefined, { timeout: 4000 });
+    expect(said.closest("[role=dialog]")).not.toBeNull();
     // Typing on is held too: every save from the old list would be refused the same way.
     await name("Wants to order");
     await new Promise((resolve) => setTimeout(resolve, 1600));
@@ -804,9 +855,7 @@ describe("how calls end (D-836)", () => {
       "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
     });
     await screen.findByRole("heading", { name: "Endings" });
-    fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name" })[1], {
-      target: { value: "wants to buy or book" },
-    });
+    fireEvent.change(nameBox(await openEnding("Not interested")), { target: { value: "wants to buy or book" } });
     expect(screen.getByText(/Two outcomes have the same name./)).toBeTruthy();
     // Past the autosave pause: a list with a problem is never sent.
     await new Promise((resolve) => setTimeout(resolve, 1600));

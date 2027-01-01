@@ -18,7 +18,7 @@ import type {
 import type { ScriptVersions } from "@/lib/api/scriptVersions";
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect } from "vitest";
+import { expect, onTestFinished } from "vitest";
 
 import { formatDateLong, todayIST } from "@/components/arc/ist-dates";
 
@@ -167,6 +167,25 @@ export async function openRows(): Promise<void> {
   for (const row of document.querySelectorAll<HTMLElement>('section h2 > button[aria-expanded="false"]')) {
     if (!row.closest("[hidden]")) fireEvent.click(row);
   }
+}
+
+/** Answers the page's questions about its width as a window this wide would, until the test ends. */
+export function windowIs(width: number): void {
+  const real = window.matchMedia;
+  const holds = (query: string) => {
+    const asked = [...query.matchAll(/(min|max)-width: ([\d.]+)px/g)];
+    return asked.length > 0 && asked.every(([, side, at]) => (side === "min" ? width >= Number(at) : width <= Number(at)));
+  };
+  window.matchMedia = ((query: string) => ({ ...real(query), matches: real(query).matches || holds(query) })) as typeof window.matchMedia;
+  onTestFinished(() => {
+    window.matchMedia = real;
+  });
+}
+
+/** The "Done when…" box of a step, which the stacked steps open with their pencil. */
+export async function openDoneWhen(step: number): Promise<HTMLTextAreaElement> {
+  fireEvent.click(await screen.findByRole("button", { name: `Change “Done when”, step ${step}` }));
+  return screen.getByLabelText<HTMLTextAreaElement>(`Done when…, step ${step}`);
 }
 
 /** Chooses `item` in the menu behind the button called `trigger`. */
