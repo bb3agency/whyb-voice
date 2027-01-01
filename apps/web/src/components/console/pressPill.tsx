@@ -54,3 +54,6 @@ export function PressPill({
     </label>
   );
 }
+
+/** Around pills that stand on a white tile: one that is not pressed needs a ground of its own there. */
+export const PILLS_ON_WHITE = "[&_label:not(:has(:checked))]:bg-app";
