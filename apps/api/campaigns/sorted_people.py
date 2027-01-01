@@ -79,22 +79,25 @@ _DONE: Final = (
     "OR (ce.campaign_answer IS NULL AND k.goal_reached = 'yes'))"
 )
 _ANSWER: Final = "ce.campaign_answer ->> "
+#: What is asked of other tables, once for each call (`f`).
+_FACTS: Final = (
+    f"(SELECT {_STOPPED} AS stopped, {_DONE} AS done, {cut_short_sql('k')} AS cut, "
+    f"{said_no_sql('k')} AS refused OFFSET 0) f"
+)
 _CALL_GROUP: Final = (
-    f"CASE WHEN {_STOPPED} THEN 'not_interested' WHEN {_DONE} THEN 'interested' "
-    f"WHEN {cut_short_sql('k')} THEN 'unclear' "
-    f"WHEN k.outcome_tag = 'hung_up_early' AND NOT {said_no_sql('k')} THEN 'unclear' "
+    "CASE WHEN f.stopped THEN 'not_interested' WHEN f.done THEN 'interested' "
+    "WHEN f.cut OR (k.outcome_tag = 'hung_up_early' AND NOT f.refused) THEN 'unclear' "
     f"WHEN ce.campaign_answer IS NOT NULL THEN {_ANSWER}'group' "
-    f"WHEN {said_no_sql('k')} THEN 'not_interested' "
+    "WHEN f.refused THEN 'not_interested' "
     "WHEN k.business_outcome = ANY(CAST(:keen_keys AS text[])) THEN 'interested' "
     "ELSE 'unclear' END"
 )
 #: Why, as a key: the campaign's own, or one of ours from `people_words.json`.
 _CALL_REASON: Final = (
-    f"CASE WHEN {_STOPPED} THEN 'do_not_call' WHEN {_DONE} THEN NULL "
-    f"WHEN {cut_short_sql('k')} THEN 'cut' "
-    f"WHEN k.outcome_tag = 'hung_up_early' AND NOT {said_no_sql('k')} THEN 'hung_up' "
+    "CASE WHEN f.stopped THEN 'do_not_call' WHEN f.done THEN NULL WHEN f.cut THEN 'cut' "
+    "WHEN k.outcome_tag = 'hung_up_early' AND NOT f.refused THEN 'hung_up' "
     f"WHEN ce.campaign_answer IS NOT NULL THEN COALESCE({_ANSWER}'reason', {_ANSWER}'because') "
-    f"WHEN {said_no_sql('k')} THEN '{_SAID_BEFORE}' || k.refusal_reason "
+    f"WHEN f.refused THEN '{_SAID_BEFORE}' || k.refusal_reason "
     "WHEN k.business_outcome = ANY(CAST(:keen_keys AS text[])) THEN NULL ELSE 'not_read' END"
 )
 
@@ -104,10 +107,10 @@ WITH camp AS MATERIALIZED (SELECT id, agent_id FROM campaigns WHERE id = :cid),
 answered AS MATERIALIZED (
   SELECT DISTINCT ON (k.to_e164) k.to_e164 AS phone, k.id, k.lead_id,
          COALESCE(k.started_at, k.created_at) AS at, g.call_group, {_CALL_REASON} AS reason,
-         {_DONE} AS done, k.business_outcome_label AS label,
+         f.done, k.business_outcome_label AS label,
          ce.campaign_answer AS answer, {shown_note("k", "goal_reason")} AS goal_reason
   FROM calls k LEFT JOIN call_extractions ce ON ce.call_id = k.id AND ce.tenant_id = k.tenant_id
-  CROSS JOIN LATERAL (SELECT {_CALL_GROUP} AS call_group) g
+  CROSS JOIN LATERAL {_FACTS} CROSS JOIN LATERAL (SELECT {_CALL_GROUP} AS call_group) g
   WHERE k.campaign_id = :cid AND k.status = 'completed' AND k.played_s IS NULL
     AND k.to_e164 IS NOT NULL
   ORDER BY k.to_e164, g.call_group = 'unclear', COALESCE(k.started_at, k.created_at) DESC,
@@ -139,7 +142,7 @@ people AS MATERIALIZED (
               WHEN a.phone IS NULL THEN CASE WHEN r.last_call_id = ANY(CAST(:gone AS uuid[]))
                 THEN 'gone' ELSE r.outcome END
               ELSE a.reason END AS reason,
-         moved.to_group IS NULL AND a.call_group = 'unclear' AS unclear,
+         COALESCE(moved.to_group IS NULL AND a.call_group = 'unclear', false) AS unclear,
          COALESCE(moved.does = 'done' OR (moved.to_group IS NULL AND a.done), false) AS done,
          COALESCE(moved.does = 'stop', false) AS stopped,
          CASE WHEN moved.does = 'done' THEN res.result_label ELSE a.label END AS done_label,
@@ -152,8 +155,10 @@ people AS MATERIALIZED (
           WHERE s.phone_e164 = r.phone_e164 AND s.status = 'scheduled') AS call_back_at
   FROM ({_OUTCOME_SQL} AND {ON_THE_LIST_SQL}) r CROSS JOIN camp
   LEFT JOIN answered a ON a.phone = r.phone_e164
-  LEFT JOIN marked moved ON moved.contact_id = r.id AND moved.at > COALESCE(a.at, '-infinity')
-  LEFT JOIN results res ON res.contact_id = r.id AND res.at > COALESCE(a.at, '-infinity')
+  LEFT JOIN marked moved ON moved.contact_id = r.id
+    AND (moved.at > a.at OR a.call_group IS NULL OR a.call_group = 'unclear')
+  LEFT JOIN results res ON res.contact_id = r.id
+    AND (res.at > a.at OR a.call_group IS NULL OR a.call_group = 'unclear')
   LEFT JOIN LATERAL (SELECT le.id, le.assigned_to, le.handed_at FROM leads le
     WHERE le.phone_e164 = r.phone_e164 AND le.deleted_at IS NULL
     ORDER BY le.id = a.lead_id DESC NULLS LAST, le.agent_id = camp.agent_id DESC, le.id LIMIT 1
@@ -170,6 +175,15 @@ _TO_CALL: Final = (
     "AND p.included AND p.status NOT IN ('pending', 'dialing') "
     "AND (p.grp IN ('interested', 'undecided') OR (p.grp = 'not_reached' "
     "  AND p.reason NOT IN ('gone', 'do_not_call'))))"
+)
+#: On the list of the member `:me`, and not to be called this minute: on the do-not-call list, done,
+#: booked since, or on a call with an agent.
+MINE: Final = "(p.held AND p.assigned_to = CAST(:me AS uuid) AND NOT p.stopped)"
+NOT_NOW: Final = (
+    "(p.never OR p.done OR EXISTS (SELECT 1 FROM appointments ap "
+    "  WHERE ap.phone_e164 = p.phone_e164 AND ap.state <> 'cancelled' AND ap.starts_at > now()) "
+    "OR p.status = 'dialing' OR EXISTS (SELECT 1 FROM scheduled_callbacks d "
+    "  WHERE d.phone_e164 = p.phone_e164 AND d.status = 'dialing'))"
 )
 
 
@@ -244,6 +258,8 @@ class Reason:
     key: str
     label: str
     count: int
+    #: Whom an action on this reason alone takes.
+    to_call: int = 0
 
 
 @dataclass(slots=True)
@@ -264,6 +280,8 @@ class Group:
 class Overview:
     called: int
     groups: dict[PeopleGroup, Group]
+    #: How many wait on the reader's own list (`my_calls`).
+    mine: int
 
 
 class _Reasons:
@@ -302,7 +320,9 @@ class _Reasons:
         return [*(key for _group, key in self._own), *before, *WORDS["refused"]]
 
 
-async def overview(session: AsyncSession, campaign: Campaign) -> Overview:
+async def overview(
+    session: AsyncSession, campaign: Campaign, *, me: UUID | None = None
+) -> Overview:
     rows = (
         await session.execute(
             text(
@@ -312,17 +332,18 @@ async def overview(session: AsyncSession, campaign: Campaign) -> Overview:
                 "count(*) FILTER (WHERE p.held AND NOT p.unclear), "
                 f"count({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
                 f"min({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
-                f"max({CALL_ON}) FILTER (WHERE {_TO_CALL}) "
+                f"max({CALL_ON}) FILTER (WHERE {_TO_CALL}), "
+                f"count(*) FILTER (WHERE {MINE} AND NOT {NOT_NOW}) "
                 "FROM people p GROUP BY 1, 2, 3, 4, 5"
             ),
-            campaign.params,
+            {**campaign.params, "me": me},
         )
     ).all()
     words = _Reasons(campaign)
     groups: dict[PeopleGroup, Group] = {group: Group() for group in PEOPLE_GROUPS}
     labels: dict[PeopleGroup, Counter[str]] = {group: Counter() for group in PEOPLE_GROUPS}
     found: dict[PeopleGroup, dict[str, Reason]] = {group: {} for group in PEOPLE_GROUPS}
-    for name, stored, unclear, label, done, count, to_call, given, named, first, last in rows:
+    for name, stored, unclear, label, done, count, to_call, given, named, first, last, _ in rows:
         group: PeopleGroup = name
         here, number = groups[group], int(count)
         if not unclear:
@@ -336,7 +357,9 @@ async def overview(session: AsyncSession, campaign: Campaign) -> Overview:
             labels[group][label or str(WORDS["done"])] += number
             continue
         key, said = words.shown(group, stored, unclear=unclear)
-        found[group].setdefault(key, Reason(key, said, 0)).count += number
+        reason = found[group].setdefault(key, Reason(key, said, 0))
+        reason.count += number
+        reason.to_call += int(to_call)
     for group, here in groups.items():
         # The most given first; then what named nothing, and last those who were not clear.
         here.reasons = sorted(
@@ -345,7 +368,11 @@ async def overview(session: AsyncSession, campaign: Campaign) -> Overview:
         if labels[group]:
             most = labels[group].most_common(1)[0][0]
             here.left_out = (most, sum(labels[group].values()))
-    return Overview(called=sum(int(row[5]) for row in rows), groups=groups)
+    return Overview(
+        called=sum(int(row[5]) for row in rows),
+        groups=groups,
+        mine=sum(int(row[11]) for row in rows),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -568,8 +595,10 @@ def today_ist(now: datetime) -> date:
 
 __all__ = [
     "CALL_ON",
+    "MINE",
     "MOVES",
     "NOT_CLEAR",
+    "NOT_NOW",
     "NO_REASON",
     "PEOPLE_GROUPS",
     "PEOPLE_SQL",

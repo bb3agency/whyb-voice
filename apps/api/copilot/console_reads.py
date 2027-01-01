@@ -57,6 +57,7 @@ from apps.api.callbacks import service as callbacks_service
 from apps.api.campaigns import played_message
 from apps.api.campaigns import results as campaign_results
 from apps.api.campaigns import service as campaigns_service
+from apps.api.campaigns.sorted_people import PEOPLE_GROUPS
 from apps.api.compliance import promo_checks, rights_desk
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.call_purpose import FIX, WHY
@@ -67,6 +68,7 @@ from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.service import credits_exhausted
 from apps.api.copilot import owner_labels
 from apps.api.copilot.agent_reads import AGENT_SETTINGS_READ
+from apps.api.copilot.campaign_people_actions import read_people
 from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.knowledge_reads import KNOWLEDGE_SOURCES
 from apps.api.copilot.tools import (
@@ -1530,7 +1532,27 @@ _LIMIT: Final = {
     "description": f"How many to return, at most {MAX_ROWS}. Null means {MAX_ROWS}.",
 }
 
+
 #: Registration order is wire order. New tools APPEND.
+async def _campaign_people(
+    session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
+) -> str:
+    """`GET /v1/campaigns/{id}/sorted` and one of its groups."""
+    del context
+    campaign_id = _uuid_arg(args, "campaign_id")
+    if campaign_id is None:
+        return _missing_id("campaign_id", "a `campaigns_list` lookup")
+    try:
+        found = await read_people(
+            session, campaign_id, group=args.get("group"), reason=args.get("reason")
+        )
+    except ProblemError as refused:
+        if refused.kind == "not_found":
+            return await unread_id(session, "campaign_id", campaign_id)
+        return _clean(refused.detail or refused.title)
+    return _clean(found)
+
+
 CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="agent_detail",
@@ -1741,6 +1763,31 @@ PROMO_READS: Final[tuple[ReadTool, ...]] = (
         parameters=_object(_id_param("agent_id", "agent")),
         permission="agents:read",
         run=_script_promo_check,
+    ),
+    ReadTool(
+        name="campaign_people",
+        description=(
+            "A campaign's people after its calls: who is interested, undecided, not interested or "
+            "not reached, why, and who is left to call. Name a group to read its people."
+        ),
+        parameters=_object(
+            {
+                **_id_param("campaign_id", "campaign"),
+                "group": {
+                    "anyOf": [
+                        {"type": "string", "enum": list(PEOPLE_GROUPS)},
+                        {"type": "null"},
+                    ],
+                    "description": "The group whose people to name, or null.",
+                },
+                "reason": {
+                    "anyOf": [{"type": "string"}, {"type": "null"}],
+                    "description": "Only those with this reason key of the group, or null.",
+                },
+            }
+        ),
+        permission="leads:read",
+        run=_campaign_people,
     ),
 )
 

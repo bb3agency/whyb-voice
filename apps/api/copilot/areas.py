@@ -179,6 +179,11 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry("needs_attention", "reports", "what needs attention now"),
     AreaEntry("quality_reports", "reports", "latest quality checks of the agents"),
     AreaEntry("campaign_detail", "campaigns", "one campaign in full and what blocks it"),
+    AreaEntry(
+        "campaign_people",
+        "campaigns",
+        "who is interested, undecided, not interested or not reached after its calls, and why",
+    ),
     AreaEntry("team_members", "team", "the people on the team, with user ids"),
     AreaEntry("voices_offered", "agents", "voices an agent can use, by name"),
     # D-1317: any question over the account's own numbers.
@@ -414,6 +419,16 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
         "people from a pasted or attached list; leads: campaign_add_leads",
     ),
     AreaEntry("campaign_contacts_remove", "campaigns", "take people off before they are called"),
+    AreaEntry(
+        "campaign_people_again",
+        "campaigns",
+        "its agent calls its people again, by group, reason or contact_ids, with an aim",
+    ),
+    AreaEntry(
+        "campaign_people_share", "campaigns", "share its people evenly among team members to call"
+    ),
+    AreaEntry("campaign_person_move", "campaigns", "put one of its people in another group"),
+    AreaEntry("campaign_person_result", "campaigns", "how the team's own call with one went"),
     AreaEntry("campaign_consent_set", "campaigns", "where the list's permission came from"),
     # D-893 L7: the person's routines.
     AreaEntry("routines_list", "routines", "their routines with ids"),

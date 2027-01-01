@@ -84,7 +84,7 @@ _REVIEWED_IMMEDIATE: dict[str, str] = {
         "the world exactly"
     ),
     # D-698's console actions (`console_actions_test.py` argues each).
-    "lead_assign": "an owner pointer; the prior owner's id is the exact inverse",
+    "lead_assign": "whose they are to call, told to that member; the prior one is the inverse",
     "campaign_create": "a draft dials nobody; Undo cancels it while it is empty",
     "campaign_clone": "a draft copy without contacts; Undo cancels it while it is empty",
     "agent_edit": "refuses a live agent, so no caller hears it; prior settings restored",

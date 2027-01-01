@@ -56,6 +56,8 @@ class ReasonOut(Strict):
     key: str
     label: str
     count: int
+    #: Whom an action on this reason alone takes.
+    to_call: int
 
 
 class LeftOut(Strict):
@@ -113,6 +115,8 @@ class SortedOut(Strict):
     #: Who is on the account, the reader first; one means there is nobody to share with.
     team: list[MemberOut]
     results: list[ResultOut]
+    #: How many of these people wait on the reader's own list (`my-calls`).
+    mine: int
 
 
 class SaidOut(Strict):
@@ -245,6 +249,11 @@ class ExampleOut(Strict):
     opens: str
 
 
+class AimIn(Strict):
+    #: Each group has a suggestion of its own. Nobody spoke with the not reached, so they have none.
+    group: again_aim.AimedGroup
+
+
 class AimOut(Strict):
     #: `making`: ask again in a few seconds. `none`: nothing to suggest, so the box is empty.
     state: again_aim.State
@@ -297,7 +306,7 @@ async def _audit(
 )
 async def sorted_overview(campaign_id: UUID, session: Session, principal: Reader) -> SortedOut:
     campaign = await sorted_people.campaign_of(session, campaign_id)
-    seen = await sorted_people.overview(session, campaign)
+    seen = await sorted_people.overview(session, campaign, me=principal.client_user_id)
     team = await people_moves.members(session, me=principal.client_user_id)
     results = await people_moves.results_of(session, campaign_id)
     return SortedOut(
@@ -305,7 +314,10 @@ async def sorted_overview(campaign_id: UUID, session: Session, principal: Reader
         groups={
             name: GroupOut(
                 count=group.count,
-                reasons=[ReasonOut(key=r.key, label=r.label, count=r.count) for r in group.reasons],
+                reasons=[
+                    ReasonOut(key=r.key, label=r.label, count=r.count, to_call=r.to_call)
+                    for r in group.reasons
+                ],
                 to_call=group.to_call,
                 given=group.given,
                 left_out=(
@@ -320,6 +332,7 @@ async def sorted_overview(campaign_id: UUID, session: Session, principal: Reader
         agent=AgentOut(id=campaign.agent_id, name=campaign.agent_name),
         team=[MemberOut(**asdict(m)) for m in team],
         results=[ResultOut(key=r.key, label=r.label, does=r.does) for r in results],
+        mine=seen.mine,
     )
 
 
@@ -397,11 +410,15 @@ async def read_my_calls(
     "/sorted/aim",
     response_model=AimOut,
     openapi_extra=permission_meta("leads:dispatch"),
-    summary="One suggested aim for calling the undecided again, made anew when the calls changed",
+    summary="One suggested aim for calling a group again, made anew when its calls changed",
 )
-async def suggested_aim(campaign_id: UUID, session: Session, principal: Dispatcher) -> AimOut:
+async def suggested_aim(
+    campaign_id: UUID, payload: AimIn, session: Session, principal: Dispatcher
+) -> AimOut:
     campaign = await sorted_people.campaign_of(session, campaign_id)
-    found = await again_aim.ask(session, tenant_id=_tenant(principal), campaign=campaign)
+    found = await again_aim.ask(
+        session, tenant_id=_tenant(principal), campaign=campaign, group=payload.group
+    )
     return AimOut(
         state=found.state,
         aim=found.aim,

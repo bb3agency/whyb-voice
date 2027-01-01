@@ -10,6 +10,7 @@ leaves the answer, or what would have been said to the person, behind.
 from __future__ import annotations
 
 import json
+import os
 import time
 import uuid
 from collections.abc import Iterator
@@ -44,6 +45,7 @@ from apps.workers import callbacks as callback_pass
 from apps.workers import campaign_answers, people_given
 from apps.workers.retention import execute_deletion_request
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 from tests.campaign_engine_agents_test import _campaign
 from tests.lead_dial_routes_test import _client, _dialable_tenant
 from whyb_shared.call_answer import CallAnswer
@@ -242,7 +244,7 @@ class Person:
             "summary": "She wants the check-up and must ask her son first.",
             **call,
         }
-        sets = {name: value for name, value in values.items()}
+        sets = dict(values)
         await self.of.run(
             "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, to_e164, "
             f"campaign_id, lead_id, started_at, {', '.join(sets)}, created_at, updated_at) VALUES "
@@ -361,6 +363,7 @@ async def test_everybody_is_in_one_group_and_the_groups_add_up() -> None:
         ("Not clear", 1),
     ]
     assert groups["undecided"].to_call == 3 and groups["not_reached"].to_call == 1
+    assert [r.to_call for r in groups["undecided"].reasons] == [2, 1, 0]
     people, total = await made.page("undecided", "t_must_ask_family")
     assert total == 2 and all(p.reason == "t_must_ask_family" for p in people)
     assert people[0].said == [sorted_people.Said(SON, 4000)]
@@ -374,8 +377,12 @@ async def test_everybody_is_in_one_group_and_the_groups_add_up() -> None:
     [
         ({"refusal_reason": "already_has"}, "not_interested", False),
         ({"goal_reached": "yes"}, "interested", False),
-        ({"business_outcome": "interested"}, "interested", False),
-        ({"business_outcome": "got_what_they_needed"}, "undecided", True),
+        ({"business_outcome": "interested", "business_outcome_label": "Keen"}, "interested", False),
+        (
+            {"business_outcome": "got_what_they_needed", "business_outcome_label": "Helped"},
+            "undecided",
+            True,
+        ),
         ({"outcome_tag": "hung_up_early"}, "undecided", True),
         ({}, "undecided", True),
     ],
@@ -447,7 +454,7 @@ async def test_another_tenant_reads_none_of_it() -> None:
     async with tenant_session(other.tenant) as session:
         marks = await session.scalar(text("SELECT count(*) FROM campaign_people_marks"))
         assert marks == 0
-        with pytest.raises(ProblemError, match="(?i)not found|campaign"):
+        with pytest.raises(ProblemError, match="ampaign"):
             await sorted_people.campaign_of(session, made.campaign)
     async with _client() as http:
         answer = await http.get(f"/v1/campaigns/{made.campaign}/sorted", headers=other.headers)
@@ -678,7 +685,9 @@ async def test_shared_evenly_told_once_and_no_agent_rings_them() -> None:
         )
     assert shared.people == 5 and sorted(shared.each.values()) == [2, 3]
     told = await made.run(
-        "SELECT payload FROM outbox_messages WHERE job = :j ORDER BY created_at", j=handing.TELL_JOB
+        "SELECT payload FROM outbox_messages WHERE job = :j AND payload ->> 'tenant_id' = :t",
+        j=handing.TELL_JOB,
+        t=str(made.tenant),
     )
     payloads = [row[0] for row in told]
     assert {(p["user_id"], p["count"]) for p in payloads} == {(str(priya), 3), (str(kiran), 2)}
@@ -743,7 +752,10 @@ async def test_one_person_is_given_to_somebody_else_and_back() -> None:
         assert answer.status_code == 200, answer.text
         stranger = await http.put(put, headers=made.headers, json={"user_id": str(uuid7())})
     assert stranger.status_code == 422 and (await who.lead_now())[1:] == (None, False)
-    audited = await made.run("SELECT summary FROM audit_log WHERE action = 'lead.reassigned'")
+    audited = await made.run(
+        "SELECT 1 FROM audit_log WHERE action = 'lead.reassigned' AND object_id = :l",
+        l=str(who.lead),
+    )
     assert len(audited.all()) == 2
 
 
@@ -895,11 +907,15 @@ async def test_an_aim_is_asked_for_once_until_the_calls_change() -> None:
     async def ask() -> again_aim.Aim:
         async with tenant_session(made.tenant) as session:
             campaign = await sorted_people.campaign_of(session, made.campaign)
-            return await again_aim.ask(session, tenant_id=made.tenant, campaign=campaign)
+            return await again_aim.ask(
+                session, tenant_id=made.tenant, campaign=campaign, group="undecided"
+            )
 
     async def queued() -> int:
         rows = await made.run(
-            "SELECT count(*) FROM outbox_messages WHERE job = :j", j=again_aim.JOB
+            "SELECT count(*) FROM outbox_messages WHERE job = :j AND payload ->> 'tenant_id' = :t",
+            j=again_aim.JOB,
+            t=str(made.tenant),
         )
         return int(rows.scalar_one())
 
@@ -907,7 +923,7 @@ async def test_an_aim_is_asked_for_once_until_the_calls_change() -> None:
     assert await queued() == 1
     async with tenant_session(made.tenant) as session:
         campaign = await sorted_people.campaign_of(session, made.campaign)
-        of = await again_aim.made_from(session, campaign)
+        of = await again_aim.made_from(session, campaign, "undecided")
         now = datetime.now(UTC).isoformat()
         example = {"contact_id": str(who.id), "opens": "Did your son agree?"}
         made_aim = {
@@ -917,7 +933,7 @@ async def test_an_aim_is_asked_for_once_until_the_calls_change() -> None:
             "aim": "Ask",
             "examples": [example],
         }
-        await again_aim.save(session, made.campaign, made_aim)
+        await again_aim.save(session, made.campaign, "undecided", made_aim)
     ready = await ask()
     assert (ready.state, ready.aim, await queued()) == ("ready", "Ask", 1)
     assert [(e.person.said[0].words, e.opens) for e in ready.examples] == [
@@ -937,7 +953,7 @@ async def test_an_erasure_and_an_export_reach_all_of_it() -> None:
     await made.run(
         "UPDATE campaigns SET again_aim = CAST(:a AS jsonb) WHERE id = :c",
         c=made.campaign,
-        a=json.dumps({"state": "ready", "aim": "Ask", "examples": [{"contact_id": str(who.id)}]}),
+        a=json.dumps({"undecided": {"state": "ready", "aim": "Ask"}}),
     )
     async with tenant_session(made.tenant) as session:
         found = await build_subject_export(session, tenant_id=made.tenant, phone_e164=who.phone)
@@ -981,6 +997,7 @@ async def test_the_routes_answer_in_the_shape_the_screens_read() -> None:
         assert shared["people"] == 1
         mine = await call(http, "GET", "/my-calls")
         assert (mine["waiting"], mine["people"][0]["place"]) == (1, "rest")
+        assert (await call(http, "GET", "/sorted"))["mine"] == 1
         wrote = await call(http, "POST", f"/sorted/people/{who.id}/result", {"key": "no_answer"})
         assert wrote["does"] == "no_reply"
         again = await call(
@@ -1002,6 +1019,7 @@ async def test_the_routes_answer_in_the_shape_the_screens_read() -> None:
 async def test_a_list_of_a_thousand_is_read_at_once() -> None:
     made = await _sorted()
     await _thousand(made)
+    await _analyzed()
     times = []
     for _ in range(5):
         began = time.perf_counter()
@@ -1015,6 +1033,20 @@ async def test_a_list_of_a_thousand_is_read_at_once() -> None:
     )
     assert seen.called == 1000 and total == seen.groups["undecided"].count
     assert sorted(times)[2] < 0.3 and page_took < 0.3
+
+
+async def _analyzed() -> None:
+    """Statistics for rows this young, as autovacuum leaves them on a real database: without any the
+    planner takes each table for a few rows and joins them one by one."""
+    url = os.environ.get("ALEMBIC_DATABASE_URL")
+    assert url, "ALEMBIC_DATABASE_URL required: ANALYZE needs the table owner"
+    engine = create_async_engine(url, isolation_level="AUTOCOMMIT")
+    try:
+        async with engine.connect() as connection:
+            for table in ("calls", "call_extractions", "campaign_contacts", "leads"):
+                await connection.execute(text(f"ANALYZE {table}"))
+    finally:
+        await engine.dispose()
 
 
 async def _thousand(made: Sorted) -> None:

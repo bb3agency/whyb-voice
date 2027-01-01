@@ -1,4 +1,4 @@
-"""Suggest one aim for calling a campaign's undecided people again, and how the agent would open
+"""Suggest one aim for calling a group of a campaign's people again, and how the agent would open
 with a few of them, in one request (D-1413, `campaigns/again_aim`).
 
 - **Gemini only**, redacted, and only while the account lets Pip read its callers' words
@@ -47,12 +47,21 @@ PEOPLE_READ: Final = 12
 EXAMPLES: Final = 3
 OPENS_MAX: Final = 240
 
+#: Where the people of each group stand, and what would help them.
+_THEY: Final[dict[again_aim.AimedGroup, tuple[str, str]]] = {
+    "interested": (
+        "Some accepted the offer or asked for its next step, and have not taken that step yet.",
+        "take the step they have not taken",
+    ),
+    "undecided": ("Some heard the offer and left it open.", "decide"),
+}
+
 SYSTEM_PROMPT: Final = (
-    "A business's phone agent rang a list of people. Some heard the offer and left it open. The "
-    "business may have the agent ring those people once more. You see what the campaign is for, "
-    "why they left it open and how many gave each reason, and what some of them said. "
+    "A business's phone agent rang a list of people. {they} The business may have the agent ring "
+    "those people once more. You see what the campaign is for, the reasons they gave and how many "
+    "gave each, and what some of them said. "
     "aim: the one thing the agent should do on that second call that would help most of these "
-    "people decide, as an instruction to the agent: one plain sentence, at most 150 characters. It "
+    "people {help}, as an instruction to the agent: one plain sentence, at most 150 characters. It "
     "starts from what they said: answer what they asked, ask how it went with what they wanted to "
     "check, take away the difficulty they named. Never hurry or press them, never say that time or "
     "places are running out, never offer a price, a discount, a date or a promise that the "
@@ -63,8 +72,8 @@ SYSTEM_PROMPT: Final = (
     "that is not above. "
     "same: pairs of reason keys of one list that mean the same thing, [the one to drop, the one "
     "to keep]; [] when none do. "
-    'Return ONLY JSON: {"aim": string, "openings": [{"n": the person\'s number, "opens": '
-    'string}], "same": [[key, key]]}.'
+    'Return ONLY JSON: {{"aim": string, "openings": [{{"n": the person\'s number, "opens": '
+    'string}}], "same": [[key, key]]}}.'
 )
 _SCHEMA: Final = {
     "type": "object",
@@ -93,6 +102,11 @@ class Suggested:
     same: dict[str, str]
 
 
+def instruction_for(group: again_aim.AimedGroup) -> str:
+    they, help_them = _THEY[group]
+    return SYSTEM_PROMPT.format(they=they, help=help_them)
+
+
 def prompt_for(
     description: str,
     brief: str,
@@ -109,7 +123,7 @@ def prompt_for(
     keys = "\n".join(f"- {r.group}: {r.key} = {r.label}" for r in known) or "(none)"
     return (
         f"The business's facts, only to check what you say:\n{description}\n\n"
-        f"The campaign: {brief}\n\nWhy they left it open, and how many:\n{counts}\n\n"
+        f"The campaign: {brief}\n\nWhy, and how many:\n{counts}\n\n"
         f"Some of them:\n{said}\n\nReason keys:\n{keys}"
     )
 
@@ -152,31 +166,23 @@ async def suggest_again_aim(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     campaign_id = UUID(str(payload["campaign_id"]))
+    group: again_aim.AimedGroup = "interested" if payload["group"] == "interested" else "undecided"
     try:
-        outcome = await _suggest(tenant_id, campaign_id, str(payload["of"]))
+        outcome = await _suggest(tenant_id, campaign_id, group, str(payload["of"]))
     except Exception:
         # The owner's box is empty and they write their own; nothing anybody said is logged.
         log.exception("again_aim_crashed", extra={"campaign_id": str(campaign_id)})
         outcome = "failed"
     if outcome != "ready":
         async with tenant_session(tenant_id) as session:
-            await _leave_as_it_was(session, campaign_id)
+            await again_aim.not_made(session, campaign_id, group)
     log.info("again_aim", extra={"campaign_id": str(campaign_id), "outcome": outcome})
     return outcome
 
 
-async def _leave_as_it_was(session: Any, campaign_id: UUID) -> None:
-    """Not made: what was suggested before stays, and it may be asked for again."""
-    await session.execute(
-        text(
-            "UPDATE campaigns SET again_aim = (again_aim - 'of') || '{\"state\": \"none\"}'::jsonb "
-            "WHERE id = :cid AND again_aim IS NOT NULL"
-        ),
-        {"cid": campaign_id},
-    )
-
-
-async def _suggest(tenant_id: UUID, campaign_id: UUID, made_of: str) -> str:
+async def _suggest(
+    tenant_id: UUID, campaign_id: UUID, group: again_aim.AimedGroup, made_of: str
+) -> str:
     async with tenant_session(tenant_id) as session:
         if not await account_content_may_reach_models(session, tenant_id=tenant_id):
             return "no_consent"
@@ -188,7 +194,7 @@ async def _suggest(tenant_id: UUID, campaign_id: UUID, made_of: str) -> str:
         campaign = await sorted_people.campaign_of(session, campaign_id)
         seen = await sorted_people.overview(session, campaign)
         people, _total = await sorted_people.page(
-            session, campaign, group="undecided", reason=None, limit=PEOPLE_READ, offset=0
+            session, campaign, group=group, reason=None, limit=PEOPLE_READ, offset=0
         )
         brief = (
             await session.execute(
@@ -202,13 +208,13 @@ async def _suggest(tenant_id: UUID, campaign_id: UUID, made_of: str) -> str:
     if not leg.serves_dashboard:
         return "no_model"
     description, _vertical = await business_context(tenant_id)
-    reasons = [r for r in seen.groups["undecided"].reasons if r.key != sorted_people.NOT_CLEAR]
+    reasons = [r for r in seen.groups[group].reasons if r.key != sorted_people.NOT_CLEAR]
     about = ". ".join(str(part).rstrip(".") for part in brief if part) or "not written down"
     prompt = prompt_for(description, about, reasons, people, campaign.reasons)
     try:
         answer: JsonAnswer[Suggested] = await ask_json(
             prompt,
-            asked_in(SYSTEM_PROMPT, language, "each opening"),
+            asked_in(instruction_for(group), language, "each opening"),
             parse=lambda raw: parse(raw, sources=prompt, people=len(people)),
             azure_format={
                 "type": "json_schema",
@@ -247,6 +253,7 @@ async def _suggest(tenant_id: UUID, campaign_id: UUID, made_of: str) -> str:
         await again_aim.save(
             session,
             campaign_id,
+            group,
             {
                 "state": "ready",
                 "of": made_of,
@@ -268,6 +275,7 @@ __all__ = [
     "JOB_NAME",
     "SYSTEM_PROMPT",
     "Suggested",
+    "instruction_for",
     "parse",
     "prompt_for",
     "suggest_again_aim",

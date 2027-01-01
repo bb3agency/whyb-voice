@@ -1891,7 +1891,8 @@ _AGAIN_AIM_EXPIRE_SQL = """
 UPDATE campaigns SET again_aim = NULL
 WHERE id IN (
   SELECT id FROM campaigns
-  WHERE again_aim IS NOT NULL AND CAST(again_aim ->> 'asked_at' AS timestamptz) < :cutoff
+  WHERE again_aim IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_each(again_aim) a
+    WHERE CAST(a.value ->> 'asked_at' AS timestamptz) < :cutoff)
   ORDER BY id LIMIT :batch FOR NO KEY UPDATE SKIP LOCKED)
 """
 

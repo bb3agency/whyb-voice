@@ -260,8 +260,8 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: Why its people answered as they did, in its own words (`campaigns/answer_reasons`, D-1413);
     #: NULL until a call gave the first.
     answer_reasons: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
-    #: The one suggested aim for calling its people again and the calls it was made from
-    #: (`campaigns/again_aim`, D-1413); NULL until asked for.
+    #: The one suggested aim for calling each group of its people again, and the calls it was made
+    #: from (`campaigns/again_aim`, D-1413); NULL until asked for.
     again_aim: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: Suggested changes to that list (D-889, D-1029), `agents/field_suggestions.Suggestion`
     #: dicts waiting for the owner; NULL until a pass has run. The pass's state, inputs hash

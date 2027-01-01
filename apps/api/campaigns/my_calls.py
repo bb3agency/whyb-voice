@@ -19,7 +19,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.campaigns.sorted_people import CALL_ON, PEOPLE_SQL, Campaign
+from apps.api.campaigns.sorted_people import CALL_ON, MINE, NOT_NOW, PEOPLE_SQL, Campaign
 from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.service import redacted_summary
 from apps.api.crm.why_call import SENTENCE_END
@@ -30,23 +30,14 @@ Place = Literal["asked", "overdue", "interested", "question", "rest", "later"]
 POINTS: Final = 3
 
 _TODAY: Final = "(now() AT TIME ZONE 'Asia/Kolkata')::date"
-_BOOKED_SINCE: Final = (
-    "EXISTS (SELECT 1 FROM appointments ap WHERE ap.phone_e164 = p.phone_e164 "
-    "AND ap.state <> 'cancelled' AND ap.starts_at > now())"
-)
-_ON_A_CALL: Final = (
-    "(p.status = 'dialing' OR EXISTS (SELECT 1 FROM scheduled_callbacks d "
-    "WHERE d.phone_e164 = p.phone_e164 AND d.status = 'dialing'))"
-)
-_MINE: Final = "p.held AND p.assigned_to = CAST(:me AS uuid) AND NOT p.stopped"
 _LIST_SQL: Final = f"""
 {PEOPLE_SQL}, mine AS (
   SELECT p.*, {CALL_ON} AS call_on, q.topic_key, q.question,
-         (p.never OR p.done OR {_BOOKED_SINCE} OR {_ON_A_CALL}) AS hidden
+         {NOT_NOW} AS hidden
   FROM people p LEFT JOIN LATERAL (
     SELECT o.topic_key, o.question_redacted AS question FROM knowledge_gap_occurrences o
     WHERE o.call_id = p.call_id ORDER BY o.created_at, o.id LIMIT 1) q ON true
-  WHERE {_MINE}),
+  WHERE {MINE}),
 placed AS (
   SELECT m.*, CASE WHEN m.call_on = {_TODAY} THEN 1 WHEN m.call_on < {_TODAY} THEN 2
     WHEN m.call_on > {_TODAY} THEN 6 WHEN m.grp = 'interested' THEN 3
@@ -136,7 +127,7 @@ async def _hidden(session: AsyncSession, given: dict[str, Any]) -> int:
     """Everybody given to them is left out now, so no row carried the count."""
     return int(
         await session.scalar(
-            text(f"{PEOPLE_SQL} SELECT count(*) FROM people p WHERE {_MINE}"), given
+            text(f"{PEOPLE_SQL} SELECT count(*) FROM people p WHERE {MINE}"), given
         )
         or 0
     )

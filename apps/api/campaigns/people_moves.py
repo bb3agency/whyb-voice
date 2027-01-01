@@ -31,7 +31,7 @@ from apps.api.campaigns.sorted_people import WORDS, PeopleGroup, Person
 from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
 from apps.api.crm import handing, notes
 from apps.api.crm import service as crm_service
-from apps.api.crm.schemas import MAX_BULK_LEADS
+from apps.api.crm.schemas import MAX_BULK_LEADS as MAX_SHARED
 from apps.api.db.base import uuid7
 
 Does = Literal["done", "again", "no_reply", "stop"]
@@ -63,6 +63,12 @@ async def results_of(session: AsyncSession, campaign_id: UUID) -> list[Result]:
         for key, does in _ALWAYS.items()
         if key not in taken
     ]
+
+
+def does_with(result: Result, call_on: date | None) -> Does:
+    """What a result does. A day to call again on says that there is more to come, whatever the
+    result is called."""
+    return "again" if call_on is not None and result.does == "stop" else result.does
 
 
 async def _person(
@@ -173,8 +179,7 @@ async def add_result(
         raise ProblemError.business_rule(
             "campaign_again_day", f"Pick a day from today, up to {MAX_HORIZON.days} days ahead."
         )
-    # A day to call again on says that there is more to come, whatever the result is called.
-    does: Does = "again" if call_on is not None and result.does == "stop" else result.does
+    does = does_with(result, call_on)
     stage: tuple[str | None, str | None] = (None, None)
     if person.lead_id is not None:
         stage = await _move_stage(session, person.lead_id, result.move, does=does, actor=actor)
@@ -318,7 +323,7 @@ async def share(
         group=group,
         reason=reason,
         contact_ids=contact_ids,
-        limit=MAX_BULK_LEADS,
+        limit=MAX_SHARED,
     )
     leads = list(dict.fromkeys(p.lead_id for p in people if p.lead_id is not None))
     left_out += len(people) - len(leads)
@@ -411,6 +416,7 @@ async def why_not_ring(
 
 __all__ = [
     "CLOSED_BY_HAND",
+    "MAX_SHARED",
     "WITH_A_COLLEAGUE",
     "Does",
     "Member",
@@ -418,6 +424,7 @@ __all__ = [
     "Shared",
     "Written",
     "add_result",
+    "does_with",
     "members",
     "move",
     "results_of",

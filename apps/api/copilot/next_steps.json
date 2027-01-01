@@ -53,6 +53,8 @@
   "campaign_resume": [{ "ask": "When will it finish?" }, { "open": "Campaigns" }],
   "campaign_schedule": [{ "ask": "What is missing before it can start?" }, { "open": "Campaigns" }],
   "campaign_pause": [{ "ask": "How did it do so far?" }, { "open": "Campaigns" }],
+  "campaign_people_again": [{ "ask": "Who is still undecided?" }, { "open": "Call-backs" }],
+  "campaign_people_share": [{ "ask": "Who is still undecided?" }, { "open": "Campaigns" }],
   "campaign_stop": [{ "ask": "How did it do so far?" }, { "open": "Campaigns" }],
   "knowledge_teach": [{ "ask": "What else can my agents not answer?", "needs": "calls:read" }, { "open": "Knowledge" }],
   "propose_knowledge": [{ "ask": "What else can my agents not answer?", "needs": "calls:read" }, { "open": "Knowledge" }],
