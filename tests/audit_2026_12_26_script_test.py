@@ -215,10 +215,7 @@ def _paid_leg(monkeypatch: pytest.MonkeyPatch, then: str) -> _Answers:
         lambda **_k: AssistCapability(available=True, provider=GOOGLE_PROVIDER),
     )
 
-    async def account_leg(_s: Any) -> TenantModelLeg:
-        return _leg()
-
-    monkeypatch.setattr("apps.workers.script_context.google_assist_leg", account_leg)
+    monkeypatch.setattr("apps.workers.script_context.google_assist_leg", _leg)
     return leg
 
 

@@ -47,6 +47,7 @@ from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 from tests.conftest import create_org_with_receptionist, store_pip_exchange
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from tests.gemini_serving import record_gemini_prices
 from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 BODY: dict[str, Any] = {
@@ -262,6 +263,7 @@ async def test_an_operators_question_is_stored_first_on_the_admin_table(
 
     monkeypatch.setattr(admin_routes, "require_platform_ai", _gate)
     monkeypatch.setattr(service, "run_copilot", _run)
+    record_gemini_prices(monkeypatch)
     _HEADERS.clear()
     _HEADERS.update({"Authorization": f"Bearer dev:admin:{admin_id}"})
     body = {
