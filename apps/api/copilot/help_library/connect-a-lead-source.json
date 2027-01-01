@@ -20,6 +20,7 @@
     "Open [[{People}]], then [[Sources and hours]], and press [[Add a source]].",
     "Pick [[Website or app form]], [[Meta Lead Ads]] or [[Portal or CRM]].",
     "For a portal, choose which one. For Meta, paste your app's App Secret and name the consent question in your form.",
+    "Under [[Who calls them?]], pick [[One campaign]] if the form is about one offer.",
     "Press [[Save source]]. Copy what is shown now, because it is not shown again.",
     "Paste it where the screen tells you, or send it to whoever looks after your website.",
     "Press [[Send a test]] on its card to check it."
@@ -28,7 +29,6 @@
     "A test saves nothing and calls nobody.",
     "Somebody from a Meta form with no consent question is saved, but never called.",
     "Everything that arrived, or was turned away, is under [[Just arrived]].",
-    "Under [[Who calls them?]], pick [[One campaign]] for a form about one offer.",
     "Only an owner can add a source."
   ],
   "screen": "/c/{slug}/lead-sources",
@@ -37,7 +37,6 @@
     "link-a-form-to-a-campaign",
     "new-lead-calling",
     "leads-on-hold",
-    "add-a-lead",
     "follow-ups"
   ],
   "sources": [
