@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -683,6 +683,33 @@ async def download_original(
 
     return DownloadOut(
         url=await uploads.original_download(session, upload_id), expires_in_s=PRESIGN_TTL_S
+    )
+
+
+@router.get(
+    "/uploads/{upload_id}/photo",
+    response_class=Response,
+    openapi_extra=permission_meta("agents:read"),
+    summary="An uploaded photo itself, to show beside the words read off it",
+    description=(
+        "Only a picture a browser can draw (JPEG, PNG, WebP or AVIF); any other upload is "
+        "refused, and its file is at `/original`."
+    ),
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+async def show_photo(
+    upload_id: UUID, session: Session, _: Principal = Depends(requires("agents:read"))
+) -> Response:
+    photo, content_type = await uploads.uploaded_photo(session, upload_id)
+    return Response(
+        content=photo,
+        media_type=content_type,
+        headers={
+            # Opened at its own address it is a download, never a page of our origin.
+            "Content-Disposition": "attachment",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

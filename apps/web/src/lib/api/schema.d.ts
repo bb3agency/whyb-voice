@@ -14938,6 +14938,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/kb/uploads/{upload_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An uploaded photo itself, to show beside the words read off it
+         * @description Only a picture a browser can draw (JPEG, PNG, WebP or AVIF); any other upload is refused, and its file is at `/original`.
+         */
+        get: operations["show_photo_v1_kb_uploads__upload_id__photo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/kb/uploads/{upload_id}/read": {
         parameters: {
             query?: never;
@@ -82665,6 +82685,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    show_photo_v1_kb_uploads__upload_id__photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description RFC-9457 problem+json */
