@@ -10,13 +10,15 @@
  */
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+
+import { AlignLeft, CalendarDays, ChevronDown, ChevronUp, Hash, ListChecks, MessageCircleQuestion, Pencil, Phone, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
 
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   SECONDARY_BUTTON_SM,
+
   ToggleSwitch,
 } from "@/components/ui";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -49,6 +51,14 @@ function answerWords(row: DraftRow): string {
  * an `id` — two editors of two agents on one screen would collide on any id scheme, and the
  * wrapping label is what keeps the axe sweep (`tests/a11y.test.tsx`) green without one.
  */
+/** In the order the Outcomes section colours the same questions. */
+const CARD_TURNS = ["evening", "sunrise", "sea", "rose", "festival", "garden"] as const;
+const TYPE_ICONS: Record<string, LucideIcon> = { enum: ListChecks, number: Hash, date: CalendarDays, boolean: ToggleLeft, phone: Phone };
+function TypeIcon({ type }: { type: string }) {
+  const Icon = TYPE_ICONS[type] ?? AlignLeft;
+  return <Icon className="size-4.5" />;
+}
+
 export function FieldEditorRow({
   row,
   index,
@@ -97,23 +107,39 @@ export function FieldEditorRow({
   const [open, setOpen] = useState(row.isNew);
   if (!open) {
     return (
-      <li className="flex items-center gap-3 py-3">
-        <span className="min-w-0 flex-1 text-body leading-snug [overflow-wrap:anywhere]">
-          <b className="font-semibold text-ink">{named}</b>{" "}
-          <span className="text-ink-muted">
-            {answerWords(row)}
-            {row.required ? ", must ask" : ""}
+      <li data-place={CARD_TURNS[index % CARD_TURNS.length]} className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5">
+        <div className="flex items-center gap-2.5">
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
+            <TypeIcon type={row.type} />
           </span>
-        </span>
-        <button type="button" onClick={() => setOpen(true)} aria-label={`Change ${named}`} className={`${TEXT_ACTION} mx-0 -mr-2 shrink-0`}>
-          Change
-        </button>
+          <b className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{named}</b>
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Change ${named}`} className="press -my-1.5 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-(--place) hover:bg-ink/[0.06] touch:size-11">
+            <Pencil aria-hidden className="size-4" />
+          </button>
+        </div>
+        {row.type === "enum" ? (
+          <ul aria-label={`Answers for ${named}`} className="mt-3 flex flex-wrap gap-1.5">
+            {parseEnumValues(row.enumText).map((answer) => (
+              <li key={answer} className="rounded-full bg-surface px-3 py-1 text-meta text-ink">
+                {answer}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-body text-ink">{answerWords(row).replace(/^./, (c) => c.toUpperCase())}</p>
+        )}
+        {row.required ? (
+          <p className="mt-auto flex items-center gap-1.5 pt-3 text-meta font-semibold text-(--place)">
+            <MessageCircleQuestion aria-hidden className="size-3.5" />
+            Always asks
+          </p>
+        ) : null}
       </li>
     );
   }
 
   return (
-    <li className="py-3">
+    <li className="col-span-full rounded-[1.125rem] bg-surface p-4">
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h4 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
           {row.isNew ? `New ${noun}` : named}

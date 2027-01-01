@@ -65,7 +65,11 @@ import {
 import { SOURCES_HINT, SOURCES_INFO } from "./AddSource";
 import { GENERATE_LABEL, PipGenerateBand } from "./PipGenerateBand";
 import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaignSections";
-import { CopyScript } from "./CopyScript";
+import { CopyScript, ScriptMenu } from "./CopyScript";
+import { ScriptHead } from "./ScriptHead";
+import { ChevronRight, Sparkles } from "lucide-react";
+import { Drawer } from "@/components/console/drawer";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
 import { FoldSection, useFoldHidden } from "./FoldSection";
@@ -220,14 +224,37 @@ function GenerateScript({
         reason={reason}
         refusal={withheld ?? refusal}
         label={space.script != null ? "Write it again" : GENERATE_LABEL}
+        {...(space.script != null ? { heading: "Want a different script?", from: "Pip writes it again from the goal, files and notes.", again: true } : {})}
         inline
         // The notice under it holds the one Try again.
-        again={failed && retryable(space.proposal?.reason)}
+        {...(space.script == null ? { again: failed && retryable(space.proposal?.reason) } : {})}
       />
       {notice}
       {hasTask && <PipNote value={asking.note} disabled={held} onChange={(note) => onAsking({ ...asking, note })} />}
       {hasTask && space.source_ids.length === 0 && <NoSourcesHint />}
     </div>
+  );
+}
+
+/** Pip's offer to write it again: open on a wide page, one row that opens a sheet on a phone. */
+function AgainInSheet({ phone, children }: { phone: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!phone) return <div className="mt-3">{children}</div>;
+  return (
+    <>
+      <button type="button" data-place="evening" onClick={() => setOpen(true)} className="press mt-3 flex w-full items-center gap-3 rounded-[1.125rem] bg-(--place-tint) p-4 text-left">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
+          <Sparkles className="size-4.5" />
+        </span>
+        <span className="min-w-0 flex-1 text-body font-semibold text-(--place)">Let Pip write a new one</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-(--place)" />
+      </button>
+      {open ? (
+        <Drawer open fit onClose={() => setOpen(false)} title="Write it again" initialFocus="container">
+          {children}
+        </Drawer>
+      ) : null}
+    </>
   );
 }
 
@@ -473,6 +500,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   // Closing the editor (Save changes, Close, or keeping Pip's script) swaps a long list for
   // the short read, which would leave the view far below the section. Bring the section
   // back into view and put the focus on Edit script, so the owner is where they were.
+  const phone = useMediaQuery("(max-width: 639px)");
   const editButton = useRef<HTMLButtonElement>(null);
   const backToScript = () =>
     window.requestAnimationFrame(() => {
@@ -600,7 +628,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
       {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and read it. */}
       <div className="mb-4 space-y-4 empty:hidden">
         {/* While Pip writes, its progress stands here instead. */}
-        {space.proposal?.status !== "drafting" && (
+        {space.proposal?.status !== "drafting" && !(script && !undecided && !editing) && (
           <GenerateScript
             campaignId={campaignId}
             space={space}
@@ -614,13 +642,9 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           />
         )}
         {space.proposal?.status === "drafting" && asked}
-        <CopyScript
-          campaignId={campaignId}
-          script={script}
-          canWrite={canWrite}
-          refusal={refusal}
-          busy={undecided}
-        />
+        {script && !undecided && !editing ? null : (
+          <CopyScript campaignId={campaignId} script={script} canWrite={canWrite} refusal={refusal} busy={undecided} />
+        )}
       </div>
 
       {saveRefusal && !editing && !readyReview && <div className="mb-3">{saveRefusal}</div>}
@@ -684,11 +708,16 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         <div>
           {script ? (
             <>
-              {/* A campaign only places calls, and they open on `opening_line` (`openingOf`). */}
-              <div className="rounded-t-xl border border-line px-4 py-3.5">
-                <ScriptSummary script={script} direction="outbound" onOpen={canWrite ? openPart : undefined} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 rounded-b-xl border border-t-0 border-line bg-app px-4 py-3">
+              <ScriptHead
+                agent={{ id: space.agent_id, name: null }}
+                script={script}
+                counts={{ steps, replies: sectionsOf(script).length }}
+                onOpening={canWrite ? () => window.dispatchEvent(new CustomEvent("mock-opening")) : undefined}
+                onGoal={canWrite ? openEditor : undefined}
+                onSteps={() => document.getElementById("call-steps")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                onFacts={canWrite ? () => openPart("faqs") : undefined}
+                onAnswers={canWrite ? () => openPart("objections") : undefined}
+                actions={<>
                 <button
                   ref={editButton}
                   type="button"
@@ -707,7 +736,22 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                   refusal={refusal}
                   onFix={(instruction) => askFeedback.run({ instruction })}
                 />
-              </div>
+                <ScriptMenu campaignId={campaignId} script={script} disabled={!canWrite} />
+                </>}
+              />
+              <AgainInSheet phone={phone}>
+                <GenerateScript
+                  campaignId={campaignId}
+                  space={space}
+                  canWrite={canWrite}
+                  refusal={refusal}
+                  asking={asking}
+                  onAsking={setAsking}
+                  ask={ask}
+                  onAsk={(asked) => askFeedback.run(asked)}
+                  notice={asked}
+                />
+              </AgainInSheet>
             </>
           ) : hasTask ? (
             // Before it has a purpose, the band above already says what comes first.

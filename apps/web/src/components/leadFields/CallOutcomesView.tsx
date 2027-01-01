@@ -11,7 +11,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, PenLine, Plus, Trash2, PhoneOff } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, ChevronUp, CircleCheck, CircleSlash, Clock, Flag, PenLine, Plus, Trash2, PhoneOff, type LucideIcon } from "lucide-react";
+
+import { Drawer } from "@/components/console/drawer";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -356,6 +358,22 @@ type EditorWrites = {
   examples?: OutcomeExamples;
 };
 
+const ENDING_LOOK: Record<LeadMove, { place: string; icon: LucideIcon }> = {
+  hot: { place: "green", icon: CircleCheck },
+  interested: { place: "sea", icon: Clock },
+  contacted: { place: "rose", icon: CircleSlash },
+};
+
+/** What an ending means for the person, as a mark: the goal, still open, or finished. */
+function EndingMark({ stage }: { stage: LeadMove }) {
+  const { icon: Icon } = ENDING_LOOK[stage] ?? ENDING_LOOK.contacted;
+  return (
+    <span className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-(--place)">
+      <Icon aria-hidden className="size-4.5" />
+    </span>
+  );
+}
+
 function OutcomesEditor({
   job,
   max,
@@ -368,6 +386,7 @@ function OutcomesEditor({
   const moveWords = leadMoveWords(useStageLabel());
   const [rows, setRows] = useState<OutcomeRow[]>(() => toRows(job));
   const validation = useFormValidation();
+  const [opened, setOpened] = useState<string | null>(null);
   // The stored list these rows were opened on. A save names its digest, so it moves only when
   // the rows take in a newer list: never under typing, or the next save would write over
   // somebody else's change as if it had been seen.
@@ -523,26 +542,38 @@ function OutcomesEditor({
       {rows.length === 0 ? (
         <p className="text-body text-ink-muted">No outcomes of your own. Calls still get sorted.</p>
       ) : (
-        <ul className={DISCLOSURE_LIST}>
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {rows.map((row, index) => {
             const named = row.label.trim() || "this outcome";
             return (
               <li key={row.uid}>
-                {/* Folded to its name, meaning and stage: ten open forms are three screens tall. */}
-                <Disclosure
-                  variant="row"
-                  headingLevel={3}
-                  title={row.label.trim() || "New outcome"}
-                  subtitle={row.meaning.trim() || undefined}
-                  defaultOpen={row.uid === added}
-                  status={
-                    // The dot the call log draws for calls filed here, so the colour is learnt
-                    // where it is chosen.
-                    <span className="inline-flex items-center gap-1.5">
-                      <OutcomeDot kind={businessOutcomeKind(row.key, row.lead_status)} />
-                      {moveWords[row.lead_status]}
-                    </span>
-                  }
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  data-place={ENDING_LOOK[row.lead_status].place}
+                  onClick={() => setOpened(row.uid)}
+                  className="press flex h-full w-full flex-col rounded-[1.125rem] bg-(--place-tint) p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:p-4.5"
+                >
+                  <span className="flex w-full items-center gap-2.5">
+                    <EndingMark stage={row.lead_status} />
+                    <span className="min-w-0 flex-1 text-body font-semibold text-(--place) [overflow-wrap:anywhere]">{row.label.trim() || "New ending"}</span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-(--place)" />
+                  </span>
+                  {row.meaning.trim() ? <span className="mt-2.5 block text-body text-ink">{row.meaning.trim()}</span> : null}
+                  <span className="mt-auto flex items-center gap-1.5 pt-3 text-meta text-ink-muted">
+                    <ArrowRight aria-hidden className="size-3.5" />
+                    <span className="sr-only">Moves them to </span>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 font-semibold text-ink">{moveWords[row.lead_status]}</span>
+                    {row.lead_status === "hot" ? <span className="ml-auto inline-flex items-center gap-1 font-semibold text-(--place)"><Flag aria-hidden className="size-3.5" />Your goal</span> : null}
+                  </span>
+                </button>
+                {(opened ?? added) === row.uid ? (
+                <Drawer
+                  open
+                  onClose={() => { setOpened(""); }}
+                  dirty={false}
+                  title={row.label.trim() || "New ending"}
+                  footer={<button type="button" className={SECONDARY_BUTTON} onClick={() => setOpened("")}>Done</button>}
                 >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
                   <div>
@@ -639,7 +670,8 @@ function OutcomesEditor({
                       Delete
                     </button>
                   </div>
-                </Disclosure>
+                </Drawer>
+                ) : null}
               </li>
             );
           })}

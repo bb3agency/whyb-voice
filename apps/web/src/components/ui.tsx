@@ -423,8 +423,11 @@ export function Disclosure({
   showLabel = say("Show"),
   hideLabel = say("Hide"),
   narrow = false,
+  tag,
 }: {
   title: string;
+  /** Beside the title of a `row`. */
+  tag?: ReactNode;
   subtitle?: ReactNode;
   /** It stands in a page's side column: the status goes under the title at every width. */
   narrow?: boolean;
@@ -464,10 +467,12 @@ export function Disclosure({
         data-slot="disclosure-row"
         className={clsx("group", className)}
       >
-        <summary className="flex cursor-pointer list-none items-baseline gap-x-3 gap-y-0.5 rounded-card max-sm:flex-wrap px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className={clsx("flex cursor-pointer list-none gap-x-3 gap-y-0.5 rounded-card max-sm:flex-wrap px-4", icon ? "items-center" : "items-baseline", " py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden")}>
+          {icon}
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <Heading className="text-[0.9375rem] font-semibold leading-5 text-ink">{title}</Heading>
-            {subtitle && <span className="min-w-0 text-meta text-ink-muted">{subtitle}</span>}
+            {tag}
+            {subtitle && <span className={clsx("min-w-0 text-meta text-ink-muted", icon && "basis-full")}>{subtitle}</span>}
           </span>
           {/* Under the title on a phone, where the two on one line left the title a word a line. */}
           {status !== undefined && status !== null && (
@@ -475,7 +480,7 @@ export function Disclosure({
           )}
           <ChevronDown
             aria-hidden
-            className="mt-0.5 h-4 w-4 shrink-0 self-start text-ink-muted transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-180 [summary:hover>&]:text-ink"
+            className={clsx("h-4 w-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-180 [summary:hover>&]:text-ink", icon ? "self-center" : "mt-0.5 self-start")}
           />
         </summary>
         <div className="px-4 pb-4 pt-1 sm:px-5">{children}</div>

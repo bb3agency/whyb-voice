@@ -29,10 +29,12 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  ChevronRight,
   CalendarClock,
   CornerDownRight,
   LoaderCircle,
   MoreHorizontal,
+  Pencil,
   PhoneOff,
   Plus,
   Repeat,
@@ -56,6 +58,7 @@ import {
 
 import { TextShimmer } from "@/components/arc/text-shimmer";
 import { useToast } from "@/components/arc/toast";
+import { Drawer } from "@/components/console/drawer";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FIELD, SECONDARY_BUTTON_SM, ToggleSwitch } from "@/components/ui";
 import type { AgentDirection } from "@/lib/api/agents";
@@ -64,6 +67,7 @@ import { OPENING_LINE_MAX, STEP_OUTCOME_MAX, type CallScript } from "@/lib/api/s
 import { lookup } from "@/lib/lookup";
 
 import { HearLine, type FlowAgent } from "./LineCoach";
+import { StepPanel } from "./StepPanel";
 import { POINTER_FINE, useMedia } from "../agents/[agentId]/script/useMedia";
 import { GeneratePart, type GeneratePartProps } from "../agents/[agentId]/script/GeneratePart";
 import { StepExamplesEditor, WarningLines, type ExamplesAsk } from "../agents/[agentId]/script/StepExamplesEditor";
@@ -212,7 +216,7 @@ function ExitChip({
     >
       {when && (
         <>
-          <span className="min-w-0 truncate">{when}</span>
+          <span className="max-w-[40%] shrink-0 truncate">{when}</span>
           <ArrowRight aria-hidden className="h-3 w-3 shrink-0 text-ink-faint" />
           <span className="sr-only">: </span>
         </>
@@ -221,11 +225,11 @@ function ExitChip({
         <button
           type="button"
           aria-label={`Go to ${end}`}
-          className="pointer-events-auto -my-0.5 flex h-6 shrink-0 items-center gap-1 rounded-full font-emphasis text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="pointer-events-auto -my-0.5 flex h-6 min-w-0 items-center gap-1 rounded-full font-emphasis text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           onClick={onGo}
         >
           <Icon aria-hidden className="h-3 w-3 shrink-0" />
-          <span aria-hidden>{short}</span>
+          <span aria-hidden className="min-w-0 truncate">{short}</span>
         </button>
       ) : (
         <>
@@ -358,7 +362,10 @@ export function ScenarioFlow({
   rewriteOpening,
   writeExamples,
   warnings = [],
+  foot,
 }: {
+  /** Save and Discard, at the panel's foot while there is something to save. */
+  foot?: ReactNode;
   /** "Let Pip write examples" for one scenario in one language; absent where Pip cannot. */
   writeExamples?: (item: Placed, language: string) => ExamplesAsk;
   /** Pip rewrites the opening line alone, as Edit script's part does; absent where Pip cannot.
@@ -467,8 +474,15 @@ export function ScenarioFlow({
   };
 
   const chosen = items.find((p) => p.section.id === selected) ?? null;
+  // The chosen box is brought into what the panel leaves of the flow.
+  useEffect(() => {
+    if (!wide || !selected) return;
+    const at = window.setTimeout(() => document.querySelector(`[data-scenario="${CSS.escape(selected)}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }), 60);
+    return () => window.clearTimeout(at);
+  }, [selected, wide]);
   const editor = selected === OPENING_KEY ? (
     <OpeningEditor
+      panel
       opening={opening}
       script={script}
       language={languages[0] ?? null}
@@ -492,7 +506,8 @@ export function ScenarioFlow({
       readOnly={readOnly}
       agent={agent}
       hear={hear}
-      wide={wide}
+      wide={false}
+      panel
       writeExamples={writeExamples}
       warnings={warnings}
       onChange={onChange}
@@ -663,31 +678,54 @@ export function ScenarioFlow({
   return (
     <>
       {wide ? (
-        <div className="mt-4 space-y-4">
+        <div className="mt-3">
           <div className="min-w-0">
-            {items.length > 0 && (
-              <p className="mb-2 text-meta text-ink-muted">
-                Each step’s “Done when…”: {OUTCOME_HINT} {THEN_HINT}
-              </p>
-            )}
             {picture}
           </div>
-          {/* With no reply on the picture yet, there is nothing to choose. */}
-          {(editor || items.length > 0) && (
-            <aside
-              aria-label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
-              className="min-w-0 scroll-mt-4 rounded-card border border-line bg-surface"
+          {editor ? (
+            <StepPanel
+              label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
+              badge={selected === OPENING_KEY ? "Start" : (chosen?.label ?? "")}
+              title={selected === OPENING_KEY ? "First thing it says" : chosen?.section.name.trim() || "New reply"}
+              onClose={() => onSelect(null)}
+              footer={
+                <>
+                  {chosen && !readOnly ? (
+                    <button type="button" className="press mr-auto inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-meta font-semibold text-danger hover:bg-danger/[0.07]" onClick={() => remove(chosen.section.id)}>
+                      <Trash2 aria-hidden className="size-4" />
+                      Remove
+                    </button>
+                  ) : (
+                    <span className="mr-auto" />
+                  )}
+                  {foot ?? (
+                    <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onSelect(null)}>
+                      Done
+                    </button>
+                  )}
+                </>
+              }
             >
-              {editor ?? (
-                <p className="px-4 py-6 text-center text-meta text-ink-muted">
-                  Choose the first thing it says, or a reply, to change it here.
-                </p>
-              )}
-            </aside>
-          )}
+              {editor}
+            </StepPanel>
+          ) : null}
         </div>
       ) : (
-        <div className="mt-4">{picture}</div>
+        <>
+          <div className="mt-4">{picture}</div>
+          {editor ? (
+            <Drawer
+              open
+              onClose={() => onSelect(null)}
+              dirty={false}
+              initialFocus="container"
+              title={selected === OPENING_KEY ? "First thing it says" : `${chosen?.label ?? ""} ${chosen?.section.name.trim() || "New reply"}`}
+              footer={foot ?? <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onSelect(null)}>Done</button>}
+            >
+              <div className="-m-4">{editor}</div>
+            </Drawer>
+          ) : null}
+        </>
       )}
       {full && !readOnly && (
         <p className="mt-2 text-meta text-ink-muted">
@@ -1266,6 +1304,34 @@ function OpeningNode({
   );
 }
 
+/** One step on a phone: its number on the line that runs down the call, what ends it, and its replies. */
+const STEP_TURNS = ["evening", "sea", "rose", "festival", "garden", "sunrise"] as const;
+
+function PhoneStep({ step, outcome, field, readOnly, children }: { step: number; outcome: string; field: ReactNode; readOnly: boolean; children: ReactNode }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <section aria-label={`Step ${step}`} data-place={STEP_TURNS[(step - 1) % STEP_TURNS.length]} className="rounded-[1.125rem] bg-(--place-tint) p-2">
+      <div className="flex items-start gap-3 px-2 pb-3 pt-2">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-surface text-body font-semibold tabular-nums text-(--place)">{step}</span>
+        <div className="min-w-0 flex-1">
+          {editing ? field : (
+            <>
+              <p className="text-meta text-ink-muted">Done when</p>
+              <p className="text-body font-semibold text-ink">{outcome || "The agent decides"}</p>
+            </>
+          )}
+        </div>
+        {readOnly ? null : (
+          <button type="button" aria-label={editing ? `Close step ${step}` : `Change when step ${step} is done`} onClick={() => setEditing(!editing)} className="press -my-1.5 -mr-1.5 grid size-11 shrink-0 place-items-center rounded-full text-(--place)">
+            {editing ? <X aria-hidden className="size-4" /> : <Pencil aria-hidden className="size-4" />}
+          </button>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /** Below the desktop width: each step a block of scenario cards, the editor under the chosen one. */
 function Stacked({
   items,
@@ -1302,161 +1368,50 @@ function Stacked({
 }) {
   const labelOf = (target: string) =>
     lookup(END_NAMES, target) ?? items.find((p) => p.section.id === target)?.label ?? MISSING_STEP;
-  const openingOn = selected === OPENING_KEY;
   return (
-    <div className="space-y-5">
-      <section aria-label="First thing it says">
-        <div className="rounded-card border border-line bg-surface">
-          {/* Chosen like a scenario card: the opening's editor opens under it. */}
-          <button
-            type="button"
-            aria-expanded={openingOn}
-            className="w-full p-3 text-left"
-            onClick={() => onSelect(openingOn ? null : OPENING_KEY)}
-          >
-            <span className="block text-body font-semibold text-ink">
-              {opening.placed ? "First thing it says when it calls" : "First thing it says"}
-            </span>
-            <span className="mt-1 block text-meta text-ink">
-              {opening.line ? `“${opening.line}”` : "Not written yet."}
-            </span>
-          </button>
-          <p className="-mt-1 px-3 pb-3 text-[0.6875rem] text-ink-faint">
-            Next:{" "}
-            {items
-              .filter((p) => p.step === 1)
-              .map((p) => p.label)
-              .join(", ")}
-            {" · "}Not now: {lookup(END_NAMES, opening.notNow)}
-          </p>
-          {openingOn && <div className="border-t border-line">{editor}</div>}
-        </div>
-      </section>
+    <div className="space-y-3">
       {Array.from({ length: steps }, (_, i) => i + 1).map((step) => (
-        <section
+        <PhoneStep
           key={step}
-          aria-label={`Step ${step}`}
-          className="border-t border-line pt-4"
+          step={step}
+          outcome={outcome(step)}
+          field={
+            <StepOutcomeField step={step} value={outcome(step)} readOnly={readOnly} compact writing={writing} onChange={(text) => onOutcome(step, text)} />
+          }
+          readOnly={readOnly}
         >
-          <div className="flex items-center justify-between">
-            <h4 className="text-body font-semibold text-ink">Step {step}</h4>
-            {!readOnly && (
-              <button
-                type="button"
-                className={SECONDARY_BUTTON_SM}
-                disabled={full}
-                onClick={() => onAdd(step)}
-              >
-                <Plus aria-hidden className="h-3.5 w-3.5" />
-                Reply
-              </button>
-            )}
-          </div>
-          <div className="mt-2">
-            <StepOutcomeField
-              step={step}
-              value={outcome(step)}
-              readOnly={readOnly}
-              compact={false}
-              writing={writing}
-              onChange={(text) => onOutcome(step, text)}
-            />
-          </div>
-          <ul className="mt-2 space-y-2">
+          <ul className="divide-y divide-line overflow-hidden rounded-[0.9375rem] bg-surface">
             {items
               .filter((p) => p.step === step)
               .map((p) => (
-                <li
-                  key={p.section.id}
-                  className="rounded-card border border-line bg-surface"
-                >
+                <li key={p.section.id}>
                   <button
                     type="button"
-                    aria-expanded={selected === p.section.id}
-                    className="w-full p-3 text-left"
-                    onClick={() =>
-                      onSelect(selected === p.section.id ? null : p.section.id)
-                    }
+                    aria-haspopup="dialog"
+                    data-next={p.section.branches.map((b) => labelOf(b.target)).join(" ")}
+                    className="press flex w-full items-center gap-3 px-3.5 py-3 text-left"
+                    onClick={() => onSelect(p.section.id)}
                     onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
                   >
-                    <span className="flex items-center gap-2">
-                      <span data-place="evening" className="rounded-md bg-(--place-tint) px-1.5 text-[0.75rem] font-semibold text-(--place)">
-                        {p.label}
-                      </span>
-                      <span className="font-semibold text-ink">
-                        {p.section.name}
-                      </span>
-                      {p.section.mode === "say" && (
-                        <span className="ml-auto shrink-0 text-[0.6875rem] text-ink-muted">
-                          Word for word
-                        </span>
-                      )}
+                    <span className="shrink-0 self-start rounded-md bg-(--place-tint) px-1.5 py-0.5 text-meta font-semibold tabular-nums text-(--place)">{p.label}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body font-semibold text-ink [overflow-wrap:anywhere]">{p.section.name}</span>
+                      <span className="block truncate text-meta text-ink-muted">{p.section.instruction}</span>
                     </span>
-                    <span className="mt-1 block text-meta text-ink-muted">
-                      {p.section.instruction}
-                    </span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
                   </button>
-                  {/* Outside the box's button, so each chip can carry its own remove button. */}
-                    <div className="-mt-1 flex flex-wrap items-center gap-1.5 px-3 pb-3 text-[0.6875rem] text-ink-faint">
-                      <span>Next:</span>
-                      {p.section.otherwise ? (
-                        <span
-                          data-then-chip={p.section.id}
-                          className={`inline-flex items-center rounded-full border border-line text-ink-muted ${onUnlink ? "py-0.5 pl-2 pr-0.5" : "px-2 py-0.5"}`}
-                        >
-                          {thenWords(p, steps, labelOf)}
-                          {onUnlink && (
-                            <button
-                              type="button"
-                              aria-label={`Remove Otherwise from ${named(p.section.id)} to ${named(p.section.otherwise)}`}
-                              className="relative -my-0.5 ml-0.5 flex h-6 w-6 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out before:absolute before:-inset-1 before:content-[''] hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
-                              onClick={() => onUnlink(p.section.id, p.section.otherwise, "otherwise")}
-                            >
-                              <X aria-hidden className="h-3 w-3" />
-                            </button>
-                          )}
-                        </span>
-                      ) : (
-                        // The call's own order: dashed like its line on the canvas, never removable.
-                        <span
-                          data-then-chip={p.section.id}
-                          className="inline-flex items-center rounded-full border border-dashed border-ink-faint px-2 py-0.5 text-ink-muted"
-                        >
-                          {thenWords(p, steps, labelOf)}
-                          <span className="ml-1 text-ink-faint">(automatic)</span>
-                        </span>
-                      )}
-                      {p.section.branches.map((b) => (
-                        <span
-                          key={b.target}
-                          data-next-chip={b.target}
-                          className={`inline-flex items-center rounded-full border border-line tabular-nums text-ink-muted ${onUnlink ? "py-0.5 pl-2 pr-0.5" : "px-2 py-0.5"}`}
-                        >
-                          {/* A way out to an end point says when, as on the canvas's chip; a step's
-                              number is enough for a move to another scenario. */}
-                          {lookup(END_NAMES, b.target) !== undefined && b.when.trim()
-                            ? `${b.when.trim()} → ${labelOf(b.target)}`
-                            : labelOf(b.target)}
-                          {onUnlink && (
-                            <button
-                              type="button"
-                              aria-label={`Remove the link from ${named(p.section.id)} to ${named(b.target)}`}
-                              className="relative -my-0.5 ml-0.5 flex h-6 w-6 items-center justify-center rounded-full text-ink-faint transition-transform duration-press ease-out before:absolute before:-inset-1 before:content-[''] hover:bg-ink/[0.06] hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.97] motion-reduce:transition-none"
-                              onClick={() => onUnlink(p.section.id, b.target)}
-                            >
-                              <X aria-hidden className="h-3 w-3" />
-                            </button>
-                          )}
-                        </span>
-                      ))}
-                    </div>
-                  {selected === p.section.id && (
-                    <div className="border-t border-line">{editor}</div>
-                  )}
                 </li>
               ))}
+            {!readOnly ? (
+              <li>
+                <button type="button" disabled={full} onClick={() => onAdd(step)} className="press flex w-full items-center gap-2 px-3.5 py-3 text-body font-semibold text-brand-strong disabled:opacity-50">
+                  <Plus aria-hidden className="size-4" />
+                  Add a reply
+                </button>
+              </li>
+            ) : null}
           </ul>
-        </section>
+        </PhoneStep>
       ))}
       {!readOnly && (
         <button
@@ -1482,6 +1437,7 @@ function Stacked({
  * woven into the saved opening server-side (D-971).
  */
 function OpeningEditor({
+  panel = false,
   opening,
   script,
   language,
@@ -1492,6 +1448,8 @@ function OpeningEditor({
   rewrite,
   onChange,
 }: {
+  /** In the panel beside the flow, whose head already names it. */
+  panel?: boolean;
   opening: FlowOpening;
   script: CallScript;
   /** The campaign's main language, the one the opening is said in. */
@@ -1511,7 +1469,7 @@ function OpeningEditor({
   const how = placedCall ? "Who, the business, why it calls." : "As callers should hear it.";
   return (
     <div className="space-y-4 p-4">
-      <span className="inline-flex rounded-full bg-brand-strong px-2 py-0.5 text-meta font-semibold text-white">
+      <span hidden={panel} className="inline-flex rounded-full bg-brand-strong px-2 py-0.5 text-meta font-semibold text-white [&[hidden]]:hidden">
         {placedCall ? "First thing it says when it calls" : "First thing it says"}
       </span>
       <div data-place="green" className={`${SECTION} bg-(--place-tint)/60`}>
@@ -1556,11 +1514,14 @@ function ScenarioEditor({
   agent,
   hear,
   wide,
+  panel = false,
   writeExamples,
   warnings,
   onChange,
   onDelete,
 }: {
+  /** In the panel beside the flow: its three parts are tabs, and its name and Remove are the panel's. */
+  panel?: boolean;
   writeExamples?: (item: Placed, language: string) => ExamplesAsk;
   warnings: readonly LineWarning[];
   agent: FlowAgent | null;
@@ -1580,6 +1541,7 @@ function ScenarioEditor({
 }) {
   const s = item.section;
   const id = s.id;
+  const [part, setPart] = useState<"does" | "talk" | "next">("does");
   const patch = (p: Parameters<typeof updateSection>[2]) =>
     onChange(updateSection(script, id, p));
   const scripts = s.scripts ?? {};
@@ -1710,15 +1672,31 @@ function ScenarioEditor({
         warnings={stageWarnings(warnings, id, null, null, ["instruction", `scripts.${shownTag}`])}
         idBase={`sc-${id}-warn`}
       />
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded-md bg-brand-soft px-2 py-0.5 text-meta font-semibold tabular-nums text-brand-strong">
-          Reply {item.label}
-        </span>
-        <div className="min-w-0 flex-1">
-          {agent && !agent.id ? agent.missing : null}
-        </div>
-        <label className="flex items-center gap-1.5 text-meta text-ink">
-          Step
+      {panel ? (
+        <SegmentedControl
+          label="Part of this reply"
+          value={part}
+          onValueChange={(next) => setPart(next as typeof part)}
+          options={[
+            { value: "does", label: "What it does" },
+            { value: "talk", label: qa.length ? `Questions ${qa.length}` : "Questions" },
+            { value: "next", label: next.length ? `Goes to ${next.length}` : "Goes to" },
+          ]}
+        />
+      ) : null}
+      <div hidden={panel && part !== "does"} className="flex flex-wrap items-center gap-3">
+        {panel ? null : (
+          <span className="rounded-md bg-brand-soft px-2 py-0.5 text-meta font-semibold tabular-nums text-brand-strong">
+            Reply {item.label}
+          </span>
+        )}
+        {panel && !(agent && !agent.id) ? null : (
+          <div className="min-w-0 flex-1">
+            {agent && !agent.id ? agent.missing : null}
+          </div>
+        )}
+        <label className="flex items-center gap-2 text-meta font-emphasis text-ink">
+          {panel ? "In step" : "Step"}
           <select
             className="rounded border border-line bg-surface px-1.5 py-0.5 text-meta touch:min-h-11 touch:px-3"
             value={item.step}
@@ -1745,7 +1723,7 @@ function ScenarioEditor({
       >
         {/* English and the local language, side by side. */}
         <div className="min-w-0 space-y-5">
-          <div data-place="evening" className={`${SECTION} bg-(--place-tint)/60`}>
+          <div hidden={panel && part !== "does"} data-place="evening" className={`${SECTION} bg-(--place-tint)/60`}>
             <label className={label()} htmlFor={`sc-name-${id}`}>
               What the caller might say
             </label>
@@ -1794,7 +1772,7 @@ function ScenarioEditor({
             </div>
           </div>
 
-          <div data-place="rose" className={`${SECTION} bg-(--place-tint)/60`}>
+          <div hidden={panel && part !== "does"} data-place="rose" className={`${SECTION} bg-(--place-tint)/60`}>
             {scriptTags.length > 1 ? (
               <div className="mb-3">
                 <SegmentedControl
@@ -1838,6 +1816,7 @@ function ScenarioEditor({
             </div>
           </div>
 
+          <div hidden={panel && part !== "does"}>
           <ToggleSwitch
             label="Say it word for word"
             hint="On: the agent says the script line word for word. Off: it says it in its own words."
@@ -1868,8 +1847,10 @@ function ScenarioEditor({
               </p>
             )}
           </ToggleSwitch>
+          </div>
 
           <fieldset
+            hidden={panel && part !== "talk"}
             data-place="festival"
             className={`min-w-0 ${SECTION} bg-(--place-tint)/60`}
           >
@@ -2007,6 +1988,7 @@ function ScenarioEditor({
         {/* Right: where the call goes next. */}
         <fieldset
           id={nextListId(id)}
+          hidden={panel && part !== "next"}
           data-place="sea"
           className={`min-w-0 self-start ${SECTION} bg-(--place-tint)/60`}
         >
@@ -2056,7 +2038,7 @@ function ScenarioEditor({
         </fieldset>
       </div>
 
-      {!readOnly && (
+      {!readOnly && !panel && (
         <div className="border-t border-line pt-4">
           <button
             type="button"

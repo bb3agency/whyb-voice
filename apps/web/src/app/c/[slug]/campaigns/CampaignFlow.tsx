@@ -19,10 +19,14 @@ import {
   Undo2,
   Workflow,
   X,
+  Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { Menu } from "@/components/arc/menu";
+import { InfoTip } from "@/components/console/infoTip";
+import { PANEL_WIDTH } from "./StepPanel";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
 import {
@@ -304,6 +308,15 @@ export function CampaignFlow({
   };
 
   const [confirmRewrite, setConfirmRewrite] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  useEffect(() => {
+    const open = () => {
+      setFoldedState(false);
+      setSelected(OPENING_KEY);
+    };
+    window.addEventListener("mock-opening", open);
+    return () => window.removeEventListener("mock-opening", open);
+  }, []);
   const toolbar = (
     <>
       {!readOnly && (
@@ -316,7 +329,7 @@ export function CampaignFlow({
             onClick={undo}
           >
             <Undo2 aria-hidden className="h-3.5 w-3.5" />
-            <span className="max-sm:sr-only">Undo</span>
+            <span className="sr-only">Undo</span>
           </button>
           <button
             type="button"
@@ -326,43 +339,43 @@ export function CampaignFlow({
             onClick={redo}
           >
             <Redo2 aria-hidden className="h-3.5 w-3.5" />
-            <span className="max-sm:sr-only">Redo</span>
+            <span className="sr-only">Redo</span>
           </button>
         </>
       )}
-      {onMapScenarios && (
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={readOnly || asking || dirty}
-          title={dirty ? "Save or discard your changes first." : refusal}
-          onClick={onMapScenarios}
-        >
-          {mapping ? "Pip is planning…" : "Let Pip plan what callers might say"}
-        </button>
-      )}
+      {onMapScenarios || (outcomesByOwner && onRewriteOutcomes) ? (
+        <Menu
+          label="What Pip can do with the steps"
+          align="end"
+          items={[
+            ...(onMapScenarios
+              ? [{ id: "plan", label: mapping ? "Pip is planning…" : "Plan what callers might say", detail: "Pip fills each step with likely replies.", disabled: readOnly || asking || dirty, hint: dirty ? "Save first" : undefined, onSelect: onMapScenarios }]
+              : []),
+            ...(outcomesByOwner && onRewriteOutcomes
+              ? [{ id: "done", label: "Rewrite every “Done when…”", detail: "The ones you typed too.", disabled: readOnly || dirty || outcomesPending, hint: dirty ? "Save first" : undefined, onSelect: () => setConfirmRewrite(true) }]
+              : []),
+          ]}
+          trigger={
+            <button type="button" className={SECONDARY_BUTTON_SM}>
+              <Sparkles aria-hidden className="h-3.5 w-3.5 text-[#5b46c9]" />
+              Ask Pip
+              <ChevronDown aria-hidden className="h-3.5 w-3.5" />
+            </button>
+          }
+        />
+      ) : null}
       <ScriptVersions
         versions={versions}
         noun="flow"
         readOnly={readOnly}
         dirty={dirty}
+        list={{ open: versionsOpen, onOpenChange: setVersionsOpen }}
         restore={restore}
         onRestore={onRestore}
       />
-      {outcomesByOwner && onRewriteOutcomes && (
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={readOnly || dirty || outcomesPending}
-          title={dirty ? "Save or discard your changes first." : undefined}
-          onClick={() => setConfirmRewrite(true)}
-        >
-          Let Pip rewrite every “Done when…”
-        </button>
-      )}
       <button
         type="button"
-        className={SECONDARY_BUTTON_SM}
+        className={`${SECONDARY_BUTTON_SM} max-sm:hidden`}
         disabled={readOnly || sections.length >= limits.maxSections}
         title={refusal}
         onClick={addStep}
@@ -377,6 +390,17 @@ export function CampaignFlow({
   const flowAgent = useFlowAgent(
     agentId,
     <ChooseAgentPrompt campaignId={campaignId} />,
+  );
+
+  const footButtons = () => (
+    <>
+      <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => { setDraft(script); setPast([]); setFuture([]); }}>
+        Discard
+      </button>
+      <ActionButton variant="primary-sm" status={saving ? "pending" : "idle"} pendingLabel="Saving…" disabled={issues.length > 0} onClick={() => void onSave(draft, base.current)}>
+        Save changes
+      </ActionButton>
+    </>
   );
 
   // The steps and the chosen scenario's editor; on a phone the steps stack.
@@ -402,6 +426,7 @@ export function CampaignFlow({
       // A campaign only places calls and they open on `opening_line` (`openingOf`).
       direction="outbound"
       warnings={warnings}
+      foot={dirty ? footButtons() : undefined}
     />
     </>
   );
@@ -460,10 +485,10 @@ export function CampaignFlow({
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Ctrl+Z / Ctrl+Y for the buttons in it
-    <div ref={root} className="mt-6 border-t border-line pt-5" onKeyDown={onKeys}>
+    <div ref={root} id="call-steps" className="mt-5 scroll-mt-20 transition-[padding] duration-200" style={desktop && !folded && !full && selected ? { paddingRight: `calc(${PANEL_WIDTH} - 2.5rem)` } : undefined} onKeyDown={onKeys}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-body font-semibold text-ink">
+          <h3 className="flex items-center gap-1 text-body font-semibold text-ink">
             <button
               type="button"
               aria-expanded={!folded}
@@ -485,17 +510,16 @@ export function CampaignFlow({
                 </span>
               </span>
             </button>
+            {folded ? null : (
+              <InfoTip label="the call steps">
+                <p>Each column is a step of the call. Each box is something the caller might say.</p>
+                <p>“Done when…” is what must be true before the call moves on. The agent gets there however the call goes; the replies are only examples.</p>
+                <p>A dashed line is the call moving on by itself once the step is done.</p>
+              </InfoTip>
+            )}
           </h3>
-          {!folded && (
-            <p className="mt-0.5 text-meta text-ink-muted">
-              {desktop
-                ? "Each column is a step of the call; each box is something the caller might say."
-                : "Each box is something the caller might say, step by step."}{" "}
-              Choose a box to change it, then pick where it goes next.
-            </p>
-          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap">
           {!folded && toolbar}
           {desktop && (
             <button
@@ -504,7 +528,7 @@ export function CampaignFlow({
               onClick={() => setFull(true)}
             >
               <Maximize2 aria-hidden className="h-3.5 w-3.5" />
-              Open full screen
+              <span className="sr-only">Open full screen</span>
             </button>
           )}
         </div>

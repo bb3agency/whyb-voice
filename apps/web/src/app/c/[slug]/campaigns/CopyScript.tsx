@@ -1,10 +1,13 @@
 "use client";
 
+import { ClipboardPaste, Copy, FileInput } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { CopyButton } from "@/components/interior/copy-button";
+import { RowMenu } from "@/components/arc/menu";
+import { useToast } from "@/components/arc/toast";
 import { ModalDialog } from "@/components/modalDialog";
 
 import { useCopyScript, usePasteScript, useScriptCopySources, type ScriptCopySource } from "@/lib/api/campaignWorkspace";
@@ -19,6 +22,32 @@ const KIND_WORDS: Record<ScriptCopySource["kind"], string> = { campaign: "Campai
  * Discard, like Pip's, so nothing changes on calls until it is kept; the notices are written
  * again for this campaign once it is.
  */
+/** The same three, behind one button beside Edit script. */
+export function ScriptMenu({ campaignId, script, disabled }: { campaignId: string; script: CallScript; disabled: boolean }) {
+  const [open, setOpen] = useState<"copy" | "paste" | null>(null);
+  const toasts = useToast();
+  return (
+    <>
+      <RowMenu
+        label="the script"
+        className="border border-line bg-surface"
+        items={[
+          { id: "from", label: "Start from another script", icon: <FileInput aria-hidden className="size-4" />, disabled, onSelect: () => setOpen("copy") },
+          { id: "paste", label: "Paste a script", icon: <ClipboardPaste aria-hidden className="size-4" />, disabled, onSelect: () => setOpen("paste") },
+          {
+            id: "copy",
+            label: "Copy this script",
+            icon: <Copy aria-hidden className="size-4" />,
+            onSelect: () => void navigator.clipboard.writeText(JSON.stringify(script)).then(() => toasts.toast({ kind: "success", title: "Script copied" })),
+          },
+        ]}
+      />
+      {open === "copy" && <PickSource campaignId={campaignId} onClose={() => setOpen(null)} />}
+      {open === "paste" && <PasteDialog campaignId={campaignId} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
 export function CopyScript({
   campaignId,
   script,
@@ -65,7 +94,7 @@ export function CopyScript({
   );
 }
 
-function PickSource({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
+export function PickSource({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
   const { session } = useClientRealm();
   const sources = useScriptCopySources(session, campaignId, true);
   const copy = useCopyScript(session, campaignId);
@@ -126,7 +155,7 @@ function PickSource({ campaignId, onClose }: { campaignId: string; onClose: () =
   );
 }
 
-function PasteDialog({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
+export function PasteDialog({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {
   const { session } = useClientRealm();
   const paste = usePasteScript(session, campaignId);
   const feedback = useActionFeedback(paste, {

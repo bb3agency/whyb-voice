@@ -12,7 +12,7 @@
  */
 
 import { Fragment, useState } from "react";
-import { X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ListCard } from "@/components/callSentence";
@@ -132,6 +132,17 @@ export function LeadSuggestions({
     </ActionButton>
   );
   const mayCheck = canWrite && !reading;
+
+  if (count === 0 && !api.kept && !check.error && failed == null)
+    return (
+      <div data-place="evening" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-(--place-tint)/45 px-4 py-2.5">
+        <Sparkles aria-hidden className="size-4 shrink-0 text-(--place)" />
+        <div role="status" aria-live="polite" className="min-w-0 flex-1 text-meta text-ink">
+          {reading ? <span className="text-shimmer">Pip is checking your script and recent calls…</span> : <Status state={data.state} checkedAt={data.checked_at} audience={audience} />}
+        </div>
+        {mayCheck ? checkAgain(data.state === "none" ? "Check now" : "Check again") : null}
+      </div>
+    );
 
   return (
     <ListCard

@@ -95,7 +95,7 @@ export function ScriptVersions({
       {versions.versions.length > 1 && (
         <button
           type="button"
-          className={`${SECONDARY_BUTTON_SM} ${list ? "max-sm:hidden" : ""}`}
+          className={SECONDARY_BUTTON_SM}
           onClick={() => setListOpen(true)}
         >
           Versions

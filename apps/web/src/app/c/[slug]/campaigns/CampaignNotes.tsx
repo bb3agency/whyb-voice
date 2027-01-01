@@ -16,7 +16,7 @@
  */
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ListChecks } from "lucide-react";
+import { ChevronDown, ListChecks, Plus } from "lucide-react";
 import Link from "next/link";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
@@ -27,7 +27,7 @@ import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
 import { LeadSuggestions } from "@/components/leadFields/LeadSuggestions";
-import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useCampaigns } from "@/lib/api/campaigns";
 import {
@@ -297,7 +297,7 @@ function ImportMenu({
       trigger={
         <button
           type="button"
-          className={`${TEXT_ACTION} mx-0`}
+          className={SECONDARY_BUTTON_SM}
           disabled={disabled}
           title={title}
           onPointerDown={want}
@@ -436,15 +436,8 @@ function NotesEditor({
     );
   };
 
-  return (
-    <form
-      className="space-y-3"
-      noValidate
-      onSubmit={valid.onSubmit(() => {
-        setSavedFrom("save");
-        submit();
-      })}
-    >
+  const waiting = (suggestions.query.data?.suggestions.length ?? 0) > 0;
+  const suggested = (
       <LeadSuggestions
         api={suggestions}
         canWrite={canWrite}
@@ -456,9 +449,21 @@ function NotesEditor({
         }}
         savingAgain={save.isPending}
       />
+  );
+
+  return (
+    <form
+      className="space-y-3"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        setSavedFrom("save");
+        submit();
+      })}
+    >
+      {waiting ? suggested : null}
       {savedFrom === "again" && saveRefusal}
       {importError != null && <ProblemNotice error={importError} />}
-      <Panel className="py-1!">
+      <Panel className="border-0! bg-transparent! p-0! shadow-none!">
         {imported && dirty && (
           <p role="status" className="border-b border-line py-3 text-meta text-ink-muted">
             Loaded from {imported}. Save to keep it.
@@ -475,7 +480,7 @@ function NotesEditor({
             <p className="text-meta text-ink-muted">Calls still note name, number and a summary.</p>
           </div>
         ) : (
-          <ul aria-label="Details its calls note" className="divide-y divide-line border-b border-line">
+          <ul aria-label="Details its calls note" className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {rows.map((row, index) => (
               <FieldEditorRow
                 eg={eg}
@@ -494,14 +499,15 @@ function NotesEditor({
             ))}
           </ul>
         )}
-        <div className="-mx-2 flex flex-wrap items-center py-1.5 sm:gap-x-2">
+        <div className="flex flex-wrap items-center gap-2 pt-3">
           <button
             type="button"
-            className={`${TEXT_ACTION} mx-0`}
+            className={SECONDARY_BUTTON_SM}
             disabled={disabled}
             title={refusal}
             onClick={() => setRows((current) => [...current, blankRow()])}
           >
+            <Plus aria-hidden className="size-3.5" />
             Add a detail
           </button>
           <ImportMenu
@@ -557,6 +563,7 @@ function NotesEditor({
           </div>
         ) : null}
       </Panel>
+      {waiting ? null : suggested}
     </form>
   );
 }
