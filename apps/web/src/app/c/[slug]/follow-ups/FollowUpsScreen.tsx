@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { PartHead } from "../knowledge/cards";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
-import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useFollowUpPeople, type FollowUpCounts, type PeopleLens } from "@/lib/api/followUpPeople";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useOwnWords } from "@/lib/api/ownWords";
@@ -20,6 +20,7 @@ import { PeopleBand } from "./PeopleBand";
 import { PeoplePart } from "./PeopleList";
 import { OtherFollowUps, SituationCards, StopLine } from "./Situations";
 import { NewFollowUpButton, Starters } from "./Starters";
+import { TrialNotice } from "./TrialNotice";
 import { STATUS_WORDS } from "./followUpCopy";
 import { situationName } from "./situationCopy";
 import { useSituationCards } from "./useSituationCards";
@@ -127,11 +128,7 @@ export function FollowUpsScreen() {
       <div className="@container">
         <div className="mb-4 space-y-3 empty:hidden">
           <RestrictionNote reason={write.reason} />
-          {trialNotice ? (
-            <NoticeBox tone="warn" title="Free trial: test calls only">
-              {trialNotice} Follow-ups start when you go live.
-            </NoticeBox>
-          ) : null}
+          <TrialNotice />
           {people.data ? <ReadAgainFailed what="Who is next did not load again." read={people} /> : null}
         </div>
 

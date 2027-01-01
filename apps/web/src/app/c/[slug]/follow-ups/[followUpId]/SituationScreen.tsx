@@ -3,7 +3,7 @@
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
-import { NoticeBox, ProblemNotice, RestrictionNote } from "@/components/ui";
+import { ProblemNotice, RestrictionNote } from "@/components/ui";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import type { SituationKey } from "@/lib/api/followUpPeople";
 import { useOwnWords } from "@/lib/api/ownWords";
@@ -12,6 +12,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { RecordLoading } from "../../ClientPageTop";
+import { TrialNotice } from "../TrialNotice";
 import { useSituationSwitch } from "../SituationSwitch";
 import { FOR_WHOM, SITUATION_LOOK, fixOf, situationLine, situationName } from "../situationCopy";
 import { useSituationCards } from "../useSituationCards";
@@ -91,11 +92,7 @@ export function SituationScreen({ name }: { name: SituationKey }) {
       />
       <div className="space-y-4">
         <RestrictionNote reason={write.reason} />
-        {trialNotice ? (
-          <NoticeBox tone="warn" title="Free trial: test calls only">
-            {trialNotice} Follow-ups start when you go live.
-          </NoticeBox>
-        ) : null}
+        <TrialNotice />
         <SwitchRow card={card} allowed={write.allowed} others={others ?? []} />
         {fixes.map((fix) => (
           <NeedRow key={fix.label} fix={fix} />

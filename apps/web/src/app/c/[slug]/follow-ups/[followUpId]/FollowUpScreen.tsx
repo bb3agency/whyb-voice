@@ -32,6 +32,7 @@ import { lookup } from "@/lib/lookup";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { STATUS_TONES, STATUS_WORDS } from "../followUpCopy";
+import { TrialNotice } from "../TrialNotice";
 import { FOR_WHOM, SITUATION_LOOK } from "../situationCopy";
 import { IN_IT_NOW, NowBand, type PeopleOf } from "./NowBand";
 import { SevenDays, StopsWhen } from "./SideCards";
@@ -218,8 +219,9 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
         }
       />
 
-      <div className="empty:hidden">
+      <div className="space-y-3 empty:hidden">
         <RestrictionNote reason={write.reason} />
+        <TrialNotice />
       </div>
 
       {data.pause_reason === "account_reopened" && (

@@ -51,6 +51,7 @@ import { useNow } from "@/lib/useNow";
 import { RecordLoading } from "../../../ClientPageTop";
 import { NextPill } from "../../PeopleList";
 import { chipOf, nextChip, whyLine } from "../../peopleCopy";
+import { TrialNotice } from "../../TrialNotice";
 import { StopPersonDialog, plannedToStop } from "../../stopPerson";
 import { ChangeNext } from "./ChangeNext";
 import { afterWords, happenedWords, holdsTheRest, movedWords, nextHeadline } from "./planCopy";
@@ -138,6 +139,7 @@ export function PersonPlanScreen({ leadId }: { leadId: string }) {
       <div className="space-y-4">
         <ReadAgainFailed what="What comes next did not load again." read={read} />
         <RestrictionNote reason={write.reason} />
+        <TrialNotice />
         <NextTile plan={plan} leadId={leadId} name={name} canChange={write.allowed} now={now} />
         <div className={`grid grid-cols-1 items-start gap-4 ${plan.after.length > 0 || plan.held.length > 0 ? "lg:grid-cols-2" : ""}`}>
           <Happened plan={plan} leadId={leadId} now={now} />

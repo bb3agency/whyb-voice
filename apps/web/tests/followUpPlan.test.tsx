@@ -10,6 +10,7 @@ import { ownWordsOf } from "@/lib/ownWords";
 
 import { expectNoA11yViolations } from "./a11y";
 import { JOSEPH, LATHA, NEEDS, RAVI, TODAY, TOMORROW, at, line, next, person, plan } from "./fixtures/followUpPeople";
+import { LEAD_CALLING_DEFAULT } from "./fixtures/leadCalling";
 import { ownWordsRead, problem, renderClientPage, type Routes } from "./harness";
 
 /** One person's plan (D-1418): the one next thing, what has happened, what comes after, and the three
@@ -93,6 +94,11 @@ describe("the one next thing", () => {
     expect(await screen.findByText("Asha calls Ravi Teja tomorrow at 5pm")).toBeTruthy();
     for (const name of ["Call now", "Change", "Stop"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.getByText(/Only an account owner can change what comes next/)).toBeTruthy();
+  });
+
+  it("says on a free trial that what is next waits for going live", async () => {
+    await open(plan(), { "/v1/lead-calling": { ...LEAD_CALLING_DEFAULT, trial_notice: "On a free trial, agents only place test calls." } });
+    expect(await screen.findByText(/only place test calls\. Follow-ups start when you go live\./)).toBeTruthy();
   });
 
   it("says that the plan did not load, and not that nothing is planned", async () => {
