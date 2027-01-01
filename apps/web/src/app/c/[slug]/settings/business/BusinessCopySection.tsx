@@ -39,7 +39,7 @@ export function BusinessCopySection({ session, canWrite }: { session: Session; c
             copy.data?.generated_at ? (
               <p>{NEEDS_DETAILS}</p>
             ) : (
-              <p>Still learning what your business does.</p>
+              <p>Still learning what your business does</p>
             )
           ) : null}
           <p className={unjudged ? "text-meta text-ink-muted" : ""}>Sample text for empty boxes. Yours never changes.</p>
@@ -75,6 +75,6 @@ function lastRefreshed(data: BusinessCopy | undefined, pending: boolean, failed:
   if (pending) return "Checking…";
   if (failed || !data) return "Could not check just now";
   if (data.refreshing) return `${ASSISTANT_NAME} is writing them now`;
-  if (!data.generated_at) return "Not written yet";
+  if (!data.generated_at) return "Not yet";
   return formatIST(data.generated_at);
 }

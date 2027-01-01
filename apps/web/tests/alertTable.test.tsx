@@ -170,7 +170,7 @@ describe("the card of each place", () => {
     );
     const boxes = await screen.findAllByRole("checkbox", { name: /by Email/ });
     expect(boxes.every((b) => (b as HTMLInputElement).disabled)).toBe(true);
-    expect(screen.getByText(/set by the owner/)).toBeTruthy();
+    expect(screen.getByText(/^The owner sets email, WhatsApp/)).toBeTruthy();
     // The hours and the limit are said, with nothing to press.
     expect(screen.queryByLabelText("Most alert emails in a day")).toBeNull();
     expect(screen.getByText("12 emails")).toBeTruthy();

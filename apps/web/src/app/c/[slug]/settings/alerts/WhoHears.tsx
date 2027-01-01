@@ -165,8 +165,10 @@ function PersonRow({
       <span aria-hidden data-place="sunrise" className="grid size-8 shrink-0 place-items-center rounded-full bg-(--place-tint) text-meta font-semibold text-(--place)">
         {mark ?? <Phone className="size-4" />}
       </span>
-      <span className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">{name}</span>
-      {problem ? <StatusPill tone={problem === "Code to enter" ? "warn" : "stop"}>{problem}</StatusPill> : null}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+        {problem ? <StatusPill tone={problem === "Code to enter" ? "warn" : "stop"}>{problem}</StatusPill> : null}
+      </span>
       <span className="flex shrink-0 items-center gap-2 text-ink-muted empty:hidden">
         {email ? (
           <span title="Email">

@@ -116,7 +116,7 @@ function Cards({ prefs, settings, whatsapp }: { prefs: AlertPreferences; setting
   return (
     <>
       {account ? null : (
-        <p className="text-body text-ink-muted">Email, WhatsApp, quiet hours and the daily limit are set by the owner.</p>
+        <p className="text-body text-ink-muted">The owner sets email, WhatsApp, quiet hours and the limit.</p>
       )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-6 lg:gap-4">
         <ChannelCard channel="bell" word={count("bell")} className="lg:col-span-3">
