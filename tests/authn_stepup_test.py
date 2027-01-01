@@ -560,7 +560,8 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # D-1326): sending the offer, bound to the client and every figure, and ending one.
     # ONE FEWER showed the phone carrier's answer address on the set-up page, and left with the
     # one carrier that was given it by hand (D-1409).
-    assert sites == 99, f"found {sites} step-up call sites, expected 99; the census went stale"
+    # ONE FEWER chose a client's AI model (`agents/llm_routes.py`): nobody chooses one (D-1411).
+    assert sites == 98, f"found {sites} step-up call sites, expected 98; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.
