@@ -41,7 +41,6 @@ def _leg() -> TenantModelLeg:
         provider=GOOGLE_PROVIDER,
         serves_dashboard=True,
         blocked_reason=None,
-        account_chose_model=False,
     )
 
 
@@ -213,7 +212,7 @@ def _paid_leg(monkeypatch: pytest.MonkeyPatch, then: str) -> _Answers:
     async def account_leg(_s: Any) -> TenantModelLeg:
         return _leg()
 
-    monkeypatch.setattr("apps.workers.script_context.account_assist_leg", account_leg)
+    monkeypatch.setattr("apps.workers.script_context.google_assist_leg", account_leg)
     return leg
 
 

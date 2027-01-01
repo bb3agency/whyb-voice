@@ -20,6 +20,7 @@ from apps.api.copilot import service
 from apps.api.copilot.schemas import CopilotAskIn, CopilotFillItem
 from apps.api.core.settings import get_settings
 from apps.workers import chat
+from tests.gemini_serving import gemini_serves
 from whyb_shared.spoken_guard import SPOKEN_LINE_RULES, generation_guidance
 from whyb_shared.spoken_style import style_for
 
@@ -141,9 +142,7 @@ def test_a_refused_fill_names_only_the_screens_own_fields() -> None:
 @pytest.fixture
 def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 

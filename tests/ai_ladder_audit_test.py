@@ -368,7 +368,7 @@ async def test_the_business_type_suggestion_asks_on_the_accounts_leg(
     monkeypatch.setattr(business_type, "tenant_session", _session)
     monkeypatch.setattr(business_type, "_suggestion_state", _state)
     monkeypatch.setattr(business_type, "business_context", _context)
-    monkeypatch.setattr(business_type, "account_assist_leg", _leg)
+    monkeypatch.setattr(business_type, "google_assist_leg", _leg)
     monkeypatch.setattr(business_type, "ask_json", _ask)
     monkeypatch.setattr(business_type.crm_assist, "meter_refusal", _meter)
     import uuid
@@ -397,7 +397,7 @@ async def test_a_2xx_body_that_is_not_json_is_a_provider_failure_not_a_crash() -
         return httpx.Response(200, text="<html>gateway</html>")
 
     leg = chat.ChatLeg(
-        url="https://provider.test/v1", api_key="k", wire_model="m", dialect="openai"
+        url="https://provider.test/v1", api_key="k", wire_model="m", dialect="google"
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as client:
         with pytest.raises(httpx.HTTPError):

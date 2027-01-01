@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.gemini_serving import gemini_serves
 
 from apps.api.copilot import live_turn, run_control, service, step_results
 from apps.api.copilot import tools as tools_module
@@ -33,9 +34,7 @@ SENTINEL = "Checking the zebra-quartz campaigns"
 def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """`loop_test.azure_only`: the top rung of the ladder and no standby."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 

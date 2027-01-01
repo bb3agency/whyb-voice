@@ -35,6 +35,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from tests.gemini_serving import gemini_serves
 
 from apps.api.billing import ai_quota
 from apps.api.compliance import dnc_recall
@@ -1056,9 +1057,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """A deployment holding an Azure credential and no Sarvam key — `loop_test.py`'s
     fixture, so the tool-capable leg is the one that answers."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 

@@ -37,6 +37,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from tests.gemini_serving import gemini_serves
 from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
 from apps.api.billing import ai_quota, rates
@@ -91,9 +92,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     Azure's own token count reaching the ledger, which needs the answer to come from Azure.
     """
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
     monkeypatch.setattr(settings, "platform_llm_model", AZURE_OPENAI_DEFAULT_MODEL, raising=False)
     # D-694: the assistant runs on console Gemini tiers and Azure is an opt-in fallback.

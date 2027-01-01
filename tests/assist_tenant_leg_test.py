@@ -26,7 +26,7 @@ from typing import Any, cast, get_args
 
 import pytest
 from apps.api.agents import llm_models
-from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.llm_models import (
     CLIENT_DASHBOARD_UNAVAILABLE_REASON,
     DASHBOARD_ADDRESSABLE_PROVIDERS,
@@ -53,6 +53,7 @@ from apps.workers.extraction import (
     assist_capability,
     assist_unavailable,
 )
+from tests.gemini_serving import gemini_is_off
 from whyb_shared.engine import LlmProvider, leg_for_model
 
 pytestmark = pytest.mark.anyio
@@ -75,9 +76,7 @@ def configured(monkeypatch: pytest.MonkeyPatch) -> Any:
 def unconfigured(monkeypatch: pytest.MonkeyPatch) -> Any:
     """No Azure leg and no Sarvam key: the rung-4 refusal."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", None, raising=False)
+    gemini_is_off(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
     return settings
 
@@ -537,7 +536,7 @@ def test_the_seam_is_the_one_the_ops_console_installs(
 
 # --- 4. whose choice the model was, and the sentence that turns on it ------------------
 #
-# THE DEFECT: `account_assist_leg` resolved the account's model and dropped
+# THE DEFECT: `google_assist_leg` resolved the account's model and dropped
 # `resolve_llm_model`'s `source`, so an account on the PLATFORM rung — one that has chosen
 # nothing — was described to the ladder as an account with a provider of its own, and read
 # "not the AI model you chose for your account" over a substituted answer. D-530 made that
@@ -626,7 +625,6 @@ def test_the_refusal_a_choiceless_account_reads_blames_no_choice_of_theirs() -> 
     chose_nothing = AssistCapability(
         available=False,
         reason=TENANT_PROVIDER_UNSUPPORTED_REASON,
-        account_chose_model=False,
     )
     problem = assist_unavailable(chose_nothing)
 
@@ -655,7 +653,7 @@ def test_no_operator_sentence_attributes_the_model_to_a_choice_nobody_made() -> 
 
 
 async def test_the_rung_travels_from_the_one_query_to_the_sentence() -> None:
-    """THE SEAM ITSELF, end to end without a database. `account_assist_leg` is where the
+    """THE SEAM ITSELF, end to end without a database. `google_assist_leg` is where the
     `source` was being dropped, so it is where the fix has to be pinned: an account row with
     no chosen model resolves on the platform rung, and the leg it hands the ladder says so.
 
@@ -672,7 +670,7 @@ async def test_the_rung_travels_from_the_one_query_to_the_sentence() -> None:
         async def execute(self, *_: Any, **__: Any) -> _Row:
             return _Row()
 
-    leg = await account_assist_leg(cast(Any, _Session()))
+    leg = await google_assist_leg(cast(Any, _Session()))
 
     assert leg.account_chose_model is False
     # The platform default is a Google model, and the Google arm of the dashboard assists

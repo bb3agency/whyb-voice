@@ -18,6 +18,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from tests.gemini_serving import gemini_serves
 
 from apps.api.copilot import id_kinds, script_actions, service, write_tools
 from apps.api.copilot import tools as tools_module
@@ -40,9 +41,7 @@ ASKED = (
 @pytest.fixture
 def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 

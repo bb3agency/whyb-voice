@@ -29,7 +29,7 @@ from apps.workers.extraction import GOOGLE_PROVIDER, TenantModelLeg, assist_capa
 USUAL = COPILOT_FAST_MODEL_DEFAULT
 HARD = COPILOT_HARD_MODEL_DEFAULT
 LEG = TenantModelLeg(
-    model=USUAL, provider=GOOGLE_PROVIDER, serves_dashboard=True, account_chose_model=False
+    model=USUAL, provider=GOOGLE_PROVIDER, serves_dashboard=True
 )
 
 
@@ -43,7 +43,6 @@ def priced(google_only: None, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa:
             model=model,
             provider=GOOGLE_PROVIDER,
             serves_dashboard=True,
-            account_chose_model=False,
         ),
     )
 

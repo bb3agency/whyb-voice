@@ -34,6 +34,7 @@ from apps.workers.script_assist import (
     LeftOut,
     ScriptBrief,
 )
+from tests.gemini_serving import gemini_serves
 from whyb_shared.call_script import CallScript, ConversationStage
 
 BROKEN = "We book it on Google for you."
@@ -155,9 +156,7 @@ class Model:
 @pytest.fixture(autouse=True)
 def model_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 
 

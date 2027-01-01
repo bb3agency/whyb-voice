@@ -1,32 +1,14 @@
-"""`plans.llm_model_surcharge`: a client's model choice, as a price (D-455).
+"""`plans.llm_model_surcharge`: what a PAST month charged for a model its client chose (D-455).
 
-D-454 gave a client a picker over `AZURE_OPENAI_MODELS` and stamped the resolved model
-onto every metered call (`usage_events.meta.llm_model` / `llm_model_source`). It did NOT
-move any money: `plans` had no model column, `rates.prepaid_billed_inr` and
-`service.priced_overage` price MINUTES at the plan's rate and take no model, so a client
-could move their whole account onto a model that costs us 2.7x and their bill moved by
-exactly ₹0.00.
+No call made since D-1411 can carry the charge (`tests/llm_model_metering_test.py` proves it at
+the meter). What is held here is that the months which did carry it read exactly as they were
+sold:
 
-The column added by migration `e4a91c6b02d7` closes that, in `overage_rate_value`'s exact
-shape and with the same property making it safe on a live schema — the FIRST test here:
-
-1. **NULL bills exactly as before.** Every plan row that existed on the day the column
-   landed is NULL, so no client's invoice moved by a paisa. Asserted by pricing one month
-   twice, once with the column NULL and once with it set, and requiring the NULL case to
-   reproduce the pre-column arithmetic.
-2. **PRICED FROM THE LEDGER STAMP, NEVER FROM `agents.llm_model`.** The live columns are
-   editable from two screens in two realms; pricing off them would re-price every closed
-   month the day a client switched, which is the exact defect the stamp exists to prevent.
-3. **A MONTH THAT STRADDLES A SWITCH TOTALS EXACTLY** — some minutes surcharged, some not,
-   and the invoice's own subtotal is the sum of the printed lines.
-4. **A MODEL THE PLATFORM CHOSE IS NEVER SURCHARGED.** `llm_model_source = 'platform'`
-   means nobody on the client's side picked anything, so an operator flipping
-   `Settings.azure_openai_model` cannot raise every client's bill on the next call. This
-   is the safety property of the whole feature and it is asserted, not assumed.
-5. **The SQL and the Python agree about which minutes carry it.** Two spellings of one
-   rule exist by necessity (a month is bucketed in the database, one call is bucketed in
-   the meter), so they are run against each other over every model x source pair.
-6. **No price is invented**, and the schema refuses a negative one.
+1. A NULL surcharge bills as if the column did not exist.
+2. Priced from the ledger stamp, never from `agents.llm_model`.
+3. A month that straddles a switch totals exactly.
+4. A model the platform chose was never surcharged, and now every model is the platform's choice.
+5. The SQL and the Python agree about which minutes carry it.
 
 CONCURRENCY: every test mints its own tenant and touches no global row.
 
@@ -38,20 +20,17 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 from typing import Any
-from unittest import mock
 from uuid import UUID
 
 import pytest
-from apps.api.agents.llm_tiers import client_model_label
+from apps.api.agents.model_labels import client_model_label
 from apps.api.billing.invoice import build_invoice
 from apps.api.billing.models import Plan
 from apps.api.billing.rates import (
-    BASE_RATE_LLM_MODEL,
     CLIENT_CHOSEN_LLM_SOURCES,
-    PRICED_LLM_MODELS,
+    PLATFORM_LLM_SOURCE,
+    SURCHARGEABLE_LLM_MODELS,
     is_surchargeable_llm_model,
-    llm_surcharge_applies,
-    llm_surcharge_billed_inr,
 )
 from apps.api.billing.service import (
     _SURCHARGED_MODEL_SQL,
@@ -68,23 +47,14 @@ from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.smoke_pipeline_test import _seed_tenant
-from whyb_shared.engine import (
-    AZURE_OPENAI_MODELS,
-    LLM_MODEL_NAMES,
-    LLM_MODELS,
-    SELECTABLE_LLM_MODELS,
-    LlmModelSpec,
-    LlmPrice,
-)
+from whyb_shared.engine import LLM_MODEL_NAMES, LLM_MODELS
+from whyb_shared.past_llm_models import PAST_LLM_MODELS, PLAN_RATE_MODEL_REFERENCE
 
 OVERAGE_RATE = Decimal("8.0000")
 SURCHARGE = Decimal("1.5000")
 
-#: A model a client can pick that is NOT the one the plan's rate is struck at. `min` over
-#: the difference rather than `next(iter(...))`, for `tests/llm_model_metering_test.py`'s
-#: reason: string hashing is randomised per process, so an `iter` over a frozenset would
-#: make WHICH model this suite exercises vary run to run the day a third one lands.
-UPGRADED_MODEL = min(AZURE_OPENAI_MODELS - {BASE_RATE_LLM_MODEL})
+#: A model a client could once pick for a charge.
+UPGRADED_MODEL = "gpt-4.1-mini"
 
 
 async def _tenant() -> UUID:
@@ -278,109 +248,42 @@ async def test_a_zero_surcharge_is_not_the_same_fact_as_an_unquoted_one() -> Non
 # ============================================================================
 
 
-def test_only_a_model_the_client_chose_is_surcharged() -> None:
-    """The safety property. `platform` means nobody on the client's side picked anything,
-    so flipping `Settings.azure_openai_model` must not raise every client's bill."""
-    assert llm_surcharge_applies(model=UPGRADED_MODEL, source="agent")
-    assert llm_surcharge_applies(model=UPGRADED_MODEL, source="organization")
-    assert not llm_surcharge_applies(model=UPGRADED_MODEL, source="platform"), (
-        "an upgrade WE imposed is our cost, not a charge — a client who never touched "
-        "the picker must not be billed for an operator's console switch"
-    )
-    assert not llm_surcharge_applies(model=BASE_RATE_LLM_MODEL, source="agent")
-    assert not llm_surcharge_applies(model=None, source=None), (
-        "a row written before D-454 stamped a model carries neither key, and the absence "
-        "of evidence is never evidence of the dearer thing"
-    )
+def _surcharged(model: str | None, source: str | None) -> bool:
+    """The rule as the meter applied it while clients chose models."""
+    return source in CLIENT_CHOSEN_LLM_SOURCES and is_surchargeable_llm_model(model)
 
 
-def test_the_baseline_is_the_frozen_constant_and_not_the_live_setting() -> None:
-    """If it read `Settings.azure_openai_model`, flipping the platform default would
-    silently re-classify every historical minute — throwing away the exact property the
-    ledger stamp exists to give."""
-    from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
-
-    assert BASE_RATE_LLM_MODEL == AZURE_OPENAI_DEFAULT_MODEL
-    assert not is_surchargeable_llm_model(BASE_RATE_LLM_MODEL)
-    assert all(is_surchargeable_llm_model(m) for m in AZURE_OPENAI_MODELS - {BASE_RATE_LLM_MODEL})
-
-
-def test_every_model_the_surcharge_applies_to_actually_costs_us_more() -> None:
-    """The consistency check between two statements of one rule.
-
-    It used to be a TRIPWIRE under a crude predicate — `is_surchargeable_llm_model` tested
-    "not the base model", and this was designed to fail the day a cheaper model joined the
-    choosable set. One did. The fix was to correct the predicate rather than to widen this,
-    so what it now guards is that the predicate and the price table still agree.
-    """
-    base = LLM_MODELS[BASE_RATE_LLM_MODEL].price
-    surcharged = [LLM_MODELS[m].price for m in PRICED_LLM_MODELS if is_surchargeable_llm_model(m)]
-    assert surcharged
-    assert all(
-        price.input_usd_per_mtok > base.input_usd_per_mtok
-        and price.output_usd_per_mtok > base.output_usd_per_mtok
-        for price in surcharged
-    ), (
-        "a model the surcharge applies to is not dearer than the base-rate one on both "
-        "token legs; `is_surchargeable_llm_model` has stopped meaning 'an upgrade'"
-    )
+def test_the_models_that_ever_carried_the_charge_are_the_ones_that_carried_it() -> None:
+    """Written out: a model joining or leaving this set re-prices closed months."""
+    assert {
+        "gpt-4.1-mini",
+        "gpt-5.4-mini",
+        "gpt-5.6-luna",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-2.5-flash",
+    } == SURCHARGEABLE_LLM_MODELS
+    # Cheaper than the plan rate's reference on both legs: never an upgrade.
+    assert not is_surchargeable_llm_model("gemini-2.5-flash-lite")
+    assert not is_surchargeable_llm_model(PLAN_RATE_MODEL_REFERENCE)
+    assert not is_surchargeable_llm_model(None)
+    assert not is_surchargeable_llm_model("a-name-we-never-had")
 
 
-def test_a_model_cheaper_than_the_base_rate_is_not_surcharged() -> None:
-    """**THE INVERSION, PINNED — a client must never be charged an upgrade for saving us
-    money.**
-
-    This is not hypothetical and it is not a future guard: `gemini-2.5-flash-lite` lists at
-    $0.10/$0.40 against the base model's $0.15/$0.60, so it is CHEAPER on both token legs and
-    the old "not the base model" predicate would have surcharged it. A charge for an upgrade
-    that was a downgrade is not a pricing disagreement — it is a charge for something we did
-    not supply.
-
-    **AND THERE IS NO NEGATIVE ARM.** A cheaper model is not a credit either: what a client
-    PAYS is a term of their plan set by a founder, never a figure derived from our supplier
-    cost (D-455). The surcharge floors at zero and the client keeps their plan's rate.
-
-    FAILS IF: the predicate goes back to comparing identifiers instead of prices, or the
-    catalogue loses the model that makes the case real.
-    """
-    cheaper = [
-        model
-        for model in SELECTABLE_LLM_MODELS
-        if LLM_MODELS[model].price.input_usd_per_mtok
-        < LLM_MODELS[BASE_RATE_LLM_MODEL].price.input_usd_per_mtok
-    ]
-    assert cheaper, (
-        "no selectable model is cheaper than the base rate any more, so this test proves "
-        "nothing — do not delete it, find out whether the cheap leg was withdrawn"
-    )
-    for model in cheaper:
-        assert not is_surchargeable_llm_model(model), model
-        assert not llm_surcharge_applies(model=model, source="agent"), model
+def test_every_surchargeable_model_was_dearer_on_both_legs() -> None:
+    reference = PAST_LLM_MODELS[PLAN_RATE_MODEL_REFERENCE]
+    for model in SURCHARGEABLE_LLM_MODELS:
+        price = PAST_LLM_MODELS[model] if model in PAST_LLM_MODELS else LLM_MODELS[model].price
+        assert price.input_usd_per_mtok > reference.input_usd_per_mtok, model
+        assert price.output_usd_per_mtok > reference.output_usd_per_mtok, model
 
 
-def test_a_model_dearer_on_one_leg_and_cheaper_on_the_other_is_not_surcharged() -> None:
-    """Both legs must be dearer, not their blend.
-
-    A model cheaper on input and dearer on output is not a straightforward upgrade: which way
-    it lands depends on a conversation's shape rather than on a rate card, and that is a
-    founder's decision rather than a predicate's. The default is therefore the one that
-    cannot overcharge.
-    """
-    base = LLM_MODELS[BASE_RATE_LLM_MODEL].price
-    mixed = LlmModelSpec(
-        model="gpt-mixed-fixture",
-        provider="azure_openai",
-        price=LlmPrice(
-            input_usd_per_mtok=base.input_usd_per_mtok / 2,
-            output_usd_per_mtok=base.output_usd_per_mtok * 2,
-            evidence=base.evidence,
-        ),
-        traps=(),
-        selectable=True,
-        withdrawn_reason=None,
-    )
-    with mock.patch.dict(LLM_MODELS, {mixed.model: mixed}):
-        assert not is_surchargeable_llm_model(mixed.model)
+def test_a_model_the_platform_chose_is_never_surcharged() -> None:
+    assert _surcharged(UPGRADED_MODEL, "agent")
+    assert _surcharged(UPGRADED_MODEL, "organization")
+    assert not any(_surcharged(model, PLATFORM_LLM_SOURCE) for model in LLM_MODEL_NAMES)
+    assert not _surcharged(None, None)
 
 
 @pytest.mark.parametrize("model", [*sorted(LLM_MODEL_NAMES), "", "gpt-retired-9"])
@@ -388,11 +291,8 @@ def test_a_model_dearer_on_one_leg_and_cheaper_on_the_other_is_not_surcharged() 
 async def test_the_sql_and_the_python_bucket_a_row_identically(model: str, source: str) -> None:
     """The twin, guarded rather than trusted.
 
-    `_SURCHARGED_MODEL_SQL` buckets a whole month in the database; `pipeline._meter` has
-    to place ONE call in the same buckets in Python before that month is re-read. Two
-    spellings of one rule is the defect this repository has paid for repeatedly, so they
-    are run against each other over every pair — including a model identifier the
-    allow-list no longer carries, which is what a historical row looks like.
+    Over every pair, including a model name the catalogue never held, which is what a
+    historical row can look like.
     """
     tenant_id = await _tenant()
     meta: dict[str, str] = {}
@@ -410,11 +310,7 @@ async def test_the_sql_and_the_python_bucket_a_row_identically(model: str, sourc
                 {"m": _json(meta), **_surcharge_binds()},
             )
         ).scalar()
-    expected = (
-        model
-        if llm_surcharge_applies(model=model or None, source=source or None)
-        else UNSURCHARGED_MODEL
-    )
+    expected = model if _surcharged(model or None, source or None) else UNSURCHARGED_MODEL
     assert str(answer) == expected, (
         f"SQL and Python disagree about ({model!r}, {source!r}): the month's buckets and "
         "the meter's would drift, and `spend_state.billed_inr` would stop telescoping"
@@ -430,7 +326,7 @@ async def test_the_price_comes_from_the_ledger_and_not_from_the_live_agent_row()
     """
     tenant_id = await _tenant()
     await _plan(tenant_id, included=0, surcharge=SURCHARGE)
-    await _bill_minutes(tenant_id, minutes=30, model=BASE_RATE_LLM_MODEL, source="platform")
+    await _bill_minutes(tenant_id, minutes=30, model=PLAN_RATE_MODEL_REFERENCE, source="platform")
     before = await _summary(tenant_id)
 
     async with tenant_session(tenant_id) as session:
@@ -454,7 +350,9 @@ async def test_a_month_that_straddles_a_model_switch_totals_exactly() -> None:
     tenant_id = await _tenant()
     await _plan(tenant_id, included=0, surcharge=SURCHARGE)
     # 40 minutes on the base model, then the client switches and runs 25 more.
-    await _bill_minutes(tenant_id, minutes=40, model=BASE_RATE_LLM_MODEL, source="organization")
+    await _bill_minutes(
+        tenant_id, minutes=40, model=PLAN_RATE_MODEL_REFERENCE, source="organization"
+    )
     await _bill_minutes(tenant_id, minutes=25, model=UPGRADED_MODEL, source="organization")
 
     summary = await _summary(tenant_id)
@@ -489,7 +387,11 @@ async def test_the_surcharged_minutes_are_a_part_of_the_months_own_minutes() -> 
     tenant_id = await _tenant()
     await _plan(tenant_id, included=0, surcharge=SURCHARGE)
     # Durations chosen so seconds/60 does not land on a paisa boundary in any bucket.
-    for seconds, model in ((7, BASE_RATE_LLM_MODEL), (41, UPGRADED_MODEL), (211, UPGRADED_MODEL)):
+    for seconds, model in (
+        (7, PLAN_RATE_MODEL_REFERENCE),
+        (41, UPGRADED_MODEL),
+        (211, UPGRADED_MODEL),
+    ):
         await _bill_seconds(tenant_id, seconds=seconds, model=model)
 
     summary = await _summary(tenant_id)
@@ -595,18 +497,17 @@ async def test_an_unsurcharged_month_prints_no_upgrade_line() -> None:
 # ============================================================================
 
 
-async def test_the_live_counter_accrues_the_surcharge_the_invoice_charges() -> None:
-    """`spend_state.billed_inr` is what the compliance gate's ceiling is compared against.
-    If the surcharge reached the invoice and not the counter, a client's stop button would
-    stop them later than their bill justified — the P1.3 shape, on a new rate.
-
-    Metered through the real pipeline, because the counter is the writer's output.
-    """
+async def test_a_new_call_in_a_month_that_was_surcharged_adds_no_surcharge() -> None:
+    """The month D-1411 shipped in holds both kinds of minute. `spend_state.billed_inr`, which the
+    compliance gate's ceiling is judged on, moves by exactly what the statement moves by, and the
+    surcharged minutes stay the ones already sold."""
     from apps.workers.pipeline import _meter
     from tests.llm_model_metering_test import _snapshot
 
     tenant_id, agent_id = await _seed_tenant(f"fakeagent_sur_{uuid.uuid4().hex[:8]}")
     await _plan(tenant_id, included=0, surcharge=SURCHARGE)
+    await _bill_minutes(tenant_id, minutes=7, model=UPGRADED_MODEL, source="agent")
+    before = await _summary(tenant_id)
     call_id = uuid7()
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -623,73 +524,18 @@ async def test_the_live_counter_accrues_the_surcharge_the_invoice_charges() -> N
         )
     await _meter(tenant_id, call_id, _snapshot())
 
+    after = await _summary(tenant_id)
     async with tenant_session(tenant_id) as session:
         billed = (
             await session.execute(
                 text("SELECT billed_inr FROM spend_state WHERE tenant_id = :t"), {"t": tenant_id}
             )
-        ).scalar()
-        summary = await usage_summary(session, tenant_id=tenant_id)
-    assert summary["llm_surcharge_inr"] > Decimal("0"), "the fixture call ran the upgrade"
-    assert Decimal(str(billed)) == to_paise(
-        summary["overage_cost_inr"] + summary["llm_surcharge_inr"]
-    ), "the counter and the statement must be about the same rupees"
-
-
-async def test_the_counter_telescopes_across_a_model_switch_mid_month() -> None:
-    """TWO calls, a model switch between them, metered through the real pipeline.
-
-    `month_increment` computes the surcharge as a DIFFERENCE of two month totals rather
-    than as `this call's minutes x the rate`, exactly like the overage beside it, and this
-    is the property that buys: however many calls meter and in whatever order, the running
-    `spend_state.billed_inr` equals the month's own figure — the one the invoice prints.
-    A per-call product would drift from it by the accumulated paise-allocation remainder,
-    and the drift only ever grows within a month.
-    """
-    from apps.workers.pipeline import _meter
-    from tests.llm_model_metering_test import _snapshot
-
-    tenant_id, agent_id = await _seed_tenant(f"fakeagent_tel_{uuid.uuid4().hex[:8]}")
-    await _plan(tenant_id, included=0, surcharge=SURCHARGE)
-
-    async def _one_call(model: str | None) -> None:
-        call_id = uuid7()
-        async with tenant_session(tenant_id) as session:
-            await session.execute(
-                text("UPDATE agents SET llm_model = CAST(:m AS text) WHERE id = :a"),
-                {"m": model, "a": agent_id},
-            )
-            await session.execute(
-                text(
-                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
-                    "to_e164, status, created_at, updated_at) VALUES (:i, :t, :a, :e, "
-                    "'outbound', '+919876500001', 'completed', now(), now())"
-                ),
-                {"i": call_id, "t": tenant_id, "a": agent_id, "e": f"exec_{uuid.uuid4().hex[:12]}"},
-            )
-        await _meter(tenant_id, call_id, _snapshot())
-
-    # One call on the base model — the agent names none, so the account default (none)
-    # falls through to the PLATFORM, which is never surcharged.
-    await _one_call(None)
-    # The client then puts this agent on the upgrade. Only the SECOND call carries it.
-    await _one_call(UPGRADED_MODEL)
-
-    async with tenant_session(tenant_id) as session:
-        billed = (
-            await session.execute(
-                text("SELECT billed_inr FROM spend_state WHERE tenant_id = :t"), {"t": tenant_id}
-            )
-        ).scalar()
-        summary = await usage_summary(session, tenant_id=tenant_id)
-
-    assert summary["llm_surcharge_minutes"] < summary["minutes_used"], (
-        "only the call after the switch carries the surcharge"
-    )
-    assert summary["llm_surcharge_models"] == [UPGRADED_MODEL]
-    assert Decimal(str(billed)) == to_paise(
-        summary["overage_cost_inr"] + summary["llm_surcharge_inr"]
-    ), "the running counter is the month's own figure, not a sum of per-call products"
+        ).scalar_one()
+    assert after["minutes_used"] > before["minutes_used"]
+    assert after["llm_surcharge_minutes"] == before["llm_surcharge_minutes"] == Decimal("7.00")
+    assert after["llm_surcharge_inr"] == before["llm_surcharge_inr"] > 0
+    assert after["llm_surcharge_models"] == [UPGRADED_MODEL]
+    assert billed == after["overage_cost_inr"] - before["overage_cost_inr"]
 
 
 # ============================================================================
@@ -774,81 +620,9 @@ def test_the_pricing_function_refuses_to_charge_for_an_unsurcharged_bucket() -> 
     assert priced.total_inr == to_paise(Decimal("10") * SURCHARGE)
 
 
-def test_the_client_chosen_sources_are_exactly_the_two_that_mean_a_client_chose() -> None:
-    """Read off `agents/llm_models.LlmModelSource` rather than retyped: a fourth level
-    (a campaign override, a per-lane choice) must be classified deliberately, not
-    inherited by whichever set happens to list it."""
-    from apps.api.agents.llm_models import LLM_MODEL_SOURCES
-
-    assert set(LLM_MODEL_SOURCES) > CLIENT_CHOSEN_LLM_SOURCES, (
-        "every surcharge-bearing source must be a real resolution level, and at least one "
-        "level (`platform`) must stay outside it"
-    )
-    assert set(LLM_MODEL_SOURCES) - CLIENT_CHOSEN_LLM_SOURCES == {"platform"}
-
-
-@pytest.mark.parametrize(
-    ("minutes", "surcharge", "expected"),
-    [
-        # THE ARM THE RATCHET FOUND UNCOVERED, and the reason it matters: this is the only
-        # line in the surcharge path that MULTIPLIES money. Everything above it returns a
-        # quantized zero, so a defect in the product itself — a lost paisa, a float, a
-        # rounding mode — would have been invisible while every other test passed.
-        ("10.00", "1.5000", "15.0000"),
-        # A third of a rupee against a third of a minute: neither operand is representable
-        # in binary floating point, so `float` arithmetic answers 0.11110000000000001 here.
-        # Decimal answers exactly, and the quantize is the only rounding that happens.
-        ("0.3333", "0.3333", "0.1111"),
-        # The rounding mode, pinned by a case that DISTINGUISHES it rather than one any
-        # mode would pass. 1.00005 is exactly half a paisa: ROUND_HALF_UP — what this repo
-        # quantizes money with, and the convention Indian invoicing expects — answers
-        # 1.0001, where ROUND_HALF_EVEN would answer 1.0000 because the preceding digit is
-        # even. A run that started answering 1.0000 here would have changed the rounding
-        # of every client's money without failing anything else.
-        ("1.0000", "1.00005", "1.0001"),
-    ],
-)
-def test_a_real_surcharge_multiplies_exactly_and_rounds_the_way_the_invoice_does(
-    minutes: str, surcharge: str, expected: str
-) -> None:
-    """`llm_surcharge_billed_inr`'s non-zero arm, driven for the first time.
-
-    `apps/workers/pipeline.py` calls this on the prepaid wallet debit, so the value it
-    returns is money leaving a client's balance. The three zero arms below are cheap to
-    reach and were already covered; this one costs a client real paise and was not.
-
-    FAILS IF: the multiply goes through a float, the quantize is dropped, or the rounding
-    mode moves off ROUND_HALF_UP.
-    """
-    answer = llm_surcharge_billed_inr(minutes=Decimal(minutes), surcharge=Decimal(surcharge))
-    assert answer == Decimal(expected)
-    assert str(answer) == expected, "the scale itself is the contract, not just the value"
-
-
-@pytest.mark.parametrize(
-    ("minutes", "surcharge"),
-    [
-        ("10.00", None),  # the plan quotes none
-        ("10.00", "0.0000"),  # the plan gives the upgrade away
-        ("0.00", "1.5000"),  # nothing ran
-        ("-5.00", "1.5000"),  # a correction that took minutes back off the month
-    ],
-)
-def test_nothing_is_billed_when_there_is_no_surcharge_or_no_minutes(
-    minutes: str, surcharge: str | None
-) -> None:
-    """All four refusals answer a quantized ZERO rather than `Decimal(0)`.
-
-    The scale matters downstream: these values are summed with quantized siblings and
-    handed to `to_paise`, and a bare `Decimal("0")` would make an invoice line's scale
-    depend on whether a plan happened to quote a surcharge.
-    """
-    answer = llm_surcharge_billed_inr(
-        minutes=Decimal(minutes),
-        surcharge=None if surcharge is None else Decimal(surcharge),
-    )
-    assert answer == Decimal("0")
-    assert str(answer) == "0.0000"
+def test_the_sources_that_carry_a_charge_are_the_two_a_client_chose_through() -> None:
+    assert {"agent", "organization"} == CLIENT_CHOSEN_LLM_SOURCES
+    assert PLATFORM_LLM_SOURCE not in CLIENT_CHOSEN_LLM_SOURCES
 
 
 @pytest.mark.parametrize(

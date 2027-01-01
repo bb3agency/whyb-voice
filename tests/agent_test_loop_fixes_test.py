@@ -43,6 +43,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.pool import QueuePool
 from tests.api_security_test import _make_tenant
+from tests.gemini_serving import gemini_serves
 from whyb_shared.call_script import CallScript, ConversationStage
 
 OPT_OUT_TOOL = ACTION_NAMES[OPT_OUT]
@@ -178,9 +179,7 @@ async def test_a_parser_that_raises_is_no_answer_not_an_escape(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 
     async def _complete(*_: Any, **__: Any) -> Any:

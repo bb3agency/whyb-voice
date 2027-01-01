@@ -26,6 +26,7 @@ from apps.workers.extraction import (
     SARVAM_PROVIDER,
     assist_capability,
 )
+from tests.gemini_serving import gemini_is_off, gemini_serves
 
 pytestmark = pytest.mark.anyio
 
@@ -55,9 +56,7 @@ def production(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict[str, Any]]
     settings = get_settings()
     monkeypatch.setattr(settings, "gemini_api_key", "g-test", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_resource", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", None, raising=False)
+    gemini_is_off(monkeypatch)
     monkeypatch.setattr(
         assist_leg, "off_call_offerable_models", lambda: frozenset({settings.copilot_fast_model})
     )
@@ -83,7 +82,7 @@ async def test_gemini_answers_for_any_account_once_attested(
     """A new account (no model chosen) and an account on a model the dashboard cannot use
     both get the platform's Gemini leg, before any Azure or Sarvam rung."""
     _attest_google()
-    leg = await assist_leg.account_assist_leg(cast(Any, _Session(chosen)))
+    leg = await assist_leg.google_assist_leg(cast(Any, _Session(chosen)))
     assert leg.provider == GOOGLE_PROVIDER and leg.serves_dashboard
     assert leg.model == get_settings().copilot_fast_model
     assert assist_capability(tenant_leg=leg).provider == GOOGLE_PROVIDER
@@ -93,7 +92,7 @@ async def test_gemini_answers_for_any_account_once_attested(
 async def test_without_the_attestation_sarvam_answers_and_an_operator_is_told_what_to_record(
     production: list[dict[str, Any]],
 ) -> None:
-    leg = await assist_leg.account_assist_leg(cast(Any, _Session(None)))
+    leg = await assist_leg.google_assist_leg(cast(Any, _Session(None)))
     assert leg.serves_dashboard is False
     assert leg.blocked_reason == NO_DATA_USE_ATTESTATION_REASON
     capability = assist_capability(tenant_leg=leg)
@@ -105,18 +104,16 @@ async def test_without_the_attestation_sarvam_answers_and_an_operator_is_told_wh
 async def test_azure_answers_only_when_configured_and_gemini_cannot(
     production: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    blocked = await assist_leg.account_assist_leg(cast(Any, _Session(None)))
+    blocked = await assist_leg.google_assist_leg(cast(Any, _Session(None)))
     assert assist_capability(tenant_leg=blocked).provider == SARVAM_PROVIDER
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     assert assist_capability(tenant_leg=blocked).provider == AZURE_PROVIDER
 
     # With Gemini serving, Azure being configured changes nothing.
     _attest_google()
-    serving = await assist_leg.account_assist_leg(cast(Any, _Session(None)))
+    serving = await assist_leg.google_assist_leg(cast(Any, _Session(None)))
     assert assist_capability(tenant_leg=serving).provider == GOOGLE_PROVIDER
 
 

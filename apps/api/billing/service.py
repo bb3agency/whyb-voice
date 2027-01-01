@@ -3327,8 +3327,7 @@ async def month_increment(
 
     `seconds` is this call's own `telephony_s` quantity, `tier` the rung it was metered on
     and `llm_model_bucket` the model bucket it was stamped into
-    (`rates.llm_surcharge_applies` decides, and `UNSURCHARGED_MODEL` is the answer for a
-    call the surcharge does not touch) — the three values the caller has just written to
+    (always `UNSURCHARGED_MODEL` since D-1411) — the three values the caller has just written to
     the ledger.
 
     **THE SURCHARGE IS THE SAME DIFFERENCE-OF-TWO-MONTHS ARITHMETIC** and deliberately not

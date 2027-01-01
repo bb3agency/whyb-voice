@@ -25,7 +25,7 @@ AZURE = chat.ChatLeg(
     url="https://res.test/openai/v1/chat/completions",
     api_key="az-test",
     wire_model="dep",
-    dialect="openai",
+    dialect="google",
 )
 ANSWER = {
     "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],

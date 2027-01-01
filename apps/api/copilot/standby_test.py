@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
+from tests.gemini_serving import gemini_is_off
 
 from apps.api.copilot import service
 from apps.api.copilot.model_tiers import LONG_QUESTION_CHARS
@@ -24,9 +25,7 @@ pytestmark = pytest.mark.anyio
 def standby_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """No Azure, no Gemini: the standby answers first."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", None, raising=False)
+    gemini_is_off(monkeypatch)
     monkeypatch.setattr(settings, "gemini_api_key", None, raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 

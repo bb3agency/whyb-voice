@@ -31,6 +31,7 @@ from tests.conftest import (
     SET_BUSINESS_HOURS_SQL,
     create_org_with_receptionist,
 )
+from tests.gemini_serving import gemini_serves
 from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 
@@ -44,9 +45,7 @@ def _nothing_attested() -> Any:
 @pytest.fixture
 def azure(monkeypatch: pytest.MonkeyPatch) -> Any:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
     return settings
 

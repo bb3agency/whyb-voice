@@ -40,7 +40,7 @@ from tests.kb_workflow_test import _tenant_with_published_agent
 from whyb_shared.retrieval import RetrievalRequest
 
 _LEG = ChatLeg(
-    url="https://example.invalid/embeddings", api_key="k", wire_model="d", dialect="openai"
+    url="https://example.invalid/embeddings", api_key="k", wire_model="d", dialect="google"
 )
 
 _TELUGU = "సన్‌రైజ్ క్లినిక్ ఆదివారం ఉదయం 9 నుండి మధ్యాహ్నం 12 వరకు తెరిచి ఉంటుంది."

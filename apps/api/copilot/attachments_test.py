@@ -22,6 +22,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from tests.gemini_serving import gemini_serves
 
 from apps.api.billing import ai_quota
 from apps.api.copilot import attachments, service, session_run
@@ -680,9 +681,7 @@ def azure(monkeypatch: pytest.MonkeyPatch) -> list[list[Any]]:
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
     from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 

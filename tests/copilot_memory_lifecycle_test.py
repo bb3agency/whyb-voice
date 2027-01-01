@@ -689,7 +689,6 @@ async def test_gemini_distils_first_and_azure_is_not_required(
         provider=GOOGLE_PROVIDER,
         serves_dashboard=True,
         blocked_reason=None,
-        account_chose_model=False,
     )
     monkeypatch.setattr(assist_leg, "google_assist_leg", lambda: serving)
     monkeypatch.setattr(get_settings(), "gemini_api_key", "test-gemini-key")

@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any, Final
 
 import pytest
+from tests.gemini_serving import gemini_serves
 
 from apps.api.copilot import service
 from apps.api.copilot.owner_egress import OwnerEgress, rewrite
@@ -95,9 +96,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 

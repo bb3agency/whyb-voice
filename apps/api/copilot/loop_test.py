@@ -17,6 +17,7 @@ from typing import Any, cast
 
 import httpx
 import pytest
+from tests.gemini_serving import gemini_is_off, gemini_serves
 from whyb_shared.engine import GOOGLE_DIRECT_MODELS, google_openai_compat_base_url
 from whyb_shared.spoken_style import style_for
 
@@ -59,9 +60,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     `azure_credentials()` requires all three and a half-set deployment is a different
     state with its own test."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 
@@ -536,9 +535,7 @@ async def test_nothing_configured_is_a_refusal_with_a_remediation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", None, raising=False)
+    gemini_is_off(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
     with pytest.raises(ProblemError) as raised:
@@ -705,9 +702,7 @@ def google_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """A deployment holding ONLY a Gemini key: no Azure leg, no Sarvam. So the account's own
     Gemini leg is the only thing that can answer, and it does so on rung 1."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", None, raising=False)
+    gemini_is_off(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
     monkeypatch.setattr(settings, "gemini_api_key", "gk-test", raising=False)
 
@@ -1065,9 +1060,7 @@ def sarvam_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """No usual model at all, only the standby: the production state of 27 Oct 2026, where
     a client's Pip question went straight to Sarvam."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", None, raising=False)
+    gemini_is_off(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 
 

@@ -54,6 +54,7 @@ from apps.api.copilot import identity
 from apps.api.copilot import prompt as prompt_module
 from apps.api.copilot import service as service_module
 from apps.api.copilot.schemas import CopilotAskIn
+from tests.gemini_serving import gemini_serves
 
 #: The names a client or an operator must never be told by the assistant, as whole words.
 #:
@@ -276,9 +277,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
+    gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
 
 
