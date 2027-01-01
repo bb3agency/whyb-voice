@@ -6715,7 +6715,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 85,
+            "maxItems": 90,
             "title": "Off",
             "type": "array"
           },
@@ -20250,6 +20250,11 @@
             "default": false,
             "title": "Unconfirmed",
             "type": "boolean"
+          },
+          "waiting_for_people": {
+            "default": false,
+            "title": "Waiting For People",
+            "type": "boolean"
           }
         },
         "required": [
@@ -30369,12 +30374,36 @@
             ],
             "title": "App Secret"
           },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
           "mapping": {
             "additionalProperties": {
               "type": "string"
             },
             "title": "Mapping",
             "type": "object"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "source": {
             "enum": [
@@ -41444,6 +41473,184 @@
         "title": "ForgetCallerOut",
         "type": "object"
       },
+      "FormAckOut": {
+        "additionalProperties": false,
+        "description": "The same words for every entry, so a sender learns nothing of the person or the account.",
+        "properties": {
+          "status": {
+            "const": "received",
+            "default": "received",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "FormAckOut",
+        "type": "object"
+      },
+      "FormLinkedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "FormLinkedOut",
+        "type": "object"
+      },
+      "FormOut": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "daily_limit": {
+            "title": "Daily Limit",
+            "type": "integer"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          },
+          "entries_today": {
+            "title": "Entries Today",
+            "type": "integer"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "google_form",
+              "website",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_entry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Entry At"
+          },
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mapping",
+            "type": "object"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_for_a_day": {
+            "title": "Waiting For A Day",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "kind",
+          "active",
+          "entries",
+          "entries_today",
+          "last_entry_at",
+          "waiting",
+          "waiting_for_a_day",
+          "daily_limit",
+          "late",
+          "problem",
+          "fields",
+          "mapping"
+        ],
+        "title": "FormOut",
+        "type": "object"
+      },
+      "FormsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "forms": {
+            "items": {
+              "$ref": "#/components/schemas/FormOut"
+            },
+            "maxItems": 50,
+            "title": "Forms",
+            "type": "array"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          }
+        },
+        "required": [
+          "forms",
+          "refusal"
+        ],
+        "title": "FormsOut",
+        "type": "object"
+      },
       "ForwardingOut": {
         "additionalProperties": false,
         "properties": {
@@ -51460,6 +51667,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "campaign",
                   "follow_up",
                   "source",
                   "account"
@@ -51756,6 +51964,29 @@
           "caller": {
             "$ref": "#/components/schemas/LeadSourceCallerOut"
           },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
           "consent_basis": {
             "enum": [
               "inquiry",
@@ -51784,6 +52015,17 @@
             },
             "title": "Mapping",
             "type": "object"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "previous_secret_expires_at": {
             "anyOf": [
@@ -51814,6 +52056,9 @@
         "required": [
           "id",
           "source",
+          "name",
+          "campaign_id",
+          "campaign_name",
           "ingest_path",
           "caller",
           "active",
@@ -53431,6 +53676,100 @@
           "url"
         ],
         "title": "LinkIn",
+        "type": "object"
+      },
+      "LinkSheetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent"
+          },
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "phone": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Phone",
+            "type": "string"
+          },
+          "spreadsheet_id": {
+            "pattern": "^[A-Za-z0-9_-]{20,200}$",
+            "title": "Spreadsheet Id",
+            "type": "string"
+          },
+          "worksheet": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Worksheet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "spreadsheet_id",
+          "worksheet",
+          "name",
+          "phone"
+        ],
+        "title": "LinkSheetIn",
         "type": "object"
       },
       "ListAddedOut": {
@@ -66830,6 +67169,10 @@
           "waiting_for_calling_hours": {
             "title": "Waiting For Calling Hours",
             "type": "boolean"
+          },
+          "waiting_for_people": {
+            "title": "Waiting For People",
+            "type": "boolean"
           }
         },
         "required": [
@@ -66849,6 +67192,7 @@
           "complaint_reviewed_at",
           "not_calling",
           "waiting_for_calling_hours",
+          "waiting_for_people",
           "effective_concurrency",
           "speed",
           "finish",
@@ -79464,6 +79808,27 @@
         "title": "SheetEndpointOut",
         "type": "object"
       },
+      "SheetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "spreadsheet_id": {
+            "pattern": "^[A-Za-z0-9_-]{20,200}$",
+            "title": "Spreadsheet Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "spreadsheet_id"
+        ],
+        "title": "SheetIn",
+        "type": "object"
+      },
       "SheetListIn": {
         "additionalProperties": false,
         "properties": {
@@ -79492,21 +79857,34 @@
         "title": "SheetListIn",
         "type": "object"
       },
-      "SheetTabsOut": {
+      "SheetTabOut": {
         "additionalProperties": false,
         "properties": {
-          "tabs": {
+          "columns": {
             "items": {
               "type": "string"
             },
-            "title": "Tabs",
+            "title": "Columns",
             "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suggestion": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Suggestion",
+            "type": "object"
           }
         },
         "required": [
-          "tabs"
+          "name",
+          "columns",
+          "suggestion"
         ],
-        "title": "SheetTabsOut",
+        "title": "SheetTabOut",
         "type": "object"
       },
       "SheetsPickerOut": {
@@ -95922,6 +96300,43 @@
         "title": "WebhooksOut",
         "type": "object"
       },
+      "WebsiteFormIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WebsiteFormIn",
+        "type": "object"
+      },
+      "WebsiteFormOut": {
+        "additionalProperties": false,
+        "description": "The one moment the address is shown: it is the form's whole secret.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "push_path": {
+            "title": "Push Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "push_path"
+        ],
+        "title": "WebsiteFormOut",
+        "type": "object"
+      },
       "WeekFiguresOut": {
         "additionalProperties": false,
         "description": "The counts a paragraph was written from (`weekly_summary.WeekFigures`); a field a\nrow stored before it existed reads as null, and a stored key this model no longer names\nis dropped where the row is read (`_week_figures`), so the model itself still forbids\nunknown fields.",
@@ -98368,6 +98783,23 @@
         "title": "SwitchIn",
         "type": "object"
       },
+      "apps__api__actions__routes__SheetTabsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "tabs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tabs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tabs"
+        ],
+        "title": "SheetTabsOut",
+        "type": "object"
+      },
       "apps__api__admin__routes__KycRecordOut": {
         "additionalProperties": false,
         "properties": {
@@ -98504,6 +98936,24 @@
           "reply"
         ],
         "title": "TestTurnOut",
+        "type": "object"
+      },
+      "apps__api__campaigns__form_routes__SheetTabsOut": {
+        "additionalProperties": false,
+        "description": "The tabs of the spreadsheet that hold a Google Form's answers. Names only, no answer.",
+        "properties": {
+          "tabs": {
+            "items": {
+              "$ref": "#/components/schemas/SheetTabOut"
+            },
+            "title": "Tabs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tabs"
+        ],
+        "title": "SheetTabsOut",
         "type": "object"
       },
       "apps__api__campaigns__improve_routes__SwitchIn": {
@@ -100474,6 +100924,46 @@
         "summary": "Cloudflare's usage notifications, proved by our secret",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/hooks/v1/form/{webhook_id}": {
+      "post": {
+        "description": "The address shown once when a website form is linked. Takes JSON, `application/x-www-form-urlencoded` or `multipart/form-data`. Every entry sent to a right address is answered 200; what became of it is on the account's own pages.",
+        "operationId": "form_entry_hooks_v1_form__webhook_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "webhook_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Webhook Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormAckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One entry of a website form, from any form tool (D-1416)",
+        "tags": [
+          "lead-ingest"
         ]
       }
     },
@@ -124847,6 +125337,283 @@
         "x-whyb-permission": "leads:dispatch"
       }
     },
+    "/v1/campaigns/{campaign_id}/forms": {
+      "get": {
+        "operationId": "linked_forms_v1_campaigns__campaign_id__forms_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The forms linked to this campaign, and how many people each brought",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/forms/google-sheet/link": {
+      "post": {
+        "operationId": "link_form_sheet_v1_campaigns__campaign_id__forms_google_sheet_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkSheetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormLinkedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Link a Google Form by the sheet it saves to; only answers after this are taken",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/forms/google-sheet/read": {
+      "post": {
+        "operationId": "read_form_sheet_v1_campaigns__campaign_id__forms_google_sheet_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apps__api__campaigns__form_routes__SheetTabsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "See which columns a Google Form's sheet has, before linking it",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/forms/website": {
+      "post": {
+        "operationId": "link_website_form_v1_campaigns__campaign_id__forms_website_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebsiteFormIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteFormOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Link a website form: one address to paste into any form tool, shown once",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/forms/{source_id}": {
+      "delete": {
+        "description": "Who it brought already stays on the campaign and is called by it. From now on the account's own new-people calls take whoever fills it in.",
+        "operationId": "unlink_source_v1_campaigns__campaign_id__forms__source_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Give a form back to the account's own new-people calls",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "org:manage"
+      },
+      "put": {
+        "operationId": "link_source_v1_campaigns__campaign_id__forms__source_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Move a lead source of the account into this campaign, which alone calls its people",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/campaigns/{campaign_id}/give-callers-time": {
       "get": {
         "description": "On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at WHYB Voice's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept.",
@@ -138355,7 +139122,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SheetTabsOut"
+                  "$ref": "#/components/schemas/apps__api__actions__routes__SheetTabsOut"
                 }
               }
             },
