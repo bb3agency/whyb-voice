@@ -557,7 +557,7 @@ describe("how changes take effect", () => {
     expect(container.textContent).toContain(HEARD);
     expect(container.textContent).toContain("From the next call");
     expect(card("Voice")).toContain("How it sounds, not what it says");
-    expect(card("What it knows")).toContain("A call on can look it up");
+    expect(card("What it knows")).toContain("even during a call");
     expect(card("Script")).toContain("Once its line or campaign is live");
     expect(card("Call length")).toContain("10 minutes by default. Set 1 to 60");
     // Knowledge can be looked up mid-call, so the whole call is not said to be unchanged.
