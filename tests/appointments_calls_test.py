@@ -23,6 +23,7 @@ from tests.appointments_support import (
     book,
     clinic,
     due_now,
+    far_from_midnight,
     google,
     held,
     history,
@@ -151,8 +152,11 @@ async def test_a_person_who_asked_not_to_be_called_is_not_and_is_not_planned_aga
     assert (after.no_call_reason, after.next_call_at) == ("refused", None)
 
 
-async def test_the_late_call_waits_for_a_desk_that_marks_who_has_come() -> None:
+async def test_the_late_call_waits_for_a_desk_that_marks_who_has_come(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """FAILS IF: people sitting in the waiting room are rung to ask where they are."""
+    far_from_midnight(monkeypatch)
     tenant_id, _, _ = await clinic(late_on=True, late_minutes=10)
     late, here = (
         await book(tenant_id, soon()),

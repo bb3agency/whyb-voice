@@ -36,6 +36,7 @@ from tests.appointments_support import (
     book,
     clinic,
     due_now,
+    far_from_midnight,
     google,
     held,
     history,
@@ -331,7 +332,10 @@ async def _marked(tenant_id: UUID, appointment_id: UUID, *, minutes_ago: int) ->
         )
 
 
-async def test_somebody_who_did_not_come_is_asked_for_another_time(meta: Meta) -> None:
+async def test_somebody_who_did_not_come_is_asked_for_another_time(
+    meta: Meta, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    far_from_midnight(monkeypatch)
     tenant_id, _, _ = await clinic(late_on=True, late_by="whatsapp", late_minutes=60)
     await _agrees(tenant_id)
     row = await book(tenant_id, soon())

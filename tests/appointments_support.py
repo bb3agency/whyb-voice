@@ -13,9 +13,10 @@ import httpx
 import pytest
 from apps.api.actions import credentials as creds
 from apps.api.actions import execution
-from apps.api.appointments import calendar_sync, openings, service
+from apps.api.appointments import calendar_sync, calls, openings, service
 from apps.api.appointments import settings as own
 from apps.api.db.session import tenant_session
+from apps.workers import booking_messages
 from sqlalchemy import text
 from tests.callback_dispatch_test import _dialable_tenant
 from whyb_shared.calling_window import IST, ist_wall_clock
@@ -214,3 +215,14 @@ async def due_now(tenant_id: UUID, appointment_id: UUID) -> None:
             text("UPDATE appointments SET next_call_at = now() WHERE id = :id"),
             {"id": appointment_id},
         )
+
+
+def far_from_midnight(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Now is noon to what decides which day a booking and a mark belong to, whatever the hour the
+    test runs at: some minutes ago is then the same day."""
+    now = datetime.now(UTC)
+    half = timedelta(hours=12)
+    to_noon = ist_wall_clock(now).replace(hour=12) - ist_wall_clock(now)
+    monkeypatch.setattr(service, "day_bounds", lambda _day: (now - half, now + half))
+    for module in (calls, booking_messages):
+        monkeypatch.setattr(module, "ist_wall_clock", lambda at: ist_wall_clock(at) + to_noon)

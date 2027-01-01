@@ -38,7 +38,8 @@ async def _call(
     lead_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
     call_id = uuid.uuid4()
-    now = datetime.now(UTC) - timedelta(minutes=1)
+    # A minute ago, and still today just after midnight.
+    now = max(datetime.now(UTC) - timedelta(minutes=1), datetime.fromisoformat(_ist_midnight()))
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
