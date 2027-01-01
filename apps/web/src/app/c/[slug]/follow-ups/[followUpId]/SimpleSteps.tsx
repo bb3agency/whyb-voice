@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, MessageCircle, Phone, PhoneForwarded, Plus, X, type LucideIcon } from "lucide-react";
+import { Bell, MessageCircle, Pencil, Phone, PhoneForwarded, Plus, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -21,6 +21,7 @@ import { withSaved } from "@/lib/withSaved";
 import { stepLines } from "../followUpCopy";
 import { timesMore } from "../situationCopy";
 import { HereTag } from "./StepsTab";
+import { useNewMessage } from "./useNewMessage";
 import { firstCall, firstWait, heldByDraft, messagesOf, waitMinutes, type PlannedMessage } from "./simpleSteps";
 
 /** The most messages a card takes (`follow_ups/deciding.MAX_MESSAGES`). */
@@ -212,13 +213,26 @@ function MessageSteps({ situation, followUp, locked, here, onHere }: StepsProps)
   const lastDay = messages.at(-1)?.afterDays ?? 0;
   const nextDay = Math.min(DAY_CHOICES.find((day) => day > lastDay) ?? lastDay + 7, dayLimit);
 
+  const room = messages.length < MAX_MESSAGES && nextDay > lastDay;
+  const add = (templateId: string) => choices.set([...messages, { afterDays: nextDay, templateId, values: null }]);
+  const fresh = useNewMessage({ enabled: !locked, offered, used: messages.map((message) => message.templateId), onUse: room ? add : null });
+
   if (messages.length === 0) {
     return (
       <div className="space-y-3">
-        <p className="text-body text-ink">It sends your own WhatsApp messages, and none is approved yet.</p>
-        <Link href={href(whatsappConnectPath(session.orgSlug))} className={SECONDARY_BUTTON_SM}>
-          Add a message
-        </Link>
+        <p className="text-body text-ink">It sends your own WhatsApp messages, and none can be sent yet.</p>
+        {locked ? null : fresh.write ? (
+          <button type="button" className={SECONDARY_BUTTON_SM} onClick={fresh.write}>
+            <Plus aria-hidden className="size-4" />
+            Add a message
+          </button>
+        ) : (
+          <Link href={href(whatsappConnectPath(session.orgSlug))} className={SECONDARY_BUTTON_SM}>
+            Open WhatsApp
+          </Link>
+        )}
+        {fresh.standing}
+        {fresh.drawer}
       </div>
     );
   }
@@ -277,19 +291,23 @@ function MessageSteps({ situation, followUp, locked, here, onHere }: StepsProps)
           end={planned ? <HereTag count={here?.get(planned.toldId) ?? 0} where="Then you are told" onPress={() => onHere([planned.toldId], "Then you are told")} /> : undefined}
         />
       </ol>
-      {!locked && messages.length < MAX_MESSAGES && nextDay > lastDay ? (
-        unused.length > 0 ? (
-          <button type="button" className={`${TEXT_ACTION} mt-3`} onClick={() => choices.set([...messages, { afterDays: nextDay, templateId: unused[0]!.template_id, values: null }])}>
+      {/* An approved one that no day sends yet goes straight in; with none left, a new one is written. */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 empty:hidden">
+        {!locked && room && (unused.length > 0 || fresh.write) ? (
+          <button type="button" className={TEXT_ACTION} onClick={() => (unused.length > 0 ? add(unused[0]!.template_id) : fresh.write?.())}>
             <Plus aria-hidden className="size-4" />
             Add a message
           </button>
-        ) : (
-          <Link href={href(whatsappConnectPath(session.orgSlug))} className={`${TEXT_ACTION} mt-3`}>
-            <Plus aria-hidden className="size-4" />
-            Make another message
-          </Link>
-        )
-      ) : null}
+        ) : null}
+        {!locked && fresh.write && (unused.length > 0 || !room) ? (
+          <button type="button" className={TEXT_ACTION} onClick={fresh.write}>
+            <Pencil aria-hidden className="size-4" />
+            Write a new one
+          </button>
+        ) : null}
+      </div>
+      {fresh.standing}
+      {fresh.drawer}
       <p className="mt-2 text-meta text-ink-muted">Nobody gets the same message twice.</p>
       <SaveChoices
         situation={situation}

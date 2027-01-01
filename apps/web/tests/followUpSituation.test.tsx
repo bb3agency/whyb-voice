@@ -5,10 +5,12 @@ import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
 import { heldByDraft, messagesOf } from "@/app/c/[slug]/follow-ups/[followUpId]/simpleSteps";
 import { ToastProvider } from "@/components/arc/toast";
 import type { Me } from "@/lib/api/client";
+import type { WhatsAppTemplate } from "@/lib/api/whatsapp";
 import type { FollowUpOut } from "@/lib/api/followUps";
 
 import { expectNoA11yViolations } from "./a11y";
-import { NEXT_PAGE, NOW_COUNTS, OFF, TRIED, decidingFollowUp, situation, situations } from "./fixtures/followUpPeople";
+import { NEXT_PAGE, NOW_COUNTS, OFF, OFFERED, TRIED, decidingFollowUp, offered, situation, situations } from "./fixtures/followUpPeople";
+import { ACCOUNT, TEMPLATES, WHATSAPP_CONNECTED } from "./fixtures/whatsapp";
 import { ownWordsRead, problem, renderClientPage, type Routes } from "./harness";
 
 /** One situation's page (D-1418): its numbers, the few choices a card takes, what ends it and Try it,
@@ -187,6 +189,71 @@ describe("Still deciding", () => {
     // The server refuses a second save of an off one's calls, and shows the draft of an off Still deciding.
     const waiting = decidingFollowUp({ status: "off", has_unpublished_changes: true });
     expect([heldByDraft("missed", waiting), heldByDraft("deciding", waiting)]).toEqual([true, false]);
+  });
+});
+
+describe("writing a message from Still deciding", () => {
+  const MANAGER: Me = { ...OWNER, permissions: [...OWNER.permissions, "org:manage"] };
+  const MADE: WhatsAppTemplate = { ...TEMPLATES[1]!, id: "t-new", account_id: ACCOUNT.id, name: "come_and_see", origin: "client", purpose: null, status: "pending", rejection_code: null };
+  const withMade = (status: string) => {
+    let made = false;
+    const now = { ...MADE, status };
+    const approved = { ...situation("deciding").choices, offered: [...OFFERED, offered("t-new", "come_and_see", { replies: ["Call me", "Not now"] })] };
+    return {
+      "/v1/me": MANAGER,
+      "/v1/whatsapp": WHATSAPP_CONNECTED,
+      "/v1/whatsapp/templates": () => (made ? [now] : []),
+      "/v1/follow-ups/situations": () => situations(made && status === "approved" ? { deciding: { choices: approved } } : {}),
+      "POST /v1/whatsapp/templates": () => {
+        made = true;
+        return now;
+      },
+    } satisfies Routes;
+  };
+  const write = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Write a new one" }));
+    const drawer = await screen.findByRole("dialog", { name: "New message" });
+    // A Follow-up's message starts with its two buttons.
+    expect((within(drawer).getByRole("radio", { name: "Two reply buttons" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.change(within(drawer).getByLabelText("What is this message for?"), { target: { value: "Come and see" } });
+    fireEvent.change(within(drawer).getByLabelText("The message"), { target: { value: "Would you like to come and see it?" } });
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send to Meta" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New message" })).toBeNull());
+  };
+
+  it("says that it waits for Meta, offers it to no day before that, and keeps what was chosen", async () => {
+    const { calls } = await open("fu-deciding", withMade("pending"));
+    fireEvent.change(await pick("When message 1 goes"), { target: { value: "2" } });
+    await write();
+    expect(await screen.findByText("Waiting for Meta: “Come and see”. It answers in up to 24 hours. Once approved, you can choose it here.")).toBeTruthy();
+    expect(Array.from((await pick("Message 1")).options).some((option) => option.text === "Come and see")).toBe(false);
+    expect((await pick("When message 1 goes")).value).toBe("2");
+    expect(JSON.parse(calls.find((call) => call.method === "POST")!.body!).button).toEqual({ kind: "replies", texts: ["Call me", "Not now"] });
+    expect(puts(calls)).toEqual([]);
+  });
+
+  it("chooses it once it may be sent, and leaves the saving to the owner", async () => {
+    const { calls } = await open("fu-deciding", withMade("approved"));
+    await write();
+    await waitFor(async () => expect((await pick("Message 4")).value).toBe("t-new"));
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    expect(puts(calls)).toEqual([]);
+  });
+
+  it("says when Meta does not allow it", async () => {
+    await open("fu-deciding", withMade("rejected"));
+    await write();
+    expect(await screen.findByText(/Meta does not allow “Come and see”\./)).toBeTruthy();
+  });
+
+  it("is where somebody with no message at all begins", async () => {
+    await open("deciding", {
+      ...withMade("pending"),
+      "/v1/follow-ups/situations": situations({ deciding: { ...OFF, follow_up: null, needs: ["whatsapp_message"], choices: { ...situation("deciding").choices, messages: [], offered: [] } } }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Add a message" }));
+    expect(await screen.findByRole("dialog", { name: "New message" })).toBeTruthy();
+    expect((screen.getByRole("switch", { name: "Still deciding", hidden: true }) as HTMLInputElement).disabled).toBe(true);
   });
 });
 

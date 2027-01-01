@@ -76,7 +76,8 @@ export function SituationScreen({ name }: { name: SituationKey }) {
     );
   }
   const { icon: Icon, place } = SITUATION_LOOK[name];
-  const fixes = card.needs.flatMap((need) => fixOf(need, card.situation, trialNotice !== null) ?? []);
+  // That a message is missing is said where one is written, among the steps.
+  const fixes = card.needs.filter((need) => need !== "whatsapp_message").flatMap((need) => fixOf(need, card.situation, trialNotice !== null) ?? []);
   return (
     <PageStack>
       <PageTop

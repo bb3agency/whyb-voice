@@ -117,6 +117,8 @@ const END_WORDS: Record<string, (own: OwnWords) => string> = {
   said_no: () => "They said no",
   asked_for_person: () => "They asked for a person",
   with_colleague: () => "A colleague has them",
+  asked_for_call: () => "They tapped for a call",
+  not_now: () => "They tapped not now",
 };
 
 export function endWords(code: string, own: OwnWords): string {

@@ -57,6 +57,7 @@ from apps.api.tenancy import billing_address
 from apps.api.tenancy.business_profile import Branch
 from apps.api.tenancy.models import CALL_LINE_REQUEST_TEXT_MAX
 from apps.api.tenancy.signup_routes import SignupIn
+from apps.api.whatsapp import template_edit
 from apps.workers import campaign_script_ask
 from pydantic import BaseModel
 from whyb_shared import business_outcomes, call_script, cut_off, events, lead_fields
@@ -233,6 +234,7 @@ MIRRORS: list[tuple[str, str, Any]] = [
     ("lib/api/dnc.ts", "RESTORE_NOTE_MAX", dnc.RESTORE_NOTE_MAX),
     ("lib/api/dnc.ts", "RESTORE_NOTE_MIN", dnc.RESTORE_NOTE_MIN),
     ("lib/api/followUps.ts", "FOLLOW_UP_START_MAX", follow_ups_service.MAX_START_LEADS),
+    ("lib/whatsappMessage.ts", "REPLY_TEXT_MAX", template_edit.REPLY_TEXT_MAX),
     ("lib/api/forwarding.ts", "RING_SECONDS", list(forwarding_models.RING_SECONDS)),
     ("lib/api/forwarding.ts", "DEFAULT_RING_SECONDS", forwarding_models.DEFAULT_RING_SECONDS),
     ("lib/api/importColumns.ts", "MAX_COLUMNS_PER_SAVE", import_columns.MAX_COLUMNS_PER_SAVE),

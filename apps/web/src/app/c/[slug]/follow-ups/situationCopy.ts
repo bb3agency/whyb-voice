@@ -172,7 +172,7 @@ export interface Fix {
 }
 
 /** What is missing, and the button that goes and puts it right. */
-export function fixOf(need: SituationNeed, situation: Pick<Situation, "managed_in" | "follow_up">, onTrial: boolean): Fix | null {
+export function fixOf(need: SituationNeed, situation: Pick<Situation, "key" | "managed_in" | "follow_up">, onTrial: boolean): Fix | null {
   const bookings = situation.managed_in === "appointments";
   switch (need) {
     case "outbound_agent":
@@ -182,7 +182,8 @@ export function fixOf(need: SituationNeed, situation: Pick<Situation, "managed_i
     case "whatsapp":
       return { why: "It needs your WhatsApp number.", label: "Connect WhatsApp", path: `integrations#${WHATSAPP_ANCHOR}` };
     case "whatsapp_message":
-      return { why: "It needs an approved WhatsApp message.", label: "Add a message", path: `integrations#${WHATSAPP_ANCHOR}` };
+      // Written and chosen on the card's own page.
+      return { why: "It needs an approved WhatsApp message.", label: "Add a message", path: `follow-ups/${situation.follow_up?.id ?? situation.key}` };
     case "fix":
       return situation.follow_up
         ? { why: "One of its steps cannot run.", label: "See what to fix", path: `follow-ups/${situation.follow_up.id}` }

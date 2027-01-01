@@ -29,6 +29,9 @@ export type MessageDraft = {
 export const TITLE_MAX = 60;
 export const BUTTON_TEXT_MAX = 40;
 export const REPLY_TEXT_MAX = 25;
+/** The two a new message can have, in this order: a tap is known by its place
+ *  (`whatsapp/template_edit.FOLLOW_UP_REPLIES`). The words are the owner's to change. */
+export const FOLLOW_UP_REPLIES: MessageButton = { kind: "replies", texts: ["Call me", "Not now"] };
 export const BODY_MAX = 1024;
 
 export const mark = (label: string) => `[${label}]`;
@@ -109,6 +112,7 @@ export function problemOf(
 /** What is wrong with the button, or null. Said under its own box. */
 export function buttonProblem(button: MessageButton | null): string | null {
   if (button?.kind === "replies") {
+    if (button.texts.some((text) => /[[\]{}]/.test(text))) return "A button cannot hold a detail.";
     const words = button.texts.map((text) => text.trim().toLowerCase());
     return words.every(Boolean) && new Set(words).size === words.length
       ? null

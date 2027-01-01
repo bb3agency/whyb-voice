@@ -441,6 +441,9 @@ are in the chapter "People first", under "Where the pictures and the truth diffe
   **Change every step** opens the full editor (drafts, publish, undo). Steps somebody shaped by hand
   have only the full editor, because a card writes its steps whole. While changes wait to be
   published the choices wait too.
+* **A message for Still deciding** is written in the WhatsApp editor, opened over the card, with the
+  two reply buttons chosen to begin with. Until Meta approves it the card says that it waits and no
+  day can send it; approved at once, it is put on the next day, for the owner to save.
 * **One nobody has made yet** answers to its own word (`/follow-ups/new`, `missed`, `deciding`).
   Looking makes nothing.
 * **Nobody in any list**: what may be switched on, what each needs first, and one button for the next

@@ -2,7 +2,8 @@
 
 /**
  * What a WhatsApp message is made of, with the customer's view beside it (D-1162): its title, its
- * words with the details put in by a button, its small last line and its button.
+ * words with the details put in by a button, its small last line and what is tapped under it: one
+ * button, or the two replies of a Follow-up (D-1418).
  *
  * AI IS ALWAYS AT HAND, and does one of three things the owner can see: writes the whole message,
  * tidies up what they typed, or fixes what Meta refused or would. They may say what they want in
@@ -13,6 +14,7 @@
 import { Bold, Italic, Plus, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { PressPill } from "@/components/console/pressPill";
 import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { MessagePreview } from "@/components/whatsapp/MessagePreview";
@@ -22,6 +24,7 @@ import { lookup } from "@/lib/lookup";
 import {
   BODY_MAX,
   BUTTON_TEXT_MAX,
+  FOLLOW_UP_REPLIES,
   REPLY_TEXT_MAX,
   TITLE_MAX,
   buttonProblem,
@@ -192,18 +195,72 @@ function NewDetail({
   );
 }
 
+/** What is put under the words. Two reply buttons are given to a message as it is first made: Meta
+ *  approves them with it, and the server takes none added later. */
+const KINDS = [
+  { kind: "", label: "No button" },
+  { kind: "replies", label: "Two reply buttons" },
+  { kind: "call", label: "Call us" },
+  { kind: "link", label: "Open a web page" },
+] as const;
+
+/** What a tap on each of the two does, by its place (`follow_ups/replies`). */
+const REPLY_JOBS = [
+  { label: "First button", does: "Books a call for them, as they asked." },
+  { label: "Second button", does: "Ends the Follow-up for them, kindly." },
+] as const;
+
+function ReplyFields({ value, problem, problemId, onChange }: { value: Extract<MessageButton, { kind: "replies" }>; problem: string | null; problemId: string; onChange: (next: MessageButton) => void }) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {REPLY_JOBS.map(({ label, does }, i) => (
+          <label key={label} className="block min-w-0">
+            <span className={FIELD_LABEL}>{label}</span>
+            <input
+              className={FIELD}
+              value={value.texts[i] ?? ""}
+              maxLength={REPLY_TEXT_MAX}
+              aria-invalid={problem ? true : undefined}
+              aria-describedby={`${problemId}-job-${i}${problem ? ` ${problemId}-problem` : ""}`}
+              onChange={(e) => onChange({ ...value, texts: value.texts.map((was, k) => (k === i ? e.target.value : was)) })}
+            />
+            <span id={`${problemId}-job-${i}`} className={FIELD_HINT}>
+              {does}
+            </span>
+          </label>
+        ))}
+      </div>
+      {problem ? <FieldMessage id={`${problemId}-problem`}>{problem}</FieldMessage> : <p className={FIELD_HINT}>They work when a Follow-up sends this message.</p>}
+    </div>
+  );
+}
+
 function ButtonFields({
   value,
   onChange,
   phone,
+  replies,
 }: {
   value: MessageButton | null;
   onChange: (next: MessageButton | null) => void;
   phone: string;
+  /** `new`: it can be given the two. `held`: it has the two, and keeps them. Null: neither. */
+  replies: "new" | "held" | null;
 }) {
   const id = useId();
   const problem = buttonProblem(value);
-  if (value?.kind === "replies") {
+  if (value?.kind === "replies" && replies === "held") {
+    return (
+      <fieldset className="rounded-[1.125rem] bg-(--place-tint) p-4" data-place="evening">
+        <legend className="float-left mb-3 text-body font-semibold text-(--place)">Buttons under it</legend>
+        <div className="clear-both">
+          <ReplyFields value={value} problem={problem} problemId={id} onChange={onChange} />
+        </div>
+      </fieldset>
+    );
+  }
+  if (value?.kind === "replies" && replies === null) {
     return (
       <fieldset className="space-y-3">
         <legend className={FIELD_LABEL}>Buttons your customer can tap</legend>
@@ -232,19 +289,23 @@ function ButtonFields({
   const choose = (kind: string) => {
     if (kind === "call") onChange({ kind, text: "Call us", value: phone });
     else if (kind === "link") onChange({ kind, text: "Open our page", value: "" });
+    else if (kind === "replies") onChange(FOLLOW_UP_REPLIES);
     else onChange(null);
   };
   return (
-    <div className="space-y-3">
-      <label className="block">
-        <span className={FIELD_LABEL}>Button</span>
-        <select className={FIELD} value={value?.kind ?? ""} onChange={(e) => choose(e.target.value)}>
-          <option value="">No button</option>
-          <option value="call">Call us</option>
-          <option value="link">Open a web page</option>
-        </select>
-      </label>
-      {value && (
+    <div className="space-y-3.5 rounded-[1.125rem] bg-(--place-tint) p-4" data-place="evening">
+      <fieldset>
+        <legend className="mb-3 text-body font-semibold text-(--place)">Buttons under it</legend>
+        <div className="flex flex-wrap gap-2">
+          {KINDS.filter(({ kind }) => kind !== "replies" || replies === "new").map(({ kind, label }) => (
+            <PressPill key={kind} type="radio" name={`${id}-kind`} pressed={(value?.kind ?? "") === kind} onPress={() => choose(kind)}>
+              {label}
+            </PressPill>
+          ))}
+        </div>
+      </fieldset>
+      {value?.kind === "replies" ? <ReplyFields value={value} problem={problem} problemId={id} onChange={onChange} /> : null}
+      {value && value.kind !== "replies" && (
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
           <label className="block min-w-0">
             <span className={FIELD_LABEL}>Button words</span>
@@ -421,6 +482,7 @@ export function MessageFields({
   refused,
   onAddDetail,
   before,
+  replies,
 }: {
   session: Session;
   account: WhatsAppAccount;
@@ -439,6 +501,8 @@ export function MessageFields({
   refused: string | null;
   onAddDetail?: (detail: Detail) => void;
   before?: ReactNode;
+  /** Whether it can be given the two reply buttons of a Follow-up, or has them. */
+  replies: "new" | "held" | null;
 }) {
   const problem = problemOf(draft, { known, keep });
   const wrong = problem ?? refused;
@@ -508,6 +572,7 @@ export function MessageFields({
         </label>
         <ButtonFields
           value={draft.button}
+          replies={replies}
           phone={account.display_phone_number ?? ""}
           onChange={(button) => onDraft({ ...draft, button })}
         />

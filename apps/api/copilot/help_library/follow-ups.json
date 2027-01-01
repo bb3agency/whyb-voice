@@ -19,8 +19,8 @@
   "answer": "A Follow-up calls or sends a WhatsApp to each {person} at the right time, without you. The page shows who needs you, who is next and when.",
   "steps": [
     "Open [[{People}]], then [[Follow-ups]]. [[Who is next]] lists each {person} with the one next thing for them.",
-    "Under [[What runs by itself]], switch on what fits you, such as [[You missed their call]] or [[Still deciding]]. A card that lacks something says what, with the button to fix it.",
-    "Press [[Change]] on a card to choose the days, the messages or how often to call again. [[Change every step]] opens all of it.",
+    "Under [[What runs by itself]], switch on what fits you, such as [[You missed their call]] or [[Still deciding]]. A card that lacks something says what.",
+    "Press [[Change]] on a card to choose the days, the messages or how often to call again. [[Change every step]] opens all of it. [[Write a new one]] makes a WhatsApp message, with [[Two reply buttons]] if you like.",
     "For anything else, press [[Tell Pip what you want]], or start from one under [[Ready-made]]. Check its steps, then press [[Publish]]."
   ],
   "needs": [
@@ -50,6 +50,7 @@
     "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/FollowUpScreen.tsx",
     "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/SimpleSteps.tsx",
     "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/TryIt.tsx",
+    "apps/web/src/app/c/[slug]/integrations/whatsapp/MessageFields.tsx",
     "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/PublishPanel.tsx",
     "apps/api/follow_ups/starters.py",
     "apps/api/follow_ups/standing.py",

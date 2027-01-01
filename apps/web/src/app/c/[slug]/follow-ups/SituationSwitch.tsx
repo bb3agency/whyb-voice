@@ -44,7 +44,13 @@ export function useSituationSwitch(
     situation.key === "new" || situation.key === "missed"
       ? others.filter((other) => other.situation === situation.key && (other.status === "live" || other.status === "paused") && other.starter !== "campaign_whatsapp")
       : [];
-  const noMessage = change.error instanceof ApiProblem && ["whatsapp_not_connected", "situation_needs_message"].includes(change.error.code ?? "");
+  const refusal = change.error instanceof ApiProblem ? change.error.code : null;
+  const way =
+    refusal === "whatsapp_not_connected"
+      ? { label: "Open WhatsApp", path: whatsappConnectPath(session.orgSlug) }
+      : refusal === "situation_needs_message"
+        ? { label: "Add a message", path: `/c/${session.orgSlug}/follow-ups/${situation.key}` }
+        : null;
 
   return {
     toggle: (
@@ -63,9 +69,9 @@ export function useSituationSwitch(
     said: !asking && change.error ? (
       <div className="mt-3 space-y-2">
         <ProblemNotice what={`${name} was not switched on.`} error={change.error} />
-        {noMessage ? (
-          <Link href={href(whatsappConnectPath(session.orgSlug))} className={SECONDARY_BUTTON_SM}>
-            Open WhatsApp
+        {way ? (
+          <Link href={href(way.path)} className={SECONDARY_BUTTON_SM}>
+            {way.label}
           </Link>
         ) : null}
       </div>
