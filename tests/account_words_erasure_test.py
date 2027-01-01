@@ -226,7 +226,9 @@ def packs(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, list[str]]]:
     yield held
 
 
-async def test_nothing_an_erased_account_wrote_is_left() -> None:
+async def test_nothing_an_erased_account_wrote_is_left(
+    packs: dict[str, list[str]],
+) -> None:
     tenant_id = await _account()
     before = await _tables_that_say_it(tenant_id)
     assert {"kb_documents", "prompt_versions", "campaigns", "agents", "organizations"} <= before
@@ -254,7 +256,9 @@ async def test_nothing_an_erased_account_wrote_is_left() -> None:
     assert min(kept) >= 1
 
 
-async def test_another_accounts_knowledge_is_untouched() -> None:
+async def test_another_accounts_knowledge_is_untouched(
+    packs: dict[str, list[str]],
+) -> None:
     erased, neighbour = await _account(), await _account()
     before = await _tables_that_say_it(neighbour)
     await _erase(erased)
@@ -293,7 +297,9 @@ async def test_a_store_that_refuses_leaves_the_words_for_the_next_try(
         assert await holds_account_words(session), "the hourly pass comes back for it"
 
 
-async def test_an_account_erased_before_this_is_finished_by_the_hourly_pass() -> None:
+async def test_an_account_erased_before_this_is_finished_by_the_hourly_pass(
+    packs: dict[str, list[str]],
+) -> None:
     tenant_id, still_open = await _account(), await _account()
     async with tenant_session(tenant_id) as session:
         await session.execute(

@@ -231,6 +231,21 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
     ),
     (
         "POST",
+        "/v1/campaigns/{own:campaign_id}/sorted/again",
+        {"contact_ids": ["{their:contact_id}"], "aim": "Ask about it", "when": "asked"},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{own:campaign_id}/sorted/share",
+        {"contact_ids": ["{their:contact_id}"], "user_ids": ["{their:user_id}"]},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{own:campaign_id}/sorted/share",
+        {"contact_ids": ["{own:contact_id}"], "user_ids": ["{their:user_id}"]},
+    ),
+    (
+        "POST",
         "/v1/campaigns/{own:campaign_id}/contacts/people.csv",
         {"list_id": "{their:list_id}"},
     ),
@@ -356,6 +371,7 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         )
     ),
     ("PATCH", "/v1/leads/{own:lead_id}", {"assigned_to": "{their:user_id}"}),
+    ("PUT", "/v1/leads/{own:lead_id}/with", {"user_id": "{their:user_id}"}),
     ("POST", "/v1/leads/{own:lead_id}/notes", {"body": "Note", "call_id": "{their:call_id}"}),
     (
         "POST",
