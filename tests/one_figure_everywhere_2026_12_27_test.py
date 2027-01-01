@@ -17,6 +17,7 @@ from apps.api.admin import service as admin_service
 from apps.api.agents.business_hours import DAYS
 from apps.api.analytics import data_figures
 from apps.api.analytics import service as analytics
+from apps.api.analytics.window import last_days
 from apps.api.billing.plans import IST
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import account_improve, results, weekly_summary
@@ -395,7 +396,7 @@ async def test_a_follow_ups_goals_are_the_same_in_its_heading_and_its_results() 
                 goal_reached=True,
             )
         heading = (await follow_ups.counts(session, [plan]))[plan]
-        tab = await follow_ups.results(session, plan)
+        tab = await follow_ups.results(session, plan, window=last_days(30))
     assert (heading.done_30d, heading.goal_30d) == (2, 2)
     assert (tab.started, tab.finished, tab.goal_reached) == (1, 2, 2)
 

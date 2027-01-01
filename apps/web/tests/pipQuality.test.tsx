@@ -5,6 +5,7 @@ import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import PipQualityPage from "@/app/admin/ops/pip-quality/page";
 import { pipQualityUrl, toolLabel } from "@/lib/api/pipQuality";
 
+import { todayIST } from "@/components/arc/ist-dates";
 import { pipQualityReport } from "./fixtures/pipQuality";
 import { problem, renderAdminPage, type Routes } from "./harness";
 
@@ -18,9 +19,9 @@ const OPERATOR: AdminMe = {
 function routes(over: Routes = {}): Routes {
   return {
     [ADMIN_ME_PATH]: OPERATOR,
-    [pipQualityUrl("client", 7)]: pipQualityReport(),
-    [pipQualityUrl("admin", 7)]: pipQualityReport({ realm: "admin", by_area: [], by_tool: [] }),
-    [pipQualityUrl("client", 30)]: pipQualityReport({ window_days: 30 }),
+    [pipQualityUrl("client", 7, todayIST())]: pipQualityReport(),
+    [pipQualityUrl("admin", 7, todayIST())]: pipQualityReport({ realm: "admin", by_area: [], by_tool: [] }),
+    [pipQualityUrl("client", 30, todayIST())]: pipQualityReport({ window_days: 30 }),
     ...over,
   };
 }
@@ -83,7 +84,7 @@ describe("Pip quality (D-937)", () => {
     renderAdminPage(
       <PipQualityPage />,
       routes({
-        [pipQualityUrl("client", 7)]: pipQualityReport({
+        [pipQualityUrl("client", 7, todayIST())]: pipQualityReport({
           by_tool: [{ tool: "lead_set_status", area: area.area, is_action: true, figures: area.figures }],
         }),
       }),
@@ -93,18 +94,19 @@ describe("Pip quality (D-937)", () => {
     expect(review.textContent).toMatch(/It missed the booking1(?!\d)/);
   });
 
-  it("switches between the client Pip and the admin Pip, and between windows", async () => {
+  it("switches between the client Pip and the admin Pip, and between dates", async () => {
     const { calls } = renderAdminPage(<PipQualityPage />, routes());
     await screen.findByRole("button", { name: "By area" });
 
     fireEvent.click(screen.getByRole("radio", { name: "Admin Pip" }));
     await waitFor(() =>
-      expect(calls.some((call) => call.path === pipQualityUrl("admin", 7))).toBe(true),
+      expect(calls.some((call) => call.path === pipQualityUrl("admin", 7, todayIST()))).toBe(true),
     );
     fireEvent.click(screen.getByRole("radio", { name: "Client Pip" }));
-    fireEvent.click(screen.getByRole("radio", { name: "30 days" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dates/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 30 days" }));
     await waitFor(() =>
-      expect(calls.some((call) => call.path === pipQualityUrl("client", 30))).toBe(true),
+      expect(calls.some((call) => call.path === pipQualityUrl("client", 30, todayIST()))).toBe(true),
     );
   });
 
@@ -119,7 +121,7 @@ describe("Pip quality (D-937)", () => {
     renderAdminPage(
       <PipQualityPage />,
       routes({
-        [pipQualityUrl("client", 7)]: problem(403, {
+        [pipQualityUrl("client", 7, todayIST())]: problem(403, {
           type: "urn:whyb:error/permission_denied",
           kind: "permission",
           title: "Not allowed",
@@ -135,7 +137,7 @@ describe("Pip quality (D-937)", () => {
     renderAdminPage(
       <PipQualityPage />,
       routes({
-        [pipQualityUrl("client", 7)]: pipQualityReport({
+        [pipQualityUrl("client", 7, todayIST())]: pipQualityReport({
           questions: 0,
           by_area: [],
           by_tool: [],

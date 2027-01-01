@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePick, dateFields, fillDates, useDateChoice } from "@/components/console/dateChoice";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
@@ -10,7 +11,6 @@ import { LIST_TABLE_NAMED, ListCard } from "@/components/console/listTools";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import { NoticeBox, Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import {
   ALL_LANGUAGES,
@@ -21,16 +21,15 @@ import {
   type WeekSpeed,
 } from "@/lib/api/proof";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
-import { asText } from "@/lib/copilot/types";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
 import { formatDayShort } from "@/lib/istTime";
 
 /** Where seven columns are read as lines instead: under Tailwind's `sm`. */
 const PHONE = "(max-width: 639px)";
-const WEEK_CHOICES = [4, 8, 12] as const;
+/** Four weeks. */
+const USUAL_DAYS = 28;
 
 const COLUMNS: DataColumn<WeekSpeed>[] = [
   { id: "week", header: "Week of", cell: (row) => formatDayShort(row.week_start) },
@@ -69,9 +68,9 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
  * founder decides. Test calls are left out. `ops:manage`, like Response time.
  */
 export function ReplySpeedScreen() {
-  const [weeks, setWeeks] = useKeptState<number>("ops.reply-speed:weeks", 4);
+  const dates = useDateChoice("ops.reply-speed:dates", USUAL_DAYS);
   const access = useAdminAccess("ops:manage", "read the reply speed by language");
-  const report = useFleetReplySpeed(weeks, useMayRead(access));
+  const report = useFleetReplySpeed(dates, useMayRead(access));
   const data = report.data;
   const phone = useMediaQuery(PHONE);
   const rows = data ? [...data.weeks].reverse() : [];
@@ -85,34 +84,23 @@ export function ReplySpeedScreen() {
     title: "Reply speed",
     realm: "admin",
     saves: "view",
-    fields: [
-      {
-        id: "reply-speed-weeks",
-        label: "Weeks",
-        type: "select",
-        value: String(weeks),
-        options: WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` })),
-      },
-    ],
+    fields: dateFields("reply-speed", dates),
     facts: data
       ? [
+          { key: "period", label: "Dates the figures cover (IST)", value: dates.words },
           { key: "clients", label: "Clients with calls", value: String(data.clients) },
           { key: "public", label: "Public page switched on", value: data.public_page_enabled ? "yes" : "no" },
           {
-            key: "this_week",
-            label: "This week's usual wait per language",
+            key: "usual_wait",
+            label: "Usual wait over those dates, per language",
             value:
-              data.weeks
-                .filter((w) => w.week_start === data.weeks[data.weeks.length - 1]?.week_start)
+              data.whole
                 .map((w) => `${w.language}: ${secondsText(w.reply_typical_ms) ?? "not measured"}`)
                 .join("; ") || "no calls",
           },
         ]
       : [{ key: "report", label: "The report", value: report.error ? "could not be read" : "still loading" }],
-    apply: (items) => {
-      const chosen = Number(asText(items.find((item) => item.field_id === "reply-speed-weeks")?.value ?? ""));
-      if ((WEEK_CHOICES as readonly number[]).includes(chosen)) setWeeks(chosen);
-    },
+    apply: (items) => fillDates("reply-speed", dates, items),
   });
 
   return (
@@ -127,13 +115,7 @@ export function ReplySpeedScreen() {
         <>
           {/* Level with the tabs where the page is wide enough for both. */}
           <div className="sm:w-fit xl:absolute xl:-top-13 xl:right-0">
-            <SegmentedControl
-              fill
-              label="Weeks"
-              value={String(weeks)}
-              onValueChange={(value) => setWeeks(Number(value))}
-              options={WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` }))}
-            />
+            <DatePick choice={dates} />
           </div>
           {data?.public_page_enabled ? (
             <Panel>

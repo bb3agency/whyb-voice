@@ -6,6 +6,7 @@ import AlertsPage from "@/app/admin/ops/alerts/page";
 import type { AlertEpisode, AlertReport, RecordingRecopy } from "@/lib/api/alerts";
 
 import { renderAdminRoute } from "./adminRoute";
+import { keptFrom } from "./fixtures/dates";
 
 /**
  * The recording alarms' one action (D-808): a `recording_copy_*` episode names calls, and
@@ -51,6 +52,7 @@ function episode(over: Partial<AlertEpisode>): AlertEpisode {
 function report(episodes: AlertEpisode[]): AlertReport {
   return {
     window_days: 7,
+    kept_from: keptFrom(90),
     episodes,
     open_by_severity: { page: 1, attention: 1 },
     open_unmailed_pages: 0,

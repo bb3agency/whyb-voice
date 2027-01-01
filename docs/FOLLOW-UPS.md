@@ -277,7 +277,7 @@ run `leads:dispatch`. View-as: reads allowed; writes follow `rbac.withheld_from_
 | GET | `/v1/follow-ups/{id}/runs` | `?status=&cursor=` → `{items: [FollowUpRunOut], next_cursor}` |
 | GET | `/v1/follow-ups/{id}/runs/{run_id}` | `FollowUpRunOut` with `events: [{step_id, kind, result, at, call_id}]` |
 | POST | `/v1/follow-ups/{id}/runs/{run_id}/stop` | → `FollowUpRunOut` |
-| GET | `/v1/follow-ups/{id}/results` | `{days: 30, started, finished, goal_reached, steps: [{step_id, reached, exits: {<exit>: n}}]}` |
+| GET | `/v1/follow-ups/{id}/results` | `?days=&to=` (IST days ending on `to`, 1 to 366; the last 30 when left out, D-1412) → `{days, started, finished, goal_reached, steps: [{step_id, reached, exits: {<exit>: n}}]}` |
 | GET | `/v1/follow-ups/starters` | the ready-made list with their filled-in steps for this account |
 
 `FollowUpOut`: `{id, name, status, starter, trigger, settings, steps (the draft if any, else

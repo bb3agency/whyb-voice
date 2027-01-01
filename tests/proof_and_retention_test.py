@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from apps.api.analytics import proof
+from apps.api.analytics.window import Window
 from apps.api.crm import lead_definition
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session
@@ -27,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.api_security_test import _make_tenant
 from tests.conftest import accept_agreements
+from whyb_shared.languages import find_language
 
 _IST = timedelta(hours=5, minutes=30)
 
@@ -43,84 +45,16 @@ def _client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://api")
 
 
-def _speed(
-    at: datetime,
-    *,
-    language: str = "te-IN",
-    status: str = "completed",
-    duration_s: int | None = 60,
-    median: float | None = 1000.0,
-    p90: float | None = 1500.0,
-) -> proof.SpeedCall:
-    return proof.SpeedCall(
-        started_at=at,
-        language=language,
-        status=status,
-        duration_s=duration_s,
-        answer_median=median,
-        answer_p90=p90,
-    )
-
-
-# --- the roll-up, pure ------------------------------------------------------------------
-
-
-def test_weeks_are_ist_monday_to_sunday() -> None:
-    monday = date(2026, 10, 26)
-    late_sunday = _ist(monday - timedelta(days=1), 23, 50)  # 18:20 UTC Sunday
-    early_monday = _ist(monday, 0, 10)  # 18:40 UTC Sunday: the UTC date says Sunday
-    weeks = proof.week_starts(date(2026, 10, 30), 2)
-    assert weeks == [date(2026, 10, 19), date(2026, 10, 26)]
-    rows = proof.rollup([_speed(late_sunday), _speed(early_monday)], weeks)
-    totals = {r.week_start: r for r in rows if r.language == proof.ALL_LANGUAGES}
-    assert totals[date(2026, 10, 19)].calls == 1
-    assert totals[date(2026, 10, 26)].calls == 1
-
-
-def test_typical_is_the_median_of_call_medians_and_slow_needs_ten_calls() -> None:
-    at = _ist(date(2026, 10, 27), 11)
-    nine = [_speed(at, median=float(m), p90=float(m) * 2) for m in range(100, 1000, 100)]
-    week = [date(2026, 10, 26)]
-    row = proof.rollup(nine, week)[0]
-    assert row.calls_measured == 9
-    assert row.reply_typical_ms == 500.0
-    assert row.reply_slow_ms is None
-    ten = [*nine, _speed(at, median=1000.0, p90=2000.0)]
-    row = proof.rollup(ten, week)[0]
-    # p90 of 200..2000 step 200, linear interpolation: 1820.
-    assert row.reply_slow_ms == pytest.approx(1820.0)
-
-
-def test_an_unmeasured_call_is_not_a_zero_and_answered_share_uses_every_call() -> None:
-    at = _ist(date(2026, 10, 27), 11)
-    calls = [
-        _speed(at, median=None, p90=None, duration_s=30),
-        _speed(at, median=2000.0, p90=3000.0, duration_s=90),
-        _speed(at, status="no_answer", duration_s=0, median=None, p90=None),
-        _speed(at, status="busy", duration_s=None, median=None, p90=None, language="hi-IN"),
-    ]
-    rows = proof.rollup(calls, [date(2026, 10, 26)])
-    total = rows[0]
-    assert total.language == proof.ALL_LANGUAGES
-    assert (total.calls, total.answered, total.calls_measured) == (4, 2, 1)
-    assert total.answered_share == 0.5
-    assert total.average_call_s == 60.0
-    assert total.reply_typical_ms == 2000.0
-    by_language = {r.language: r for r in rows[1:]}
-    assert by_language["te-IN"].calls == 3
-    assert by_language["hi-IN"].answered == 0
-
-
-def test_an_empty_week_is_zero_filled_with_null_rates() -> None:
-    row = proof.rollup([], [date(2026, 10, 26)])
-    assert len(row) == 1
-    assert row[0].calls == 0 and row[0].answered_share is None and row[0].reply_typical_ms is None
+# --- reply speed, the asking ---------------------------------------------------------------
 
 
 def test_language_keys_are_bcp47_or_unknown() -> None:
-    assert proof.language_key("te-IN") == "te-IN"
-    assert proof.language_key(None) == proof.UNKNOWN_LANGUAGE
-    assert proof.language_key("xx-ZZ") == proof.UNKNOWN_LANGUAGE
+    """Every code a call may hold, as `find_language` reads it."""
+    for code, tag in proof.LANGUAGE_TAGS.items():
+        found = find_language(code)
+        assert found is not None and found.bcp47 == tag
+    assert proof.LANGUAGE_TAGS["te-IN"] == "te-IN"
+    assert "xx-ZZ" not in proof.LANGUAGE_TAGS
 
 
 # --- money, pure ------------------------------------------------------------------------
@@ -335,6 +269,101 @@ async def test_the_client_sees_its_own_weekly_reply_speed_without_test_calls() -
     assert total["reply_typical_ms"] == 1200.0
     assert {w["language"] for w in current} == {"all", "te-IN", "hi-IN"}
     assert body["current_week_partial"] is (today.weekday() != 6)
+
+
+async def _speed_of(
+    tenant_id: uuid.UUID, start: date, end: date, *, now: datetime | None = None
+) -> proof.ReplySpeedOut:
+    async with tenant_session(tenant_id) as session:
+        return await proof.client_reply_speed(session, window=Window(start=start, end=end), now=now)
+
+
+def _quality(median: float, p90: float) -> dict[str, float]:
+    return {"answer_ms_median": median, "answer_ms_p90": p90}
+
+
+async def test_weeks_are_ist_monday_to_sunday_cut_to_the_dates() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    monday = date(2026, 10, 26)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        for at in (
+            _ist(monday - timedelta(days=1), 23, 50),  # 18:20 UTC Sunday
+            _ist(monday, 0, 10),  # 18:40 UTC Sunday: the UTC date says Sunday
+            _ist(monday - timedelta(days=6), 9),  # the day before the dates begin
+        ):
+            await _call(session, tenant_id, agent_id, at=at)
+    out = await _speed_of(tenant_id, monday - timedelta(days=5), date(2026, 10, 30))
+    totals = {w.week_start: w.calls for w in out.weeks if w.language == proof.ALL_LANGUAGES}
+    assert totals == {date(2026, 10, 19): 1, monday: 1}
+    assert out.whole[0].calls == 2
+
+
+async def test_the_dates_as_one_are_measured_over_the_calls_never_averaged_from_weeks() -> None:
+    """Nine quick calls in one week and one slow one in the next: the middle call of the ten is
+    quick, while the middle of the two weeks' own middles is not."""
+    tenant_id, _slug, _token = await _make_tenant()
+    monday = date(2026, 10, 19)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        for m in range(100, 1000, 100):
+            q = _quality(float(m), float(m) * 2)
+            await _call(session, tenant_id, agent_id, at=_ist(monday, 11), quality=q)
+        late = _ist(monday + timedelta(days=8), 11)
+        await _call(session, tenant_id, agent_id, at=late, quality=_quality(1000.0, 2000.0))
+        # Connected, and never timed: counted as a call, not as a wait of zero.
+        await _call(session, tenant_id, agent_id, at=late, language="hi-IN", duration_s=30)
+    out = await _speed_of(tenant_id, monday, monday + timedelta(days=13))
+    first, second = (w for w in out.weeks if w.language == proof.ALL_LANGUAGES)
+    assert (first.reply_typical_ms, first.reply_slow_ms) == (500.0, None)
+    assert (second.reply_typical_ms, second.calls, second.calls_measured) == (1000.0, 2, 1)
+    whole = out.whole[0]
+    assert whole.language == proof.ALL_LANGUAGES
+    assert (whole.calls, whole.calls_measured, whole.reply_typical_ms) == (11, 10, 550.0)
+    # The 90th percentile of 200..2000 step 200, interpolated: withheld for the nine, not the ten.
+    assert whole.reply_slow_ms == pytest.approx(1820.0)
+    assert [(r.language, r.calls) for r in out.whole[1:]] == [("te-IN", 10), ("hi-IN", 1)]
+
+
+async def test_answered_share_uses_every_call_and_length_only_the_answered() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    day = date(2026, 10, 27)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        at = _ist(day, 11)
+        await _call(session, tenant_id, agent_id, at=at, duration_s=30)
+        await _call(
+            session, tenant_id, agent_id, at=at, duration_s=90, quality=_quality(2000.0, 3000.0)
+        )
+        await _call(session, tenant_id, agent_id, at=at, status="no_answer", duration_s=0)
+        await _call(
+            session, tenant_id, agent_id, at=at, status="busy", duration_s=None, language="xx-ZZ"
+        )
+    out = await _speed_of(tenant_id, day, day)
+    total = out.whole[0]
+    assert (total.calls, total.answered, total.calls_measured) == (4, 2, 1)
+    assert (total.answered_share, total.average_call_s) == (0.5, 60.0)
+    assert total.reply_typical_ms == 2000.0
+    by_language = {r.language: r for r in out.whole[1:]}
+    assert by_language["te-IN"].calls == 3
+    assert by_language[proof.UNKNOWN_LANGUAGE].answered == 0
+
+
+async def test_dates_with_no_calls_are_zero_filled_with_null_rates() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    sunday = date(2026, 11, 1)
+    out = await _speed_of(tenant_id, date(2026, 10, 19), sunday, now=_ist(sunday, 12))
+    assert [w.week_start for w in out.weeks] == [date(2026, 10, 19), date(2026, 10, 26)]
+    for row in (*out.weeks, *out.whole):
+        assert row.calls == 0 and row.answered_share is None and row.reply_typical_ms is None
+    assert len(out.whole) == 1
+    # A Sunday ends its week; any other day leaves it running, and only while it is this week.
+    assert out.current_week_partial is False
+    saturday = sunday - timedelta(days=1)
+    running = await _speed_of(tenant_id, saturday, saturday, now=_ist(saturday, 12))
+    assert running.current_week_partial is True
+    past = await _speed_of(tenant_id, saturday, saturday, now=_ist(date(2026, 11, 20), 12))
+    assert past.current_week_partial is False
 
 
 async def test_cost_per_result_divides_wallet_spend_by_each_result() -> None:
@@ -616,7 +645,7 @@ async def test_the_fleet_view_groups_every_client_by_language() -> None:
             quality={"answer_ms_median": 900.0, "answer_ms_p90": 1100.0},
         )
     async with admin_session() as session:
-        out = await proof.fleet_reply_speed(session, weeks=1)
+        out = await proof.fleet_reply_speed(session, window=proof.weeks_window(1))
     assert out.public_page_enabled is False
     assert out.clients >= 1
     assert any(w.language == "en-IN" and w.calls >= 1 for w in out.weeks)

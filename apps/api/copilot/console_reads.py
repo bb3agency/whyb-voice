@@ -742,9 +742,10 @@ async def _billing_overview(
             if page.statements
             else "No statements yet."
         )
-        from apps.api.analytics.proof import account_goal_labels, cost_window, ist_today
+        from apps.api.analytics.proof import account_goal_labels, cost_window
+        from apps.api.analytics.window import today_ist
 
-        cost = await cost_window(session, tenant_id=context.tenant_id, days=30, today=ist_today())
+        cost = await cost_window(session, tenant_id=context.tenant_id, days=30, today=today_ist())
         goals = await account_goal_labels(session)
 
         def each(value: Decimal | None) -> str:

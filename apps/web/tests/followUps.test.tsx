@@ -30,6 +30,7 @@ import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launc
 
 import { expectNoA11yViolations } from "./a11y";
 import { problem, renderClientPage } from "./harness";
+import { askedFor } from "./fixtures/dates";
 
 /**
  * Follow-ups (D-940): the list, the ready-made ones, one Follow-up's steps with their
@@ -839,9 +840,9 @@ describe("the results", () => {
   };
 
   it("shows the totals and each step's count and exits in a table", async () => {
-    await detail({ [`${PATH}/results`]: RESULTS });
+    await detail({ [`${PATH}/results?${askedFor(30)}`]: RESULTS });
     fireEvent.click(await screen.findByRole("tab", { name: "Results" }));
-    const table = await screen.findByRole("table", { name: "Each step, last 30 days" });
+    const table = await screen.findByRole("table", { name: /^Each step, / });
     expect(screen.getAllByText("Started")[0].closest("div")?.textContent).toContain("40");
     const call = within(table).getByText("Call with Riya, try 3 times, an hour apart").closest("tr");
     expect(call?.textContent).toContain("40");

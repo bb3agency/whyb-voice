@@ -13,10 +13,8 @@ import { LIVE_PAGE, LIVE_STATUS } from "@/components/console/liveCalls";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { useAgents } from "@/lib/api/agents";
-import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
-import { daysBetween, formatDateRange, formatMonth, todayIST } from "@/components/arc/ist-dates";
+import { formatMonth } from "@/components/arc/ist-dates";
 import { useActivitySummary, useAnalyticsStats, useCallResults, useForecast } from "@/lib/api/analytics";
-import { useKeptState } from "@/lib/keptState";
 import { useAttention } from "@/lib/api/attention";
 import { isPrepaid } from "@/lib/api/billing";
 import { setupHref, useBusinessProfile } from "@/lib/api/businessProfile";
@@ -51,7 +49,8 @@ import { CallingCreditTile } from "./CallingCreditTile";
 import { CostPerLead } from "./CostPerLead";
 import { DailySummaryOffer } from "./DailySummaryOffer";
 import { DailyCalls } from "./DailyCalls";
-import { bucketFor, datesPicked, earliestPick, longPresets, usualDates } from "./dashboardDates";
+import { DatePick, useDateChoice } from "@/components/console/dateChoice";
+import { bucketFor } from "./dashboardDates";
 import { HeldNumberNotice } from "./HeldNumberNotice";
 import { IncomingCalls } from "./IncomingCalls";
 import { ReadFailedRow } from "./homeNotices";
@@ -73,6 +72,9 @@ import { JobStartersCard } from "./JobStartersCard";
 
 // The trial's test-call panel (its form, meter and call follow-up) is only drawn on a trial,
 // so an account past its trial never downloads it.
+/** What the dashboard opens on: the last 30 days, today among them. */
+const USUAL_DAYS = 30;
+
 const TrialCallPanel = dynamic(() => import("./TrialCallPanel").then((m) => m.TrialCallPanel));
 
 /**
@@ -132,15 +134,11 @@ export function DashboardScreen({ slug }: { slug: string }) {
   const agents = useAgents(session);
   /*
    * ONE CHOICE OF DATES FOR EVERY FIGURE OVER TIME (D-1407): the tiles, the chart, how calls ended,
-   * how callers sounded, cost per result and after hours. Null is the last 30 days, worked out from
-   * today and not once as the page opens, so a page left open overnight takes in the new day; dates
-   * picked by hand stay as picked. The owner's own test calls are in none of them.
+   * how callers sounded, cost per result and after hours. The owner's own test calls are in none of
+   * them.
    */
-  const today = todayIST();
-  const [chosen, setChosen] = useKeptState<DateRange | null>(`dashboard:${session.orgSlug}:dates`, null);
-  const range = chosen ?? usualDates(today);
-  const dates = formatDateRange(range.start, range.end);
-  const days = daysBetween(range.start, range.end);
+  const choice = useDateChoice(`dashboard:${session.orgSlug}:dates`, USUAL_DAYS);
+  const { range, days, words: dates } = choice;
   const period = { days, to: range.end, testCalls: false };
   const stats = useAnalyticsStats(session, period);
   const bucket = bucketFor(days);
@@ -466,18 +464,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
       <PageTop
         actions={
           <>
-            <DateRangePicker
-              label={say("Dates")}
-              hideLabel
-              value={range}
-              onChange={(next) => setChosen(datesPicked(next, today))}
-              presets={longPresets(today)}
-              clearable={chosen !== null}
-              clearLabel={say("Show the last 30 days")}
-              max={today}
-              min={earliestPick(today)}
-              className="min-w-0 max-sm:order-last sm:w-60"
-            />
+            <DatePick choice={choice} className="min-w-0 max-sm:order-last sm:w-60" />
             <WeekActions actions={actions} quiet={settingUp} href={path} />
           </>
         }

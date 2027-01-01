@@ -1,24 +1,20 @@
 "use client";
 
+import { DatePick, dateFields, fillDates, useDateChoice } from "@/components/console/dateChoice";
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
 import { PageStack, Panel } from "@/components/console/panel";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   DEFAULT_WINDOW_DAYS,
   ANSWER_NOTE,
   RECOGNISER_NOTE,
-  WINDOW_CHOICES,
   formatMs,
   formatSeconds,
   useReplyTimes,
-  windowLabel,
 } from "@/lib/api/replyTimes";
-import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
-import { asText } from "@/lib/copilot/types";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
 
@@ -33,9 +29,9 @@ import { ReplyTimesReport } from "./ReplyTimesReport";
  */
 export function ReplyTimesScreen() {
   // Found again on the way back from a client or a call the report opened.
-  const [days, setDays] = useKeptState("ops.reply-times:days", DEFAULT_WINDOW_DAYS);
+  const dates = useDateChoice("ops.reply-times:dates", DEFAULT_WINDOW_DAYS);
   const access = useAdminAccess("ops:manage", "read the voice response-time report");
-  const report = useReplyTimes(days, useMayRead(access));
+  const report = useReplyTimes(dates, useMayRead(access));
   const data = report.data;
 
   useCopilotSurface({
@@ -43,23 +39,12 @@ export function ReplyTimesScreen() {
     title: "Response time",
     realm: "admin",
     saves: "view",
-    fields: [
-      {
-        id: "reply-window-days",
-        label: "Window (days)",
-        type: "select",
-        value: String(days),
-        options: WINDOW_CHOICES.map((choice) => ({
-          value: String(choice),
-          label: `Last ${windowLabel(choice)}`,
-        })),
-      },
-    ],
+    fields: dateFields("reply-times", dates),
     facts: access.refused
       ? [{ key: "report", label: "The report", value: "withheld — this admin account may not read it" }]
       : data
         ? [
-            { key: "window_days", label: "Window shown (days)", value: String(data.window_days) },
+            { key: "period", label: "Dates the figures cover (IST)", value: dates.words },
             {
               key: "measures",
               label: "What the waits measure",
@@ -148,12 +133,7 @@ export function ReplyTimesScreen() {
               value: report.error ? "could not be read" : "still loading",
             },
           ],
-    apply: (items) => {
-      const window = items.find((item) => item.field_id === "reply-window-days");
-      if (window === undefined) return;
-      const chosen = Number(asText(window.value));
-      if (WINDOW_CHOICES.includes(chosen)) setDays(chosen);
-    },
+    apply: (items) => fillDates("reply-times", dates, items),
   });
 
   return (
@@ -161,17 +141,9 @@ export function ReplyTimesScreen() {
     <PageStack className="relative">
       <CampaignTop list />
       {access.refused ? null : (
-        <SegmentedControl
-          fill
-          label="Window"
-          className={BESIDE_TABS}
-          value={String(days)}
-          onValueChange={(value) => setDays(Number(value))}
-          options={WINDOW_CHOICES.map((choice) => ({
-            value: String(choice),
-            label: windowLabel(choice),
-          }))}
-        />
+        <div className={`${BESIDE_TABS} flex`}>
+          <DatePick choice={dates} />
+        </div>
       )}
 
       {access.refused ? (

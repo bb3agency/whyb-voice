@@ -79,7 +79,7 @@ export const analyticsKeys = {
   callResults: (org: string, args: object) => ["analytics", org, "call-results", args] as const,
   forecast: (org: string) => ["analytics", org, "forecast"] as const,
   callGroups: (org: string, args: object) => ["analytics", org, "call-groups", args] as const,
-  speed: (org: string, period: string) => ["analytics", org, "speed-to-lead", period] as const,
+  speed: (org: string, days: number, to: string) => ["analytics", org, "speed-to-lead", days, to] as const,
   agentsToday: (org: string) => ["analytics", org, "agents-today"] as const,
   lastHour: (org: string, args: object) => ["analytics", org, "last-hour", args] as const,
   qualityWeeks: (org: string, weeks: number) => ["analytics", org, "quality-weeks", weeks] as const,
@@ -88,7 +88,6 @@ export const analyticsKeys = {
 export type SpeedToLead = Schemas["SpeedToLeadOut"];
 export type SpeedFigures = Schemas["SpeedFiguresOut"];
 export type SpeedSource = Schemas["SpeedSourceOut"];
-export type SpeedPeriod = SpeedToLead["window"]["period"];
 export type AgentsToday = Schemas["AgentsTodayOut"];
 export type AgentToday = Schemas["AgentTodayOut"];
 export type LastHour = Schemas["LastHourOut"];
@@ -97,10 +96,10 @@ export type QualityWeek = Schemas["QualityWeekOut"];
 
 /** How fast new leads from lead sources were called: in total, per source, and (from the
  *  server's floor of called leads) interested rate by a first call within a minute or later. */
-export function useSpeedToLead(session: Session, period: SpeedPeriod): UseQueryResult<SpeedToLead> {
+export function useSpeedToLead(session: Session, dates: { days: number; to: string }): UseQueryResult<SpeedToLead> {
   return useQuery({
-    queryKey: analyticsKeys.speed(session.orgSlug, period),
-    queryFn: () => apiRequest<SpeedToLead>(session, `/v1/analytics/speed-to-lead${search({ period })}`),
+    queryKey: analyticsKeys.speed(session.orgSlug, dates.days, dates.to),
+    queryFn: () => apiRequest<SpeedToLead>(session, `/v1/analytics/speed-to-lead${search({ days: dates.days, to: dates.to })}`),
   });
 }
 

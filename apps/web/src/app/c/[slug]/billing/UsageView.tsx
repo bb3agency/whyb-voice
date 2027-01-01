@@ -16,6 +16,7 @@ import type { Wallet } from "@/lib/api/wallet";
 import { formatINRExact } from "@/lib/numberDisplay";
 
 import { FoldGroup, FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import type { DateChoice } from "@/components/console/dateChoice";
 import { CostPerResult } from "./CostPerResult";
 import { EVEN_ROWS, RowBody, RowValue } from "@/components/console/rowValue";
 import { say } from "@/lib/words/say";
@@ -44,6 +45,7 @@ export function UsageView({
   month,
   onMonthChange,
   billingAllowed,
+  resultDates,
   wallet,
   lots,
   card,
@@ -56,6 +58,8 @@ export function UsageView({
   onMonthChange: (month: string) => void;
   /** `billing:read`, or `null` while `/v1/me` is in flight. */
   billingAllowed: boolean | null;
+  /** The dates of "Cost per result". */
+  resultDates: DateChoice;
   wallet: Wallet | undefined;
   /** The credit, purchase by purchase; absent for an account with no wallet. */
   lots: WalletLots | undefined;
@@ -84,6 +88,7 @@ export function UsageView({
       <CostPerResult
         session={session}
         allowed={billingAllowed}
+        dates={resultDates}
         goalsHref={href(`/c/${slug}/settings/lead-details`)}
       />
       {wallet?.prepaid && (

@@ -1,4 +1,5 @@
 import type { PipQualityFigures, PipQualityReport } from "@/lib/api/pipQuality";
+import { keptFrom } from "./dates";
 
 /** A Pip quality report (D-937): a low `leads` area with one example, a healthy `calls`. */
 export function pipFigures(over: Partial<PipQualityFigures> = {}): PipQualityFigures {
@@ -50,6 +51,7 @@ export function pipQualityReport(over: Partial<PipQualityReport> = {}): PipQuali
   return {
     realm: "client",
     window_days: 7,
+    kept_from: keptFrom(180),
     complete: true,
     questions: 12,
     refusals: [{ reason: "fair_use", count: 2 }],

@@ -20,6 +20,7 @@ import { StatsBand } from "@/components/arc/stats-band";
 import { useAgentColour } from "@/components/console/agentMark";
 import { InfoTip } from "@/components/console/infoTip";
 import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
+import { longPresets } from "@/components/console/dateChoice";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -260,6 +261,7 @@ export function PerformanceScreen() {
               onChange={(next) =>
                 setChosen(next && (next.start !== standard.start || next.end !== standard.end) ? clampRange(next) : null)
               }
+              presets={longPresets(today)}
               clearable={chosen !== null}
               clearLabel="Show the last 30 days"
               max={today}
@@ -509,9 +511,8 @@ export function PerformanceScreen() {
 
           <CallGroupsTable range={window} />
 
-          {/* These two keep to their own weeks, whatever the dates above, so they stand last: the platform
-              times calls per week (D-944). */}
-          <ReplySpeed session={session} />
+          {/* Call quality keeps to its own weeks, whatever the dates above, so it stands last. */}
+          <ReplySpeed session={session} days={days} to={range.end} />
           <QualityWeeks />
         </FoldGroup>
         </div>

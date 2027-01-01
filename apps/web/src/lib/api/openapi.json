@@ -6759,6 +6759,11 @@
             "title": "Episodes",
             "type": "array"
           },
+          "kept_from": {
+            "format": "date",
+            "title": "Kept From",
+            "type": "string"
+          },
           "open_by_severity": {
             "additionalProperties": {
               "type": "integer"
@@ -6777,6 +6782,7 @@
         },
         "required": [
           "window_days",
+          "kept_from",
           "episodes",
           "open_by_severity",
           "open_unmailed_pages",
@@ -23231,6 +23237,10 @@
       "ClientIncidentsOut": {
         "additionalProperties": false,
         "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ClientIncidentOut"
@@ -23245,7 +23255,8 @@
         },
         "required": [
           "open",
-          "items"
+          "items",
+          "complete"
         ],
         "title": "ClientIncidentsOut",
         "type": "object"
@@ -28434,6 +28445,11 @@
             "title": "Complete",
             "type": "boolean"
           },
+          "kept_from": {
+            "format": "date",
+            "title": "Kept From",
+            "type": "string"
+          },
           "min_attempts": {
             "title": "Min Attempts",
             "type": "integer"
@@ -28476,6 +28492,7 @@
         "required": [
           "realm",
           "window_days",
+          "kept_from",
           "complete",
           "questions",
           "refusals",
@@ -39436,10 +39453,18 @@
             },
             "title": "Weeks",
             "type": "array"
+          },
+          "whole": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageSpeed"
+            },
+            "title": "Whole",
+            "type": "array"
           }
         },
         "required": [
           "weeks",
+          "whole",
           "typical_target_ms",
           "slow_target_ms",
           "p90_min_calls",
@@ -49062,6 +49087,83 @@
           "publish_confirmation"
         ],
         "title": "LanguageOut",
+        "type": "object"
+      },
+      "LanguageSpeed": {
+        "additionalProperties": false,
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "answered_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Share"
+          },
+          "average_call_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Call S"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "calls_measured": {
+            "title": "Calls Measured",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "reply_slow_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Slow Ms"
+          },
+          "reply_typical_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Typical Ms"
+          }
+        },
+        "required": [
+          "language",
+          "calls",
+          "answered",
+          "answered_share",
+          "average_call_s",
+          "calls_measured",
+          "reply_typical_ms",
+          "reply_slow_ms"
+        ],
+        "title": "LanguageSpeed",
         "type": "object"
       },
       "LanguageSummaryOut": {
@@ -73451,10 +73553,18 @@
             },
             "title": "Weeks",
             "type": "array"
+          },
+          "whole": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageSpeed"
+            },
+            "title": "Whole",
+            "type": "array"
           }
         },
         "required": [
           "weeks",
+          "whole",
           "typical_target_ms",
           "slow_target_ms",
           "p90_min_calls",
@@ -80479,7 +80589,7 @@
       },
       "SpeedWindowOut": {
         "additionalProperties": false,
-        "description": "`24h` is the last 24 hours to the minute; `7d`, `30d` and `90d` are IST calendar days\nending today, both ends inclusive, as every other range here.",
+        "description": "IST calendar days, both ends inclusive, as every other range here. `period` is set only\nwhen one was asked for by name; `24h` is the last 24 hours to the minute.",
         "properties": {
           "end_at": {
             "format": "date-time",
@@ -80487,14 +80597,21 @@
             "type": "string"
           },
           "period": {
-            "enum": [
-              "24h",
-              "7d",
-              "30d",
-              "90d"
+            "anyOf": [
+              {
+                "enum": [
+                  "24h",
+                  "7d",
+                  "30d",
+                  "90d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Period",
-            "type": "string"
+            "title": "Period"
           },
           "start_at": {
             "format": "date-time",
@@ -95288,7 +95405,6 @@
           }
         },
         "required": [
-          "week_start",
           "language",
           "calls",
           "answered",
@@ -95296,7 +95412,8 @@
           "average_call_s",
           "calls_measured",
           "reply_typical_ms",
-          "reply_slow_ms"
+          "reply_slow_ms",
+          "week_start"
         ],
         "title": "WeekSpeed",
         "type": "object"
@@ -115774,19 +115891,66 @@
     },
     "/v1/analytics/reply-speed": {
       "get": {
-        "description": "The wait for the first word of the answer: typical (median of the calls' medians) and slow (90th percentile of their p90s, withheld below `p90_min_calls` calls), with answered share and average call length. Test calls are left out.",
+        "description": "The wait for the first word of the answer: typical (median of the calls' medians) and slow (90th percentile of their p90s, withheld below `p90_min_calls` calls), with answered share and average call length. `whole` is measured over the range's calls, not averaged from `weeks`. Test calls are left out. `weeks` in the request is the earlier way to ask, and `days` or `to` wins over it.",
         "operationId": "get_reply_speed_v1_analytics_reply_speed_get",
         "parameters": [
           {
+            "description": "How many IST calendar days, 1-366, ending on `to`; 30 when left out.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many IST calendar days, 1-366, ending on `to`; 30 when left out.",
+              "title": "Days"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+              "title": "To"
+            }
+          },
+          {
+            "deprecated": true,
             "in": "query",
             "name": "weeks",
             "required": false,
             "schema": {
-              "default": 4,
-              "maximum": 12,
-              "minimum": 1,
-              "title": "Weeks",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "deprecated": true,
+              "title": "Weeks"
             }
           }
         ],
@@ -115808,7 +115972,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "How fast the agent answered, per IST week and language (D-944)",
+        "summary": "How fast the agent answered over a range, whole and per IST week, by language",
         "tags": [
           "analytics"
         ],
@@ -115817,25 +115981,72 @@
     },
     "/v1/analytics/speed-to-lead": {
       "get": {
-        "description": "From the moment a delivery reached us (or, after hours, its release or the opening it was booked for) to our first call to the person. `24h` is the last 24 hours; the day periods are IST calendar days ending today. `compare` is null below `compare_min_leads` called leads.",
+        "description": "From the moment a delivery reached us (or, after hours, its release or the opening it was booked for) to our first call to the person. `compare` is null below `compare_min_leads` called leads. `period` is the earlier way to ask (`24h` is the last 24 hours), and `days` or `to` wins over it.",
         "operationId": "get_speed_to_lead_v1_analytics_speed_to_lead_get",
         "parameters": [
           {
+            "description": "How many IST calendar days, 1-366, ending on `to`; 30 when left out.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many IST calendar days, 1-366, ending on `to`; 30 when left out.",
+              "title": "Days"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+              "title": "To"
+            }
+          },
+          {
+            "deprecated": true,
             "description": "24h, 7d, 30d or 90d",
             "in": "query",
             "name": "period",
             "required": false,
             "schema": {
-              "default": "7d",
-              "description": "24h, 7d, 30d or 90d",
-              "enum": [
-                "24h",
-                "7d",
-                "30d",
-                "90d"
+              "anyOf": [
+                {
+                  "enum": [
+                    "24h",
+                    "7d",
+                    "30d",
+                    "90d"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Period",
-              "type": "string"
+              "deprecated": true,
+              "description": "24h, 7d, 30d or 90d",
+              "title": "Period"
             }
           }
         ],
@@ -132583,6 +132794,7 @@
     },
     "/v1/follow-ups/{follow_up_id}/results": {
       "get": {
+        "description": "Started, each step and each exit count the leads that started in these IST days; finished and the goal count those whose way ended in them.",
         "operationId": "follow_up_results_v1_follow_ups__follow_up_id__results_get",
         "parameters": [
           {
@@ -132593,6 +132805,39 @@
               "format": "uuid",
               "title": "Follow Up Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "How many IST calendar days, 1-366, ending on `to`.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "How many IST calendar days, 1-366, ending on `to`.",
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+              "title": "To"
             }
           }
         ],
@@ -132614,7 +132859,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "How many leads reached each step and each exit, last 30 days",
+        "summary": "How many leads reached each step and each exit, over a range of days",
         "tags": [
           "follow-ups"
         ],
@@ -133423,6 +133668,7 @@
     },
     "/v1/healer/incidents": {
       "get": {
+        "description": "Without `to`, every problem still open and those that began in the last `days` days. With `to`, the problems that were going on at some time in those IST days.",
         "operationId": "list_client_incidents_v1_healer_incidents_get",
         "parameters": [
           {
@@ -133433,10 +133679,29 @@
             "schema": {
               "default": 30,
               "description": "How many days of history to include.",
-              "maximum": 90,
+              "maximum": 366,
               "minimum": 1,
               "title": "Days",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD).",
+              "title": "To"
             }
           },
           {
@@ -142210,10 +142475,29 @@
             "schema": {
               "default": 7,
               "description": "How many days of alert episodes to include.",
-              "maximum": 90,
+              "maximum": 366,
               "minimum": 1,
               "title": "Days",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD).",
+              "title": "To"
             }
           },
           {
@@ -143494,10 +143778,29 @@
             "schema": {
               "default": 7,
               "description": "How many days of answers to include.",
-              "maximum": 30,
+              "maximum": 366,
               "minimum": 1,
               "title": "Days",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD).",
+              "title": "To"
             }
           },
           {
@@ -146559,15 +146862,64 @@
         "operationId": "read_reply_speed_by_language_v1_ops_reply_speed_by_language_get",
         "parameters": [
           {
+            "description": "How many IST days, ending on `to`; 30 when left out.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many IST days, ending on `to`; 30 when left out.",
+              "title": "Days"
+            }
+          },
+          {
+            "description": "The last IST day. Today when left out.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day. Today when left out.",
+              "title": "To"
+            }
+          },
+          {
+            "deprecated": true,
+            "description": "The earlier way to ask; `days` or `to` wins over it.",
             "in": "query",
             "name": "weeks",
             "required": false,
             "schema": {
-              "default": 4,
-              "maximum": 12,
-              "minimum": 1,
-              "title": "Weeks",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "deprecated": true,
+              "description": "The earlier way to ask; `days` or `to` wins over it.",
+              "title": "Weeks"
             }
           }
         ],
@@ -146589,7 +146941,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Every client's reply speed per IST week and language (D-944)",
+        "summary": "Every client's reply speed over a range, whole and per IST week, by language",
         "tags": [
           "ops"
         ],
@@ -146609,10 +146961,29 @@
             "schema": {
               "default": 7,
               "description": "How many days of calls to include.",
-              "maximum": 90,
+              "maximum": 366,
               "minimum": 1,
               "title": "Days",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD).",
+              "title": "To"
             }
           }
         ],

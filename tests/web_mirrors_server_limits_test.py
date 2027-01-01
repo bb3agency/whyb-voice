@@ -18,6 +18,7 @@ import pytest
 from annotated_types import Le, MaxLen, MinLen
 from apps.api.agents import call_mistakes, script_routes
 from apps.api.agents.roster import AGENT_ROSTER_LIMIT
+from apps.api.analytics.window import MAX_RANGE_DAYS
 from apps.api.announcements import schemas as announcement_schemas
 from apps.api.announcements import service as announcement_service
 from apps.api.authn import codes, hashing, otp
@@ -178,6 +179,7 @@ MIRRORS: list[tuple[str, str, Any]] = [
         "INSTRUCTION_MAX",
         routine_schemas.MAX_ROUTINE_INSTRUCTION,
     ),
+    ("components/console/dateChoice.tsx", "MOST_DAYS", MAX_RANGE_DAYS),
     (
         "components/improve/RefusalReasonsCard.tsx",
         "ANSWER_MAX",
@@ -202,7 +204,6 @@ MIRRORS: list[tuple[str, str, Any]] = [
     ),
     ("lib/api/accountImprove.ts", "PAST_WEEKS", weekly_summary.MAX_LISTED),
     ("lib/api/alerts.ts", "DEFAULT_WINDOW_DAYS", alerts_service.DEFAULT_WINDOW_DAYS),
-    ("lib/api/alerts.ts", "MAX_WINDOW_DAYS", alerts_service.MAX_WINDOW_DAYS),
     ("lib/api/announcements.ts", "MAX_ANNOUNCEMENTS", announcement_service.MAX_ADMIN_PAGE),
     ("lib/api/billing.ts", "PREPAID_TIERS", list(PREPAID_TIERS)),
     ("lib/api/callComplaints.ts", "PROOF_MAX_BYTES", carrier_complaints.PROOF_MAX_BYTES),
@@ -236,12 +237,10 @@ MIRRORS: list[tuple[str, str, Any]] = [
     ("lib/api/opsVoiceComparison.ts", "MAX_SENTENCES", voice_comparison.MAX_SENTENCES),
     ("lib/api/opsVoiceComparison.ts", "MAX_SENTENCE_CHARS", voice_comparison.MAX_SENTENCE_CHARS),
     ("lib/api/partners.ts", "MAX_PARTNER_CODE_CHARS", _longest(SignupIn, "partner_code")),
-    ("lib/api/pipQuality.ts", "PIP_WINDOW_CHOICES", list(copilot_quality.WINDOW_CHOICES)),
     ("lib/api/pipQuality.ts", "PIP_DEFAULT_WINDOW_DAYS", copilot_quality.DEFAULT_WINDOW_DAYS),
     ("lib/api/preferenceScrub.ts", "MAX_BLOCKED_NUMBERS", preference_scrub.MAX_BLOCKED_NUMBERS),
     ("lib/api/qaSamples.ts", "QUEUE_MAX_OFFSET", sampling.QUEUE_WINDOW_MAX - 100),
     ("lib/api/replyTimes.ts", "DEFAULT_WINDOW_DAYS", reply_times.DEFAULT_WINDOW_DAYS),
-    ("lib/api/replyTimes.ts", "MAX_WINDOW_DAYS", reply_times.MAX_WINDOW_DAYS),
     ("lib/api/script.ts", "STEP_OUTCOME_MAX", call_script.STEP_OUTCOME_MAX),
     ("lib/api/script.ts", "OPENING_LINE_MAX", _longest(call_script.CallScript, "opening_line")),
     ("lib/api/trials.ts", "MIN_TRIAL_DAYS", trials.MIN_TRIAL_DAYS),

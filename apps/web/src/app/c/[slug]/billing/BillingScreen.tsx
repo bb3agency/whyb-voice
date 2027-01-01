@@ -65,12 +65,16 @@ import { RefundsOnTheWay } from "./RefundsOnTheWay";
 import { UnfinishedPayments } from "./UnfinishedPayments";
 import { SpendLimit } from "./SpendLimit";
 import { CappedNotice } from "./UsageTab";
+import { dateFields, fillDates, useDateChoice } from "@/components/console/dateChoice";
 import { UsageView } from "./UsageView";
 import { useTopUpPayment } from "./useTopUpPayment";
 import { WalletHero, WalletNotice } from "./WalletHero";
 import { CommitmentAsk } from "./CommitmentAsk";
 import { CommitmentTab } from "./CommitmentTab";
 import { BILLING_VIEWS, COMMITMENT_VIEW, DEFAULT_BILLING_VIEW, isBillingView, resolveBillingTab, type BillingView } from "./tabs";
+
+/** What "Cost per result" opens on. */
+const USUAL_RESULT_DAYS = 30;
 
 /**
  * BILLING — one hub (D-525): the calling credit over three views.
@@ -244,6 +248,7 @@ export function BillingScreen({ slug }: { slug: string }) {
    * payment; an assistant that could would be an assistant that can talk an account into
    * one.
    */
+  const resultDates = useDateChoice(`cost-per-result:${session.orgSlug}`, USUAL_RESULT_DAYS);
   useCopilotSurface({
     route: "/c/{slug}/billing",
     title: "Billing",
@@ -264,6 +269,7 @@ export function BillingScreen({ slug }: { slug: string }) {
         value: month,
         help: "YYYY-MM, in Indian Standard Time.",
       },
+      ...dateFields("cost-per-result", resultDates),
     ],
     facts: [
       {
@@ -279,6 +285,7 @@ export function BillingScreen({ slug }: { slug: string }) {
                 : "still loading",
       },
       { key: "tab", label: "The open view", value: view },
+      { key: "result_dates", label: "Dates \"Cost per result\" covers (IST)", value: resultDates.words },
       {
         key: "owner_figures",
         label: "May this session see the month's figures and the statement?",
@@ -427,6 +434,7 @@ export function BillingScreen({ slug }: { slug: string }) {
           setMonth(wanted);
         }
       }
+      fillDates("cost-per-result", resultDates, items);
     },
   });
 
@@ -508,6 +516,7 @@ export function BillingScreen({ slug }: { slug: string }) {
             month={month}
             onMonthChange={setMonth}
             billingAllowed={billingAllowed}
+            resultDates={resultDates}
             wallet={wallet.data}
             lots={shownLots}
             card={packs.data}

@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePick, dateFields, fillDates, useDateChoice } from "@/components/console/dateChoice";
 import Link from "next/link";
 import { Gauge, LayoutGrid, MessageCircleWarning, ThumbsDown, Wrench } from "lucide-react";
 
@@ -21,7 +22,6 @@ import { ANY_LENGTH_LABEL, formatCount, formatCountOf } from "@/components/ui";
 import {
   LOW_LABELS,
   PIP_DEFAULT_WINDOW_DAYS,
-  PIP_WINDOW_CHOICES,
   WHY_LABELS,
   areaLabel,
   providerName,
@@ -50,14 +50,14 @@ const REALM_OPTIONS: { value: PipRealm; label: string }[] = [
 
 /**
  * The console half of `GET /v1/ops/copilot-quality` (D-937): how Pip's answers went, per
- * area and per tool, over the last 7 or 30 days, for the client Pip or the admin Pip. Each
+ * area and per tool, over the dates chosen, for the client Pip or the admin Pip. Each
  * low score lists example answer ids to review. `ops:manage` gates the read.
  */
 export function PipQualityScreen() {
-  const [days, setDays] = useKeptState("ops.pip-quality:days", PIP_DEFAULT_WINDOW_DAYS);
+  const dates = useDateChoice("ops.pip-quality:dates", PIP_DEFAULT_WINDOW_DAYS);
   const [realm, setRealm] = useKeptState<PipRealm>("ops.pip-quality:realm", "client");
   const access = useAdminAccess("ops:manage", "read Pip's quality scores");
-  const report = usePipQuality(realm, days, useMayRead(access));
+  const report = usePipQuality(realm, dates, useMayRead(access));
   const data = report.data;
 
   useCopilotSurface({
@@ -66,16 +66,7 @@ export function PipQualityScreen() {
     realm: "admin",
     saves: "view",
     fields: [
-      {
-        id: "pip-quality-days",
-        label: "Window (days)",
-        type: "select",
-        value: String(days),
-        options: PIP_WINDOW_CHOICES.map((choice) => ({
-          value: String(choice),
-          label: `Last ${choice} days`,
-        })),
-      },
+      ...dateFields("pip-quality", dates),
       {
         id: "pip-quality-realm",
         label: "Which Pip",
@@ -88,7 +79,8 @@ export function PipQualityScreen() {
       ? [{ key: "report", label: "The report", value: "withheld — this admin account may not read it" }]
       : data
         ? [
-            { key: "answers", label: "Answers in the window", value: String(data.overall.answers) },
+            { key: "period", label: "Dates the scores cover (IST)", value: dates.words },
+            { key: "answers", label: "Answers in those dates", value: String(data.overall.answers) },
             { key: "done", label: "Share ending with the thing done", value: formatShare(data.overall.done_share) },
             {
               key: "thumbs",
@@ -113,11 +105,9 @@ export function PipQualityScreen() {
             },
           ],
     apply: (items) => {
+      fillDates("pip-quality", dates, items, data?.kept_from);
       for (const item of items) {
         const value = asText(item.value);
-        if (item.field_id === "pip-quality-days" && PIP_WINDOW_CHOICES.includes(Number(value))) {
-          setDays(Number(value));
-        }
         if (item.field_id === "pip-quality-realm" && (value === "client" || value === "admin")) {
           setRealm(value);
         }
@@ -130,7 +120,7 @@ export function PipQualityScreen() {
       <CampaignTop list />
       {access.refused ? null : (
         // Level with the tabs where the page is wide enough for both.
-        <div className="flex gap-2 max-sm:[&>*]:min-w-0 max-sm:[&>*]:flex-auto xl:absolute xl:-top-13 xl:right-0">
+        <div className="flex gap-2 max-sm:flex-col xl:absolute xl:-top-13 xl:right-0">
           <SegmentedControl
             fill
             label="Which Pip"
@@ -138,13 +128,7 @@ export function PipQualityScreen() {
             onValueChange={(value) => setRealm(value === "admin" ? "admin" : "client")}
             options={REALM_OPTIONS}
           />
-          <SegmentedControl
-            fill
-            label="Window"
-            value={String(days)}
-            onValueChange={(value) => setDays(Number(value))}
-            options={PIP_WINDOW_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} days` }))}
-          />
+          <DatePick choice={dates} keptFrom={data?.kept_from} />
         </div>
       )}
 

@@ -6,6 +6,7 @@ import ReplySpeedPage from "@/app/admin/ops/reply-speed/page";
 
 import { weekSpeed } from "./fixtures/proof";
 import { renderAdminPage, type Routes } from "./harness";
+import { askedFor } from "./fixtures/dates";
 
 const OPERATOR: AdminMe = {
   realm: "admin",
@@ -13,18 +14,19 @@ const OPERATOR: AdminMe = {
   role: "superadmin",
   permissions: ["org:read", "ops:manage"],
 };
-const path = (weeks: number) => `/v1/ops/reply-speed-by-language?weeks=${weeks}`;
+const path = (days: number) => `/v1/ops/reply-speed-by-language?${askedFor(days)}`;
 const REPORT = {
   clients: 18,
   complete: true,
   public_page_enabled: false,
+  whole: [],
   weeks: [weekSpeed("2026-10-26", { language: "te-IN", calls: 8, answered: 6, answered_share: 0.75, reply_typical_ms: 1300 })],
 };
 
 const routes = (over: Routes = {}): Routes => ({
   [ADMIN_ME_PATH]: OPERATOR,
-  [path(4)]: REPORT,
-  [path(12)]: { ...REPORT, complete: false },
+  [path(28)]: REPORT,
+  [path(90)]: { ...REPORT, complete: false },
   ...over,
 });
 
@@ -51,8 +53,9 @@ describe("Reply speed (D-944)", () => {
     expect(screen.getByText("Not public")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "About These figures" }));
     expect(await screen.findByText(/by week and language\. Test calls are left out/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "12 weeks" }));
-    await waitFor(() => expect(calls.some((call) => call.path === path(12))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: /^Dates/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 90 days" }));
+    await waitFor(() => expect(calls.some((call) => call.path === path(90))).toBe(true));
     expect(await screen.findByText(/Only the newest 100,000 calls were read/)).toBeTruthy();
   });
 

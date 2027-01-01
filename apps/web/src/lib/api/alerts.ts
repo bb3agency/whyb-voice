@@ -47,23 +47,16 @@ export type AlertSeverity = AlertEpisode["severity"];
 
 export const ALERTS_PATH = "/v1/ops/alerts";
 
-/**
- * The server's own bounds (`apps/api/ops/alerts_service.py`), so a chip can only ask for
- * what the route will answer. One day is "tonight"; ninety is the ceiling itself, offered
- * rather than left to be discovered by a 422.
- */
+/** The server's own (`apps/api/ops/alerts_service.DEFAULT_WINDOW_DAYS`). */
 export const DEFAULT_WINDOW_DAYS = 7;
-export const MAX_WINDOW_DAYS = 90;
-export const WINDOW_CHOICES: readonly number[] = [1, 7, 30, MAX_WINDOW_DAYS];
 
 /**
  * NOT org-scoped, and `tests/queryKeys.test.ts` checks that it is not: `platform_alerts`
  * carries no `tenant_id` at all, so a slug in the key would claim a tenancy the data does
- * not have. The window and the severity filter ARE in it, because each is a different
- * answer.
+ * not have. The dates are in it, because each is a different answer.
  */
 export const alertKeys = {
-  report: (days: number) => ["admin", "ops", "alerts", days] as const,
+  report: (days: number, to?: string) => ["admin", "ops", "alerts", days, to] as const,
 };
 
 /**
@@ -84,10 +77,10 @@ export const alertKeys = {
  */
 export const ALERTS_POLL_MS = 60_000;
 
-export function useAlerts(days: number, enabled = true): UseQueryResult<AlertReport> {
+export function useAlerts(days: number, enabled = true, to?: string): UseQueryResult<AlertReport> {
   return useQuery({
-    queryKey: alertKeys.report(days),
-    queryFn: () => apiRequest<AlertReport>(adminSession(), `${ALERTS_PATH}?days=${days}`),
+    queryKey: alertKeys.report(days, to),
+    queryFn: () => apiRequest<AlertReport>(adminSession(), `${ALERTS_PATH}?days=${days}${to ? `&to=${to}` : ""}`),
     enabled,
     refetchInterval: livePoll(enabled ? ALERTS_POLL_MS : false),
   });

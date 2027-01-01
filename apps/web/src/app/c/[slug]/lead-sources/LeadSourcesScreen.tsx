@@ -39,6 +39,7 @@ import { FieldsDrawer } from "./FieldsDrawer";
 import { CallingPlan } from "./CallingPlan";
 import { openCallingHours } from "./callingHours";
 import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
+import { useDateChoice } from "@/components/console/dateChoice";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";
 import { RotateDrawer } from "./RotateDrawer";
@@ -50,6 +51,8 @@ import { addedWords } from "./sourceKinds";
 import { sampleText } from "./testSample";
 
 const SOURCES_ID = "where-leads-come-from";
+/** What "How fast we called" opens on. */
+const USUAL_SPEED_DAYS = 30;
 
 function sourcesWords(items: LeadSource[]): string {
   if (items.length === 0) return "None yet";
@@ -189,7 +192,9 @@ export function LeadSourcesScreen() {
     if (sourceId && write.allowed) metaSetup.mutate(sourceId);
   };
 
+  const speedDates = useDateChoice(`speed-to-lead:${session.orgSlug}`, USUAL_SPEED_DAYS);
   useLeadSourcesCopilot({
+    speedDates: readsCalls ? speedDates : null,
     sources,
     activity,
     testSourceId,
@@ -254,7 +259,7 @@ export function LeadSourcesScreen() {
             />
           </div>
 
-          {readsCalls ? <SpeedToLead session={session} added={added} /> : null}
+          {readsCalls ? <SpeedToLead session={session} dates={speedDates} added={added} /> : null}
 
           <FoldSection
             id={SOURCES_ID}

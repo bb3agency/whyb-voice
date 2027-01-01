@@ -20,7 +20,7 @@ from typing import Any, Final
 
 from sqlalchemy import text
 
-from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
+from apps.api.compliance.retention_defaults import ADMIN_PIP_ANSWER_DAYS, PIP_RECORD_DAYS
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
@@ -42,18 +42,12 @@ log = get_logger(__name__)
 ALARM_WINDOW: Final = timedelta(hours=24)
 #: The minute of the hour it runs at; :41 is free of the other fleet-wide walks.
 ALARM_MINUTE: Final = frozenset({41})
-#: How long the admin Pip's outcome rows are kept: past the page's 30-day window.
-ADMIN_KEEP: Final = timedelta(days=90)
+#: How long the admin Pip's outcome rows are kept; the page's calendar starts there.
+ADMIN_KEEP: Final = timedelta(days=ADMIN_PIP_ANSWER_DAYS)
 
 #: How long the admin Pip's notes and activity rows are kept: the period every client starts
 #: with for the same records (`retention_defaults`, `copilot_memory`).
-ADMIN_NOTES_KEEP: Final = timedelta(
-    days=next(
-        int(str(policy["ttl_days"]))
-        for policy in DEFAULT_RETENTION_POLICIES
-        if policy["data_category"] == "copilot_memory"
-    )
-)
+ADMIN_NOTES_KEEP: Final = timedelta(days=PIP_RECORD_DAYS)
 
 _PRUNE_ADMIN_SQL: Final = (
     (text("DELETE FROM admin_copilot_answer_outcomes WHERE created_at < :cutoff"), ADMIN_KEEP),
@@ -75,7 +69,7 @@ async def alarm_copilot_quality(ctx: dict[str, Any]) -> str:
     raised = 0
     for realm in REALMS:
         async with admin_session() as session:
-            window = await read_window(session, realm=realm, since=now - ALARM_WINDOW)
+            window = await read_window(session, realm=realm, since=now - ALARM_WINDOW, until=now)
         report = build_report(window.answers, window.actions, realm=realm, days=1)
         for area in report.by_area:
             figures = area.figures

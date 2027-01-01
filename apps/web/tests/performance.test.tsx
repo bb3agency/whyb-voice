@@ -11,7 +11,7 @@ import type { Me } from "@/lib/api/client";
 import type { Performance } from "@/lib/api/performance";
 import { useClientSession } from "@/lib/api/session";
 
-import { REPLY_SPEED_FIXTURE } from "./fixtures/proof";
+import { REPLY_SPEED_FIXTURE, languageSpeed } from "./fixtures/proof";
 import { ownWordsRead, problem, renderClientPage, stillLoading } from "./harness";
 import { everyRowOpen } from "./rows";
 
@@ -167,7 +167,7 @@ function routes(over: Record<string, unknown> = {}) {
   };
 }
 
-const REPLY_SPEED_PATH = "/v1/analytics/reply-speed?weeks=4";
+const REPLY_SPEED_PATH = `/v1/analytics/reply-speed?days=30&to=${TODAY}`;
 const REPLY_SPEED = REPLY_SPEED_FIXTURE;
 
 everyRowOpen();
@@ -386,26 +386,26 @@ describe("the performance report", () => {
 });
 
 describe("how fast the agent answered (D-944)", () => {
-  it("leads with this week's usual wait, splits it by language, and never shows a zero for an unmeasured week", async () => {
+  it("leads with the usual wait of the dates chosen, splits it by language, and never shows a zero for an unmeasured week", async () => {
     const { container } = await renderClientPage(page, routes());
     expect(await screen.findByRole("heading", { name: "Reply speed" })).toBeTruthy();
-    expect(await screen.findByText("Usual wait this week")).toBeTruthy();
+    expect((await screen.findByText("9 calls timed")).parentElement?.textContent).toContain("1.4 s");
     expect(screen.getAllByText("1.4 s").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Too few calls").length).toBeGreaterThan(0);
     expect(container.textContent).toContain("Telugu: 1.3 s");
     expect(container.textContent).toContain("Hindi: 1.7 s");
     // One mark for nothing to measure, in the figures and in the table.
     expect(screen.queryByText("Not measured")).toBeNull();
-    expect(screen.getByText("Slow wait this week").parentElement?.textContent).toContain("—");
+    expect(screen.getByText("Too few calls").parentElement?.textContent).toContain("—");
     expect(container.textContent).not.toMatch(/\b0\.0 s\b/);
   });
 
-  it("shows an empty state when there were no calls in four weeks", async () => {
+  it("shows an empty state when there were no calls in the dates", async () => {
     await renderClientPage(
       page,
-      routes({ [REPLY_SPEED_PATH]: { ...REPLY_SPEED, weeks: REPLY_SPEED.weeks.slice(0, 3) } }),
+      routes({ [REPLY_SPEED_PATH]: { ...REPLY_SPEED, weeks: REPLY_SPEED.weeks.slice(0, 3), whole: [languageSpeed("all")] } }),
     );
-    expect(await screen.findByText("No calls in the last four weeks.")).toBeTruthy();
+    expect(await screen.findByText("No calls in these dates.")).toBeTruthy();
   });
 });
 
@@ -567,7 +567,7 @@ describe("a refresh of the figures that fails", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     await renderClientPage(page, table, "acme", client);
     expect(await screen.findByRole("region", { name: "This period at a glance" })).toBeTruthy();
-    expect(await screen.findByText("Usual wait this week")).toBeTruthy();
+    expect(await screen.findByText("9 calls timed")).toBeTruthy();
 
     table[PATHS.stats] = problem(503, { title: "Service unavailable" });
     table[REPLY_SPEED_PATH] = problem(503, { title: "Service unavailable" });
@@ -577,7 +577,7 @@ describe("a refresh of the figures that fails", () => {
 
     await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(2));
     expect(screen.getByRole("region", { name: "This period at a glance" })).toBeTruthy();
-    expect(screen.getByText("Usual wait this week")).toBeTruthy();
+    expect(screen.getByText("9 calls timed")).toBeTruthy();
   });
 });
 

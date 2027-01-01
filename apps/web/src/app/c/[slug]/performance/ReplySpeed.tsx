@@ -12,6 +12,7 @@ import {
   secondsText,
   speedLanguageName,
   useReplySpeed,
+  type ReplySpeed as ReplySpeedData,
   type WeekSpeed,
 } from "@/lib/api/proof";
 
@@ -19,9 +20,11 @@ import { formatDayShort } from "@/lib/istTime";
 import { RowValue } from "@/components/console/rowValue";
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
-const WEEKS = 4;
 /** Nothing to measure, wherever a figure would stand: words at a figure's size read as a result. */
 const NONE = "—";
+
+/** The dates as one, whatever the language. */
+const wholeOf = (speed: ReplySpeedData | undefined) => speed?.whole.find((row) => row.language === ALL_LANGUAGES);
 
 const COLUMNS: DataColumn<WeekSpeed>[] = [
   { id: "week", header: "Week of", cell: (row) => formatDayShort(row.week_start) },
@@ -64,16 +67,15 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
 ];
 
 /**
- * HOW FAST YOUR AGENT ANSWERED THIS WEEK (D-944). The wait is from the caller finishing to
- * the first word of the answer, measured by the voice platform on each call; the server
- * takes the usual wait and the slow one (one wait in ten) per IST week. The current week is
- * the headline, the last four weeks the table, each language underneath. Test calls are left
- * out. A week the platform did not time shows a dash, never 0.
+ * HOW FAST YOUR AGENT ANSWERED IN THE DATES CHOSEN (D-944, D-1412). The wait is from the caller
+ * finishing to the first word of the answer, measured by the voice platform on each call; the server
+ * takes the usual wait and the slow one (one wait in ten) over the dates as one, which is the
+ * headline, and per IST week, which is the table, with each language between them. Test calls are
+ * left out. What the platform did not time shows a dash, never 0.
  */
-export function ReplySpeed({ session }: { session: Session }) {
-  const speed = useReplySpeed(session, WEEKS);
-  const totals = speed.data?.weeks.filter((week) => week.language === ALL_LANGUAGES) ?? [];
-  const usual = secondsText(totals[totals.length - 1]?.reply_typical_ms ?? null);
+export function ReplySpeed({ session, days, to }: { session: Session; days: number; to: string }) {
+  const speed = useReplySpeed(session, { days, to });
+  const usual = secondsText(wholeOf(speed.data)?.reply_typical_ms ?? null);
 
   return (
     <FoldSection
@@ -83,50 +85,48 @@ export function ReplySpeed({ session }: { session: Session }) {
       icon={Gauge}
       value={
         <RowValue chip={speed.data && speed.error ? "Did not refresh" : null}>
-          {speed.data ? (usual ? `Usually ${usual} this week` : "Not measured this week") : speed.error ? NOT_LOADED() : null}
+          {speed.data ? (usual ? `Usually ${usual}` : "Not measured in these dates") : speed.error ? NOT_LOADED() : null}
         </RowValue>
       }
       info={
         <p>
-          The last four weeks, whatever dates are chosen above. From the caller stopping to
+          For the dates chosen above, week by week. From the caller stopping to
           the agent&apos;s first word. Usual: a typical call.
           Slow: the slowest call in ten, once enough are timed.
           A dash: too few calls to say. Test calls left out.
         </p>
       }
     >
-      <p className="mb-3 text-meta text-ink-muted">How fast your agent answered. Last 4 weeks, not the dates above.</p>
+      <p className="mb-3 text-meta text-ink-muted">How fast your agent answered in these dates.</p>
       {/* A failed refresh keeps the weeks it had, under the notice. */}
       {speed.error ? <ProblemNotice what={speed.data ? "Your answer times did not refresh." : "Your answer times did not load."} error={speed.error} onRetry={() => void speed.refetch()} /> : null}
       {!speed.data ? (
         speed.error ? null :
         <Skeleton rows={3} label="Loading how fast your agent answered" />
       ) : (
-        <ReplySpeedBody weeks={speed.data.weeks} />
+        <ReplySpeedBody speed={speed.data} />
       )}
     </FoldSection>
   );
 }
 
-function ReplySpeedBody({ weeks }: { weeks: WeekSpeed[] }) {
-  const totals = weeks.filter((w) => w.language === ALL_LANGUAGES);
-  const current = totals[totals.length - 1];
-  if (!current || totals.every((w) => w.calls === 0)) {
-    return <p className="text-body text-ink-muted">No calls in the last four weeks.</p>;
+function ReplySpeedBody({ speed }: { speed: ReplySpeedData }) {
+  const totals = speed.weeks.filter((w) => w.language === ALL_LANGUAGES);
+  const current = wholeOf(speed);
+  if (!current || current.calls === 0) {
+    return <p className="text-body text-ink-muted">No calls in these dates.</p>;
   }
-  const languages = weeks.filter(
-    (w) => w.language !== ALL_LANGUAGES && w.week_start === current.week_start,
-  );
+  const languages = speed.whole.filter((w) => w.language !== ALL_LANGUAGES);
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
         <Metric
-          label="Usual wait this week"
+          label="Usual wait"
           value={secondsText(current.reply_typical_ms) ?? NONE}
           hint={`${formatCount(current.calls_measured)} ${current.calls_measured === 1 ? "call" : "calls"} timed`}
         />
         <Metric
-          label="Slow wait this week"
+          label="Slow wait"
           value={secondsText(current.reply_slow_ms) ?? NONE}
           hint={current.reply_slow_ms == null ? "Too few calls" : "1 call in 10 waited longer"}
         />

@@ -804,6 +804,8 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
 -- calls.paid_test_call BOOL NOT NULL DEFAULT false (migration b5d8f2a9c741, D-859): a test
 --   call a paying account placed to the owner's own phone; a partial index on
 --   (tenant_id, created_at) WHERE paid_test_call serves its daily cap.
+-- call_reply_scan, call_speed_scan and copilot_quality_scan also take (since, until) (migration
+-- d1412a7c3e58, D-1412), which is what the api calls; the (since) forms stay for a roll-back.
 -- FUNCTION call_reply_scan(since) (migration d3f8b2c6a417, D-770): SECURITY INVOKER loop over
 --   live organizations that binds `app.tenant_id` per tenant and returns each completed call
 --   since `since` with its quality, `slow_reply` signal and metered voice tier; the admin
