@@ -118,15 +118,12 @@ class DashboardDataUseOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     provider: str
-    #: May the dashboard assistant run on this leg right now — the AND of the attestation and
-    #: whether this repository can build a request for the leg at all.
+    #: May the dashboard assistant send this provider a client's content right now.
     eligible: bool
     #: Why not, in the operator's language. `null` exactly when `eligible`.
     blocked_reason: str | None
-    #: Can this repository build a dashboard chat request for the leg at all? Reported
-    #: SEPARATELY from `eligible` so the panel can say plainly that attesting will not, on its
-    #: own, switch the assistant onto this provider.
-    dashboard_leg_built: bool
+    #: We no longer use this provider: the row is a record and takes no new answer.
+    removed: bool
     #: The latest attestation. Every field `null` together when there has never been one.
     vendor_account_ref: str | None
     paid_tier_confirmed: bool | None

@@ -38,7 +38,6 @@ from apps.api.kb.figures import figures, missing_figures
 from apps.api.retrieval.query_terms import words as query_words
 from apps.api.teach.models import MAX_FACT_CHARS, MAX_TEACH_WORDS
 from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH, TEACH_JOB, drop_voice_note
-from apps.workers.chat import TokenUsage
 from apps.workers.extraction import (
     QUOTA_EXHAUSTED_REASON,
     AssistCapability,
@@ -104,16 +103,14 @@ QUOTA_NOTE: Final = (
 @dataclass(frozen=True, slots=True)
 class Sorted:
     items: list[dict[str, str]]
-    #: For `crm.assist.meter_assist`: who answered and what that answer cost.
+    #: Who answered, or would have.
     capability: AssistCapability
-    usage: TokenUsage | None
     note: str | None
-    #: The answering model, for the meter (`JsonAnswer.model`).
-    model: str | None = None
+    #: What the model that wrote `items` cost (`crm/assist.meter_assist`); None for the unsorted
+    #: fallback, which no model wrote.
+    paid: PaidTurn | None = None
     #: Paid legs that answered unusably first (`crm/assist.meter_earlier`).
     earlier: tuple[PaidTurn, ...] = ()
-    #: Did a model write `items`? False for the unsorted fallback.
-    answered: bool = False
 
 
 def items_from_model(raw: dict[str, Any], *, words: str) -> list[dict[str, str]]:
@@ -201,7 +198,7 @@ async def sort_words(
     Nothing answering leaves the words unsorted, one fact per line, with a note saying so."""
     if not capability.available:
         note = QUOTA_NOTE if capability.reason == QUOTA_EXHAUSTED_REASON else UNSORTED_NOTE
-        return Sorted(unsorted_items(words), capability, None, note)
+        return Sorted(unsorted_items(words), capability, note)
     try:
         answer = await ask_json(
             words,
@@ -220,15 +217,13 @@ async def sort_words(
     except ProblemError as refused:
         log.info("kb_teach_unsorted", extra={"reason": refused.code})
         earlier = refused.earlier if isinstance(refused, SpentRefusalError) else ()
-        return Sorted(unsorted_items(words), capability, None, UNSORTED_NOTE, earlier=earlier)
+        return Sorted(unsorted_items(words), capability, UNSORTED_NOTE, earlier=earlier)
     return Sorted(
         answer.value,
         answer.capability,
-        answer.usage,
         answer.capability.disclosure,
-        model=answer.model,
+        paid=PaidTurn(answer.usage, answer.capability, answer.model),
         earlier=answer.earlier,
-        answered=True,
     )
 
 
@@ -354,14 +349,14 @@ async def run_kb_teaching(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 earlier=result.earlier,
                 feature=ASSIST_FEATURE_KB_TEACH,
             )
-            if result.answered:
+            if result.paid is not None:
                 await crm_assist.meter_assist(
                     session,
                     tenant_id=tenant_id,
                     ref=new_assist_ref(),
-                    result=result,
+                    result=result.paid,
                     feature=ASSIST_FEATURE_KB_TEACH,
-                    model=result.model,
+                    model=result.paid.model,
                 )
             await session.execute(
                 text(
