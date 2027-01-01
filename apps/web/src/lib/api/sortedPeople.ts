@@ -15,6 +15,11 @@ export interface SortedGroup {
   /** With somebody of the team. */
   given: number;
 }
+export interface SecondCalls {
+  name: string;
+  called: number;
+  yes: number;
+}
 export interface SortedPeople {
   called: number;
   groups: Record<PeopleGroup, SortedGroup>;
@@ -26,6 +31,12 @@ export interface SortedPeople {
   /** What a second call could do, written for this campaign, and how many people each suits. */
   aims: { key: string; label: string; fits: number }[];
   own_example: string;
+  /** What second calls came to, by the agent and by people; null until one was made. */
+  second: { agent: SecondCalls; people: SecondCalls; says: string } | null;
+  /** Who is on the account, the reader among them; one person means there is nobody to share with. */
+  team: { id: string; name: string; doing: number; you: boolean }[];
+  /** The reader's own people to call, and how many of them are done. */
+  mine: { done: number; people: { name: string; phone_e164: string; points: string[] }[] };
   /** What a call by the team can come to, in the business's own names. */
   results: { key: string; label: string; does: "done" | "again" | "no_reply" | "stop" }[];
   /** How many calls fall on which day, when each is made on the day asked for. */

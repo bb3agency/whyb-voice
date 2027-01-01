@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Ban, Bot, Check, ChevronLeft, ChevronRight, Download, MessageCircleQuestion, Minus, PhoneCall, PhoneMissed, Plus, Trophy, Users, type LucideIcon } from "lucide-react";
+import { Ban, Bot, Check, ChevronLeft, ChevronRight, Download, MessageCircleQuestion, Minus, Play, PhoneCall, PhoneMissed, Plus, Trophy, Users, type LucideIcon } from "lucide-react";
 
 import { DatePicker } from "@/components/arc/calendar";
 import { ChipGroup } from "@/components/arc/chip-group";
@@ -108,7 +108,7 @@ export function AfterTheCalls({ campaignId, onOpen }: { campaignId: string; onOp
   );
 }
 
-type Sheet = { kind: "agent" | "team"; count: number } | { kind: "result"; person: SortedPerson } | null;
+type Sheet = { kind: "agent" | "team" | "mine"; count: number } | { kind: "result"; person: SortedPerson } | null;
 
 const PHONE = "(max-width: 639px)";
 
@@ -117,7 +117,8 @@ function Sheets({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; onCl
   return (
     <>
       <AgentAgain key={`agent-${sheet?.kind}`} sheet={sheet} sorted={sorted} onClose={onClose} />
-      <GiveToTeam key={`team-${sheet?.kind}`} sheet={sheet} onClose={onClose} />
+      <GiveToTeam key={`team-${sheet?.kind}`} sheet={sheet} sorted={sorted} onClose={onClose} />
+      <MyCallList sheet={sheet} sorted={sorted} onClose={onClose} />
       <HowItWent sheet={sheet} sorted={sorted} onClose={onClose} />
     </>
   );
@@ -138,7 +139,9 @@ export function PeopleOfGroup({ slug, campaignId, group, children }: { slug: str
   const count = picked.size || (narrowed?.count ?? here.count);
   const whom = picked.size || narrowed ? `these ${formatCount(count)}` : `all ${formatCount(count)}`;
   const agent = () => setSheet({ kind: "agent", count });
-  const team = () => setSheet({ kind: "team", count });
+  // Nobody to share with: the people become the owner's own list to call.
+  const alone = sorted.data.team.length < 2;
+  const team = () => setSheet({ kind: alone ? "mine" : "team", count });
   const callHref = (id: string) => href(`/c/${slug}/calls/${id}`);
   const undecided = group === "undecided";
 
@@ -153,10 +156,11 @@ export function PeopleOfGroup({ slug, campaignId, group, children }: { slug: str
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <PhoneAction icon={Bot} label="Agent calls" main={undecided} onPress={agent} />
-              <PhoneAction icon={Users} label="My team calls" main={!undecided} onPress={team} />
+              <PhoneAction icon={alone ? PhoneCall : Users} label={alone ? "I call them" : "My team calls"} main={!undecided} onPress={team} />
             </div>
           </div>
         </div>
+        {undecided && sorted.data.second ? <SinceThen second={sorted.data.second} /> : null}
         {undecided ? (
           <ByReason
             reasons={here.reasons}
@@ -165,7 +169,8 @@ export function PeopleOfGroup({ slug, campaignId, group, children }: { slug: str
             onOpen={setReason}
             callHref={callHref}
             onAgent={() => setSheet({ kind: "agent", count: 1 })}
-            onTeam={() => setSheet({ kind: "team", count: 1 })}
+            alone={alone}
+            onTeam={() => setSheet({ kind: alone ? "mine" : "team", count: 1 })}
             onResult={(person) => setSheet({ kind: "result", person })}
           />
         ) : null}
@@ -187,7 +192,7 @@ export function PeopleOfGroup({ slug, campaignId, group, children }: { slug: str
               <Bot aria-hidden className="h-4 w-4" /> Agent calls {whom}
             </button>
             <button type="button" className={`${undecided ? SECONDARY_BUTTON : PRIMARY_BUTTON} ${undecided ? "-order-1" : ""}`} onClick={team}>
-              <Users aria-hidden className="h-4 w-4" /> My team calls {whom}
+              {alone ? <PhoneCall aria-hidden className="h-4 w-4" /> : <Users aria-hidden className="h-4 w-4" />} {alone ? "I call" : "My team calls"} {whom}
             </button>
           </div>
         </div>
@@ -215,8 +220,39 @@ export function PeopleOfGroup({ slug, campaignId, group, children }: { slug: str
           </>
         ) : null}
       </Panel>
+      {undecided && sorted.data.second ? <SinceThen second={sorted.data.second} /> : null}
       {children}
       <Sheets sheet={sheet} sorted={sorted.data} onClose={() => setSheet(null)} />
+    </div>
+  );
+}
+
+/**
+ * What calling the undecided again came to, by who called. Nobody has measured which works better, so it
+ * is counted here on the business's own people, and says nothing about the two until enough were called.
+ */
+function SinceThen({ second }: { second: NonNullable<Sorted["second"]> }) {
+  const sides = [second.agent, second.people].filter((side) => side.called > 0);
+  const best = Math.max(...sides.map((side) => side.yes / side.called));
+  return (
+    <div className="rounded-card border border-line bg-surface p-4">
+      <p className="text-body font-semibold text-ink">Called again so far</p>
+      <ul className="mt-3 space-y-3">
+        {sides.map((side) => (
+          <li key={side.name}>
+            <div className="flex items-baseline justify-between gap-3 text-body">
+              <span className="min-w-0 truncate text-ink">{side.name}</span>
+              <span className="shrink-0 tabular-nums text-ink-muted">
+                <b className="font-semibold text-ink">{formatCount(side.yes)}</b> of {formatCount(side.called)} said yes
+              </span>
+            </div>
+            <div aria-hidden className="mt-1.5 h-2 overflow-hidden rounded-full bg-ink/[0.07]">
+              <div className="h-full origin-left rounded-full bg-brand" style={{ transform: `scaleX(${side.yes / side.called / Math.max(best, 0.01)})` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-meta text-ink-muted">{second.says}</p>
     </div>
   );
 }
@@ -246,6 +282,7 @@ function ByReason({
   callHref,
   onAgent,
   onTeam,
+  alone,
   onResult,
 }: {
   reasons: Sorted["groups"]["undecided"]["reasons"];
@@ -255,6 +292,7 @@ function ByReason({
   callHref: (id: string) => string;
   onAgent: () => void;
   onTeam: () => void;
+  alone: boolean;
   onResult: (person: SortedPerson) => void;
 }) {
   if (!people) return <Skeleton rows={6} />;
@@ -286,7 +324,7 @@ function ByReason({
                     secondary={[
                       person.with_name
                         ? { id: "result", label: "Add result", icon: <Check className="size-5" />, onSelect: () => onResult(person) }
-                        : { id: "team", label: "My team", icon: <Users className="size-5" />, onSelect: onTeam },
+                        : { id: "team", label: alone ? "I call" : "My team", icon: alone ? <PhoneCall className="size-5" /> : <Users className="size-5" />, onSelect: onTeam },
                     ]}
                   >
                     <div className="pr-1.5">
@@ -617,11 +655,8 @@ function AgentAgain({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; 
   );
 }
 
-const TEAM: { id: string; name: string; short: string; doing: number; place: Place }[] = [
-  { id: "1", name: "Priya Nair", short: "Priya", doing: 12, place: "rose" },
-  { id: "2", name: "Kiran Teja", short: "Kiran", doing: 3, place: "sea" },
-  { id: "3", name: "Anil Kumar", short: "Anil", doing: 0, place: "evening" },
-];
+/** A colour each, by their place in the list. */
+const MEMBER_PLACES: readonly Place[] = ["rose", "sea", "evening", "festival", "garden", "sunrise"];
 
 function Initials({ name }: { name: string }) {
   return (
@@ -635,14 +670,15 @@ function Initials({ name }: { name: string }) {
 }
 
 /** The group shared out among the team, each of whom is told. */
-function GiveToTeam({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
+function GiveToTeam({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; onClose: () => void }) {
+  const team = sorted.team.map((member, at) => ({ ...member, short: member.you ? "You" : member.name.split(" ")[0]!, place: MEMBER_PLACES[at % MEMBER_PLACES.length]! }));
   const total = sheet?.kind === "team" ? sheet.count : 0;
   const even = (ids: readonly string[]) =>
     Object.fromEntries(ids.map((id, at) => [id, Math.floor(total / ids.length) + (at < total % ids.length ? 1 : 0)]));
   const [asked, setAsked] = useState<Record<string, number> | null>(null);
   if (sheet?.kind !== "team") return null;
-  const shares = asked ?? even(["1", "2"]);
-  const on = TEAM.filter((member) => shares[member.id] !== undefined);
+  const shares = asked ?? even(team.filter((member) => !member.you).map((member) => member.id));
+  const on = team.filter((member) => shares[member.id] !== undefined);
   const toggle = (id: string) => {
     const next = shares[id] === undefined ? [...Object.keys(shares), id] : Object.keys(shares).filter((each) => each !== id);
     if (next.length) setAsked(even(next));
@@ -685,7 +721,7 @@ function GiveToTeam({ sheet, onClose }: { sheet: Sheet; onClose: () => void }) {
           </div>
         </div>
         <ul className="space-y-2">
-          {TEAM.map((member) => {
+          {team.map((member) => {
             const chosen = shares[member.id] !== undefined;
             return (
               <li key={member.id} data-place={member.place} className={`flex items-center gap-3 rounded-2xl p-2.5 ${chosen ? "ring-2 ring-(--place)" : "ring-1 ring-line"}`}>
@@ -731,6 +767,108 @@ const DOES: Record<"done" | "again" | "no_reply" | "stop", { place: Place; icon:
   stop: { place: "rose", icon: Ban, words: "No more calls" },
 };
 
+function ResultTiles({ results, chosen, onChoose }: { results: Sorted["results"]; chosen: string | null; onChoose: (key: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label="How did it go?" className="grid grid-cols-2 gap-2">
+      {results.map((each) => (
+        <Pick key={each.key} place={DOES[each.does].place} icon={DOES[each.does].icon} label={each.label} hint={DOES[each.does].words} on={chosen === each.key} onPick={() => onChoose(each.key)} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The owner's own calls, one person at a time: what was said, the call from their own phone, what came
+ * of it, and the next. It keeps its place, so it is done in the gaps of a day.
+ */
+function MyCallList({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; onClose: () => void }) {
+  const [at, setAt] = useState(sorted.mine.done);
+  const [rang, setRang] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  if (sheet?.kind !== "mine") return null;
+  const person = sorted.mine.people[(at - sorted.mine.done) % sorted.mine.people.length]!;
+  const total = sheet.count;
+  const next = () => {
+    setAt((now) => now + 1);
+    setRang(false);
+    setChosen(null);
+  };
+  const result = sorted.results.find((each) => each.key === chosen);
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      dirty={false}
+      initialFocus="container"
+      title="My calls"
+      description={`${formatCount(at)} of ${formatCount(total)} done. Stop whenever you like, it keeps your place.`}
+      footer={
+        <div className="flex grow items-center justify-between gap-3">
+          <button type="button" className={SECONDARY_BUTTON} onClick={next}>
+            Skip
+          </button>
+          <button type="button" className={PRIMARY_BUTTON} disabled={!result} onClick={next}>
+            Save, next person
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-6">
+        <div
+          role="progressbar"
+          aria-label="Your calls done"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={at}
+          className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]"
+        >
+          <div className="h-full origin-left rounded-full bg-brand transition-transform duration-(--duration-slow) ease-(--ease-out-strong) motion-reduce:transition-none" style={{ transform: `scaleX(${at / total})` }} />
+        </div>
+        <div style={lightGround("green")} className="rounded-[1.375rem] p-2.5">
+          <div className="space-y-4 rounded-[0.9375rem] bg-surface p-4">
+            <div>
+              <p className="text-heading text-ink">{person.name}</p>
+              <p className="text-body tabular-nums text-ink-muted">{formatPhone(person.phone_e164)}</p>
+            </div>
+            <ul className="space-y-1.5">
+              {person.points.map((point) => (
+                <li key={point} className="flex gap-2.5 text-body text-ink">
+                  <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-brand" />
+                  <span className="[text-wrap:pretty]">{point}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <a
+                href={`tel:${person.phone_e164}`}
+                onClick={(event) => {
+                  // Where there is no phone to ring from, the number above is the way.
+                  if (!window.matchMedia("(pointer: coarse)").matches) event.preventDefault();
+                  setRang(true);
+                }}
+                className="press flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-strong px-4 text-body font-semibold text-white"
+              >
+                <PhoneCall aria-hidden className="size-4.5" /> Call {person.name.split(" ")[0]}
+              </a>
+              <button type="button" className="press flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-soft px-4 text-body font-semibold text-brand-strong">
+                <Play aria-hidden className="size-4.5" /> Hear the last call
+              </button>
+            </div>
+          </div>
+        </div>
+        {rang ? (
+          <section className="space-y-2.5">
+            <h3 className={SECTION}>How did it go?</h3>
+            <ResultTiles results={sorted.results} chosen={chosen} onChoose={setChosen} />
+          </section>
+        ) : (
+          <p className="text-meta text-ink-muted">After your call, mark how it went here.</p>
+        )}
+      </div>
+    </Drawer>
+  );
+}
+
 /** What came of a call somebody of the team made on their own phone. */
 function HowItWent({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; onClose: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -767,11 +905,7 @@ function HowItWent({ sheet, sorted, onClose }: { sheet: Sheet; sorted: Sorted; o
             <p className="mt-1 text-body text-ink">{person.why}</p>
           </div>
         </div>
-        <div role="radiogroup" aria-label="How did it go?" className="grid grid-cols-2 gap-2">
-          {sorted.results.map((each) => (
-            <Pick key={each.key} place={DOES[each.does].place} icon={DOES[each.does].icon} label={each.label} hint={DOES[each.does].words} on={chosen === each.key} onPick={() => setChosen(each.key)} />
-          ))}
-        </div>
+        <ResultTiles results={sorted.results} chosen={chosen} onChoose={setChosen} />
         {again ? (
           <section>
             <h3 className={SECTION}>Call again on</h3>
