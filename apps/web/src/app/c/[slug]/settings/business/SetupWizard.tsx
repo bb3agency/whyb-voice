@@ -10,7 +10,7 @@ import { SavedTick } from "@/components/console/savedTick";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
-import { toFirstWrong } from "@/components/businessProfile/fields";
+import { useToFirstWrong } from "@/components/businessProfile/fields";
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
 import {
   ProblemNotice,
@@ -195,6 +195,7 @@ function Wizard({
   useUnsavedGuard(JSON.stringify(draft) !== JSON.stringify(saved));
 
   const form = useRef<HTMLFormElement>(null);
+  useToFirstWrong(form, save.error);
   const saveAndNext = () => {
     if (!step || problem || busy) return;
     if (kept) return go(index + 1);
@@ -207,7 +208,6 @@ function Wizard({
         edit.takeSaved(stored, step.id);
         go(index + 1);
       },
-      onError: () => toFirstWrong(form.current),
     });
   };
   const skip = () => {

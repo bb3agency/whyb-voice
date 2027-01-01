@@ -550,8 +550,7 @@ async def test_a_held_tick_fires_no_schedule_and_spends_no_line(
 async def test_a_held_engine_holds_only_the_schedules_of_campaigns_on_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """While agents are still on another engine (D-1097), the tick fires schedules, and only a
-    campaign on the held engine waits: starting it would publish there and time out."""
+    """Only a campaign on the held engine waits: starting it would publish there and time out."""
     engine = _Engine(failure=None)
     _use(monkeypatch, engine)
     _quiet_alarms(monkeypatch)
@@ -559,28 +558,6 @@ async def test_a_held_engine_holds_only_the_schedules_of_campaigns_on_it(
     await outage.note_dial_failure()
     await get_redis().set(outage._key("probe"), "1", px=30_000)
     held_engine = outage.acting_engine_name()
-    work = TenantWork(uuid.uuid4(), 0, False, True, False)
-
-    async def scan() -> list[TenantWork]:
-        return [work]
-
-    async def others_dial() -> bool:
-        return True
-
-    fired: list[uuid.UUID] = []
-
-    async def fire(tenant_id: uuid.UUID) -> int:
-        fired.append(tenant_id)
-        return 0
-
-    monkeypatch.setattr(campaign_dispatch, "_tenants_with_work", scan)
-    monkeypatch.setattr(campaign_dispatch, "_another_engine_dials", others_dial)
-    monkeypatch.setattr(campaign_dispatch, "_fire_due_schedules", fire)
-    await campaign_dispatch._dispatch_fleet(5, [])
-    assert fired == [work.tenant_id]
-    monkeypatch.undo()
-
-    _use(monkeypatch, engine)
     on_held, elsewhere = uuid.uuid4(), uuid.uuid4()
     other = "fake" if held_engine != "fake" else "pipecat"
 

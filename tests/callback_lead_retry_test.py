@@ -13,9 +13,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.callbacks import service as callbacks
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
+from apps.api.follow_ups.runner import STALE_CALLBACK_REASON
 from apps.api.ingest import lead_policy
 from apps.workers.callbacks import (
     ON_A_CALL_REASON,
@@ -126,6 +128,22 @@ async def test_a_retry_stands_down_once_the_lead_answered() -> None:
     assert outcome["dialled"] == 0
     row = await _row(tenant_id, callback_id)
     assert (row["status"], row["last_refusal_reason"]) == ("cancelled", RETRY_NOT_NEEDED_REASON)
+
+
+async def test_a_retry_is_not_made_while_calling_again_is_off_for_every_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id = await _dialable_tenant()
+    phone = _phone()
+    lead_id = await _lead(tenant_id, agent_id, phone)
+    callback_id = await _first_retry(tenant_id, agent_id, lead_id, phone)
+    monkeypatch.setattr(get_settings(), "client_new_lead_retry_on", False)
+
+    outcome = await dispatch_due_callbacks(tenant_id, slots=5)
+
+    assert outcome["dialled"] == 0
+    row = await _row(tenant_id, callback_id)
+    assert (row["status"], row["last_refusal_reason"]) == ("cancelled", STALE_CALLBACK_REASON)
 
 
 async def test_a_retry_waits_while_a_call_with_them_is_still_on_the_line() -> None:

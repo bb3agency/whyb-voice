@@ -432,6 +432,8 @@ def test_the_vendor_says_gone_on_a_404_or_our_own_not_found_only() -> None:
     assert agents_service._vendor_says_gone(ProblemError.not_found("Agent"))
     assert not agents_service._vendor_says_gone(ProblemError.conflict("x", "y"))
     assert not agents_service._vendor_says_gone(RuntimeError("boom"))
+    assert agents_service._vendor_says_gone(EngineRejectedError(status=404))
+    assert not agents_service._vendor_says_gone(EngineRejectedError(status=400))
 
 
 class _CountingSession:

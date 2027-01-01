@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
 import { FieldMessage } from "@/components/formValidation";
 import { FIELD, FIELD_HINT, FIELD_LABEL, SECONDARY_BUTTON_SM, formatPhone } from "@/components/ui";
 
-/** After a refused save, to the first box its message stands under. */
-export function toFirstWrong(form: HTMLFormElement | null): void {
-  requestAnimationFrame(() => form?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+/** After a refused save (`error`), to the first box its message stands under. An effect, not the
+ *  save's own callback: that runs before the marks are drawn, and a slow phone may take longer than
+ *  a frame to draw them. */
+export function useToFirstWrong(form: RefObject<HTMLFormElement | null>, error: unknown): void {
+  useEffect(() => {
+    if (error) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [form, error]);
 }
 
 /**

@@ -277,15 +277,16 @@ async def test_a_planned_reminder_is_not_made_and_is_planned_again(
     assert (again.call_kind, again.next_call_at) == ("reminder", planned)
 
 
+@pytest.mark.parametrize("master", ["client_booking_reminder_on", "client_bookings_on"])
 async def test_a_reminder_handed_to_the_dialler_is_asked_about_once_more(
-    meta: Meta, switch: Any
+    meta: Meta, switch: Any, master: str
 ) -> None:
     tenant_id, _, _ = await clinic()
     row = await book(tenant_id, soon())
     await due_now(tenant_id, row.id)
     await appointment_tick({})
     assert [status for (status,) in await _callbacks(tenant_id)] == ["scheduled"]
-    switch("client_booking_reminder_on", False)
+    switch(master, False)
     assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
     assert [status for (status,) in await _callbacks(tenant_id)] == ["cancelled"]
 

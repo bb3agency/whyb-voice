@@ -740,10 +740,6 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # the tick dials nobody and fires no schedule — starting a campaign publishes its engine
     # agent, which would time out the same way — but still settles what finished.
     engine_down = (await dial_hold_refusal()) is not None
-    # While agents are still on another engine, one engine failing must not stop the calls and
-    # starts the other is placing (D-1097): a schedule on a held engine waits on its own
-    # (`_fire_due_schedules`).
-    every_engine_held = engine_down and not await _another_engine_dials()
 
     running: list[tuple[UUID, UUID, int, dict[str, Any]]] = []  # (tenant, campaign, slots, retry)
     settling: list[_Settling] = []
@@ -752,9 +748,9 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # `_run_tick`, which is what stops a schedule firing into a halted platform.
     fired: dict[UUID, int] = {}
     for work in tenants:
-        # A schedule that falls due while every engine is held waits for the hold to lift, inside
+        # A schedule that falls due while the engine is held waits for the hold to lift, inside
         # its own grace (`scheduling.claim_slot_at_start`).
-        if work.has_due_schedule and not every_engine_held:
+        if work.has_due_schedule and not engine_down:
             try:
                 fired[work.tenant_id] = await _fire_due_schedules(work.tenant_id)
             except Exception as exc:
@@ -796,12 +792,8 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     # vendor's `Retry-After` (`dial_lines.start_dial_backoff`). Only the ACCOUNT-wide hold
     # stops the whole tick here; the call-back pass below still runs at zero budget to settle
     # what finished. Always 0.0 on an engine without its own ceiling.
-    # While agents are still on another engine, only a hold on every engine stops the tick: one
-    # engine failing must not stop the calls the other is placing (D-1097). A campaign on a
-    # held engine claims nobody (`campaign_dial_backoff_s`).
     if global_budget and (engine_down or await dial_backoff_remaining_s() > 0):
-        others = not every_engine_held if engine_down else await _another_engine_dials()
-        global_budget = global_budget if others else 0
+        global_budget = 0
     # Just after the hold lifted, half the lines: a held backlog is spread over ticks.
     global_budget = await resume_budget(global_budget)
 
@@ -2390,18 +2382,6 @@ async def _dials_out_on(engine: str) -> bool:
             {"engine": engine},
         )
     return bool(used.scalar())
-
-
-async def _another_engine_dials() -> bool:
-    """Is some engine other than the selected one still placing calls: in reach, with an agent
-    or campaign of ours on it, and not held?"""
-    for engine in engines_holding_credentials()[1:]:
-        if not await _dials_out_on(engine.name):
-            continue
-        with acting_on(engine.name):
-            if not await hold_is_on() and await dial_backoff_remaining_s() == 0:
-                return True
-    return False
 
 
 #: Unconfirmed dials asked about per campaign visit, the longest unasked first and among those

@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 from apps.api.campaigns import controls
-from apps.api.db.session import tenant_session
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
 from apps.workers import campaign_dispatch
 from sqlalchemy import text
@@ -62,6 +63,58 @@ async def test_a_person_left_out_between_two_dials_is_not_rung(
         ).one()
     # Nobody rang, so the claim is undone whole, and switched off it is not claimed again.
     assert (status, attempts, included, last_call) == ("pending", 0, False, None)
+
+
+async def test_a_person_given_to_a_member_between_two_dials_is_not_rung(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-1413: a member of the business has them to call, so the agent does not."""
+    tenant_id, agent_id, campaign_id, _, _ = await _launched(phones=("9876650011", "9876650012"))
+    member, lead = uuid7(), uuid7()
+    async with untenanted_session() as session:
+        await session.execute(
+            text("INSERT INTO users (id, email, name) VALUES (:i, :e, 'Kiran')"),
+            {"i": member, "e": f"{member}@example.com"},
+        )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO memberships (id, tenant_id, user_id, role) "
+                "VALUES (:i, :t, :u, 'staff')"
+            ),
+            {"i": uuid7(), "t": tenant_id, "u": member},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+                "created_at, updated_at) VALUES (:i, :t, :a, '+919876650012', 'Ravi', 'campaign', "
+                "'new', now(), now())"
+            ),
+            {"i": lead, "t": tenant_id, "a": agent_id},
+        )
+    original = FakeEngine.start_outbound_call
+    dialled: list[str] = []
+
+    async def give_after_first(self: FakeEngine, ref: str, to: str, ctx: CallContext) -> str:
+        handle = await original(self, ref, to, ctx)
+        dialled.append(to)
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE leads SET assigned_to = :u, handed_at = now() WHERE id = :l"),
+                {"u": member, "l": lead},
+            )
+        return handle
+
+    monkeypatch.setattr(FakeEngine, "start_outbound_call", give_after_first)
+    await _tick_one_campaign(tenant_id, campaign_id)
+
+    assert dialled == ["+919876650011"]
+    assert await _calls_placed(tenant_id) == 1
+    async with tenant_session(tenant_id) as session:
+        attempts = await session.scalar(
+            text("SELECT attempts FROM campaign_contacts WHERE phone_e164 = '+919876650012'")
+        )
+    assert attempts == 0, "nobody rang, so no try was spent"
 
 
 @pytest.mark.parametrize("change", ["stop", "leave out"])

@@ -196,6 +196,32 @@ async def test_a_held_line_forwards_its_live_engine_agents_and_skips_a_retired_o
     assert forwarded == [line_ref], f"{retired} reaches no vendor and was asked to forward"
 
 
+async def test_a_held_line_with_nobody_to_forward_to_speaks_on_its_live_engine_agents_only(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    line_ref = (await account.refs())["line"]
+    await _agent_on_retired_engine(account)
+    told: list[str] = []
+
+    async def override_call_script(ref: str, **_said: str) -> None:
+        told.append(ref)
+
+    here = engines["pipecat"]
+    monkeypatch.setattr(here, "override_call_script", override_call_script)
+    async with tenant_session(account.tenant_id) as session:
+        held = await agents_service.apply_healer_silence(
+            session,
+            here,
+            tenant_id=account.tenant_id,
+            agent_id=account.agent_id,
+            forward_to=None,
+        )
+
+    assert (held, told) == ("paused", [line_ref])
+
+
 # --- test copies ---------------------------------------------------------------------------
 
 

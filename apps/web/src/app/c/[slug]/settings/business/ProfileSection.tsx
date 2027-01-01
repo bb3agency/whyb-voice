@@ -1,11 +1,11 @@
 "use client";
 
 import { Check, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
-import { toFirstWrong } from "@/components/businessProfile/fields";
+import { useToFirstWrong } from "@/components/businessProfile/fields";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import {
@@ -61,6 +61,8 @@ export function ProfileSection({
     JSON.stringify(toPatch(edit.draft, step.id)) !== JSON.stringify(toPatch(edit.saved, step.id));
   useUnsavedGuard(dirty);
   const fields = save.error instanceof ApiProblem ? save.error.fields : undefined;
+  const form = useRef<HTMLFormElement>(null);
+  useToFirstWrong(form, save.error);
 
   // Typing that is folded away unsaved is said before anything else about the topic.
   const chip = dirty ? ({ tone: "warn", words: "Not saved" } as const) : says.chip;
@@ -79,17 +81,16 @@ export function ProfileSection({
       }
     >
       <form
+        ref={form}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          const form = event.currentTarget;
           if (!dirty || problem) return;
           edit.prune(step.id);
           save.mutate(edit.patchFor(step.id), {
             // The stored answer comes back tidied (ids assigned, text trimmed); take this topic
             // from it so the form shows exactly what the agents now say.
             onSuccess: (profile) => edit.takeSaved(profile, step.id),
-            onError: () => toFirstWrong(form),
           });
         }}
         className="space-y-4"

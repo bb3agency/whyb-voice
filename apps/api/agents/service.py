@@ -2312,9 +2312,8 @@ async def apply_healer_silence(
 
         async def forward(target: str) -> None:
             speaker = _adapter_of(target, engine)
-            if speaker is None:
-                return
-            if isinstance(speaker, ForwardsLine):
+            # A retired engine's agent has no adapter.
+            if speaker is not None and isinstance(speaker, ForwardsLine):
                 await speaker.forward_line(
                     target,
                     phone_e164=forward_to,
@@ -2322,8 +2321,6 @@ async def apply_healer_silence(
                     opening_line=healer_forward_greeting(posture, call_is_recorded=recorded),
                     system_prompt=healer_forward_prompt(call_is_recorded=recorded),
                 )
-            elif speaker.capabilities.has("script_override"):
-                await speaker.override_call_script(target, **_credit_stop_words(speaker, row))
 
         await _tell_answering(session, row=row, tell=forward)
         held = "forwarded"

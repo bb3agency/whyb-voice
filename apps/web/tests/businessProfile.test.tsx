@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SetupWizard } from "@/app/c/[slug]/settings/business/SetupWizard";
 import { SetupChecklist } from "@/app/c/[slug]/SetupChecklist";
@@ -413,6 +413,29 @@ describe("the business profile screen", () => {
     await waitFor(() => expect(document.activeElement?.getAttribute("aria-invalid")).toBe("true"));
     expect(within(section()).getAllByRole("textbox")).toHaveLength(names.length / 2);
     expect((within(section()).getAllByRole("textbox")[0] as HTMLTextAreaElement).value).toBe("Cleaning");
+  });
+
+  it("goes to the marked box however long the screen takes to draw the mark", async () => {
+    // A frame that comes before the mark is drawn, as on a slow phone.
+    vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => {
+      frame(0);
+      return 0;
+    });
+    const { container } = await renderClientPage(<BusinessProfileScreen />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({ services: [] }),
+      "PATCH /v1/business-profile": problem(422, {
+        title: "Check this",
+        fields: [{ field: "services.0.price_inr", message: "Use digits only." }],
+      }),
+    });
+    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    const section = () => container.querySelector("#answers-services form") as HTMLFormElement;
+    fireEvent.click(within(section()).getByRole("button", { name: /^Add / }));
+    fireEvent.change(within(section()).getAllByRole("textbox")[0], { target: { value: "Cleaning" } });
+    fireEvent.submit(section());
+    await screen.findByText("Use digits only.");
+    expect(document.activeElement).toBe(within(section()).getByLabelText(/₹/));
   });
 
   it("says a refused row in the box's own words, and each once", async () => {

@@ -25,6 +25,7 @@ from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
 from tests.call_notices_holders_test import _line
 from tests.campaign_engine_agents_test import SCRIPT, _campaign, _live_agent, _publish
+from tests.paid_test_call_fixtures import own_number
 
 pytestmark = pytest.mark.rls
 
@@ -285,6 +286,19 @@ async def test_a_campaign_number_no_longer_usable_is_refused_and_declares_nothin
         )
     assert refused.value.code == agents_service.CAMPAIGN_NUMBER_UNAVAILABLE_CODE
     assert declared == [], "a number the dial would refuse is not one it presents"
+
+
+async def test_a_campaign_number_given_up_is_replaced_by_another_of_the_clients() -> None:
+    tenant_id, agent_id = await _live_agent()
+    gone, kept = await own_number(tenant_id), await own_number(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE phone_numbers SET released_at = now() WHERE id = :n"), {"n": gone}
+        )
+        caller = await agents_service._campaign_caller(
+            session, agent_id=agent_id, number_id=gone, ref=f"agent_c_{uuid.uuid4().hex[:6]}"
+        )
+    assert caller is not None and (caller.number_id, caller.own) == (kept, False)
 
 
 # --- first words -----------------------------------------------------------------------------

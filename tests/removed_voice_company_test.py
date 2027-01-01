@@ -16,6 +16,7 @@ import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from apps.api.agents import engine_voices
+from apps.api.agents import service as agents_service
 from apps.api.agents.hosted_voices import (
     agent_voice_withdrawn,
     hosted_voice_id,
@@ -174,10 +175,13 @@ async def test_nobody_is_offered_it_and_the_next_publish_gives_the_nearest_voice
         assert held[old].withdrawn_at is not None and held[old].vendor_label == "gnani-v3-arko"
         async with tenant_session(tenant_id) as session:
             assert await agent_voice_withdrawn(session, agent_id=agent_id)
+            agent = await agents_service._load_agent(session, tenant_id, agent_id)
             chosen = await engine_voices.settle_voice(
                 session, tenant_id=tenant_id, agent_id=agent_id, voice_id=old, language="te-IN"
             )
+            voiced = await agents_service._voiced_here(session, tenant_id=tenant_id, agent=agent)
         assert chosen is not None and held[chosen].shelf_gender == "male"
+        assert (agent["engine_voice_id"], voiced["engine_voice_id"]) == (old, chosen)
 
 
 # --- the migration --------------------------------------------------------------------------------
