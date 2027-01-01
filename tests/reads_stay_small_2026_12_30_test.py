@@ -126,8 +126,13 @@ def _nodes(plan: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield from _nodes(child)
 
 
-#: Indexes that find an account's calls, or an agent's, of every day.
-ALL_OF_THEM: Final = ("ix_calls_tenant_id", "ix_calls_agent_id", "ix_calls_needs_you")
+#: Indexes that find an account's calls, an agent's or a campaign's, of every day.
+ALL_OF_THEM: Final = (
+    "ix_calls_tenant_id",
+    "ix_calls_agent_id",
+    "ix_calls_needs_you",
+    "ix_calls_campaign_started",
+)
 
 
 @asynccontextmanager
@@ -145,6 +150,14 @@ async def _without_all_of_an_account(tenant: uuid.UUID) -> AsyncIterator[AsyncSe
         async with AsyncSession(engine) as session:
             for name in ALL_OF_THEM:
                 await session.execute(text(f"DROP INDEX {name}"))
+            # Other accounts' calls decide what PostgreSQL expects of a date: where they have just
+            # made thousands, it takes the last days to be nearly everything. As `replica`, nothing
+            # that hangs on a call is looked for, so they go in one step.
+            await session.execute(text("SET LOCAL session_replication_role = replica"))
+            await session.execute(
+                text("DELETE FROM calls WHERE tenant_id <> :t"), {"t": str(tenant)}
+            )
+            await session.execute(text("ANALYZE calls"))
             await session.execute(text(f"SET LOCAL ROLE {app_role}"))
             await session.execute(
                 text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant)}
@@ -152,6 +165,9 @@ async def _without_all_of_an_account(tenant: uuid.UUID) -> AsyncIterator[AsyncSe
             await session.execute(text("SET LOCAL cpu_tuple_cost = 100"))
             yield session
             await session.rollback()
+            # The table's row count is the one thing ANALYZE writes that a rollback leaves.
+            await session.execute(text("ANALYZE calls"))
+            await session.commit()
     finally:
         await engine.dispose()
 
@@ -163,7 +179,6 @@ async def _read(
     count: Callable[[dict[str, Any]], int],
     *,
     fewest: bool = False,
-    indexes: set[str] | None = None,
 ) -> int:
     """`count` over every node that reads `table`, in the statements `ask` makes, each planned
     again as it stood."""
@@ -192,8 +207,6 @@ async def _read(
                 "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, params
             )
             for node in _nodes(plan.scalar_one()[0]["Plan"]):
-                if indexes is not None and "Index Name" in node:
-                    indexes.add(node["Index Name"])
                 if node.get("Relation Name") == table:
                     read += count(node)
             await session.rollback()
@@ -323,37 +336,12 @@ async def test_no_session_compiles_a_plan() -> None:
         assert await session.scalar(text("SHOW jit")) == "off"
 
 
-async def _of_others(tenant: uuid.UUID, days: int) -> int:
-    """The campaign calls of those days that other tests left here. The index by campaign, which
-    names no account, reads them too, and the policy then leaves them out."""
-    owner_url = Settings().alembic_database_url
-    assert owner_url, "ALEMBIC_DATABASE_URL required: every account's calls are the owner's to see"
-    engine = create_async_engine(owner_url)
-    try:
-        async with engine.begin() as conn:
-            found = await conn.execute(
-                text(
-                    "SELECT count(*) FROM calls WHERE tenant_id <> :t AND campaign_id IS NOT NULL "
-                    "AND started_at >= :since"
-                ),
-                {"t": tenant, "since": datetime.now(UTC) - days * DAY},
-            )
-            return int(found.scalar_one())
-    finally:
-        await engine.dispose()
-
-
 @pytest.mark.parametrize("what", WINDOWED)
 async def test_a_read_of_some_days_reads_those_days(big: Big, what: str) -> None:
     days, ask = WINDOWED[what]
-    indexes: set[str] = set()
-    read = await _read(big.tenant, "calls", ask(big), _rows, fewest=True, indexes=indexes)
+    read = await _read(big.tenant, "calls", ask(big), _rows, fewest=True)
     # Twice over: a statement may join the call back, and an index range is not exact.
-    by_campaign = "ix_calls_campaign_started" in indexes
-    others = await _of_others(big.tenant, days + 2) if by_campaign else 0
-    assert read <= 2 * A_DAY * (days + 2) + others, (
-        f"{what} read {read}, of {A_DAY * DAYS} calls and {others} of others"
-    )
+    assert read <= 2 * A_DAY * (days + 2), f"{what} read {read}, of {A_DAY * DAYS} calls"
 
 
 async def test_a_page_of_callers_reads_only_their_contacts(big: Big) -> None:
