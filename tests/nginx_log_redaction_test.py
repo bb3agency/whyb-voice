@@ -190,6 +190,6 @@ def test_an_address_that_holds_our_callback_secret_is_not_in_the_error_log() -> 
 def test_a_calls_address_reaches_neither_log() -> None:
     """It holds the call's signed claim, which the query redaction does not know."""
     voice = (INFRA / "voice.conf.template").read_text(encoding="utf-8")
-    stream = re.split(r"^    \}$", voice[voice.index("location ~ ^/ws/") :], flags=re.M)[0]
+    stream = re.split(r"^    \}$", voice[voice.index("location = /ws/plivo {") :], flags=re.M)[0]
     assert "access_log off;" in stream
     assert "error_log /var/log/nginx/error.log crit;" in stream
