@@ -11,6 +11,7 @@ import type {
 } from "@/lib/api/followUps";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 import { lookup } from "@/lib/lookup";
+import type { OwnWords } from "@/lib/ownWords";
 import { plainWords, wordsFor } from "@/lib/plainWords";
 
 export const STATUS_WORDS: Record<FollowUpStatus, string> = {
@@ -61,6 +62,9 @@ const RESULT_WORDS: Record<string, string> = {
   assigned: "Given to a colleague",
   unchanged: "No change needed",
   end: "Finished",
+  finished: "Went to its end",
+  permission_over: "The days you may call are over",
+  handled: "You dealt with it",
   "blocked:dnc": "On do-not-call",
   "blocked:agent": "The agent is not on",
   // The account's calling hours have no opening to book the call into.
@@ -91,6 +95,8 @@ const RESULT_WORDS: Record<string, string> = {
   "not_sent:whatsapp_unanswered": "WhatsApp did not answer: check the chat",
   "not_sent:idempotent_request_in_doubt": "It may have been sent: check the chat",
   "not_sent:idempotent_request_in_flight": "It may have been sent: check the chat",
+  "not_sent:already_had": "Not sent: they had this one before",
+  "not_sent:called_instead": "Not sent: a call was set up instead",
   "not_sent:no_call": "Not sent: no call yet",
   "not_sent:no_address": "Not sent: nobody to tell",
   "not_sent:no_lead": "Not sent: nobody saved yet",
@@ -103,6 +109,19 @@ const RESULT_WORDS: Record<string, string> = {
   // An outside action that may have run before a restart is never repeated.
   "failed:unconfirmed": "Not repeated: it may already be done",
 };
+
+/** Why a way through ended, where the same code means something else as the result of a step
+ *  ("booked": a call put in the diary). */
+const END_WORDS: Record<string, (own: OwnWords) => string> = {
+  booked: (own) => `They booked ${own.aBooking}`,
+  said_no: () => "They said no",
+  asked_for_person: () => "They asked for a person",
+  with_colleague: () => "A colleague has them",
+};
+
+export function endWords(code: string, own: OwnWords): string {
+  return lookup(END_WORDS, code)?.(own) ?? resultWords(code);
+}
 
 /** A run event's short result code, as words. `branch:interested` → "Went: Interested". */
 export function resultWords(code: string | null): string {

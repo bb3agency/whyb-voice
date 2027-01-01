@@ -19,7 +19,7 @@ import { RowMenu, type MenuItem } from "@/components/arc/menu";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { TEXT_ACTION_SM } from "@/components/console/section";
-import { ProblemNotice } from "@/components/ui";
+import { ProblemNotice, formatCount } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import {
   useEditFollowUp,
@@ -87,12 +87,17 @@ export function StepsTab({
   canEdit,
   asked,
   onAsked,
+  here,
+  onHere,
 }: {
   followUp: FollowUpOut;
   canEdit: boolean;
   asked: AskedStep | null;
   /** It was opened, so the next press on the same problem opens it again. */
   onAsked: () => void;
+  /** How many are at each step now; undefined until that is read. */
+  here: ReadonlyMap<string, number> | undefined;
+  onHere: (stepIds: readonly string[], words: string) => void;
 }) {
   const { session } = useClientRealm();
   const edit = useEditFollowUp(session, followUp.id);
@@ -236,6 +241,7 @@ export function StepsTab({
                     </p>
                   ))}
                 </div>
+                <HereTag count={here?.get(step.id) ?? 0} where={step.summary} onPress={() => onHere([step.id], step.summary)} />
                 {canEdit && <RowMenu label={step.summary} items={menuFor(step)} />}
               </div>
             </li>
@@ -302,6 +308,22 @@ export function StepsTab({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** How many stand at a step now, which opens them. Nothing where nobody does. */
+export function HereTag({ count, where, onPress }: { count: number; where: string; onPress: () => void }) {
+  if (count === 0) return null;
+  return (
+    <button
+      type="button"
+      data-place="rose"
+      onClick={onPress}
+      aria-label={`${formatCount(count)} here now: ${where}`}
+      className="press inline-flex min-h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-(--place-tint) px-2.5 text-meta font-semibold text-(--place) hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+    >
+      {formatCount(count)} here
+    </button>
   );
 }
 
