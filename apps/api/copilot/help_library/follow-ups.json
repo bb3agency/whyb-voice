@@ -27,7 +27,7 @@
   ],
   "notes": [
     "Nobody is in it until you publish. Calls keep to your calling hours.",
-    "To hold it, open it and press [[Pause]]. To end it, press [[Switch off]]. Everybody in it then stops.",
+    "It ends by itself for a {person} who books, says no or asks for a person. To hold it for everybody, open it and press [[Pause]]. To end it, press [[Switch off]].",
     "After a change, publish again. {People} already in it keep the old steps.",
     "Only an owner can change Follow-ups."
   ],
@@ -46,6 +46,7 @@
     "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/PublishPanel.tsx",
     "apps/web/src/app/c/[slug]/follow-ups/[followUpId]/StepsTab.tsx",
     "apps/api/follow_ups/starters.py",
+    "apps/api/follow_ups/standing.py",
     "apps/api/follow_ups/routes.py",
     "apps/web/src/lib/clientNav.ts"
   ]

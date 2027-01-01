@@ -287,7 +287,8 @@ class TryStepOut(_Strict):
     message: str | None
     #: The message as they would read it.
     words: str | None
-    summary: str
+    #: The step as its own page says it.
+    line: str
 
 
 class FollowUpTryOut(_Strict):

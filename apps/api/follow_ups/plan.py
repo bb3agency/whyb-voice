@@ -23,6 +23,7 @@ from apps.api.appointments import settings as booking_settings
 from apps.api.appointments.rules import next_open
 from apps.api.callbacks import on_call
 from apps.api.callbacks import service as callbacks
+from apps.api.callbacks.service import ASKED_SQL, NOT_A_BOOKINGS_SQL
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -182,8 +183,8 @@ SELECT * FROM (
   UNION ALL
   SELECT 'asked', s.booked_at, s.source_call_id, NULL, NULL, NULL, s.note, NULL, s.requested_at,
          NULL, NULL
-  FROM scheduled_callbacks s WHERE s.phone_e164 = :phone AND {callbacks.ASKED_SQL}
-    AND left(s.source_execution_id, 12) <> '{callbacks.ASKED_AGAIN_PREFIX}'
+  FROM scheduled_callbacks s WHERE s.phone_e164 = :phone AND {ASKED_SQL}
+    AND left(s.source_execution_id, 12) <> 'asked-again:'
   UNION ALL
   SELECT 'booking', st.at, st.call_id, NULL, NULL, NULL, NULL, NULL,
          coalesce(st.to_at, ap.starts_at), st.kind, NULL
@@ -591,7 +592,7 @@ async def stop_all(
                 text(
                     "UPDATE scheduled_callbacks s SET status = 'cancelled', settled_at = now(), "
                     "last_refusal_reason = :why, updated_at = now() WHERE s.status = 'scheduled' "
-                    f"AND s.phone_e164 = :phone AND {callbacks.NOT_A_BOOKINGS_SQL} RETURNING s.id"
+                    f"AND s.phone_e164 = :phone AND {NOT_A_BOOKINGS_SQL} RETURNING s.id"
                 ),
                 {"phone": phone, "why": STOPPED_HERE},
             )

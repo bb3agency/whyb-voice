@@ -14,17 +14,18 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.appointments import messages as booking_messages
 from apps.api.appointments import rules as booking_rules
 from apps.api.appointments import settings as booking_settings
+from apps.api.appointments.messages import ABOUT_NOW
 from apps.api.callbacks.service import (
     ASKED_SQL,
     CAMPAIGN_PAUSED_RULE,
@@ -231,7 +232,7 @@ async def world_of(session: AsyncSession, *, now: datetime) -> upcoming.World:
 
 # --- what is planned --------------------------------------------------------------------------
 
-_RUNS_SQL: Final = (
+_RUNS_SQL: Final = text(
     "SELECT r.id, r.phone_e164, r.lead_id, r.follow_up_id, f.name, f.status AS follow_up_status, "
     "f.starter, r.version_id, r.status, r.step_id, r.wake_at, r.waiting_call_id, r.last_call_id, "
     "r.attempt, r.started_at, k.business_outcome, k.outcome_tag, "
@@ -245,7 +246,7 @@ _RUNS_SQL: Final = (
     "WHERE r.status IN ('running', 'waiting') AND (CAST(:phone AS text) IS NULL "
     "OR r.phone_e164 = :phone)"
 )
-_CALLBACKS_SQL: Final = (
+_CALLBACKS_SQL: Final = text(
     "SELECT s.id, s.phone_e164, s.lead_id, s.source_execution_id AS key, s.source_call_id, "
     "s.status, greatest(s.requested_at, coalesce(s.next_attempt_at, s.requested_at)) AS at, "
     "s.last_refusal_rule = :paused AS campaign_paused, s.note, a.name AS agent_name, "
@@ -257,17 +258,17 @@ _CALLBACKS_SQL: Final = (
     "OR s.phone_e164 = :phone)"
 )
 #: Bookings still to come, asking for something, or with a call or message planned.
-_BOOKINGS_SQL: Final = (
+_BOOKINGS_SQL: Final = text(
     "SELECT a.id, a.phone_e164, a.lead_id, a.name, a.starts_at, a.state, a.version, a.call_kind, "
     "a.call_attempt, a.next_call_at, a.no_call_reason, a.no_whatsapp, a.updated_at, "
     "EXISTS (SELECT 1 FROM appointment_messages m WHERE m.appointment_id = a.id "
-    f"  AND m.kind = 'reminder' AND {booking_messages.ABOUT_NOW}) AS reminded_in_writing "
+    f"  AND m.kind = 'reminder' AND {ABOUT_NOW}) AS reminded_in_writing "
     "FROM appointments a WHERE a.phone_e164 IS NOT NULL "
     "AND (a.next_call_at IS NOT NULL OR (a.starts_at > :now AND a.state NOT IN "
     "  ('cancelled', 'arrived')) OR a.no_call_reason = :not_reached) "
     "AND (CAST(:phone AS text) IS NULL OR a.phone_e164 = :phone)"
 )
-_CAMPAIGN_TRIES_SQL: Final = (
+_CAMPAIGN_TRIES_SQL: Final = text(
     "SELECT cc.phone_e164, cc.next_attempt_at AS at, c.id AS campaign_id, ag.name AS agent_name "
     "FROM campaigns c JOIN campaign_contacts cc ON cc.campaign_id = c.id "
     "JOIN agents ag ON ag.id = c.agent_id "
@@ -278,7 +279,7 @@ _CAMPAIGN_TRIES_SQL: Final = (
 
 # --- who they are -----------------------------------------------------------------------------
 
-_LEADS_SQL: Final = (
+_LEADS_SQL: Final = text(
     "SELECT DISTINCT ON (l.phone_e164) l.phone_e164, l.id, l.name, l.data, l.status, "
     "CASE WHEN l.handed_at IS NOT NULL THEN u.name END AS colleague, "
     "l.handed_at IS NOT NULL AND u.id IS NOT NULL AS handed "
@@ -287,7 +288,7 @@ _LEADS_SQL: Final = (
     "WHERE l.phone_e164 = ANY(:phones) AND l.deleted_at IS NULL "
     "ORDER BY l.phone_e164, l.handed_at IS NULL, l.updated_at DESC, l.id"
 )
-_STANDING_SQL: Final = (
+_STANDING_SQL: Final = text(
     "SELECT p.phone, EXISTS (SELECT 1 FROM dnc_list n WHERE n.phone_e164 = p.phone) AS never, "
     "w.status = 'granted' AND w.captured_at > :agreed_since AS agreed, c.status AS call_status, "
     "c.expires_at AS call_until FROM unnest(CAST(:phones AS text[])) AS p(phone) "
@@ -298,7 +299,7 @@ _STANDING_SQL: Final = (
     "  WHERE tenant_id = :tid AND phone_e164 = p.phone AND purpose = 'callback' "
     "  ORDER BY captured_at DESC, id DESC LIMIT 1) c ON true"
 )
-_HAD_SQL: Final = (
+_HAD_SQL: Final = text(
     "SELECT l.phone_e164, e.payload ->> 'template' FROM leads l JOIN lead_events e "
     "ON e.lead_id = l.id JOIN follow_ups f ON e.actor = 'follow-up:' || f.id::text "
     "WHERE l.phone_e164 = ANY(:phones) AND f.starter = :deciding AND e.type = 'notification' "
@@ -309,7 +310,7 @@ _HAD_SQL: Final = (
 
 #: The person on the call `c`.
 _PARTY: Final = "CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END"
-_NEEDS_CALL_SQL: Final = (
+_NEEDS_CALL_SQL: Final = text(
     "SELECT DISTINCT ON (phone) phone, id, at, words FROM (SELECT "
     f"coalesce(l.phone_e164, {_PARTY}) AS phone, c.id, c.created_at AS at, "
     f"{shown_note('c', 'next_step')} AS words FROM calls c "
@@ -320,7 +321,7 @@ _NEEDS_CALL_SQL: Final = (
     "AND (CAST(:phone AS text) IS NULL OR phone = :phone) ORDER BY phone, at DESC, id DESC"
 )
 #: They asked for a call, every try of it rang out, and nobody has talked with them since.
-_NOT_REACHED_SQL: Final = (
+_NOT_REACHED_SQL: Final = text(
     "SELECT DISTINCT ON (s.phone_e164) s.phone_e164 AS phone, s.settled_at AS at, s.source_call_id "
     "FROM scheduled_callbacks s JOIN calls k ON k.id = s.last_call_id "
     f"WHERE s.status = 'completed' AND s.settled_at > :since AND {ASKED_SQL} "
@@ -335,9 +336,9 @@ _NOT_REACHED_SQL: Final = (
     "ORDER BY s.phone_e164, s.settled_at DESC, s.id"
 )
 #: Runs over lately, the last of each person first, with what would take them off "Needs you".
-_ENDED_SQL: Final = (
+_ENDED_SQL: Final = text(
     "SELECT DISTINCT ON (r.phone_e164) r.phone_e164 AS phone, r.id, r.lead_id, r.follow_up_id, "
-    "f.name, f.starter, r.version_id, v.trigger, r.status, r.end_reason, r.goal_reached, r.ended_at, "
+    "f.name, f.starter, r.version_id, v.trigger, r.end_reason, r.ended_at, "
     "EXISTS (SELECT 1 FROM follow_up_run_events h WHERE h.run_id = r.id AND h.kind = 'handled') "
     "  AS handled, "
     f"{HOW_SQL} AS how, "
@@ -350,7 +351,7 @@ _ENDED_SQL: Final = (
     "ORDER BY r.phone_e164, r.ended_at DESC, r.id DESC"
 )
 #: When each of these people last talked with the business.
-_TALKED_SQL: Final = (
+_TALKED_SQL: Final = text(
     "SELECT phone, max(at) AS at FROM (SELECT k.to_e164 AS phone, k.created_at AS at FROM calls k "
     f"WHERE k.to_e164 = ANY(:phones) AND k.status = 'completed' AND NOT {unserved_sql('k')} "
     "UNION ALL SELECT k.from_e164, k.created_at FROM calls k "
@@ -359,7 +360,7 @@ _TALKED_SQL: Final = (
 )
 #: Their last conversation: when it was, and what was noted of it. By each of the two indexes of a
 #: number on a call, never by one condition over both, which reads every call of the account.
-_LAST_TALK_SQL: Final = (
+_LAST_TALK_SQL: Final = text(
     "SELECT p.phone, k.at, k.words FROM unnest(CAST(:phones AS text[])) AS p(phone) "
     "JOIN LATERAL (SELECT c.created_at AS at, "
     f"coalesce(ce.campaign_answer ->> 'why', {shown_note('c', 'next_step')}) AS words "
@@ -388,8 +389,8 @@ class _Reading:
         found.lead_id = found.lead_id or lead_id
         return found
 
-    async def all(self, sql: str, **params: Any) -> Sequence[Any]:
-        return (await self.session.execute(text(sql), params)).all()
+    async def all(self, sql: TextClause, **params: Any) -> Sequence[Any]:
+        return (await self.session.execute(sql, params)).all()
 
 
 async def read(
@@ -526,7 +527,7 @@ async def with_last_talk(session: AsyncSession, rows: Sequence[Row]) -> None:
     if not rows:
         return
     by_phone = {row.phone_e164: row for row in rows}
-    for one in await session.execute(text(_LAST_TALK_SQL), {"phones": list(by_phone)}):
+    for one in await session.execute(_LAST_TALK_SQL, {"phones": list(by_phone)}):
         row = by_phone[str(one.phone)]
         row.talked_at = one.at
         if row.words is None and one.words:
@@ -538,8 +539,10 @@ async def _versions(it: _Reading, runs: Sequence[Any]) -> None:
     if not ids:
         return
     for one in await it.all(
-        "SELECT follow_up_id, id, trigger, steps, settings FROM follow_up_versions "
-        "WHERE id = ANY(:ids)",
+        text(
+            "SELECT follow_up_id, id, trigger, steps, settings FROM follow_up_versions "
+            "WHERE id = ANY(:ids)"
+        ),
         ids=ids,
     ):
         it.versions[one.id] = runner.LiveFollowUp(
@@ -911,10 +914,6 @@ def _place(cursor: str) -> tuple[str, str]:
             detail="Reload the list.",
         ) from exc
     return at, rest
-
-
-def today_of(now: datetime) -> date:
-    return ist_wall_clock(now).date()
 
 
 __all__ = [

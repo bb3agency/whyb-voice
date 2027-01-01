@@ -575,7 +575,7 @@ async def try_follow_up(
                 if isinstance(one.step, d.WhatsAppStep)
                 else None,
                 words=found.words.get(one.step.id),
-                summary=d.summary(one.step, names),
+                line=d.summary(one.step, names),
             )
             for one in found.moments
         ],

@@ -17,9 +17,6 @@ How = Literal[
 ]
 HOWS: Final[tuple[How, ...]] = get_args(How)
 
-_EVENT: Final = (
-    "EXISTS (SELECT 1 FROM follow_up_run_events t WHERE t.run_id = r.id AND t.kind = 'call'{and_})"
-)
 #: The ended run `r`. A booking made while they were in it is what it was for, whoever took it and
 #: however the run then ended.
 HOW_SQL: Final = (
@@ -30,7 +27,8 @@ HOW_SQL: Final = (
     "WHEN r.end_reason IN ('asked_for_person', 'with_colleague') THEN r.end_reason "
     "WHEN r.goal_reached OR r.end_reason = 'lead_won' THEN 'goal' "
     "WHEN r.end_reason IN ('stopped_by_client', 'follow_up_off') THEN 'stopped' "
-    f"WHEN {_EVENT.format(and_=' AND t.result = ' + repr('answered'))} THEN 'other' "
+    "WHEN EXISTS (SELECT 1 FROM follow_up_run_events t WHERE t.run_id = r.id "
+    "  AND t.kind = 'call' AND t.result = 'answered') THEN 'other' "
     "WHEN r.end_reason IN ('finished', 'max_days') THEN 'no_answer' ELSE 'other' END)"
 )
 

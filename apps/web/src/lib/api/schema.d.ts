@@ -12689,6 +12689,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/follow-ups/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who needs the owner, who is next and when, who is waited for, and who is done */
+        get: operations["list_people_v1_follow_ups_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/people/{lead_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One person's plan: what is next and why, what has happened, what follows */
+        get: operations["read_person_v1_follow_ups_people__lead_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/people/{lead_id}/call-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have them called at once */
+        post: operations["call_now_v1_follow_ups_people__lead_id__call_now_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/people/{lead_id}/handled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Somebody has seen to them: off Needs you */
+        post: operations["person_handled_v1_follow_ups_people__lead_id__handled_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/people/{lead_id}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give what is next another time, or make a call of a message */
+        post: operations["change_next_v1_follow_ups_people__lead_id__next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/people/{lead_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop everything that goes out to this person by itself */
+        post: operations["stop_person_v1_follow_ups_people__lead_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/situations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The six situations that run by themselves, and every other Follow-up */
+        get: operations["list_situations_v1_follow_ups_situations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/situations/after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch what follows a booking's time, in the booking settings */
+        put: operations["switch_after_v1_follow_ups_situations_after_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/situations/booked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch what a booking sends before its time, in the booking settings */
+        put: operations["switch_booked_v1_follow_ups_situations_booked_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/situations/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch one of the situations that are Follow-ups, or set its choices */
+        put: operations["change_situation_v1_follow_ups_situations__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/follow-ups/starters": {
         parameters: {
             query?: never;
@@ -12734,6 +12904,23 @@ export interface paths {
         get?: never;
         /** Replace the draft: trigger, steps and settings */
         put: operations["save_follow_up_draft_v1_follow_ups__follow_up_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/{follow_up_id}/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many are at each step now, and how those who left it lately did */
+        get: operations["follow_up_now_v1_follow_ups__follow_up_id__now_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12874,6 +13061,23 @@ export interface paths {
         put?: never;
         /** Start picked leads, or the leads a filter matches, on this Follow-up */
         post: operations["start_follow_up_v1_follow_ups__follow_up_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/{follow_up_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this Follow-up would do to one person: dates and words. Sends nothing */
+        get: operations["try_follow_up_v1_follow_ups__follow_up_id__try_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -21016,6 +21220,36 @@ export interface components {
             /** Weekly Limit */
             weekly_limit: number;
         };
+        /** AfterLineOut */
+        AfterLineOut: {
+            /** Address */
+            address: boolean;
+            /** At */
+            at: string | null;
+            /** By */
+            by: ("call" | "whatsapp") | null;
+            /** Days */
+            days: number | null;
+            /**
+             * Does
+             * @enum {string}
+             */
+            does: "message" | "call" | "remind" | "try_again" | "tell_you" | "stop" | "nothing";
+            /** Message */
+            message: string | null;
+            /** Minutes */
+            minutes: number | null;
+        };
+        /** AfterOut */
+        AfterOut: {
+            /** Does */
+            does: components["schemas"]["AfterLineOut"][];
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "books" | "undecided" | "no_answer" | "wants_person" | "says_no";
+        };
         /** AgainIn */
         AgainIn: {
             /** Aim */
@@ -23781,6 +24015,11 @@ export interface components {
             /** Sent */
             sent: boolean;
         };
+        /** BookingSituationIn */
+        BookingSituationIn: {
+            /** On */
+            on: boolean;
+        };
         /**
          * BookingWhatsAppOut
          * @description The WhatsApp these go out from: the client's own.
@@ -24534,6 +24773,8 @@ export interface components {
         CallEndedTrigger: {
             /** Agent Ids */
             agent_ids?: string[] | null;
+            /** Answers */
+            answers?: "undecided"[] | null;
             /**
              * Calls
              * @default both
@@ -25085,6 +25326,23 @@ export interface components {
             limit: number;
             /** Total */
             total: number;
+        };
+        /** CallNowIn */
+        CallNowIn: {
+            /** Token */
+            token?: string | null;
+        };
+        /** CallNowOut */
+        CallNowOut: {
+            /** Call Id */
+            call_id: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "moved" | "queued" | "blocked";
         };
         /** CallOutcomeIn */
         CallOutcomeIn: {
@@ -30975,7 +31233,7 @@ export interface components {
             day: string;
             /** Items */
             items: components["schemas"]["AppointmentOut"][];
-            next: components["schemas"]["NextOut"] | null;
+            next: components["schemas"]["apps__api__appointments__schemas__NextOut"] | null;
             /**
              * Today
              * Format: date
@@ -32107,6 +32365,22 @@ export interface components {
             kind: "end";
             /** Summary */
             summary: string;
+        };
+        /** EndedOut */
+        EndedOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            follow_up: components["schemas"]["FollowUpRefOut"] | null;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "booked" | "said_no" | "asked_for_person" | "goal" | "no_answer" | "stopped" | "with_colleague" | "other";
+            /** Situation */
+            situation: ("new" | "asked" | "missed" | "booked" | "after" | "deciding") | null;
         };
         /**
          * EndpointOptionsOut
@@ -33389,6 +33663,21 @@ export interface components {
             /** Widened By */
             widened_by: string;
         };
+        /** FirstOut */
+        FirstOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "call" | "whatsapp";
+            /** Name */
+            name: string | null;
+        };
         /** FirstRunOut */
         FirstRunOut: {
             /** Agent Id */
@@ -33889,6 +34178,25 @@ export interface components {
             /** Step Edits */
             step_edits?: components["schemas"]["StepEditIn"][] | null;
         };
+        /** FollowUpEndedOut */
+        FollowUpEndedOut: {
+            /** Asked For Person */
+            asked_for_person: number;
+            /** Booked */
+            booked: number;
+            /** Goal */
+            goal: number;
+            /** No Answer */
+            no_answer: number;
+            /** Other */
+            other: number;
+            /** Said No */
+            said_no: number;
+            /** Stopped */
+            stopped: number;
+            /** With Colleague */
+            with_colleague: number;
+        };
         /**
          * FollowUpInvalid
          * @description Every problem that stops the publish, so the screen (and Pip) can list them.
@@ -33901,6 +34209,16 @@ export interface components {
         FollowUpListOut: {
             /** Items */
             items: components["schemas"]["FollowUpSummaryOut"][];
+        };
+        /** FollowUpNowOut */
+        FollowUpNowOut: {
+            /** Days */
+            days: number;
+            ended: components["schemas"]["FollowUpEndedOut"];
+            /** Here */
+            here: components["schemas"]["StepPeopleOut"][];
+            /** In It */
+            in_it: number;
         };
         /** FollowUpOut */
         FollowUpOut: {
@@ -33925,7 +34243,7 @@ export interface components {
             rules: string[];
             settings: components["schemas"]["Settings"];
             /** Starter */
-            starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | "campaign_whatsapp" | null;
+            starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | ("campaign_whatsapp" | "still_deciding") | null;
             /** Starts When */
             starts_when: string;
             /**
@@ -33943,6 +34261,82 @@ export interface components {
              */
             updated_at: string;
         };
+        /** FollowUpPeopleCountsOut */
+        FollowUpPeopleCountsOut: {
+            /** Finished */
+            finished: number;
+            /** Finished Booked */
+            finished_booked: number;
+            /** Later */
+            later: number;
+            /** Needs You */
+            needs_you: number;
+            /** Today */
+            today: number;
+            /** Today Calls */
+            today_calls: number;
+            /** Today Messages */
+            today_messages: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /** FollowUpPeopleOut */
+        FollowUpPeopleOut: {
+            counts: components["schemas"]["FollowUpPeopleCountsOut"];
+            first_later: components["schemas"]["FirstOut"] | null;
+            first_today: components["schemas"]["FirstOut"] | null;
+            /** Items */
+            items: components["schemas"]["FollowUpPersonOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /** FollowUpPersonOut */
+        FollowUpPersonOut: {
+            /** Booking At */
+            booking_at: string | null;
+            ended: components["schemas"]["EndedOut"] | null;
+            /** Lead Id */
+            lead_id: string | null;
+            /** Name */
+            name: string | null;
+            needs: components["schemas"]["NeedOut"] | null;
+            next: components["schemas"]["apps__api__follow_ups__people_schemas__NextOut"] | null;
+            /** Phone E164 */
+            phone_e164: string;
+            /** Talked At */
+            talked_at: string | null;
+            /**
+             * View
+             * @enum {string}
+             */
+            view: "next" | "needs_you" | "waiting" | "finished";
+            waits: components["schemas"]["WaitsOut"] | null;
+            /** Words */
+            words: string | null;
+        };
+        /** FollowUpPlanOut */
+        FollowUpPlanOut: {
+            /** After */
+            after: components["schemas"]["AfterOut"][];
+            /** Happened */
+            happened: components["schemas"]["HappenedOut"][];
+            /** Held */
+            held: components["schemas"]["apps__api__follow_ups__people_schemas__NextOut"][];
+            /**
+             * Lead Id
+             * Format: uuid
+             */
+            lead_id: string;
+            /** Name */
+            name: string | null;
+            next: components["schemas"]["apps__api__follow_ups__people_schemas__NextOut"] | null;
+            person: components["schemas"]["FollowUpPersonOut"] | null;
+            /** Phone E164 */
+            phone_e164: string;
+            said: components["schemas"]["apps__api__follow_ups__people_schemas__SaidOut"] | null;
+        };
         /** FollowUpPublishIn */
         FollowUpPublishIn: {
             /**
@@ -33950,6 +34344,16 @@ export interface components {
              * Format: date-time
              */
             expected_updated_at: string;
+        };
+        /** FollowUpRefOut */
+        FollowUpRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** FollowUpResultsOut */
         FollowUpResultsOut: {
@@ -34071,7 +34475,7 @@ export interface components {
             /** Pause Reason */
             pause_reason?: "account_reopened" | null;
             /** Starter */
-            starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | "campaign_whatsapp" | null;
+            starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | ("campaign_whatsapp" | "still_deciding") | null;
             /** Starts When */
             starts_when: string;
             /**
@@ -34086,6 +34490,20 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** FollowUpTryOut */
+        FollowUpTryOut: {
+            /**
+             * Lead Id
+             * Format: uuid
+             */
+            lead_id: string;
+            /** Name */
+            name: string | null;
+            /** Starts Not */
+            starts_not: ("already_in" | "not_again" | "not_matched" | "with_colleague" | "stands_in_the_way") | null;
+            /** Steps */
+            steps: components["schemas"]["TryStepOut"][];
         };
         /** FollowUpsOut */
         FollowUpsOut: {
@@ -34776,6 +35194,37 @@ export interface components {
             text: string;
             /** Version */
             version: string;
+        };
+        /** HappenedOut */
+        HappenedOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By Name */
+            by_name: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** Follow Up */
+            follow_up: string | null;
+            /** For At */
+            for_at: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "arrived" | "called" | "rang" | "message" | "asked" | "booking" | "ended";
+            /** Message */
+            message: string | null;
+            /** Reached */
+            reached: boolean | null;
+            /** Seconds */
+            seconds: number | null;
+            /** What */
+            what: string | null;
+            /** Words */
+            words: string | null;
         };
         /**
          * HealerActionOut
@@ -39696,6 +40145,25 @@ export interface components {
             /** Suppressed Count */
             suppressed_count: number | null;
         };
+        /** NeedOut */
+        NeedOut: {
+            /** Appointment Id */
+            appointment_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Call Id */
+            call_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "call" | "booking" | "wrote" | "undecided" | "not_reached";
+            /** Words */
+            words: string | null;
+        };
         /** NewInboundLineIn */
         NewInboundLineIn: {
             /**
@@ -39802,22 +40270,21 @@ export interface components {
             /** Reason */
             reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp" | "not_agreed" | "not_reached") | null;
         };
-        /** NextOut */
-        NextOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string | null;
-            /** Phone E164 */
-            phone_e164: string | null;
-            /**
-             * Starts At
-             * Format: date-time
-             */
-            starts_at: string;
+        /** NextCanOut */
+        NextCanOut: {
+            /** Call Instead */
+            call_instead: boolean;
+            /** Time */
+            time: boolean;
+        };
+        /** NextChangeIn */
+        NextChangeIn: {
+            /** At */
+            at?: string | null;
+            /** By */
+            by?: "call" | null;
+            /** Token */
+            token: string;
         };
         /**
          * NotColdCallingIn
@@ -40235,6 +40702,24 @@ export interface components {
             monthly_inr: number | string;
             /** Studio Inr Per Min */
             studio_inr_per_min: number | string;
+        };
+        /** OfferedMessageOut */
+        OfferedMessageOut: {
+            /** Body */
+            body: string;
+            /** Fills Itself */
+            fills_itself: boolean;
+            /** Language */
+            language: string;
+            /** Name */
+            name: string;
+            /** Replies */
+            replies: string[];
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
         };
         /**
          * OfferedPartsOut
@@ -40759,6 +41244,27 @@ export interface components {
             status: string;
             /** Vertical Template */
             vertical_template?: string | null;
+        };
+        /** OtherFollowUpOut */
+        OtherFollowUpOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Situation */
+            situation: ("new" | "asked" | "missed" | "booked" | "after" | "deciding") | null;
+            /** Starter */
+            starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | ("campaign_whatsapp" | "still_deciding") | null;
+            /** Starts When */
+            starts_when: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "live" | "paused" | "off";
         };
         /** OtpConfirmIn */
         OtpConfirmIn: {
@@ -45328,7 +45834,8 @@ export interface components {
         };
         /**
          * ReplyButtons
-         * @description The answers a customer can tap, on a message WHYB Voice sends by itself.
+         * @description The answers a customer can tap: the ones a booking's message came with, or the two of a
+         *     message a Follow-up sends.
          */
         ReplyButtons: {
             /**
@@ -46164,13 +46671,6 @@ export interface components {
             expected_digest?: string | null;
             /** Names */
             names: components["schemas"]["SaidNameIO"][];
-        };
-        /** SaidOut */
-        SaidOut: {
-            /** At Ms */
-            at_ms: number | null;
-            /** Words */
-            words: string;
         };
         /** SaidSoFarOut */
         SaidSoFarOut: {
@@ -47741,6 +48241,117 @@ export interface components {
              */
             more: boolean;
         };
+        /** SituationChoicesOut */
+        SituationChoicesOut: {
+            /** Messages */
+            messages: components["schemas"]["SituationMessageOut"][];
+            /** Offered */
+            offered: components["schemas"]["OfferedMessageOut"][];
+            /** Retry Minutes */
+            retry_minutes: number | null;
+            /** Tries */
+            tries: number | null;
+            /** Wait Minutes */
+            wait_minutes: number | null;
+        };
+        /** SituationIn */
+        SituationIn: {
+            /** Messages */
+            messages?: components["schemas"]["SituationMessageIn"][] | null;
+            /** On */
+            on?: boolean | null;
+            /** Retry Minutes */
+            retry_minutes?: number | null;
+            /** Tries */
+            tries?: number | null;
+            /** Wait Minutes */
+            wait_minutes?: number | null;
+        };
+        /** SituationMessageIn */
+        SituationMessageIn: {
+            /** After Days */
+            after_days: number;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /** Values */
+            values?: components["schemas"]["TemplateValue"][] | null;
+        };
+        /** SituationMessageOut */
+        SituationMessageOut: {
+            /** After Days */
+            after_days: number;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+        };
+        /** SituationOut */
+        SituationOut: {
+            /** Can Switch */
+            can_switch: boolean;
+            choices: components["schemas"]["SituationChoicesOut"];
+            follow_up: components["schemas"]["FollowUpRefOut"] | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "new" | "asked" | "missed" | "booked" | "after" | "deciding";
+            /**
+             * Managed In
+             * @enum {string}
+             */
+            managed_in: "follow_ups" | "appointments" | "calls";
+            /** Needs */
+            needs: ("outbound_agent" | "whatsapp" | "whatsapp_message" | "fix" | "account")[];
+            /** On */
+            on: boolean;
+            /** People */
+            people: number;
+            /** Problems */
+            problems: components["schemas"]["ProblemOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "on" | "off" | "paused" | "needs" | "not_offered";
+            /** Steps */
+            steps: components["schemas"]["SituationStepOut"][];
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** SituationStepOut */
+        SituationStepOut: {
+            /** Address */
+            address: boolean;
+            /** By */
+            by: ("call" | "whatsapp") | null;
+            /** Days */
+            days: number | null;
+            /** If No Answer */
+            if_no_answer: boolean;
+            /** Message */
+            message: string | null;
+            /** Minutes */
+            minutes: number | null;
+            /** Template Id */
+            template_id: string | null;
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "now" | "after" | "their_time" | "before_visit" | "after_visit" | "told";
+        };
+        /** SituationsOut */
+        SituationsOut: {
+            /** Items */
+            items: components["schemas"]["SituationOut"][];
+            /** Others */
+            others: components["schemas"]["OtherFollowUpOut"][];
+        };
         /**
          * SlowCall
          * @description One of the window's slowest calls, by its p90 answer time (its first sound's when the
@@ -47913,7 +48524,7 @@ export interface components {
             /** Result Id */
             result_id: string | null;
             /** Said */
-            said: components["schemas"]["SaidOut"][];
+            said: components["schemas"]["apps__api__campaigns__sorted_routes__SaidOut"][];
             /** Tries */
             tries: number;
             /** Why */
@@ -48647,6 +49258,13 @@ export interface components {
             /** Step */
             step: number;
         };
+        /** StepPeopleOut */
+        StepPeopleOut: {
+            /** People */
+            people: number;
+            /** Step Id */
+            step_id: string;
+        };
         /** StepResultOut */
         StepResultOut: {
             /** Exits */
@@ -48675,6 +49293,15 @@ export interface components {
             action?: string | null;
             /** Code */
             code: string;
+        };
+        /** StopOut */
+        StopOut: {
+            /** Bookings */
+            bookings: number;
+            /** Calls */
+            calls: number;
+            /** Follow Ups */
+            follow_ups: number;
         };
         /** StudioVoicesOut */
         StudioVoicesOut: {
@@ -51493,6 +52120,36 @@ export interface components {
             /** Stayed Quiet */
             stayed_quiet: boolean;
         };
+        /** TryStepOut */
+        TryStepOut: {
+            /** After Exit */
+            after_exit: string | null;
+            /** After Step */
+            after_step: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: ("call" | "whatsapp") | null;
+            /** Kind */
+            kind: string;
+            /** Line */
+            line: string;
+            /** Message */
+            message: string | null;
+            /** Moved */
+            moved: ("their_time" | "quiet" | "hours") | null;
+            /** Step Id */
+            step_id: string;
+            /** Tries */
+            tries: string[];
+            /** Why Not */
+            why_not: ("do_not_call" | "no_permission" | "permission_over" | "not_agreed" | "not_connected" | "not_approved" | "already_had" | "never_open" | "too_late" | "no_date" | "off_for_now") | null;
+            /** Words */
+            words: string | null;
+        };
         /**
          * TtsPlanFeeAttestIn
          * @description What a voice vendor BILLED US for one month, as an operator types it off the invoice.
@@ -53159,6 +53816,19 @@ export interface components {
              */
             where: "decide" | "script";
         };
+        /** WaitsOut */
+        WaitsOut: {
+            /** At */
+            at: string | null;
+            /** By Name */
+            by_name: string | null;
+            follow_up: components["schemas"]["FollowUpRefOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "colleague" | "visit" | "date" | "paused" | "release";
+        };
         /** WaiverIn */
         WaiverIn: {
             /** Reason */
@@ -53932,6 +54602,8 @@ export interface components {
             language: string;
             /** Name */
             name: string;
+            /** Replies */
+            replies?: string[];
             /** Variables */
             variables: {
                 [key: string]: string;
@@ -54321,10 +54993,34 @@ export interface components {
             /** Said */
             said: string;
         };
+        /** NextOut */
+        apps__api__appointments__schemas__NextOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
         /** SwitchIn */
         apps__api__campaigns__improve_routes__SwitchIn: {
             /** On */
             on: boolean;
+        };
+        /** SaidOut */
+        apps__api__campaigns__sorted_routes__SaidOut: {
+            /** At Ms */
+            at_ms: number | null;
+            /** Words */
+            words: string;
         };
         /**
          * KycRecordOut
@@ -54396,6 +55092,55 @@ export interface components {
             verified_at: string | null;
             /** Verified Name */
             verified_name: string | null;
+        };
+        /** NextOut */
+        apps__api__follow_ups__people_schemas__NextOut: {
+            /** Agent Name */
+            agent_name: string | null;
+            /** Appointment Id */
+            appointment_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "call" | "whatsapp";
+            can: components["schemas"]["NextCanOut"];
+            follow_up: components["schemas"]["FollowUpRefOut"] | null;
+            /** Message */
+            message: string | null;
+            /** Moved */
+            moved: ("their_time" | "quiet" | "hours") | null;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "first_call" | "try_again" | "asked" | "arranged" | "step" | "reminder" | "late" | "after" | "new_time" | "campaign";
+            /** Situation */
+            situation: ("new" | "asked" | "missed" | "booked" | "after" | "deciding") | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "follow_up" | "call_back" | "booking" | "campaign";
+            /** Token */
+            token: string;
+        };
+        /** SaidOut */
+        apps__api__follow_ups__people_schemas__SaidOut: {
+            /** At Ms */
+            at_ms: number | null;
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Words */
+            words: string;
         };
         /** TestTurnOut */
         apps__api__teach__routes__TestTurnOut: {
@@ -78004,6 +78749,336 @@ export interface operations {
             };
         };
     };
+    list_people_v1_follow_ups_people_get: {
+        parameters: {
+            query?: {
+                view?: "next" | "needs_you" | "waiting" | "finished";
+                when?: ("today" | "later") | null;
+                situation?: ("new" | "asked" | "missed" | "booked" | "after" | "deciding") | null;
+                follow_up_id?: string | null;
+                how?: ("booked" | "said_no" | "asked_for_person" | "goal" | "no_answer" | "stopped" | "with_colleague" | "other") | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpPeopleOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_person_v1_follow_ups_people__lead_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpPlanOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    call_now_v1_follow_ups_people__lead_id__call_now_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallNowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallNowOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    person_handled_v1_follow_ups_people__lead_id__handled_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpPlanOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    change_next_v1_follow_ups_people__lead_id__next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpPlanOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    stop_person_v1_follow_ups_people__lead_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_situations_v1_follow_ups_situations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituationsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    switch_after_v1_follow_ups_situations_after_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingSituationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituationOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    switch_booked_v1_follow_ups_situations_booked_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingSituationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituationOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    change_situation_v1_follow_ups_situations__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "new" | "asked" | "missed" | "deciding";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituationOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_starters_v1_follow_ups_starters_get: {
         parameters: {
             query?: never;
@@ -78121,6 +79196,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUpOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    follow_up_now_v1_follow_ups__follow_up_id__now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpNowOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -78289,6 +79395,10 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("running" | "waiting" | "done" | "stopped") | null;
+                /** @description Who is at this step now. */
+                step_id?: string | null;
+                /** @description Who left it this way in the last 30 days. */
+                how?: ("booked" | "said_no" | "asked_for_person" | "goal" | "no_answer" | "stopped" | "with_colleague" | "other") | null;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -78406,6 +79516,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUpStartOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    try_follow_up_v1_follow_ups__follow_up_id__try_get: {
+        parameters: {
+            query: {
+                lead_id: string;
+            };
+            header?: never;
+            path: {
+                follow_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpTryOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
