@@ -1,95 +1,98 @@
 "use client";
 
 import { Calendar } from "lucide-react";
+import { useId } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { OpenUnder, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
-import { ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
+import { CardName, LightTile, TileFigure } from "@/components/console/lightCards";
+import { PILLS_ON_WHITE, PressPill } from "@/components/console/pressPill";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { SegmentedControl } from "@/components/interior/segmented-control";
-import {
-  useDailySummary,
-  useSetDailySummary,
-  type DailySummarySetting,
-  type DailySummarySlot,
-} from "@/lib/api/proof";
+import { useOwnWords } from "@/lib/api/ownWords";
+import { useDailySummary, useSetDailySummary, type DailySummarySetting } from "@/lib/api/proof";
 import { useClientSession } from "@/lib/api/session";
 
 /**
- * THE OWNER'S DAILY SUMMARY (D-944): one switch. Off until the owner turns it on. Each
- * evening (since the evening before) or, if the owner picks it, each morning (the day before, D-1048)
- * it sends calls, leads, spend and waiting call-backs by email, and by
- * WhatsApp where the owner turned WhatsApp alerts on above. Only the owner may change it
- * (`org:manage`), which the top of the page says; everyone can see it. On Alerts it is one sentence, whose
- * value opens the switch and the time.
+ * THE OWNER'S DAILY SUMMARY (D-944): off until the owner turns it on. Each evening (since the
+ * evening before) or, if the owner picks it, each morning (the day before, D-1048) it sends calls,
+ * people, spend and waiting call-backs by email, and by WhatsApp where the owner agreed to WhatsApp
+ * alerts. Only the owner may change it (`org:manage`), which the top of the page says; everyone can
+ * see it. A press saves at once.
  */
 export function DailySummary() {
   const session = useClientSession();
   const state = useDailySummary(session);
-  const save = useSetDailySummary(session);
-  // The switch itself shows the new state; a refusal is drawn beside it.
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const write = useWriteAccess(session, "org:manage", "switch the daily summary on or off");
-  // The last press was on the time, not on the switch.
-  const timing = typeof save.variables === "object" ? save.variables : null;
-
-  const [open, setOpen, row] = useOpenRow("daily-summary");
-  const chip = (value: string) => (
-    <ValueChip name="Daily summary" verb={write.allowed ? "Change" : "Open"} open={open} onPress={() => setOpen(!open)}>
-      {value}
-    </ValueChip>
-  );
-
   return (
-    <SentenceRow ref={row} id="daily-summary" icon={Calendar} place="green" plain={!state.data}>
-      {!state.data ? (
-        state.error ? (
-          <ProblemNotice error={state.error} what="Your daily summary did not load." onRetry={() => void state.refetch()} />
-        ) : (
-          <Skeleton rows={1} label="Checking your daily summary" />
-        )
-      ) : state.data.enabled ? (
-        <>Send a daily summary {chip(SLOTS.find((slot) => slot.value === state.data.slot)?.said ?? "once a day")}</>
-      ) : (
-        <>The daily summary is {chip("off")}</>
-      )}
+    <LightTile id="daily-summary">
+      <CardName icon={Calendar} place="green" heading="h2">
+        Daily summary
+      </CardName>
       {state.data ? (
-        <OpenUnder open={open}>
-          <div className="space-y-3">
-            <ToggleSwitch
-              label="Send me a daily summary"
-              hint={channels(state.data)}
-              checked={state.data.enabled}
-              disabled={!write.allowed}
-              status={timing ? "idle" : saveFeedback.status}
-              onChange={(next) => saveFeedback.run(next)}
-            />
-            {state.data.enabled ? (
-              <SegmentedControl
-                label="When the daily summary comes"
-                // Moves at once and holds while it saves; a refusal puts it back.
-                options={SLOTS.map(({ value, label }) => ({ value, label, disabled: !write.allowed || save.isPending }))}
-                value={timing && save.isPending && timing.slot ? timing.slot : state.data.slot}
-                onValueChange={(slot) => saveFeedback.run({ enabled: true, slot: slot as DailySummarySlot })}
-              />
-            ) : null}
-            {save.error != null && <ProblemNotice error={save.error} />}
-          </div>
-        </OpenUnder>
-      ) : null}
-    </SentenceRow>
+        <Setting data={state.data} />
+      ) : (
+        <div className="mt-4">
+          {state.error ? (
+            <ProblemNotice error={state.error} what="Your daily summary did not load." onRetry={() => void state.refetch()} />
+          ) : (
+            <Skeleton rows={3} label="Checking your daily summary" />
+          )}
+        </div>
+      )}
+    </LightTile>
   );
 }
 
-const SLOTS = [
-  { value: "evening", label: "Evening, 9pm", said: "in the evening, 9pm" },
-  { value: "morning", label: "Morning, 8am", said: "in the morning, 8am" },
+type Choice = "evening" | "morning" | "off";
+const CHOICES: readonly { value: Choice; label: string; said: string }[] = [
+  { value: "evening", label: "At 9pm", said: "Evening, 9pm" },
+  { value: "morning", label: "At 8am", said: "Morning, 8am" },
+  { value: "off", label: "Off", said: "Off" },
 ];
+
+function Setting({ data }: { data: DailySummarySetting }) {
+  const session = useClientSession();
+  const own = useOwnWords();
+  const write = useWriteAccess(session, "org:manage", "switch the daily summary on or off");
+  const save = useSetDailySummary(session);
+  // The pressed pill shows the new state; a refusal is drawn under it.
+  useActionFeedback(save, { errorDisplay: "inline" });
+  const name = useId();
+  const saved: Choice = !data.enabled ? "off" : data.slot === "morning" ? "morning" : "evening";
+  const asked = save.variables;
+  // Moves at once and holds while it saves; a refusal puts it back.
+  const shown: Choice = save.isPending && asked !== undefined ? (typeof asked === "boolean" ? (asked ? saved : "off") : asked.slot) : saved;
+  return (
+    <>
+      <div aria-live="polite">
+        <TileFigure under={saved === "off" && data.email_addresses > 0 ? `Calls, ${own.people} and spend, once a day` : channels(data)}>
+          {CHOICES.find((choice) => choice.value === saved)?.said}
+        </TileFigure>
+      </div>
+      <fieldset data-place="green" className={`mt-4 flex min-w-0 flex-wrap gap-2 ${PILLS_ON_WHITE}`}>
+        <legend className="sr-only">When the daily summary comes</legend>
+        {CHOICES.map(({ value, label }) => (
+          <PressPill
+            key={value}
+            type="radio"
+            name={name}
+            pressed={shown === value}
+            disabled={!write.allowed || save.isPending}
+            onPress={() => save.mutate(value === "off" ? false : { enabled: true, slot: value })}
+          >
+            {label}
+          </PressPill>
+        ))}
+      </fieldset>
+      {save.error != null ? (
+        <div className="mt-3">
+          <ProblemNotice error={save.error} />
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 function channels(data: DailySummarySetting): string {
   const email = data.email_addresses > 0 ? "By email" : "No email address on file";
-  const morning = data.slot === "morning";
-  // Once it is on, the choice under the switch says the time.
-  const when = data.enabled ? "" : morning ? ", around 8am" : ", around 9pm";
-  return `${email}${data.whatsapp ? " and WhatsApp" : ""}${when}${morning ? ", for the day before" : ""}. Nothing on a quiet day.`;
+  return `${email}${data.whatsapp ? " and WhatsApp" : ""}${data.slot === "morning" ? ", for the day before" : ""}. Nothing on a quiet day.`;
 }

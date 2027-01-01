@@ -3,8 +3,7 @@
  * stands on white tiles over a band of light, and the rest on cards of a place's own tint. A card's
  * mark and name are in its colour; the words under them are not, so they read in both palettes.
  */
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
 
 import { lightGround, type LightName } from "@/lib/light/palettes";
 import type { Place } from "@/lib/places";
@@ -12,6 +11,9 @@ import type { Place } from "@/lib/places";
 /** The cards' colours in turn: neighbours differ, and a colour says nothing about what is on it. */
 const TURNS: readonly Place[] = ["evening", "sunrise", "sea", "rose", "festival", "garden"];
 export const turnOf = (at: number): Place => TURNS[at % TURNS.length]!;
+
+/** One of our line icons, or a service's own mark drawn at the size it is given. */
+export type CardIcon = ComponentType<{ className?: string }>;
 
 /** The light the white tiles stand on. `className` says how they share its width. */
 export function LightBand({ light, className = "", children }: { light: LightName; className?: string; children: ReactNode }) {
@@ -45,7 +47,7 @@ export function CardName({
   info,
   children,
 }: {
-  icon: LucideIcon;
+  icon: CardIcon;
   place: Place;
   /** On a card of the same tint, where the mark's own ground is white. */
   tinted?: boolean;
@@ -73,7 +75,7 @@ export function TintCard({
   end,
   children,
 }: {
-  icon: LucideIcon;
+  icon: CardIcon;
   place: Place;
   title: string;
   heading?: "h3" | "h4";
@@ -85,6 +87,37 @@ export function TintCard({
     <section aria-label={title} data-place={place} className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5">
       <div className="flex items-center justify-between gap-3">
         <CardName icon={icon} place={place} tinted heading={heading}>
+          {title}
+        </CardName>
+        {end}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A white card under its own name, for what is read and not pressed, and for long lists. */
+export function PlainCard({
+  icon,
+  place,
+  title,
+  heading = "h2",
+  end,
+  className = "",
+  children,
+}: {
+  icon: CardIcon;
+  place: Place;
+  title: string;
+  heading?: "h2" | "h3";
+  end?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className={`flex min-w-0 flex-col rounded-[1.125rem] border border-line bg-surface p-4 sm:p-4.5 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <CardName icon={icon} place={place} heading={heading}>
           {title}
         </CardName>
         {end}

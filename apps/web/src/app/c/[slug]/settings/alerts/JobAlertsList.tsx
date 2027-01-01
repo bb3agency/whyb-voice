@@ -1,11 +1,12 @@
 "use client";
 
+import { ChevronRight, ListChecks, Megaphone, PhoneIncoming } from "lucide-react";
 import { useState } from "react";
-import { ListChecks } from "lucide-react";
 
-import { OpenUnder, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
 import { InfoTip } from "@/components/console/infoTip";
-import { Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
+import { TintCard } from "@/components/console/lightCards";
+import { TEXT_ACTION_SM } from "@/components/console/section";
+import { ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import { useCampaigns } from "@/lib/api/campaigns";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientSession } from "@/lib/api/session";
@@ -13,11 +14,14 @@ import type { AlertJobKind } from "@/lib/api/teamAlerts";
 
 import { JobAlertsBody } from "../../campaigns/JobAlerts";
 
+/** The most named at first: an account can have run dozens of campaigns. */
+const FIRST = 12;
+
 /**
- * "TELL ME WHEN AN ANSWER IS X", FOR EVERY CAMPAIGN AND LINE IN ONE PLACE (D-1048, W5.3).
- * Each job's rule reads that job's own "What it notes" list (`JobAlertsBody`, the same form
- * its own page shows), so the choices are exact answers, never free text. Opening a row
- * loads its rule; a closed row costs nothing.
+ * "TELL ME WHEN AN ANSWER IS X", FOR EVERY CAMPAIGN AND LINE IN ONE PLACE (D-1048, W5.3). Each one's
+ * rule reads its own "What it notes" list (`JobAlertsBody`, the same form its own page shows), so
+ * the choices are exact answers, never free text. Pressing a name opens its rule under the names;
+ * one never opened costs nothing, and one opened once keeps what is pressed in it.
  */
 export function JobAlertsList() {
   const session = useClientSession();
@@ -30,25 +34,23 @@ export function JobAlertsList() {
       .filter((c) => c.archived_at == null)
       .map((c) => ({ kind: "campaign" as const, id: c.id, name: c.name })),
   ];
-
-  const [open, setOpen, row] = useOpenRow("alerts-on-answers");
-
+  const [open, setOpen] = useState<string | null>(null);
+  const [made, setMade] = useState<readonly string[]>([]);
+  const [all, setAll] = useState(false);
+  const shown = all ? jobs : jobs.slice(0, FIRST);
   return (
-    <SentenceRow ref={row} id="alerts-on-answers" icon={ListChecks} place="festival">
-      Also tell the team when{" "}
-      <ValueChip name="Alerts on answers" verb="Open" open={open} onPress={() => setOpen(!open)}>
-        a caller gives a chosen answer
-      </ValueChip>
-      <OpenUnder open={open}>
-        <div className="space-y-3">
-          <p className="text-body text-ink-muted">
-            {jobs.length > 0
-              ? `${jobs.length} ${jobs.length === 1 ? "campaign or line" : "campaigns and lines"}. Pick the answers on each.`
-              : "Hear about calls where a detail has the answer you pick."}
-            <InfoTip label="alerts on answers" afterWords>
-              <p>Set per campaign or line, from the details it notes. The same choice is on its own page.</p>
-            </InfoTip>
-          </p>
+    <div id="alerts-on-answers" className="grid scroll-mt-24">
+      <TintCard
+        icon={ListChecks}
+        place="sunrise"
+        title="Also tell the team when a caller gives a chosen answer"
+        end={
+          <InfoTip label="alerts on answers" align="end">
+            <p>Set per campaign or line, from the details it notes. The same choice is on its own page.</p>
+          </InfoTip>
+        }
+      >
+        <div className="mt-3.5 space-y-3">
           {failed != null ? (
             <ProblemNotice
               error={failed}
@@ -59,33 +61,62 @@ export function JobAlertsList() {
               }}
             />
           ) : !campaigns.data || !lines.data ? (
-            <Skeleton rows={10} label="Loading campaigns and lines" />
+            <Skeleton rows={2} label="Loading campaigns and lines" />
           ) : jobs.length === 0 ? (
             <p className="text-body text-ink-muted">No campaigns or lines yet.</p>
           ) : (
-            <div className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-              {jobs.map((job) => (
-                <JobRow key={`${job.kind}:${job.id}`} kind={job.kind} id={job.id} name={job.name} />
-              ))}
-            </div>
+            <>
+              <ul aria-label="Campaigns and lines" className="flex flex-wrap gap-2">
+                {shown.map((job) => {
+                  const key = `${job.kind}:${job.id}`;
+                  const Icon = job.kind === "line" ? PhoneIncoming : Megaphone;
+                  return (
+                    <li key={key} className="max-w-full">
+                      <button
+                        type="button"
+                        aria-expanded={open === key}
+                        aria-controls={`alerts-of-${job.id}`}
+                        onClick={() => {
+                          setOpen(open === key ? null : key);
+                          if (!made.includes(key)) setMade([...made, key]);
+                        }}
+                        className="press inline-flex min-h-9 max-w-full items-center gap-2 rounded-[1.125rem] bg-surface px-3.5 py-1.5 text-left text-body text-ink hover:bg-surface/70 aria-expanded:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                      >
+                        <Icon aria-hidden className="size-4 shrink-0 text-(--place)" />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {job.name}
+                          <span className="sr-only">{job.kind === "line" ? ", inbound line" : ", campaign"}</span>
+                        </span>
+                        <ChevronRight aria-hidden className={`size-4 shrink-0 text-ink-muted transition-transform ${open === key ? "rotate-90" : ""}`} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {jobs.length > shown.length ? (
+                <button type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => setAll(true)}>
+                  Show all {formatCount(jobs.length)}
+                </button>
+              ) : null}
+              {jobs
+                .filter((job) => made.includes(`${job.kind}:${job.id}`))
+                .map((job) => (
+                  <div
+                    key={`${job.kind}:${job.id}`}
+                    id={`alerts-of-${job.id}`}
+                    role="group"
+                    aria-label={job.name}
+                    hidden={open !== `${job.kind}:${job.id}`}
+                    className="rounded-card bg-surface p-3.5"
+                  >
+                    <JobAlertsBody kind={job.kind} jobId={job.id} inList />
+                  </div>
+                ))}
+              {open === null ? <p className="text-meta text-ink-muted">Pick the answers on each.</p> : null}
+            </>
           )}
         </div>
-      </OpenUnder>
-    </SentenceRow>
-  );
-}
-
-function JobRow({ kind, id, name }: { kind: AlertJobKind; id: string; name: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Disclosure
-      variant="row"
-      headingLevel={3}
-      title={name}
-      subtitle={kind === "line" ? "Inbound line" : "Campaign"}
-      onToggle={setOpen}
-    >
-      {open ? <JobAlertsBody kind={kind} jobId={id} inList /> : null}
-    </Disclosure>
+      </TintCard>
+    </div>
   );
 }
