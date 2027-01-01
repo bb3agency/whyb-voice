@@ -10,7 +10,7 @@ import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import type { LeadSource, useRotateLeadSourceSecret } from "@/lib/api/leadSources";
 
 import { IssuedSecretNotice, useIssuedClose, type IssuedSecret } from "./IssuedSecretNotice";
-import { rowName } from "./SourcesList";
+import { rowName } from "./SourceCards";
 import { META_SOURCE, isPushSource } from "./sourceKinds";
 
 /**

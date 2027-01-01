@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { sinceWords, todayWords } from "@/app/c/[slug]/agents/rosterWords";
-import { SPEED_COPY, SpeedToLead, compareLines, speedItems } from "@/app/c/[slug]/lead-sources/SpeedToLead";
+import { SPEED_COPY, SpeedDetails, SpeedTile, compareLines, speedItems, speedParts } from "@/app/c/[slug]/lead-sources/SpeedToLead";
 import { groupsCsv, periodCsv } from "@/app/c/[slug]/performance/Breakdowns";
 import { FILTER_COPY } from "@/app/c/[slug]/performance/Filters";
 import { LAST_HOUR_COPY } from "@/app/c/[slug]/performance/LastHour";
@@ -11,7 +11,7 @@ import type { CallGroup, SpeedToLead as SpeedData, SummaryRow } from "@/lib/api/
 import { useClientSession } from "@/lib/api/session";
 import { tableCsv } from "@/lib/csvDownload";
 
-import { renderClientPage } from "./harness";
+import { problem, renderClientPage } from "./harness";
 import { SHORT_LINE } from "./shortCopy";
 import { useDateChoice } from "@/components/console/dateChoice";
 import { askedFor } from "./fixtures/dates";
@@ -44,10 +44,61 @@ const SPEED: SpeedData = {
 };
 
 function Card() {
-  return <SpeedToLead session={useClientSession()} dates={useDateChoice("test", 30)} />;
+  return <SpeedDetails session={useClientSession()} dates={useDateChoice("test", 30)} />;
 }
 
-describe("How fast we called", () => {
+function Tile({ connected = true }: { connected?: boolean }) {
+  return <SpeedTile session={useClientSession()} dates={useDateChoice("tile", 30)} connected={connected} onMore={() => undefined} />;
+}
+
+describe("How fast we called, in one look", () => {
+  const path = `/v1/analytics/speed-to-lead?${askedFor(30)}`;
+  const none = { ...FIGURES, leads: 0, called: 0, median_s: null, within_60s: 0, never_reached: 0, waiting: 0 };
+
+  it("puts everybody in one part, so the parts add up", () => {
+    for (const total of [FIGURES, { ...FIGURES, called: 12, waiting: 0, never_reached: 12 }, { ...FIGURES, leads: 20 }]) {
+      const parts = speedParts(total);
+      expect(parts.reduce((sum, part) => sum + part.count, 0)).toBe(total.leads);
+      expect(parts.every((part) => part.count > 0)).toBe(true);
+    }
+    // Rung and not picked up is a call that went out: never counted a second time as not called.
+    expect(speedParts({ ...FIGURES, called: 12, waiting: 0, never_reached: 12 }).map((part) => part.key)).toEqual(["minute", "later"]);
+  });
+
+  it("says the wait, the parts and the dates they are of", async () => {
+    await renderClientPage(<Tile />, { [path]: SPEED });
+    expect(await screen.findByText("18 seconds")).toBeTruthy();
+    const parts = screen.getByRole("list", { name: "New leads, by how soon we called" });
+    expect([...parts.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "8 called within a minute", "2 called later", "1 not called", "1 waiting for a call",
+    ]);
+    expect(screen.getByText("Last 30 days")).toBeTruthy();
+  });
+
+  it("gives no wait while nobody has been called", async () => {
+    await renderClientPage(<Tile />, { [path]: { ...SPEED, total: { ...none, leads: 2, waiting: 2 } } });
+    expect(await screen.findByText("Nobody called yet")).toBeTruthy();
+    expect(screen.queryByText(SPEED_COPY.waitHint)).toBeNull();
+  });
+
+  it("says nobody has come yet only to a business with no source", async () => {
+    const empty = { [path]: { ...SPEED, total: none, sources: [] } };
+    const first = await renderClientPage(<Tile connected={false} />, empty);
+    expect(await screen.findByText("Nobody new yet")).toBeTruthy();
+    first.unmount();
+    await renderClientPage(<Tile />, empty);
+    expect(await screen.findByText("Nobody to call")).toBeTruthy();
+    expect(screen.queryByText("Nobody new yet")).toBeNull();
+  });
+
+  it("gives no figure when the read failed", async () => {
+    await renderClientPage(<Tile />, { [path]: problem(503, { title: "Service unavailable" }) });
+    expect(await screen.findByText("Did not load")).toBeTruthy();
+    expect(screen.queryByText(/^Nobody/)).toBeNull();
+  });
+});
+
+describe("How fast we called, in full", () => {
   it("states the four figures from the server, with the counts beside the share", () => {
     const items = speedItems(FIGURES);
     expect(items.map((i) => [i.label, i.value])).toEqual([

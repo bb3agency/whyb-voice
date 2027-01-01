@@ -15,7 +15,7 @@ import type {
 
 import { deliveryProblem } from "@/lib/leadSourceRows";
 import { problem, renderClientPage, stillLoading } from "./harness";
-import { openRows } from "./listTools";
+import { askedFor } from "./fixtures/dates";
 
 /**
  * Lead sources — where leads arrive from, and the screen a client opens at exactly the
@@ -39,7 +39,7 @@ import { openRows } from "./listTools";
  *    place a number may travel (hard rule 6); the path carries a UUID and nothing else.
  */
 
-const ACTIVITY_PATH = "/v1/lead-sources/activity";
+const ACTIVITY_PATH = "/v1/lead-sources/activity?limit=50";
 /** `ingest_no_phone` as the owner reads it (`leadSourceRows.deliveryProblem`). */
 const NO_PHONE_SENTENCE = "No phone number came with this one, so there was no one to call.";
 const SOURCES_PATH = "/v1/lead-sources";
@@ -104,21 +104,11 @@ function setup(over: Partial<MetaSetup> = {}): MetaSetup {
   };
 }
 
-/** The "Sent again" cell of the row a source occupies, by column position.
- *  Source · Reference · Outcome · Sent again · Last seen — the Reference column
- *  (the sender's own id for the delivery) is what shifted this from 2. */
-const RETRIES_COLUMN = 2;
-
-/** The Source column now shows the friendly label (`sourceLabel`), which the lead-source
- *  LIST above the table shows too — so a row is found by its label WITHIN the deliveries
- *  table, never page-wide, to keep the anchor unambiguous. */
-function retriesCell(sourceLabelText: string): string {
-  // Two tables since the round-2 redesign (sources and deliveries): name the log.
-  const row = within(screen.getByRole("table", { name: "Every delivery we received" }))
-    .getByText(sourceLabelText)
-    .closest("tr");
+/** What one arrival's row says, found by its source inside the log: the cards above name the same sources. */
+function arrivalRow(sourceLabelText: string): string {
+  const row = within(screen.getByRole("list", { name: "Just arrived" })).getByText(sourceLabelText).closest("li");
   expect(row, `no row for ${sourceLabelText}`).not.toBeNull();
-  return row!.querySelectorAll("th, td")[RETRIES_COLUMN]?.textContent ?? "";
+  return row!.textContent ?? "";
 }
 
 function leadSource(over: Partial<LeadSource> = {}): LeadSource {
@@ -177,9 +167,7 @@ async function renderPage(routes: Record<string, unknown> = {}, me: Me = ME) {
     ...LEAD_CALLING_ROUTES,
     ...routes,
   });
-  await screen.findByText("Recent deliveries");
-  // Its parts are rows, closed at first; these tests are about what is in them.
-  await openRows();
+  await screen.findByText("When we call them");
   return rendered;
 }
 
@@ -202,9 +190,9 @@ async function chooseRowAction(rowId: string, item: string): Promise<void> {
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 }
 
-/** "Add source" opens the create drawer. */
+/** "Add a source" opens the create drawer. */
 async function openAdd(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: "Add source" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Add (a|your first) source$/ }));
   await screen.findByRole("dialog");
 }
 
@@ -227,17 +215,17 @@ describe("the delivery log", () => {
     });
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(container.textContent).not.toContain("No deliveries yet");
-    // …and no count in the card header either: it is only stated when rows were sent.
-    expect(container.textContent).not.toContain("None yet");
+    expect(container.textContent).not.toContain("Nothing to show yet");
+    // …and no source is said to have sent nothing this week.
+    expect(container.textContent).not.toContain("None this week");
   });
 
   it("says nothing has arrived only when the server said so", async () => {
-    const { container } = await renderPage({ [ACTIVITY_PATH]: { items: [] } });
+    await renderPage({ [ACTIVITY_PATH]: { items: [] } });
 
-    await screen.findByText(/No deliveries yet/);
+    await screen.findByText(/Nothing to show yet/);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(container.textContent).toContain("None yet");
+    expect(screen.getAllByText("None this week")).toHaveLength(2);
   });
 
   it("shows a rejection with its reason, and absorbed retries as a count", async () => {
@@ -252,8 +240,8 @@ describe("the delivery log", () => {
 
     await screen.findByText(NO_PHONE_SENTENCE);
     expect(container.textContent).toContain("Turned away");
-    // The dedupe column is the answer to "you got fifteen requests, why one call?".
-    expect(retriesCell("Meta Lead Ads (Facebook / Instagram)")).toBe("15");
+    // The count is the answer to "you got fifteen requests, why one call?".
+    expect(arrivalRow("Meta Lead Ads (Facebook / Instagram)")).toContain("Sent again 15 times");
   });
 
   it("names a rejection in words, never by the code the server recorded", async () => {
@@ -272,15 +260,12 @@ describe("the delivery log", () => {
     expect(container.textContent).not.toContain("some_code_added_later");
   });
 
-  it("renders zero absorbed retries as a dash, not as a zero", async () => {
-    // "0 retries" reads like a problem someone should look into; a dash reads like
-    // nothing needed absorbing, which is what it means.
+  it("says nothing of being sent again where it was not", async () => {
+    // "0 retries" reads like a problem someone should look into.
     await renderPage({ [ACTIVITY_PATH]: { items: [delivery()] } });
 
     await screen.findByText("lead.created:website_form");
-    // The CELL, not the page: a dash somewhere on screen is not evidence about this
-    // column, and `formatIST` prints one too.
-    expect(retriesCell("Website form")).toBe("—");
+    expect(arrivalRow("Website form")).not.toContain("Sent again");
   });
 
   /**
@@ -318,8 +303,8 @@ describe("the delivery log", () => {
       });
 
       await screen.findByText(NO_PHONE_SENTENCE);
-      const log = screen.getByRole("table", { name: "Every delivery we received" });
-      expect(log.querySelectorAll("tbody tr").length).toBe(2);
+      const log = screen.getByRole("list", { name: "Just arrived" });
+      expect(within(log).getAllByRole("listitem")).toHaveLength(2);
       expect(container.textContent).toContain("15");
       expect(
         warnings.filter((w) => String(w[0]).includes("same key")),
@@ -594,7 +579,7 @@ describe("what the screen claims about a connection", () => {
     await showSetup();
 
     await screen.findByText(/Showing these details does not connect anything/);
-    expect(document.body.textContent).toContain("Recent deliveries");
+    expect(document.body.textContent).toContain("Just arrived");
   });
 
   it("states the retrieval gap BEFORE the credentials, and says the server's reason in words", async () => {
@@ -641,7 +626,7 @@ describe("what the screen claims about a connection", () => {
     // goes in Meta's own field. If it ever ends up in the URL it is published in the
     // access log of every hop between Meta and us.
     expect(
-      screen.getByText(/\/hooks\/v1\/ingest\/meta\//).textContent,
+      within(screen.getByRole("dialog")).getByText(/\/hooks\/v1\/ingest\/meta\//).textContent,
     ).not.toContain(TOKEN);
     for (const call of calls) {
       expect(
@@ -898,7 +883,7 @@ describe("provisioning a lead source", () => {
     });
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(container.textContent).not.toContain("No sources yet");
+    expect(container.textContent).not.toContain("None yet");
     // The refusal is the server's own words; the old picker's "could not load" option
     // went with the picker.
     expect(container.textContent).toContain("We could not read your lead sources.");
@@ -906,7 +891,8 @@ describe("provisioning a lead source", () => {
 
   it("says the account has none only when the server said so", async () => {
     await renderPage({ [SOURCES_PATH]: sourceList() });
-    await screen.findByText(/No sources yet/);
+    await screen.findByText("None yet");
+    expect(screen.queryByText("Your sources")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -920,7 +906,7 @@ describe("provisioning a lead source", () => {
   it("disables every provisioning control for a viewer without org:manage", async () => {
     await renderPage({}, READ_ONLY_ME);
     expect(
-      ((await screen.findByRole("button", { name: "Add source" })) as HTMLButtonElement).disabled,
+      ((await screen.findByRole("button", { name: /^Add (a|your first) source$/ })) as HTMLButtonElement).disabled,
     ).toBe(true);
     for (const toggle of screen.getAllByRole("switch")) {
       expect((toggle as HTMLInputElement).disabled).toBe(true);
@@ -1099,7 +1085,7 @@ describe("provisioning a lead source", () => {
     await openAdd();
     fireEvent.click(screen.getByRole("button", { name: "Save source" }));
     fireEvent.click(await screen.findByRole("button", { name: "I\u2019ve saved it" }));
-    const row = (await screen.findByRole("button", { name: /^Send a test to / })).closest("tr");
+    const row = (await screen.findByRole("button", { name: /^Send a test to / })).closest("li");
     await waitFor(() => expect(row?.contains(document.activeElement)).toBe(true));
   });
 
@@ -1193,7 +1179,7 @@ describe("who calls a source's new leads", () => {
       ),
     });
     await screen.findAllByText("Riya");
-    const links = screen.getAllByRole("link", { name: /^Change: who calls people from/ });
+    const links = screen.getAllByRole("link", { name: /^Change: who calls leads from/ });
     expect(links[0]?.getAttribute("href")).toContain(`/follow-ups/${FOLLOW_UP_ID}`);
     expect(container.textContent).not.toContain("Saved, not called");
   });
@@ -1214,15 +1200,15 @@ describe("who calls a source's new leads", () => {
       ),
     });
     // A receiving source that nobody calls says so in words (L3-13).
-    await screen.findAllByText("People arrive but nobody calls them");
-    const links = screen.getAllByRole("link", { name: /^Switch on calling: who calls people from/ });
+    await screen.findAllByText("Leads arrive but nobody calls them");
+    const links = screen.getAllByRole("link", { name: /^Switch on calling: who calls leads from/ });
     expect(links[0]?.getAttribute("href")).toContain(`/follow-ups/${FOLLOW_UP_ID}`);
   });
 
   it("asks for an agent when nobody can call", async () => {
     await renderPage({ [SOURCES_PATH]: sourceList(leadSource()) });
-    await screen.findAllByText("People arrive but nobody calls them");
-    const links = screen.getAllByRole("link", { name: /^Choose an agent: who calls people from/ });
+    await screen.findAllByText("Leads arrive but nobody calls them");
+    const links = screen.getAllByRole("link", { name: /^Choose an agent: who calls leads from/ });
     expect(links[0]?.getAttribute("href")).toMatch(/\/follow-ups$/);
   });
 });
@@ -1297,8 +1283,7 @@ describe("the fields a lead source reads", () => {
       ...LEAD_CALLING_ROUTES,
       [MAPPING_PATH]: { id: FORM_SOURCE_ID, mapping: {} },
     });
-    await screen.findByText("Recent deliveries");
-    await openRows();
+    await screen.findByText("Your sources");
     await chooseRowAction(FORM_SOURCE_ID, "Change field names");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "full_name" } });
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
@@ -1453,24 +1438,13 @@ describe("Call new leads, as Sources and hours shows it", () => {
     );
   });
 
-  it("says on its closed rows what each holds, and what waits inside", async () => {
-    await renderPage({
-      [ACTIVITY_PATH]: { items: [] },
-      ...calling("paused"),
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "Close all" }));
-    const row = (name: string) => screen.getByRole("button", { name }).closest("section")?.textContent ?? "";
-    expect(row("Where leads come from")).toContain("2 sources, all on");
-    expect(row("How new leads are called")).toContain("9am to 9pm");
-    expect(row("How new leads are called")).toContain("New leads not called");
-    expect(row("Recent deliveries")).toContain("None yet");
-  });
-
   it("says a turned-off one is off", async () => {
     await renderPage(calling("off"));
     expect(await screen.findByText("Call new leads is off")).toBeTruthy();
   });
 });
+
+const openHours = () => fireEvent.click(screen.getByRole("button", { name: "Change when we call" }));
 
 describe("a calling plan that did not load", () => {
   it("offers Try again, and shows the plan once it answers", async () => {
@@ -1484,11 +1458,13 @@ describe("a calling plan that did not load", () => {
       },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Calling hours (Indian time)")).toBeTruthy();
+    expect(await screen.findByText("How new leads are called")).toBeTruthy();
+    expect(screen.getByText("9am to 9pm")).toBeTruthy();
   });
 
   it("offers the hours in the same words as the rest of the page, inside the allowed window", async () => {
     await renderPage();
+    openHours();
     const start = (await screen.findByLabelText("Start calling at")) as HTMLSelectElement;
     const words = [...start.options].map((option) => option.textContent);
     expect(words[0]).toBe("9am");
@@ -1496,30 +1472,36 @@ describe("a calling plan that did not load", () => {
     expect(words).toContain("9:15am");
   });
 
-  it("opens the hours from the page's top, over their closed row", async () => {
+  it("opens the hours from their tile, with the cursor in them", async () => {
     await renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Close all" }));
-    const row = screen.getByRole("button", { name: "How new leads are called" });
-    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByLabelText("Start calling at")).toBeNull();
+    openHours();
     const start = await screen.findByLabelText("Start calling at");
-    expect(start.closest("details")?.open).toBe(false);
-    fireEvent.click(await screen.findByRole("button", { name: "Calling hours" }));
     await waitFor(() => expect(document.activeElement).toBe(start));
-    expect(row.getAttribute("aria-expanded")).toBe("true");
-    expect(start.closest("details")?.open).toBe(true);
   });
 
-  it("opens on the hours when a link asks for them", async () => {
+  it("opens on the hours when a link asks for them, and again when it is pressed again", async () => {
     window.history.replaceState(null, "", "#calling-hours");
     await renderPage();
     const start = await screen.findByLabelText("Start calling at");
     await waitFor(() => expect(document.activeElement).toBe(start));
-    expect(start.closest("details")?.open).toBe(true);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("does not open them for somebody who may not change them", async () => {
+    window.history.replaceState(null, "", "#calling-hours");
+    await renderPage({}, READ_ONLY_ME);
+    await screen.findByText("Just arrived");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((screen.getByRole("button", { name: "Change when we call" }) as HTMLButtonElement).disabled).toBe(true);
+    window.history.replaceState(null, "", window.location.pathname);
   });
 
   it("takes a holiday with one press on its day, and saves it", async () => {
     const { calls } = await renderPage({ "PUT /v1/lead-calling": LEAD_CALLING_ROUTES["/v1/lead-calling"] });
-    fireEvent.click(await screen.findByRole("button", { name: /^Holidays \(no calls\)/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a day" }));
     const days = within(await screen.findByRole("dialog")).getAllByRole("gridcell").filter((day) => day.getAttribute("aria-disabled") !== "true" && !day.hasAttribute("disabled"));
     fireEvent.click(days.at(-1)!.querySelector("button") ?? days.at(-1)!);
     expect(await screen.findByRole("list", { name: "Holidays" })).toBeTruthy();
@@ -1541,5 +1523,147 @@ describe("a calling plan that did not load", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/v1/lead-calling")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}").tell_callers_closed).toBe(true);
+  });
+});
+
+describe("what the page says in one look", () => {
+  const PLAN = LEAD_CALLING_ROUTES["/v1/lead-calling"];
+  const today = new Date().toISOString();
+  const CALLER: LeadSource["caller"] = {
+    agent_id: "a1",
+    agent_name: "Asha",
+    chosen_by: "follow_up",
+    called: true,
+    follow_up_id: "f1",
+    follow_up_name: "Call new leads",
+  };
+  const FORM = leadSource({ id: FORM_SOURCE_ID, source: "website_form", caller: CALLER });
+  const card = async (name: string) =>
+    (await within(await screen.findByRole("list", { name: "Your sources" })).findByText(name)).closest("li")?.textContent ?? "";
+
+  it("counts a source's own accepted arrivals, and none that were turned away", async () => {
+    await renderPage({
+      [SOURCES_PATH]: sourceList(FORM, leadSource({ caller: CALLER })),
+      [ACTIVITY_PATH]: {
+        items: [
+          delivery({ event_key: "a", first_at: today, last_at: today }),
+          delivery({ event_key: "b", first_at: today, last_at: today }),
+          delivery({ event_key: "c", first_at: today, last_at: today, outcome: "rejected", error: "ingest_no_phone" }),
+        ],
+      },
+    });
+    await screen.findByText("2 today, 2 this week");
+    expect(await card("Website form")).toContain("Asha calls them");
+    expect(await card("Meta Lead Ads (Facebook / Instagram)")).toContain("None this week");
+  });
+
+  it("gives the last arrival and no count when the read does not reach back a week", async () => {
+    await renderPage({
+      [SOURCES_PATH]: sourceList(FORM, leadSource({ caller: CALLER })),
+      [ACTIVITY_PATH]: {
+        items: Array.from({ length: 50 }, (_, at) => delivery({ event_key: `k${at}`, first_at: today, last_at: today })),
+      },
+    });
+    expect(await card("Website form")).toMatch(/Last one /);
+    expect(await card("Website form")).not.toContain("this week");
+    expect(await card("Meta Lead Ads (Facebook / Instagram)")).not.toContain("this week");
+  });
+
+  it("does not say an agent calls people a switched-off source turns away", async () => {
+    await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, active: false }) });
+    expect(await card("Website form")).toContain("turned away");
+    expect(await card("Website form")).not.toContain("calls them");
+    expect(screen.getByText("1 source")).toBeTruthy();
+    expect(screen.getByText("Off")).toBeTruthy();
+  });
+
+  it("says how many are on, and that nobody calls from some", async () => {
+    await renderPage({
+      [SOURCES_PATH]: sourceList(FORM, { ...FORM, id: "s2", active: false }, leadSource({ id: "s3", source: "zoho" })),
+    });
+    expect(await screen.findByText("3 sources")).toBeTruthy();
+    expect(screen.getByText("2 on, 1 off")).toBeTruthy();
+    expect(screen.getByText("Nobody calls from 1 of them")).toBeTruthy();
+  });
+
+  it("keeps the tile on the saved hours while new ones are unsaved, with Save in reach", async () => {
+    await renderPage({ "/v1/lead-calling": { ...PLAN, hours_end: "18:00:00", days: ["mon", "tue", "wed"], holidays: ["2020-01-26"] } });
+    // A holiday that has passed takes no day away.
+    expect(await screen.findByText("Mon to Wed, India time")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change when we call" }));
+    fireEvent.change(await screen.findByLabelText("Stop calling at"), { target: { value: "19:00" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    expect(screen.getByText("9am to 6pm")).toBeTruthy();
+    expect(screen.queryByText("9am to 7pm")).toBeNull();
+    expect(screen.getByText("Changes not saved")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(screen.queryByText("Changes not saved")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("says what callers hear on a holiday as the box stands", async () => {
+    await renderPage({ "/v1/lead-calling": { ...PLAN, holidays: ["2099-01-26"], tell_callers_closed: true } });
+    expect(await screen.findByText("Every day but your holidays, India time")).toBeTruthy();
+    expect(screen.getByText(/^Callers hear you are closed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "We are closed on these days" }));
+    expect(screen.getByText("Callers are not told you are closed.")).toBeTruthy();
+    expect(screen.queryByText(/^Callers hear you are closed/)).toBeNull();
+  });
+
+  it("saves the after-hours and machine choices pressed on their cards", async () => {
+    const { calls } = await renderPage({ "PUT /v1/lead-calling": PLAN });
+    fireEvent.click(await screen.findByRole("radio", { name: "Hold them for me" }));
+    expect(screen.getByText("They wait for you to choose.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Hang up" }));
+    fireEvent.change(screen.getByLabelText("If they name no time, call"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toMatchObject({
+      after_hours: "hold",
+      detect_machines: true,
+      callback_default_days: 3,
+    });
+  });
+
+  it("lists every rule the server says is always on", async () => {
+    await renderPage();
+    const rules = within(await screen.findByRole("list", { name: "Always on" })).getAllByRole("listitem");
+    expect(rules.map((rule) => rule.textContent)).toEqual(PLAN.always_applied);
+  });
+
+  it("shows only what was turned away when asked", async () => {
+    await renderPage({
+      [ACTIVITY_PATH]: {
+        items: [delivery({ event_key: "a" }), delivery({ event_key: "b", outcome: "rejected", error: "ingest_no_phone" })],
+      },
+    });
+    const log = await screen.findByRole("list", { name: "Just arrived" });
+    expect(within(log).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: /^Turned away/ }));
+    expect(within(log).getAllByRole("listitem")).toHaveLength(1);
+    expect(log.textContent).toContain(NO_PHONE_SENTENCE);
+  });
+
+  it("opens the speed by source from a link, only for somebody who may read calls", async () => {
+    const figures = { leads: 1, called: 1, median_s: 20, within_60s: 1, reached: 1, never_reached: 0, waiting: 0, interested: 0, from_release: 0 };
+    const speed = {
+      window: { period: null, start_at: today, end_at: today, timezone: "Asia/Kolkata" },
+      total: figures,
+      sources: [{ ...figures, source_id: FORM_SOURCE_ID, source: "website_form" }],
+      other_sources: 0,
+      compare: null,
+      compare_min_leads: 30,
+    };
+    window.history.replaceState(null, "", "#how-fast-we-called");
+    const first = await renderPage({ [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: speed }, { ...ME, permissions: [...ME.permissions, "calls:read"] });
+    expect(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Download" })).toBeTruthy();
+    first.unmount();
+    window.history.replaceState(null, "", "#how-fast-we-called");
+    await renderPage();
+    await screen.findByText("Just arrived");
+    expect(screen.queryByText("How fast we called")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    window.history.replaceState(null, "", window.location.pathname);
   });
 });
