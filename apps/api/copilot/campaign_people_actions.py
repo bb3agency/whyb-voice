@@ -261,7 +261,8 @@ async def _names(session: AsyncSession, user_ids: list[UUID]) -> str:
     known = {m.id: m.name for m in await people_moves.members(session, me=None)}
     if not user_ids or any(user not in known for user in user_ids):
         raise WriteRefusedError(
-            "somebody named is not on the team, so look them up with `team_members`"
+            "somebody named is not on the team, so look them up with `team_members`",
+            plain="Somebody you named is not on your team.",
         )
     return ", ".join(known[user] or "a team member" for user in user_ids)
 
@@ -347,7 +348,10 @@ async def _who(session: AsyncSession, campaign_id: UUID, contact_id: UUID) -> so
     campaign = await sorted_people.campaign_of(session, campaign_id)
     found = await sorted_people.people_of(session, campaign, [contact_id])
     if contact_id not in found:
-        raise WriteRefusedError("nobody on that campaign has that id; read `campaign_people`")
+        raise WriteRefusedError(
+            "nobody on that campaign has that id; read `campaign_people`",
+            plain="I could not find that person on this campaign.",
+        )
     return found[contact_id]
 
 
@@ -437,7 +441,10 @@ async def _plan_result(session: AsyncSession, actor: ToolActor, args: Mapping[st
     results = await people_moves.results_of(session, parsed.campaign_id)
     result = next((r for r in results if r.key == parsed.result), None)
     if result is None:
-        raise WriteRefusedError("that result is not on the list; `campaign_people` has it")
+        raise WriteRefusedError(
+            "that result is not on the list; `campaign_people` has it",
+            plain="That result is not on this campaign's list.",
+        )
     day = f" Call again on {parsed.call_on.isoformat()}." if parsed.call_on else ""
     does = people_moves.does_with(result, parsed.call_on)
     return Plan(

@@ -21,6 +21,7 @@ from tests.api_security_test import _make_tenant
 from apps.api.copilot import areas, service, tools, write_tools
 from apps.api.copilot.appointment_actions import APPOINTMENT_ACTIONS
 from apps.api.copilot.campaign_actions import CAMPAIGN_ARCHIVE_ACTIONS
+from apps.api.copilot.campaign_people_actions import CAMPAIGN_PEOPLE_ACTIONS
 from apps.api.copilot.coverage_actions import (
     COVERAGE_ACTIONS,
     COVERAGE_READS,
@@ -84,6 +85,7 @@ def test_the_coverage_actions_are_appended_last_and_each_has_an_area() -> None:
             *SCRIPT_DRAFT_ACTIONS,
             *JOB_ALERT_ACTIONS,
             *APPOINTMENT_ACTIONS,
+            *CAMPAIGN_PEOPLE_ACTIONS,
         )
     ]
     later = len(after)

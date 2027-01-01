@@ -46,7 +46,9 @@ from apps.api.notifications import sources
 from apps.workers import again_aim as aim_worker
 from apps.workers import callbacks as callback_pass
 from apps.workers import campaign_answers, people_given
+from apps.workers.extraction import AssistCapability
 from apps.workers.retention import execute_deletion_request
+from apps.workers.script_assist import JsonAnswer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.campaign_engine_agents_test import _campaign
@@ -954,6 +956,68 @@ async def test_an_aim_is_asked_for_once_until_the_calls_change() -> None:
     ]
     await made.person("undecided")
     assert (await ask()).state == "making" and await queued() == 2
+
+
+async def test_the_worker_keeps_the_aim_and_joins_reasons_that_say_the_same(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    made = await _sorted()
+    who = await made.person("undecided", reason="t_must_ask_family")
+    async with tenant_session(made.tenant) as session:
+        await answer_reasons.file_under(
+            session, campaign_id=made.campaign, group="undecided", key="t_ask", label="Ask at home"
+        )
+        campaign = await sorted_people.campaign_of(session, made.campaign)
+        aim = await again_aim.ask(
+            session, tenant_id=made.tenant, campaign=campaign, group="undecided"
+        )
+    assert aim.state == "making"
+    seen: dict[str, Any] = {}
+
+    async def fixed(prompt: str, instruction: str, **kwargs: Any) -> JsonAnswer[Any]:
+        seen.update(prompt=prompt, instruction=instruction, gemini_only=kwargs["gemini_only"])
+        value = kwargs["parse"](
+            {
+                "aim": "Ask what her son said and offer one slot",
+                "openings": [{"n": 1, "opens": "Did your son agree?"}],
+                "same": [["t_ask", "t_must_ask_family"]],
+            }
+        )
+        return JsonAnswer(value=value, capability=AssistCapability(available=True))
+
+    class _Leg:
+        serves_dashboard = True
+
+    monkeypatch.setattr(aim_worker, "ask_json", fixed)
+    monkeypatch.setattr(aim_worker, "google_assist_leg", lambda: _Leg())
+    payload = {"tenant_id": str(made.tenant), "campaign_id": str(made.campaign)}
+    (queued,) = await made.run(
+        "SELECT payload FROM outbox_messages WHERE job = :j AND payload ->> 'tenant_id' = :t",
+        j=again_aim.JOB,
+        t=str(made.tenant),
+    )
+    assert queued[0] == payload | {"group": "undecided", "of": queued[0]["of"]}
+    assert await aim_worker.suggest_again_aim({}, queued[0]) == "ready"
+    assert SON in seen["prompt"] and "Must ask family: 1" in seen["prompt"]
+    assert who.phone not in seen["prompt"] and seen["gemini_only"] is True
+    assert "left it open" in seen["instruction"] and "{" + "they}" not in seen["instruction"]
+    async with tenant_session(made.tenant) as session:
+        campaign = await sorted_people.campaign_of(session, made.campaign)
+        ready = await again_aim.read(session, campaign, "undecided")
+    assert (ready.state, ready.aim) == ("ready", "Ask what her son said and offer one slot")
+    assert [e.opens for e in ready.examples] == ["Did your son agree?"]
+    assert [(r.key, r.aliases) for r in campaign.reasons] == [
+        ("t_must_ask_family", ("t_has_to_ask_at_home", "t_ask"))
+    ]
+
+    async def broken(*_a: Any, **_k: Any) -> Any:
+        raise RuntimeError("no answer")
+
+    monkeypatch.setattr(aim_worker, "ask_json", broken)
+    assert await aim_worker.suggest_again_aim({}, queued[0]) == "failed"
+    async with tenant_session(made.tenant) as session:
+        kept = await again_aim.read(session, campaign, "undecided")
+    assert kept.aim == ready.aim, "a run that fails leaves what was suggested before"
 
 
 # --- a person's rights --------------------------------------------------------------------
