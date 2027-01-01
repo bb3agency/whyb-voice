@@ -131,7 +131,7 @@ const CARDS: Record<string, { title: string; icon: LucideIcon; place: Place; lan
     icon: BookOpen,
     place: "garden",
     lane: "live",
-    line: "Every line and campaign. A call on can look it up",
+    line: "Every line and campaign gets it, even during a call",
   },
   script: { title: "Script", icon: ScrollText, place: "rose", lane: "staged", line: "Once its line or campaign is live" },
   // Its line is the server's figures (`CapLine`).
