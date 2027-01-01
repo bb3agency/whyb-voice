@@ -4,7 +4,9 @@ import Link from "next/link";
 import { type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { InfoTip } from "@/components/console/infoTip";
+import { LightBand, LightTile } from "@/components/console/lightCards";
+import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD_INLINE, ProblemNotice } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import { useFormValidation } from "@/components/formValidation";
@@ -33,7 +35,18 @@ export function ConsentLookup({
   const { session, href } = useClientRealm();
 
   return (
-    <Section panel title={COPY.lookupHeading} info={<><p>{COPY.lookupTip}</p><p>{COPY.description} {COPY.descriptionTip}</p></>}>
+    <LightBand light="sea">
+      <LightTile className="sm:px-6! sm:py-5!">
+      <section aria-label={COPY.lookupHeading}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-[1.25rem] leading-7 font-semibold text-ink">{COPY.lookupHeading}</h2>
+        <InfoTip label={COPY.lookupHeading.toLowerCase()} align="end">
+          <p>{COPY.lookupTip}</p>
+          <p>
+            {COPY.description} {COPY.descriptionTip}
+          </p>
+        </InfoTip>
+      </div>
       <form
         className="flex items-start gap-2"
         noValidate
@@ -71,7 +84,6 @@ export function ConsentLookup({
             nothing, and pressing it says what is wrong. */}
         <ActionButton
           type="submit"
-          variant="secondary"
           status={form.lookupFeedback.status}
           successLabel={COPY.checked}
           className="shrink-0"
@@ -91,12 +103,12 @@ export function ConsentLookup({
       {/* Always mounted, so a screen reader hears the answer when it arrives. */}
       <div aria-live="polite">
         {lookup.data && (
-          <div className="settings-enter mt-4 border-t border-line pt-1">
+          <div className="settings-enter mt-4 space-y-3 border-t border-line pt-4">
             <Verdict
               state={lookup.data}
               end={
                 // The number is not carried over: it may never be in an address (hard rule 6).
-                <Link href={href(`/c/${session.orgSlug}/do-not-call`)} className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`}>
+                <Link href={href(`/c/${session.orgSlug}/do-not-call`)} className={`${TEXT_ACTION}`}>
                   {COPY.checkCalls}
                 </Link>
               }
@@ -105,6 +117,8 @@ export function ConsentLookup({
           </div>
         )}
       </div>
-    </Section>
+      </section>
+      </LightTile>
+    </LightBand>
   );
 }

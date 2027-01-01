@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { PageStack, Panel } from "@/components/console/panel";
+import { PageStack } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { CopyButton } from "@/components/interior/copy-button";
 import { NOTICE_BAR, NOTICE_BASE, PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
@@ -45,17 +45,25 @@ export default function BreachPlaybookPage() {
         {COPY.notAdvice}
       </p>
 
-      <Panel>
-        <ol className="@container divide-y divide-line">
+      <ol className="@container space-y-3">
           {BREACH_STEPS.map((step, index) => (
             <li
               key={step.title}
-              className="flex flex-col items-start gap-y-2 py-4 first:pt-0 last:pb-0 @lg:grid @lg:grid-cols-[minmax(0,1fr)_17rem] @lg:items-center @lg:gap-x-5 @4xl:grid-cols-[minmax(0,1fr)_17rem_17.5rem]"
+              data-place={index === 0 ? "rose" : "green"}
+              className={`flex gap-3.5 rounded-[1.125rem] p-4 sm:p-4.5 ${index === 0 ? "bg-(--place-tint)" : "border border-line bg-surface"}`}
             >
+              <span
+                aria-hidden
+                className={`grid size-8 shrink-0 place-items-center rounded-full text-meta font-semibold ${index === 0 ? "bg-(--place) text-surface" : "bg-(--place-tint) text-(--place)"}`}
+              >
+                {index + 1}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-y-2 @lg:grid @lg:grid-cols-[minmax(0,1fr)_17rem] @lg:items-center @lg:gap-x-5 @4xl:grid-cols-[minmax(0,1fr)_17rem_17.5rem]">
               <div className="min-w-0">
                 <h2 className="flex flex-wrap items-center gap-x-1 text-heading text-ink">
                   <span>
-                    {index + 1}. {step.title}
+                    <span className="sr-only">{index + 1}. </span>
+                    {step.title}
                   </span>
                   {step.why && (
                     <InfoTip label={step.title}>
@@ -68,7 +76,7 @@ export default function BreachPlaybookPage() {
               {/* One column beside the words, the deadline over its button, until there is room for two. */}
               <div className="flex flex-col items-start gap-2 @4xl:contents">
                 {step.when && (
-                  <StatusPill wrap tone={step.when.startsWith("Now") ? "stop" : "warn"} className="@4xl:justify-self-start">
+                  <StatusPill wrap tone={step.when.startsWith("Now") ? "stop" : "warn"} className={`@4xl:justify-self-start ${index === 0 ? "bg-surface!" : ""}`}>
                     {step.when}
                   </StatusPill>
                 )}
@@ -99,10 +107,10 @@ export default function BreachPlaybookPage() {
                   )}
                 </div>
               </div>
+              </div>
             </li>
           ))}
         </ol>
-      </Panel>
     </PageStack>
   );
 }

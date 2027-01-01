@@ -227,7 +227,7 @@ describe("the caller-notice draft", () => {
     for (const field of screen.getAllByLabelText("Your registered business name")) {
       expect((field as HTMLInputElement).value).toBe("Sunrise Dental Care");
     }
-    expect(screen.getByText("1 of 2")).toBeTruthy();
+    expect(screen.getByText("1 of 2 blanks filled")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Go to the blank: Your registered business name, filled" })).toBeTruthy();
   });
 

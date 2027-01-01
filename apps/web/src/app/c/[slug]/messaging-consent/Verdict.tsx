@@ -1,12 +1,10 @@
 "use client";
 
-import { Check, Clock, Minus, X, type LucideIcon } from "lucide-react";
 import { type ReactNode } from "react";
 
-import { SentenceList, SentenceRow } from "@/components/callSentence";
+import { StatusPill } from "@/components/console/statusPill";
 import { MonoValue, formatIST } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
-import type { Place } from "@/lib/places";
 import { CONSENT_SOURCES, type MessagingConsent } from "@/lib/api/messagingConsent";
 
 import { CONSENT_COPY as COPY, lapsedOn } from "./copy";
@@ -113,21 +111,15 @@ function Lines({ lines }: { lines: string[] }) {
 
 type Tone = "ok" | "warn" | "stop" | "neutral";
 
-/** A mark and a colour for each answer; the word beside it says the same. */
-const MARK: Record<Tone, { icon: LucideIcon; place: Place }> = {
-  ok: { icon: Check, place: "green" },
-  warn: { icon: Clock, place: "festival" },
-  stop: { icon: X, place: "rose" },
-  neutral: { icon: Minus, place: "sea" },
-};
-
 /** The verdict: its answer in a word, then the sentence that says what it means. */
 function Box({ tone, state, end, children }: { tone: Tone; state: string; end?: ReactNode; children: ReactNode }) {
   return (
-    <SentenceList bare label="Answer">
-      <SentenceRow icon={MARK[tone].icon} place={MARK[tone].place} plain end={end} endBelow>
-        <span className="font-semibold">{state}.</span> {children}
-      </SentenceRow>
-    </SentenceList>
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 text-body text-ink">
+      <StatusPill tone={tone}>{state}</StatusPill>
+      <div className="min-w-0 max-w-prose flex-1 basis-60">
+        {children}
+        {end ? <div className="mt-1.5">{end}</div> : null}
+      </div>
+    </div>
   );
 }
