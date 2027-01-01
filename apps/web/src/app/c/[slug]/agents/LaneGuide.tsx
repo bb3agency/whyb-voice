@@ -1,41 +1,43 @@
 "use client";
 
 /**
- * WHICH CHANGES WAIT AND WHICH DO NOT — reference material, disclosed.
+ * WHICH CHANGES ARE ON THE NEXT CALL — reference material about the platform rather than about one
+ * agent, so it is a folded row under the roster (UX-DOCTRINE §3).
  *
- * Split out of the roster route (UX-DOCTRINE §6) and folded into a row (§3): it
- * is a property of the PLATFORM rather than of any agent, it is read once and understood,
- * and it was the largest block on a screen whose one question is "which of my agents is
- * working". Frequency low, consequence low-if-missed (the two-speed guarantee is restated
- * where it bites, on the agent's own screen and in the builder) — so it discloses.
- *
- * Every word of it comes from `GET /v1/agents/lanes`: the sentence, the reason under each
- * row, and which lane a field is on. The server owns that wording because the server
- * enforces the split, and a screen that paraphrased it is precisely how "voice applies
- * immediately" turns into a support ticket (the API module says so in those words). The
- * only thing decided here is the LABEL — `max_call_duration_s` is our column name, not a
- * sentence to show a clinic owner.
+ * The lanes and the call limits are the server's (`GET /v1/agents/lanes`): it enforces the split,
+ * so a card is drawn only for a lane it sends, and the big sentence claims the next call only when
+ * every lane it sends says so.
  */
 
-import { Clock } from "lucide-react";
+import { AudioLines, BookOpen, Clock, PhoneIncoming, Save, ScrollText, Settings2, Timer, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
-import {
-  ProblemNotice,
-  Skeleton,
-  formatCallCap,
-} from "@/components/ui";
+import { InfoTip } from "@/components/console/infoTip";
+import { LightBand, LightTile, TintCard, turnOf } from "@/components/console/lightCards";
+import { ProblemNotice, Skeleton, formatCallCap } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
-import { useLanes, type Lane } from "@/lib/api/publishing";
+import { useLanes, type Lane, type Lanes } from "@/lib/api/publishing";
 import { lookup } from "@/lib/lookup";
+import type { Place } from "@/lib/places";
 import { plainWords } from "@/lib/plainWords";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
-/** The server's lane for the agent-level script (`agents/publishing.LANES`). */
-const AGENT_SCRIPT_FIELD = "script";
+/**
+ * Is a change in this lane on the next call once saved? The script is `staged` because it waits to
+ * be put live on its line or campaign, which saving it there does when that one is live
+ * (`campaigns/workspace_routes.save_script`), and its card says so. Any other wait, and a lane
+ * this build does not know, claims nothing.
+ */
+function onNextCall(lane: Lane): boolean {
+  return lane.lane === "live" || (lane.field === "script" && lane.lane === "staged");
+}
+
+const allOnNextCall = (lanes: Lane[]) => lanes.length > 0 && lanes.every(onNextCall);
 
 export function HowChangesTakeEffect({ session }: { session: Session }) {
   const lanes = useLanes(session);
+  const value = lanes.data ? (allOnNextCall(lanes.data.lanes) ? "From the next call" : "See each one") : undefined;
 
   return (
     <FoldSection
@@ -44,14 +46,13 @@ export function HowChangesTakeEffect({ session }: { session: Session }) {
       tone="materials"
       icon={Clock}
       // On a phone the name takes the line.
-      value={lanes.error ? NOT_LOADED() : <span className="max-sm:hidden">From the next call</span>}
+      value={lanes.error ? NOT_LOADED() : value && <span className="max-sm:hidden">{value}</span>}
     >
       <LaneBody lanes={lanes} />
     </FoldSection>
   );
 }
 
-/** The body, so the §52 branches are one function and the disclosure shell is another. */
 function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
   if (lanes.error) {
     return (
@@ -60,105 +61,116 @@ function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
   }
   if (!lanes.data) return <Skeleton rows={4} />;
 
-  /**
-   * Three buckets, not two. `lane` is a bare `string` on the wire and the server's `Lane`
-   * literal has two members TODAY; a split of `staged` versus everything-else would
-   * announce a third lane shipped by the API as "applies straight away, nothing to
-   * approve" — a promise about a live phone line, made about a value this build has never
-   * seen. Unknown fails VISIBLE and claims nothing.
-   */
-  // An agent has no script of its own (D-997): the words a caller hears are written on an
-  // Inbound line or a campaign, which say on their own pages when a change goes live. So
-  // the server's `script` lane, whose reason speaks of an agent's script, is not listed on
-  // the agents page.
-  const agentLanes = lanes.data.lanes.filter((lane) => lane.field !== AGENT_SCRIPT_FIELD);
-  const waits = agentLanes.filter((lane) => lane.lane === "staged");
-  const immediate = agentLanes.filter((lane) => lane.lane === "live");
-  const unclassified = agentLanes.filter(
-    (lane) => lane.lane !== "staged" && lane.lane !== "live",
-  );
+  const known = Object.keys(CARDS);
+  const at = (lane: Lane) => (known.includes(lane.field) ? known.indexOf(lane.field) : known.length);
+  const sorted = [...lanes.data.lanes].sort((a, b) => at(a) - at(b));
+  const heard = allOnNextCall(sorted);
 
   return (
-    <>
-      {/* THE ONE THING FIRST (D-527): the guarantee leads, as two short lines, and the
-          server's precedence rule stays beneath it because SURFACES §2b asks for it to be
-          STATED and it is the server's own words for it. */}
-      <ul className="space-y-1 text-body font-semibold text-ink">
-        <li>Your agent&apos;s settings change from the next call.</li>
-        <li>So do scripts, on a line or campaign that is live.</li>
-      </ul>
-      <p className="mt-1 text-meta text-ink-muted">
-        {lanes.data.precedence_rule}
-      </p>
-
-      <div className="mt-5 grid grid-cols-1 empty:hidden gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
-        {/* No hint under the first two headings any more: "Waits to be applied" and
-            "Applies straight away" were each followed by a line restating them, on the
-            screen whose whole complaint was how much there is to read. The third keeps its
-            hint, because "Ask us" does not say on its own what the
-            column is or why a setting is in it. */}
-        <LaneList
-          title="Waits to be applied"
-          lanes={waits}
-        />
-        <LaneList
-          title="Applies straight away"
-          lanes={immediate}
-        />
-        <LaneList
-          title="Ask us"
-          hint="We cannot tell when these apply."
-          lanes={unclassified}
-        />
+    <div className="space-y-3">
+      <LightBand light="sea">
+        <LightTile className="gap-5 md:flex-row md:items-center md:justify-between md:px-8 md:py-7">
+          <div className="min-w-0">
+            <p className="text-title font-semibold text-ink">
+              {heard
+                ? "Save it, and the next caller hears it"
+                : sorted.length > 0
+                  ? "Not every change is on the next call"
+                  : "We cannot tell when changes apply"}
+              <InfoTip label="what decides a call" afterWords>
+                <p>{lanes.data.precedence_rule}</p>
+              </InfoTip>
+            </p>
+            {/* Not "goes on as it was": what is published during a call can be looked up in it
+                (`worker/in_call_knowledge`), unlike the three things named here. */}
+            <p className="mt-1 text-body text-ink-muted">A call already on keeps its voice, script and length.</p>
+          </div>
+          {heard && <SaveToNextCall />}
+        </LightTile>
+      </LightBand>
+      <div className="grid grid-cols-2 gap-3 empty:hidden lg:grid-cols-4">
+        {sorted.map((lane, index) => (
+          <LaneCard key={lane.field} lane={lane} limits={lanes.data} index={index} />
+        ))}
       </div>
-
-      <p className="mt-5 text-meta text-ink-muted">
-        Call limit: {formatCallCap(lanes.data.call_cap_default_s)} by default.
-        {" "}Set {formatCallCap(lanes.data.call_cap_min_s)} to{" "}
-        {formatCallCap(lanes.data.call_cap_max_s)}. Every call has a limit.
-      </p>
-    </>
+    </div>
   );
 }
 
-/** Our word for one of the server's field names. Unknown fields degrade to the name
- *  itself rather than disappearing — a lane the client cannot see is worse than an ugly
- *  label, and a new lane ships from the API without a frontend release. */
-const FIELD_LABELS: Record<string, string> = {
-  script: "What the agent says",
-  max_call_duration_s: "Longest a call may run",
-  training: "What it knows and training",
-  voice: "Its voice",
+function SaveToNextCall() {
+  return (
+    <div aria-hidden className="flex shrink-0 items-start justify-center gap-4">
+      <Step icon={Save} place="sea">
+        You save
+      </Step>
+      <span className="mt-6 h-0.5 w-20 rounded-full bg-brand sm:w-40 md:w-28 lg:w-60" />
+      <Step icon={PhoneIncoming} place="garden">
+        Next call
+      </Step>
+    </div>
+  );
+}
+
+function Step({ icon: Icon, place, children }: { icon: LucideIcon; place: Place; children: ReactNode }) {
+  return (
+    <span data-place={place} className="flex flex-col items-center gap-2">
+      <span className="grid size-13 place-items-center rounded-full bg-(--place-tint) text-(--place)">
+        <Icon className="size-5" />
+      </span>
+      <span className="text-body font-semibold text-ink">{children}</span>
+    </span>
+  );
+}
+
+/** Our name and short line for each of the server's fields, in the order the cards stand. A line
+ *  stands only for the lane it was written about; otherwise the server's own `why` is shown. */
+const CARDS: Record<string, { title: string; icon: LucideIcon; place: Place; lane: string; line?: string }> = {
+  voice: { title: "Voice", icon: AudioLines, place: "evening", lane: "live", line: "How it sounds, not what it says" },
+  training: {
+    title: "What it knows",
+    icon: BookOpen,
+    place: "garden",
+    lane: "live",
+    line: "Every line and campaign. A call on can look it up",
+  },
+  script: { title: "Script", icon: ScrollText, place: "rose", lane: "staged", line: "Once its line or campaign is live" },
+  // Its line is the server's figures (`CapLine`).
+  max_call_duration_s: { title: "Call length", icon: Timer, place: "sunrise", lane: "live" },
 };
 
-function LaneList({
-  title,
-  hint,
-  lanes,
-}: {
-  title: string;
-  /** Absent where the heading already says it — see the call sites. */
-  hint?: string;
-  lanes: Lane[];
-}) {
-  if (lanes.length === 0) return null;
+function LaneCard({ lane, limits, index }: { lane: Lane; limits: Lanes; index: number }) {
+  // `lookup`, so a field named like a prototype key is an unknown one (lib/lookup.ts).
+  const ours = lookup(CARDS, lane.field);
+  const usual = ours?.lane === lane.lane;
   return (
-    <div>
-      <h3 className="text-body font-semibold text-ink">{title}</h3>
-      {hint && <p className="mt-1 text-meta text-ink-muted">{hint}</p>}
-      <ul className="mt-3 space-y-3">
-        {lanes.map((lane) => (
-          <li key={lane.field}>
-            <p className="text-body font-semibold text-ink">
-              {/* Fails VISIBLE: an unnamed lane degrades to its own field name rather than
-                  vanishing. `lookup` is what makes the `??` reachable — a bare index on a
-                  prototype key returns a function, which is not nullish (lib/lookup.ts). */}
-              {lookup(FIELD_LABELS, lane.field) ?? plainWords(lane.field)}
-            </p>
-            <p className="text-meta text-ink-muted">{lane.why}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <TintCard
+      icon={ours?.icon ?? Settings2}
+      place={ours?.place ?? turnOf(index)}
+      title={ours?.title ?? plainWords(lane.field)}
+    >
+      <div className="mt-3 space-y-1 text-body text-ink [overflow-wrap:anywhere]">
+        {!onNextCall(lane) && (
+          <p className="font-semibold">
+            {lane.lane === "staged" ? "Waits to be applied" : "We cannot tell when these apply. Ask us."}
+          </p>
+        )}
+        {lane.field === "max_call_duration_s" && <CapLine limits={limits} />}
+        {usual && ours?.line ? <p>{ours.line}</p> : null}
+        {!usual || (!ours?.line && lane.field !== "max_call_duration_s") ? <p>{lane.why}</p> : null}
+      </div>
+    </TintCard>
+  );
+}
+
+function CapLine({ limits }: { limits: Lanes }) {
+  const { call_cap_default_s, call_cap_min_s, call_cap_max_s } = limits;
+  // "Set 1 to 60" reads only beside a figure in the same unit.
+  const inMinutes = [call_cap_default_s, call_cap_min_s, call_cap_max_s].every((s) => s % 60 === 0);
+  const bound = (s: number) => (inMinutes ? String(s / 60) : formatCallCap(s));
+  return (
+    <p>
+      <span className="font-semibold">{formatCallCap(call_cap_default_s)}</span> by default. Set {bound(call_cap_min_s)} to{" "}
+      {bound(call_cap_max_s)}
+    </p>
   );
 }
