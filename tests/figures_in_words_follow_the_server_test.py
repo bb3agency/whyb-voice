@@ -287,11 +287,11 @@ SAID: list[tuple[str, str]] = [
     ),
     (
         f"{CLIENT}/settings/alerts/DailySummary.tsx",
-        f"around {_about(owner_digest.MORNING_HOUR, owner_digest.MORNING_MINUTE)}",
+        f"At {_about(owner_digest.MORNING_HOUR, owner_digest.MORNING_MINUTE)}",
     ),
     (
         f"{CLIENT}/settings/alerts/DailySummary.tsx",
-        f"around {_about(owner_digest.SEND_HOUR, owner_digest.SEND_MINUTE)}",
+        f"At {_about(owner_digest.SEND_HOUR, owner_digest.SEND_MINUTE)}",
     ),
     # What a client calls the two voices, where a screen has no answer from the API to read
     ("lib/firstAgent.ts", f"{_STUDIO} voices aren't available right now, so it uses a {_CLEAR}"),
