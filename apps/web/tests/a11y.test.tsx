@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { complaint } from "./fixtures/settingsReads";
 import { CALL_LOOP_TO_DO, CARRIER_BALANCE, SETUP_VOICES } from "./fixtures/callLoop";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
@@ -4265,6 +4266,8 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/compliance/kyc": KYC_RECORD_D692,
       "/v1/compliance/outbound-pledge": PLEDGE,
       "/v1/compliance/rights-requests?limit=100": { items: [], open: 2, due_soon: 0, overdue: 1, reminder_days: 7, response_days: 90 },
+      "/v1/compliance/deletion-requests?limit=100": [],
+      "/v1/call-complaints": [complaint()],
     },
   },
   {

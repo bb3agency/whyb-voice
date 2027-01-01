@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ClientRealmLayout from "@/app/c/[slug]/layout";
-import { SETTINGS_ROWS } from "@/app/c/[slug]/settings/SettingsScreen";
+import { SETTINGS_PAGES } from "@/app/c/[slug]/settings/SettingsScreen";
 import { clientNavigation, showsTrialNav, sidebarEntries, trialNavigation, TRIAL_AGENTS_LABEL } from "@/lib/clientNav";
 import { placeOnScreen } from "@/lib/placeTabs";
 
@@ -176,7 +176,7 @@ describe("every screen can be reached", () => {
     if (path === "/assistant" || path === "/make-a-call") return;
     const home = entries.find((entry) => entry.screens.some((each) => each.href === href));
     expect(home, href).toBeTruthy();
-    if (home!.href === "/c/acme/settings") expect(SETTINGS_ROWS).toContain(path.split("/").pop());
+    if (home!.href === "/c/acme/settings") expect(SETTINGS_PAGES).toContain(path.split("/").pop());
     else expect(placeOnScreen(groups, home!.href)?.tabs?.map((tab) => tab.href)).toContain(href);
   });
 });

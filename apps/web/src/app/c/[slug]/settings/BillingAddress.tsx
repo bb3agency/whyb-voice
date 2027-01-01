@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mail } from "lucide-react";
+import { Mail, TriangleAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CodeField, CodeResent, ResendCode, useCodeEntry } from "@/components/authn/codeEntry";
-import { RowValue } from "@/components/console/rowValue";
+import { TintCard } from "@/components/console/lightCards";
+import { StatusPill } from "@/components/console/statusPill";
 import { useFormValidation } from "@/components/formValidation";
 import {
   FIELD,
@@ -32,9 +33,10 @@ import { useRetryEmail } from "@/lib/api/emailHealth";
 import { useClientSession } from "@/lib/api/session";
 import { codeOf } from "@/lib/authn/problems";
 import { useCountdown } from "@/lib/authn/useCountdown";
+import { useScrollToHash } from "@/lib/scrollToHash";
 
-import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { WHY_STOPPED } from "./alerts/EmailBouncing";
+import { CardFoot } from "./cards";
 
 /** `RESEND_WAIT` in `apps/api/tenancy/billing_address.py`: one email a minute, to whichever address. */
 const RESEND_WAIT_MS = 60_000;
@@ -43,36 +45,43 @@ const RESEND_WAIT_MS = 60_000;
 const CHANGE_OVER = new Set(["billing_code_expired", "billing_code_used_up"]);
 
 /**
- * WHERE THE ACCOUNT'S BILLING GOES, AND AN OWNER CHANGING IT (D-1232), as one row of Settings. Drawn for an
+ * WHERE THE ACCOUNT'S BILLING GOES, AND AN OWNER CHANGING IT (D-1232), on its own card of Settings. Drawn for an
  * owner only: the server refuses the read itself to anybody else.
  *
  * Two codes: one from the owner's own login, for the act (`withAccountCode`), then one from the new
  * mailbox. Nothing changes before the second, and a change waiting for it is held by the server, so
  * it is still here when the page is opened again.
  */
-export function BillingAddressRow() {
+export function BillingAddressCard() {
   const session = useClientSession();
   const owner = useOwnsBillingAddress(session);
   const read = useBillingAddress(session, owner);
-  if (!owner) return null;
   const held = read.data;
+  // A link that names it (`#billing-address`) lands before the card is drawn.
+  useScrollToHash(held !== undefined);
+  if (!owner) return null;
+  const waiting = held ? waitingOn(held) : null;
   return (
-    <FoldSection
-      id={BILLING_ADDRESS_ANCHOR}
-      title="Billing address"
-      tone="settings"
-      icon={Mail}
-      value={<RowValue>{held ? (held.address ?? "None yet") : read.isError ? NOT_LOADED() : null}</RowValue>}
-      aside={held ? waitingOn(held) : null}
-    >
-      {held ? (
-        <Billing held={held} reread={async () => (await read.refetch()).data} />
-      ) : read.isError ? (
-        <ProblemNotice error={read.error} what="Your billing address did not load." onRetry={() => void read.refetch()} />
-      ) : (
-        <Skeleton rows={2} label="Reading your billing address" />
-      )}
-    </FoldSection>
+    <div id={BILLING_ADDRESS_ANCHOR} className="grid scroll-mt-24">
+      <TintCard
+        icon={Mail}
+        place="festival"
+        title="Billing address"
+        end={waiting ? <StatusPill tone="warn" className="bg-surface!">{waiting}</StatusPill> : null}
+      >
+        {held ? (
+          <Billing held={held} reread={async () => (await read.refetch()).data} />
+        ) : (
+          <div className="mt-3.5">
+            {read.isError ? (
+              <ProblemNotice error={read.error} what="Your billing address did not load." onRetry={() => void read.refetch()} />
+            ) : (
+              <Skeleton rows={2} label="Reading your billing address" />
+            )}
+          </div>
+        )}
+      </TintCard>
+    </div>
   );
 }
 
@@ -80,7 +89,7 @@ function waitingOn(held: BillingAddress): string | null {
   if (held.pending) return "Code to enter";
   if (held.problem) return "Not arriving";
   if (held.left_the_team) return "Left your team";
-  return held.address === null ? "Add one" : null;
+  return null;
 }
 
 /** When the server lets another code go. Its clock and this one may differ, so never more than a minute off. */
@@ -97,6 +106,13 @@ function Billing({ held, reread }: { held: BillingAddress; reread: () => Promise
   const [changed, setChanged] = useState<Changed | null>(null);
   // Why the last change ended, said over the address it has to be started from again.
   const [over, setOver] = useState<unknown>(null);
+
+  const retry = useRetryEmail(useClientSession());
+  const retryFeedback = useActionFeedback(retry, {
+    errorDisplay: "inline",
+    successToast: (_, address) => `We'll send to ${address} again`,
+  });
+  const stopped = held.address ? held.problem : null;
 
   const change = useRef<HTMLButtonElement>(null);
   const news = useRef<HTMLDivElement>(null);
@@ -159,7 +175,7 @@ function Billing({ held, reread }: { held: BillingAddress; reread: () => Promise
     );
   }
   return (
-    <div className="space-y-4 sm:max-w-xl">
+    <div className="mt-3 flex flex-1 flex-col gap-3">
       {changed ? (
         <div ref={news} tabIndex={-1} className="outline-none">
           <NoticeBox tone="ok" role="status" title="Billing address changed">
@@ -172,18 +188,28 @@ function Billing({ held, reread }: { held: BillingAddress; reread: () => Promise
         </div>
       ) : (
         <div>
-          <p className="text-body font-semibold text-ink">
-            {held.address ? <WrapAddress>{held.address}</WrapAddress> : "No billing address"}
-          </p>
-          <p className="text-meta text-ink-muted">
-            {held.address ? "Invoices, receipts and account emails go here." : "Add the address your invoices should go to."}
-          </p>
+          <p className="text-heading text-ink">{held.address ? <WrapAddress>{held.address}</WrapAddress> : "None yet"}</p>
+          {/* An address we stopped sending to gets none of them. */}
+          {stopped ? null : (
+            <p className="text-meta text-ink-muted">
+              {held.address ? "Invoices, receipts and account emails go here." : "Add the address your invoices should go to."}
+            </p>
+          )}
         </div>
       )}
       {held.left_the_team ? (
         <NoticeBox tone="warn" title="This address belongs to someone who left your team." />
       ) : null}
-      {held.address && held.problem ? <NotArriving address={held.address} problem={held.problem} /> : null}
+      {stopped ? (
+        <div className="flex items-start gap-2 text-ink">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4.5 shrink-0 text-(--place)" />
+          <div>
+            <p className="text-body font-semibold">Our emails to this address do not arrive.</p>
+            <p className="text-meta">{WHY_STOPPED[stopped]}</p>
+          </div>
+        </div>
+      ) : null}
+      {retry.error != null ? <ProblemNotice error={retry.error} /> : null}
       {held.pending ? (
         <NoticeBox tone="info" title="A new address waits for its code">
           <p>
@@ -192,44 +218,29 @@ function Billing({ held, reread }: { held: BillingAddress; reread: () => Promise
           <p>Enter it by {formatIST(held.pending.expires_at)}.</p>
         </NoticeBox>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {held.pending ? (
-          <ActionButton variant="primary-sm" onClick={() => held.pending && typeCode(held.pending)}>
-            Enter the code
-          </ActionButton>
-        ) : null}
-        <button ref={change} type="button" className={SECONDARY_BUTTON_SM} onClick={startOver}>
-          {held.pending ? "Use another address" : held.address ? "Change" : "Add an address"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function NotArriving({ address, problem }: { address: string; problem: NonNullable<BillingAddress["problem"]> }) {
-  const session = useClientSession();
-  const retry = useRetryEmail(session);
-  const feedback = useActionFeedback(retry, { errorDisplay: "inline", successToast: `We'll send to ${address} again` });
-  return (
-    <div className="space-y-2">
-      <NoticeBox
-        tone="warn"
-        title="Our emails to this address do not arrive."
-        action={
-          <ActionButton
-            variant="secondary-sm"
-            status={feedback.status}
-            pendingLabel="Trying…"
-            successLabel="Trying again"
-            onClick={() => feedback.run(address)}
-          >
-            Try again
-          </ActionButton>
-        }
-      >
-        <p>{WHY_STOPPED[problem]}</p>
-      </NoticeBox>
-      {retry.error != null ? <ProblemNotice error={retry.error} /> : null}
+      <CardFoot>
+        <div className="flex flex-wrap gap-2">
+          {held.address && stopped ? (
+            <ActionButton
+              variant="secondary-sm"
+              status={retryFeedback.status}
+              pendingLabel="Trying…"
+              successLabel="Trying again"
+              onClick={() => held.address && retryFeedback.run(held.address)}
+            >
+              Try again
+            </ActionButton>
+          ) : null}
+          {held.pending ? (
+            <ActionButton variant="primary-sm" onClick={() => held.pending && typeCode(held.pending)}>
+              Enter the code
+            </ActionButton>
+          ) : null}
+          <button ref={change} type="button" className={SECONDARY_BUTTON_SM} onClick={startOver}>
+            {held.pending ? "Use another address" : held.address ? "Change" : "Add an address"}
+          </button>
+        </div>
+      </CardFoot>
     </div>
   );
 }
@@ -267,7 +278,7 @@ function NewAddress({
       ref={form}
       noValidate
       aria-label="New billing address"
-      className="space-y-4 sm:max-w-xl"
+      className="mt-3 space-y-3.5"
       onSubmit={valid.onSubmit(() => {
         const next = address.trim();
         // The server says the same, but only after the owner's code is spent on it.
@@ -368,7 +379,7 @@ function EnterCode({
     <form
       noValidate
       aria-label="The code we sent"
-      className="space-y-4 sm:max-w-xl"
+      className="mt-3 space-y-3.5"
       onSubmit={(event) => {
         event.preventDefault();
         submit(entry.code);
@@ -376,7 +387,11 @@ function EnterCode({
     >
       <div className="text-body text-ink">
         <p>
-          We sent a code to <WrapAddress>{waiting.address}</WrapAddress>.
+          We sent a code to{" "}
+          <b className="font-semibold">
+            <WrapAddress>{waiting.address}</WrapAddress>
+          </b>
+          .
         </p>
         <p className="text-ink-muted">Enter it by {formatIST(waiting.expires_at)} to use this address.</p>
       </div>
