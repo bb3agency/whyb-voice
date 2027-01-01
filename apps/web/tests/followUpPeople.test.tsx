@@ -218,20 +218,26 @@ describe("who is next", () => {
           next({ source: "campaign", purpose: "campaign", at: at("2027-01-06", "10:00"), token: "campaign" }),
         ],
       }),
-      "POST /v1/follow-ups/people/lead-ravi/stop": { follow_ups: 1, calls: 1, bookings: 0 },
+      "POST /v1/follow-ups/people/lead-ravi/stop": { follow_ups: 1, calls: 1, bookings: 1, campaigns: 2 },
     });
     await press(await screen.findByRole("button", { name: "Done with Farida Begum" }));
     await waitFor(() => expect(calls.some((call) => call.path.endsWith("/handled"))).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "More actions for Ravi Teja" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Stop everything" }));
     const dialog = await screen.findByRole("dialog", { name: "Stop everything for Ravi Teja?" });
-    // The campaign's own call is not stopped here, so it is not among the two.
-    expect(await within(dialog).findByText("2 things are planned, and none will go out:")).toBeTruthy();
-    expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Call tomorrow, 5pm", "New floor plan on Tuesday, 10am"]);
-    expect(within(dialog).getByText("A campaign still calls them. Take them out there.")).toBeTruthy();
+    expect(await within(dialog).findByText("3 things are planned, and none will go out:")).toBeTruthy();
+    expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Call tomorrow, 5pm",
+      "New floor plan on Tuesday, 10am",
+      "Call on Wednesday, 10am",
+    ]);
+    expect(
+      within(dialog).getByText("They leave every Follow-up, and every campaign still to call them. You can put them back on the campaign’s page."),
+    ).toBeTruthy();
     expect(calls.some((call) => call.path.endsWith("/stop"))).toBe(false);
     fireEvent.click(within(dialog).getByRole("button", { name: "Stop it all" }));
     expect(await screen.findByText("Stopped 1 Follow-up and 1 call")).toBeTruthy();
+    expect(screen.getByText("Left out of 2 campaigns. Their site visit stays.")).toBeTruthy();
   });
 });
 

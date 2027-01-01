@@ -141,13 +141,21 @@ export function useTryFollowUp(session: Session, id: string, leadId: string): Us
   });
 }
 
-/** What a change to one person moves: every Follow-ups read, their calls back, bookings and page. */
+/** What a change to one person moves: every Follow-ups read, their calls back, bookings and page, and
+ *  the campaigns that Stop leaves them out of. Pip's own changes to a person read it too. */
+export const PERSON_KEYS = [
+  ["follow-ups"],
+  ["callbacks"],
+  ["appointments"],
+  ["leads"],
+  ["lead"],
+  ["attention"],
+  ["campaigns"],
+  ["campaign"],
+] as const;
+
 function refreshPerson(client: QueryClient, org: string): Promise<unknown> {
-  return Promise.all(
-    [followUpKeys.all(org), ["callbacks", org], appointmentKeys.all(org), ["leads", org], ["lead", org], ["attention", org]].map(
-      (queryKey) => client.invalidateQueries({ queryKey }),
-    ),
-  );
+  return Promise.all(PERSON_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key, org] })));
 }
 
 /** What was next is not any more, or has gone: the page shows what is, and the person looks again. */

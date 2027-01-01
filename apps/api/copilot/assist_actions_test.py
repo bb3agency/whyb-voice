@@ -36,6 +36,7 @@ from apps.api.copilot.campaign_people_actions import CAMPAIGN_PEOPLE_ACTIONS
 from apps.api.copilot.coverage_actions import COVERAGE_ACTIONS, JOB_ALERT_ACTIONS
 from apps.api.copilot.fact_actions import FACT_ACTIONS
 from apps.api.copilot.follow_up_actions import FOLLOW_UP_ACTIONS
+from apps.api.copilot.follow_up_people_actions import FOLLOW_UP_PEOPLE_ACTIONS
 from apps.api.copilot.knowledge_actions import KNOWLEDGE_ACTIONS
 from apps.api.copilot.lead_actions import LEAD_ACTIONS
 from apps.api.copilot.pin_actions import PIN_ACTIONS
@@ -103,6 +104,8 @@ def test_each_is_on_its_buttons_permission_and_only_the_form_filler_skips_the_cl
         + len(APPOINTMENT_ACTIONS)
         # D-1413: a campaign's people APPEND.
         + len(CAMPAIGN_PEOPLE_ACTIONS)
+        # D-1418: one person's plan APPENDS.
+        + len(FOLLOW_UP_PEOPLE_ACTIONS)
         # F-10: campaign archive and restore APPEND.
         + len(CAMPAIGN_ARCHIVE_ACTIONS)
         # The script draft APPENDS.

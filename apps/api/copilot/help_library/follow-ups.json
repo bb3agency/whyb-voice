@@ -27,7 +27,7 @@
     "A live agent that makes calls. A WhatsApp step also needs an approved message."
   ],
   "notes": [
-    "Press a {person} to see their plan. There you can press [[Call now]], [[Change]] the time or [[Stop]] everything for them.",
+    "Press a {person} to see their plan. There you can press [[Call now]], [[Change]] the time or [[Stop]] everything for them, campaigns included.",
     "It ends by itself for a {person} who books, says no or asks for you. A time they name for a call is kept before anything else goes out.",
     "To hold one for everybody, open it and press [[Pause]]. To end it, press [[Switch off]]. After a change, {people} already in it keep the old steps.",
     "Only an owner can change them. [[Show me]] on its page shows one {person}'s dates and words, and sends nothing."

@@ -14,21 +14,22 @@ import { useNow } from "@/lib/useNow";
 
 import { nextChip } from "./peopleCopy";
 
-/** What stopping would take away: all that is planned but a campaign's own call, which is the
- *  campaign's to stop. */
+/** What stopping would take away: all that is planned. */
 export function plannedToStop(plan: FollowUpPlan) {
-  return [...(plan.next ? [plan.next] : []), ...plan.held].filter((thing) => thing.source !== "campaign");
+  return [...(plan.next ? [plan.next] : []), ...plan.held];
 }
 
-/** "1 Follow-up, 2 calls and 1 reminder", of what the server says it stopped. */
-function stoppedWords(done: StopAnswer, own: OwnWords): string {
+/** What the server says it did, the most of it first: "Stopped 1 Follow-up and 2 calls", "Left out of
+ *  1 campaign", "Their booking stays". */
+function stoppedWords(done: StopAnswer, own: OwnWords): string[] {
   const of = (n: number, one: string, many: string) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : []);
-  const parts = [
-    ...of(done.follow_ups, "Follow-up", "Follow-ups"),
-    ...of(done.calls, "call", "calls"),
-    ...of(done.bookings, `reminder of ${own.aBooking}`, `reminders of ${own.bookings}`),
+  const stopped = [...of(done.follow_ups, "Follow-up", "Follow-ups"), ...of(done.calls, "call", "calls")];
+  const said = [
+    ...(stopped.length ? [`Stopped ${listWords(stopped)}`] : []),
+    ...of(done.campaigns, "campaign", "campaigns").map((campaigns) => `Left out of ${campaigns}`),
+    ...(done.bookings === 1 ? [`Their ${own.booking} stays`] : done.bookings > 1 ? [`Their ${own.bookings} stay`] : []),
   ];
-  return parts.length ? `Stopped ${listWords(parts)}` : "Nothing was planned for them";
+  return said.length ? said : ["Nothing was planned for them"];
 }
 
 /** Asks before everything planned for one person is stopped, and names each thing. */
@@ -38,14 +39,17 @@ export function StopPersonDialog({ leadId, name, onClose }: { leadId: string; na
   const now = useNow();
   const plan = useFollowUpPerson(session, leadId);
   const stop = useStopPerson(session, leadId);
-  const feedback = useActionFeedback(stop, { errorDisplay: "inline", successToast: (done) => stoppedWords(done, own) });
+  const feedback = useActionFeedback(stop, {
+    errorDisplay: "inline",
+    successToast: (done) => stoppedWords(done, own)[0],
+    successDescription: (done) => stoppedWords(done, own).slice(1).map((words) => `${words}.`).join(" ") || undefined,
+  });
   // `run` says what was stopped even as this closes.
   const { isSuccess } = stop;
   useEffect(() => {
     if (isSuccess) onClose();
   }, [isSuccess, onClose]);
   const planned = plan.data ? plannedToStop(plan.data) : [];
-  const campaign = plan.data && [plan.data.next, ...plan.data.held].some((thing) => thing?.source === "campaign");
   return (
     <ConfirmDialog
       title={`Stop everything for ${name}?`}
@@ -79,9 +83,8 @@ export function StopPersonDialog({ leadId, name, onClose }: { leadId: string; na
           ) : (
             <p>Nothing has a time yet.</p>
           )}
-          <p>They leave every Follow-up they are in.</p>
-          {plan.data.person?.booking_at ? <p>{`Their ${own.booking} stays. Nobody reminds them of it.`}</p> : null}
-          {campaign ? <p>A campaign still calls them. Take them out there.</p> : null}
+          <p>They leave every Follow-up, and every campaign still to call them. You can put them back on the campaign’s page.</p>
+          {plan.data.person?.booking_at ? <p>{`Their ${own.booking} stays. Nothing more goes out about it.`}</p> : null}
         </>
       ) : plan.error ? (
         <ProblemNotice what="What is planned for them did not load." error={plan.error} onRetry={() => void plan.refetch()} />

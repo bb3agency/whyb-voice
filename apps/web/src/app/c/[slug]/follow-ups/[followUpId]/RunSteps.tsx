@@ -11,7 +11,7 @@ import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import { useFollowUpRun, type FollowUpRunOut } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
 
-import { resultWords } from "../followUpCopy";
+import { eventWords } from "../followUpCopy";
 
 /**
  * One lead's way through the Follow-up, in the order it happened: what each step came to, when,
@@ -44,7 +44,7 @@ export function RunSteps({
                 // Two events of one step can carry the same instant.
                 key={`${event.at}-${index}`}
                 icon={event.call_id ? PhoneCall : CircleDot}
-                title={resultWords(event.result)}
+                title={eventWords(event)}
                 detail={event.kind === "start" || event.kind === "stop" ? undefined : summaries.get(event.step_id)}
                 meta={formatIST(event.at)}
               >

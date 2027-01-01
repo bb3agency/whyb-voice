@@ -339,6 +339,10 @@ def test_the_tool_schemas_are_the_same_bytes_for_every_caller() -> None:
         "campaign_people_share",
         "campaign_person_move",
         "campaign_person_result",
+        # D-1418: one person's plan APPEND.
+        "follow_up_stop_person",
+        "follow_up_change_next",
+        "follow_up_call_now",
     ]
     for schema in write_tools.write_tool_schemas():
         function = schema["function"]

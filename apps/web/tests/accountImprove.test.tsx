@@ -114,7 +114,7 @@ describe("Needs you", () => {
   it("calls a stage the business named by its own name, never a goal reached", async () => {
     const [ready] = NEEDS_YOU.cards;
     await page({}, { [NEEDS]: { shown: 3, cards: [{ ...ready!, people: 1, stage: "App installed", names: ["Ramesh"] }] } });
-    expect(await screen.findByRole("heading", { name: "1 lead: App installed" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "1 lead at App installed" })).toBeTruthy();
     expect(screen.queryByText(/reached the goal/)).toBeNull();
   });
 
