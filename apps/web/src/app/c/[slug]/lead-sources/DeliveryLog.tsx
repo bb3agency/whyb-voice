@@ -1,5 +1,8 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 
@@ -14,7 +17,6 @@ import { deliveryProblem, deliveryRowKeys } from "@/lib/leadSourceRows";
 import { lookup } from "@/lib/lookup";
 import { wordsFor } from "@/lib/plainWords";
 
-import { RowFold } from "./SourceCards";
 import { sourceLabel } from "./sourceKinds";
 
 const OUTCOME_WORDS: Record<string, string> = {
@@ -28,6 +30,19 @@ const OUTCOME_TONE: Record<string, NoticeTone> = {
   rejected: "stop",
   processing: "neutral",
 };
+
+/** A fold inside a row, for what only a technical person needs. */
+function RowFold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group/fold text-meta text-ink-muted">
+      <summary className="flex w-fit cursor-pointer select-none list-none items-center gap-1 rounded-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden className="h-3 w-3 shrink-0 transition-transform duration-(--duration-fast) group-open/fold:rotate-90" />
+        {title}
+      </summary>
+      {children}
+    </details>
+  );
+}
 
 /** Where "See Just arrived" lands. */
 export const DELIVERIES_ID = "recent-deliveries";

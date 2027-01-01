@@ -45,6 +45,7 @@ import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";
 import { RotateDrawer } from "./RotateDrawer";
+import { SourceAddress } from "./SourceAddress";
 import { SourceCards } from "./SourceCards";
 import { SourcesTile } from "./SourcesTile";
 import { SPEED_ID, SpeedDrawer, SpeedTile } from "./SpeedToLead";
@@ -163,6 +164,7 @@ export function LeadSourcesScreen() {
   const [fresh, setFresh] = useState<string | null>(null);
   const [rotating, setRotating] = useState<LeadSource | null>(null);
   const [deleting, setDeleting] = useState<LeadSource | null>(null);
+  const [addressing, setAddressing] = useState<LeadSource | null>(null);
   const [editingFields, setEditingFields] = useState<LeadSource | null>(null);
   const [testSourceId, setTestSourceId] = useState("");
   const [metaSourceId, setMetaSourceId] = useState("");
@@ -321,6 +323,7 @@ export function LeadSourcesScreen() {
                   onTest={openTest}
                   onRotate={setRotating}
                   onDelete={setDeleting}
+                  onAddress={setAddressing}
                   onFields={setEditingFields}
                   onMeta={(item) => openMeta(item.id)}
                 />
@@ -388,6 +391,18 @@ export function LeadSourcesScreen() {
         rotate={rotate}
         rotateStatus={rotateFeedback.status}
       />
+      {addressing ? (
+        <SourceAddress
+          source={addressing}
+          header={sources.data?.secret_header}
+          canWrite={write.allowed}
+          onClose={() => setAddressing(null)}
+          onRotate={(source) => {
+            setAddressing(null);
+            setRotating(source);
+          }}
+        />
+      ) : null}
       {deleting ? (
         <DeleteSource
           source={deleting}
