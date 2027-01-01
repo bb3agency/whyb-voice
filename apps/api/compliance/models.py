@@ -1024,15 +1024,18 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
             f"document_kind IS NULL OR document_kind IN {CARRIER_APPLICATION_DOCUMENT_KINDS!r}",
             name="document_kind_enum",
         ),
-        # An application that has been sent names what kind of paper was sent, and when.
+        # The two rules as the database states them until D-1414's drop restates them without
+        # the two columns they name that no model has.
         CheckConstraint(
             "status NOT IN ('submitted', 'accepted', 'rejected', 'expired') OR "
-            "(document_kind IS NOT NULL AND submitted_at IS NOT NULL)",
+            "(document_kind IS NOT NULL AND document_object_ref IS NOT NULL "
+            "AND submitted_at IS NOT NULL)",
             name="submitted_names_its_documents",
         ),
         CheckConstraint(
-            "status <> 'accepted' OR decided_at IS NOT NULL",
-            name="accepted_names_when",
+            "status <> 'accepted' OR (carrier_application_id IS NOT NULL "
+            "AND decided_at IS NOT NULL)",
+            name="accepted_names_the_carriers_id",
         ),
         CheckConstraint(
             "status <> 'rejected' OR (rejection_reason IS NOT NULL AND decided_at IS NOT NULL)",
