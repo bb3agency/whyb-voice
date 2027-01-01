@@ -11,6 +11,7 @@
  * can drive without a render.
  */
 
+import { isServiceLogoKey } from "@/components/console/serviceLogo";
 import { formatINR } from "@/components/ui";
 import type { ActionSetup, ActionTool, ActionToolInput, OAuthKind } from "@/lib/api/actions";
 import { PURPOSE_LABELS, templateLanguageLabel } from "@/lib/api/whatsapp";
@@ -179,6 +180,12 @@ const JOB_ACCOUNTS: Record<JobId, readonly string[]> = {
   sheets: ["google_sheets"],
   custom_api: [],
 };
+
+/** The logos a job can wear: its one service's, or those of the accounts it can run on. */
+export function jobLogos(job: Job): string[] {
+  const logo = jobLogo(job);
+  return logo ? [logo] : JOB_ACCOUNTS[job.id].filter(isServiceLogoKey);
+}
 
 /** Does this job wait for an account to be connected? */
 export function needsConnecting(job: Job, accounts: readonly { kind: string }[] | undefined): boolean {
@@ -752,6 +759,11 @@ export const REPEATABLE_JOBS: readonly JobId[] = ["custom_api"];
  * name, icon and form.
  */
 export const RETIRED_JOBS: readonly JobId[] = ["sheets"];
+
+/** What a business can set up now: a business judged not to take bookings is not offered them. */
+export function offeredJobs(takesBookings: boolean | null | undefined): readonly Job[] {
+  return JOBS.filter((job) => !RETIRED_JOBS.includes(job.id) && (job.id !== "booking" || takesBookings !== false));
+}
 
 /**
  * Where an action that runs after the call now belongs, for its move-out notice: a sheet

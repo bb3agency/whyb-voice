@@ -7,17 +7,18 @@
  */
 
 import Link from "next/link";
-import { useState, type ComponentProps } from "react";
-import { Globe, Plug } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { Globe, PhoneCall, Plug, Send } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import type { MenuItem } from "@/components/arc/menu";
-import { ListCard, RowCards } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { TEXT_ACTION } from "@/components/console/section";
+import { IconTile } from "@/components/console/iconTile";
+import { InfoTip } from "@/components/console/infoTip";
+import { CardName, LightBand, LightTile } from "@/components/console/lightCards";
 import { FootedDrawer } from "@/components/formFoot";
 import { SheetLink } from "@/components/spreadsheetField";
-import { ANY_LENGTH_LABEL, Disclosure, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { ANY_LENGTH_LABEL, Disclosure, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { useCredentials, type JobRef } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
@@ -32,7 +33,9 @@ import {
   type JobIntegrations as Page,
   type ResultDestination,
 } from "@/lib/api/jobIntegrations";
+import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { useClientRealm } from "@/lib/api/session";
+import { capabilitiesOf } from "@/lib/businessCapabilities";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import type { VerticalExamples } from "@/lib/verticalExamples";
 
@@ -41,6 +44,7 @@ import { ActionRow } from "../agents/actions/ActionRow";
 import { IntegrationForm, hasForm } from "../agents/actions/IntegrationForm";
 import { TryIt } from "../agents/actions/TryIt";
 import { JOB_ICONS } from "../agents/actions/icons";
+import { jobLogo, jobLogos, jobTitle, offeredJobs } from "../agents/actions/jobs";
 import {
   asIntegrations,
   changedWords,
@@ -81,11 +85,13 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
       value={page.data ? inUse(page.data, eg) : page.error ? NOT_LOADED() : undefined}
     >
       {page.data ? (
-        <RowCards>
+        <div className="space-y-3">
           {page.error ? <ProblemNotice what="Its integrations did not load." error={page.error} onRetry={() => void page.refetch()} /> : null}
-          <DuringCalls page={page.data} job={job} jobName={jobName} session={session} />
-          <AfterCalls page={page.data} job={job} jobName={jobName} session={session} />
-        </RowCards>
+          <LightBand light="festival" className="md:grid-cols-2">
+            <DuringCalls page={page.data} job={job} jobName={jobName} session={session} />
+            <AfterCalls page={page.data} job={job} jobName={jobName} session={session} />
+          </LightBand>
+        </div>
       ) : page.error ? (
         <ProblemNotice what="Its integrations did not load." error={page.error} onRetry={() => void page.refetch()} />
       ) : (
@@ -115,6 +121,8 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   const { href } = useClientRealm();
   const eg = useVerticalExamples();
   const accounts = useCredentials(session).data;
+  const could = offeredJobs(capabilitiesOf(useBusinessCopy(session).data).takesBookings);
+  const named = could.filter(jobLogo);
   const write = useWriteAccess(session, "org:manage", "change what these calls use");
   const onWithheld = useSwitchOnWithheld(session);
   const change = useChangeJobAction(session, job);
@@ -131,29 +139,33 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
   const noun = job.kind === "campaign" ? "campaign" : "line";
 
   return (
-    <ListCard
-      title="During the call"
-      info={
-        <>
-          <p>Each one starts with the settings your other calls share.</p>
-          <p>{`What you change here is for this ${noun} alone.`}</p>
-        </>
-      }
-      end={
-        <Link href={agentPage} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
-          {usable.length === 0 ? `Choose what ${page.agent_name} may use` : `Change what ${page.agent_name} may use`}
-        </Link>
-      }
-    >
-      <div className="py-3 empty:hidden">
+    <LightTile>
+      <CardName
+        icon={PhoneCall}
+        place="festival"
+        info={
+          <InfoTip label="during the call">
+            <p>Each one starts with the settings your other calls share.</p>
+            <p>{`What you change here is for this ${noun} alone.`}</p>
+          </InfoTip>
+        }
+      >
+        During the call
+      </CardName>
+      <div className="pt-3 empty:hidden">
         <RestrictionNote reason={write.reason ?? onWithheld} />
       </div>
       {usable.length === 0 ? (
-        <p className="py-3 text-body text-ink-muted [overflow-wrap:anywhere]">{page.agent_name} may not use any integration yet.</p>
+        <NothingYet
+          title="Nothing yet"
+          marks={[...new Set([...named, ...could].flatMap(jobLogos))]}
+        >
+          {page.agent_name} can {named.slice(0, 2).map((one) => lowerFirst(jobTitle(one, eg))).join(", ")} and more.
+        </NothingYet>
       ) : (
         <AccountFixes session={session} accounts={accounts}>
           {(fixFor) => (
-            <ul className="divide-y divide-line">
+            <ul className="mt-2 divide-y divide-line">
               {usable.map((parts) => {
                 const id = parts[0]!.id;
                 return (
@@ -179,6 +191,12 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
           Switched off for {page.agent_name}: {namesOf(offForAgent.map((parts) => integrationTitle(parts, eg)))}.
         </p>
       ) : null}
+
+      <Foot>
+        <Link href={agentPage} className={`${usable.length === 0 ? PRIMARY_BUTTON : SECONDARY_BUTTON} ${ANY_LENGTH_LABEL} max-sm:w-full`}>
+          {usable.length === 0 ? `Choose what ${page.agent_name} may use` : `Change what ${page.agent_name} may use`}
+        </Link>
+      </Foot>
 
       {opened && hasForm(opened[0]!.kind) ? (
         <FootedDrawer
@@ -208,8 +226,32 @@ function DuringCalls({ page, job, jobName, session }: PartProps) {
           </div>
         </FootedDrawer>
       ) : null}
-    </ListCard>
+    </LightTile>
   );
+}
+
+const lowerFirst = (words: string) => `${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+
+/** A tile with nothing set up: what it could do, and the services it could do it with. */
+function NothingYet({ title, marks, children }: { title: string; marks: readonly string[]; children: ReactNode }) {
+  return (
+    <>
+      <p className="mt-3 text-figure text-ink">{title}</p>
+      <p className="text-body text-ink-muted [overflow-wrap:anywhere]">{children}</p>
+      {marks.length > 0 ? (
+        <div aria-hidden className="mt-4 flex flex-wrap gap-2">
+          {marks.map((mark) => (
+            <IconTile key={mark} service={mark} />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** A tile's buttons, level with its neighbour's. */
+function Foot({ children }: { children: ReactNode }) {
+  return <div className="mt-auto flex flex-wrap gap-2 pt-4">{children}</div>;
 }
 
 /**
@@ -401,41 +443,52 @@ function AfterCalls({ page, job, jobName, session }: PartProps) {
   const [adding, setAdding] = useState(false);
   const noun = job.kind === "campaign" ? "campaign" : "line";
   const sheets = options.data?.sheets_delivery_available;
-  const where = page.results.length === 0 ? "Choose where" : "Change these";
+  const nowhere = page.results.length === 0;
+  const where = nowhere ? "Choose where" : "Change these";
 
   return (
-    <ListCard
-      title="After the call"
-      end={
-        <Link href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)} className={TEXT_ACTION} aria-label={`${where} on Integrations`}>
-          {where}
-        </Link>
-      }
-    >
-      <div className="py-3 empty:hidden">
+    <LightTile>
+      <CardName icon={Send} place="sea">
+        After the call
+      </CardName>
+      <div className="pt-3 empty:hidden">
         <RestrictionNote reason={owner.reason} />
       </div>
-      {page.results.length === 0 ? (
-        <p className="py-3 text-body text-ink-muted">Its results go nowhere yet.</p>
+      {nowhere ? (
+        <NothingYet title="Nowhere yet" marks={sheets ? ["google_sheets"] : []}>
+          Send each result to {sheets ? "a Google Sheet or " : ""}your own system.
+        </NothingYet>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="mt-2 divide-y divide-line">
           {page.results.map((one) => (
             <AfterRow key={one.id} one={one} job={job} session={session} noun={noun} allowed={owner.allowed} />
           ))}
         </ul>
       )}
-      {sheets ? (
-        <div className="border-t border-line py-1.5">
-          <button type="button" className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`} disabled={!owner.allowed} onClick={() => setAdding(true)}>
-            Give this {noun} its own spreadsheet
+      <Foot>
+        {sheets ? (
+          <button
+            type="button"
+            className={`${nowhere ? PRIMARY_BUTTON : SECONDARY_BUTTON} ${ANY_LENGTH_LABEL} max-sm:w-full`}
+            disabled={!owner.allowed}
+            onClick={() => setAdding(true)}
+          >
+            Give it its own spreadsheet
           </button>
-        </div>
-      ) : null}
+        ) : null}
+        <Link
+          href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}
+          className={`${nowhere && !sheets ? PRIMARY_BUTTON : SECONDARY_BUTTON} max-sm:w-full`}
+          aria-label={`${where} on Integrations`}
+        >
+          {where}
+        </Link>
+      </Foot>
       {options.isError ? <ProblemNotice what="Where results can go did not load." error={options.error} onRetry={() => void options.refetch()} /> : null}
       {adding ? (
         <JobSheetDrawer page={page} job={job} jobName={jobName} session={session} onClose={() => setAdding(false)} />
       ) : null}
-    </ListCard>
+    </LightTile>
   );
 }
 

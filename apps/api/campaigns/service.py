@@ -137,7 +137,7 @@ from apps.api.db.transition import transition_status
 from apps.api.engine import on_engine
 from apps.api.engine.carrier_refusals import calls_stopped
 from apps.api.engine.dial_lines import outbound_line_pool
-from apps.api.ingest.lead_policy import business_holidays, load_plan
+from apps.api.ingest.lead_policy import LeadCallPlan, business_holidays, load_plan
 from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import events as integration_events
 from apps.api.legal.service import agreements_blocker
@@ -2451,6 +2451,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         now_ist = compliance_clock.ist_now()
         waiting_for_hours = not campaign_hours_open(campaign[11], now_ist)
     pause_reason = about[10]
+    plan = await load_plan(session)
     # Imported here: it reads the lines through modules that read this one.
     from apps.api.campaigns.pace import pace_of
 
@@ -2540,7 +2541,8 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         # The campaign's own days, None when it follows the business's; the business's
         # hours and days beside them, so the screen can say what "the business's" is.
         "calling_days": list(campaign[10]) if campaign[10] is not None else None,
-        "business_hours": await business_hours_view(session),
+        "business_hours": business_hours_view(plan),
+        "hangs_up_on_machines": plan.detect_machines,
         "skip_recent_days": campaign[9],
         # Only where someone is still to be called: a finished campaign holds nobody.
         "recently_called_waiting": (
@@ -2552,10 +2554,9 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
     }
 
 
-async def business_hours_view(session: AsyncSession) -> dict[str, Any]:
+def business_hours_view(plan: LeadCallPlan) -> dict[str, Any]:
     """The business's calling hours and days (Sources and hours), the window a campaign that set
     none of its own calls in."""
-    plan = await load_plan(session)
     return {
         "start": plan.hours_start.strftime("%H:%M"),
         "end": plan.hours_end.strftime("%H:%M"),
