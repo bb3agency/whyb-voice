@@ -2,11 +2,13 @@
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Hourglass, UserCheck, Users, type LucideIcon } from "lucide-react";
 
-import { ListCard, SentenceList } from "@/components/callSentence";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { InfoTip } from "@/components/console/infoTip";
+import { CardName, TintCard } from "@/components/console/lightCards";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -42,9 +44,10 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { counted } from "@/lib/ownWords";
+import type { Place } from "@/lib/places";
 import { say } from "@/lib/words/say";
 
-import { ROLES } from "./roles";
+import { ROLES, roleLine } from "./roles";
 import { InviteInline } from "./InviteForm";
 import { StaffMay } from "./StaffMay";
 import { InviteRow, PersonRow, type TeamContext } from "./teamRows";
@@ -324,6 +327,8 @@ export function TeamScreen() {
     onResend: (invitation) => resend.mutate(invitation.id),
   };
 
+  const row = (member: Member) => <PersonRow key={member.id} member={member} email={emailById.get(member.id) ?? null} ctx={ctx} />;
+
   const team = (
     <>
       {members.error != null || invitations.error != null || members.isLoading || people?.length === 0 ? (
@@ -421,47 +426,56 @@ export function TeamScreen() {
         </div>
       )}
 
-      {people && people.length > 0 ? (
-        <ListCard
-          heading="h2"
-          title={people.length === 1 ? "1 person" : `${formatCount(people.length)} people`}
-          info={
-            <p>
-              The last owner cannot be removed or made staff. To change your own role, ask another owner.
-            </p>
-          }
-        >
-          <SentenceList bare label="People who can sign in">
-            {people.map((member) => (
-              <PersonRow key={member.id} member={member} email={emailById.get(member.id) ?? null} ctx={ctx} />
-            ))}
-          </SentenceList>
-      {roster.isError && (
-        <p className="border-t border-line py-3 text-meta text-ink-muted">
+      {people && people.length > 0 ? <h2 className="sr-only">People who can sign in</h2> : null}
+      {/* On a phone the unused invites come last; beside the staff they stand under the owners. */}
+      <div className="grid items-start gap-3.5 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+        {people && people.length > 0 ? (
+          <>
+            <RoleCard
+              icon={UserCheck}
+              place="evening"
+              title="Owners"
+              line={roleLine("owner", own)}
+              people={people.filter((member) => member.role === "owner")}
+              info={<p>The last owner cannot be removed or made staff. To change your own role, ask another owner.</p>}
+              row={row}
+            />
+            <RoleCard
+              icon={Users}
+              place="sea"
+              title="Staff"
+              line={roleLine("staff", own)}
+              people={people.filter((member) => member.role !== "owner")}
+              className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+              row={row}
+            >
+              {people.some((member) => member.role === "staff") ? <StaffMay canChange={write.allowed} /> : null}
+            </RoleCard>
+          </>
+        ) : null}
+        {pending && pending.length > 0 ? (
+          <section aria-label="Unused invites" className="rounded-[1.125rem] border border-line bg-surface p-4 pb-1.5 sm:p-4.5 sm:pb-2">
+            <CardName icon={Hourglass} place="festival">
+              {`${formatCountOf(pending.length, "invite")} waiting`}
+            </CardName>
+            <ul className="mt-2.5 divide-y divide-line border-t border-line">
+              {pending.map((invitation) => (
+                <InviteRow key={invitation.id} invitation={invitation} ctx={ctx} />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+      {people && people.length > 0 && roster.isError ? (
+        <p className="text-meta text-ink-muted">
           Emails did not load.{" "}
-          <button
-            type="button"
-            onClick={() => void roster.refetch()}
-            className={TEXT_ACTION}
-          >
+          <button type="button" onClick={() => void roster.refetch()} className={TEXT_ACTION}>
             Try again
           </button>
         </p>
-      )}
-
-      {me.data && !mayReadRoster && (
-        <p className="border-t border-line py-3 text-meta text-ink-muted">Owners also see the emails of people who have joined.</p>
-      )}
-        </ListCard>
       ) : null}
-      {pending && pending.length > 0 ? (
-        <ListCard heading="h2" title={`${formatCountOf(pending.length, "invite")} waiting`}>
-          <SentenceList bare label="Unused invites">
-            {pending.map((invitation) => (
-              <InviteRow key={invitation.id} invitation={invitation} ctx={ctx} />
-            ))}
-          </SentenceList>
-        </ListCard>
+      {people && people.length > 0 && me.data && !mayReadRoster ? (
+        <p className="text-meta text-ink-muted">Owners also see the emails of people who have joined.</p>
       ) : null}
     </>
   );
@@ -475,7 +489,6 @@ export function TeamScreen() {
       <RestrictionNote reason={write.reason} />
       {write.allowed ? <InviteInline email={email} setEmail={setEmail} role={role} setRole={setRole} /> : null}
       {team}
-      {people?.some((member) => member.role === "staff") ? <StaffMay canChange={write.allowed} /> : null}
 
       {/* Closes only on success. A refused removal (the last owner, a stale row) leaves the
           person on the account, and closing the dialog would say otherwise. */}
@@ -543,5 +556,66 @@ export function TeamScreen() {
         </ConfirmDialog>
       )}
     </PageStack>
+  );
+}
+
+/** Everybody who holds one role, with what it opens under its name. */
+function RoleCard({
+  icon,
+  place,
+  title,
+  line,
+  people,
+  info,
+  className = "",
+  row,
+  children,
+}: {
+  icon: LucideIcon;
+  place: Place;
+  title: string;
+  line: string;
+  people: readonly Member[];
+  info?: ReactNode;
+  className?: string;
+  row: (member: Member) => ReactNode;
+  /** Under the people. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className={`grid ${className}`}>
+      <TintCard
+        icon={icon}
+        place={place}
+        title={title}
+        end={
+          people.length > 0 ? (
+            <span className="flex items-center gap-1.5">
+              {info ? (
+                <InfoTip label={title.toLowerCase()} align="end">
+                  {info}
+                </InfoTip>
+              ) : null}
+              <span className="text-body font-semibold text-ink tabular-nums">{formatCount(people.length)}</span>
+            </span>
+          ) : null
+        }
+      >
+        {people.length === 0 ? (
+          <>
+            <p className="mt-3 text-title text-ink">Nobody yet</p>
+            <p className="text-body text-ink-muted">{line}</p>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-body text-ink">{line}</p>
+            <ul aria-label={title} className="mt-1.5 divide-y divide-ink/[0.07] border-t border-ink/[0.07]">
+              {people.map(row)}
+            </ul>
+          </>
+        )}
+        {children}
+      </TintCard>
+    </div>
   );
 }

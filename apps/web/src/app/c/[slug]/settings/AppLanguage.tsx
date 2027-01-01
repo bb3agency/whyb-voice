@@ -3,8 +3,7 @@
 import { Languages } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { RowValue } from "@/components/console/rowValue";
-import { SegmentedControl } from "@/components/interior/segmented-control";
+import { TintCard } from "@/components/console/lightCards";
 import { ProblemNotice, RestrictionNote } from "@/components/ui";
 import { useSetAppLanguage, type AppLanguage } from "@/lib/api/appLanguage";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
@@ -12,7 +11,8 @@ import { useClientSession } from "@/lib/api/session";
 import { endonym } from "@/lib/languageNames";
 import { say } from "@/lib/words/say";
 
-import { FoldSection } from "../campaigns/FoldSection";
+import { CardFoot } from "./cards";
+import { ChoicePills } from "./ChoicePills";
 
 /** Each in its own letters, so a person who reads only one of them finds the way back to it. */
 const CHOICES: readonly { value: AppLanguage; label: string }[] = [
@@ -21,11 +21,11 @@ const CHOICES: readonly { value: AppLanguage; label: string }[] = [
 ];
 
 /**
- * The language of the client's own screens, as one row of Settings that opens in place. The row is
- * there only for an account that has the choice (`/v1/me`, `app_language`); for any other nothing is
- * drawn and nothing is asked for.
+ * The language of the client's own screens, chosen on its own card of Settings. The card is there only
+ * for an account that has the choice (`/v1/me`, `app_language`); for any other nothing is drawn and
+ * nothing is asked for.
  */
-export function AppLanguageRow() {
+export function AppLanguageCard() {
   const session = useClientSession();
   const language = useMe(session).data?.organization?.app_language ?? null;
   const save = useSetAppLanguage(session);
@@ -33,28 +33,26 @@ export function AppLanguageRow() {
   const write = useWriteAccess(session, "org:manage", say("change the app language"));
   if (language === null) return null;
   return (
-    <FoldSection
-      id="app-language"
-      title={say("App language")}
-      tone="settings"
-      icon={Languages}
-      value={<RowValue>{CHOICES.find((choice) => choice.value === language)?.label}</RowValue>}
-    >
-      <div className="space-y-3">
-        <div className="text-body text-ink-muted">
-          <p>{say("The words on these screens, for everybody on your team.")}</p>
-          <p>{say("Notes on your calls change with it.")}</p>
-          <p>{say("Callers hear no difference.")}</p>
-        </div>
-        <SegmentedControl
+    <div id="app-language" className="grid scroll-mt-24">
+      <TintCard icon={Languages} place="sea" title={say("App language")}>
+        <ChoicePills
           label={say("App language")}
-          options={CHOICES.map((choice) => ({ ...choice, disabled: !write.allowed || save.isPending }))}
+          options={CHOICES}
           value={save.isPending ? save.variables : language}
-          onValueChange={(next) => feedback.run(next as AppLanguage)}
+          disabled={!write.allowed}
+          saving={save.isPending}
+          onChoose={(next) => feedback.run(next as AppLanguage)}
         />
-        <RestrictionNote reason={write.reason} />
-        {save.error != null && <ProblemNotice error={save.error} />}
-      </div>
-    </FoldSection>
+        <div className="mt-3 space-y-3 empty:hidden">
+          <RestrictionNote reason={write.reason} />
+          {save.error != null && <ProblemNotice error={save.error} />}
+        </div>
+        <CardFoot>
+          <p className="text-meta text-ink-muted">
+            {say("These screens and your notes, for your whole team.")} {say("Callers hear no difference.")}
+          </p>
+        </CardFoot>
+      </TintCard>
+    </div>
   );
 }

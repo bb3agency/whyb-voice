@@ -17,8 +17,8 @@
   "answer": "Pip is on from the start, for everyone on the account. An account owner can turn it off and on again.",
   "steps": [
     "Open [[Settings]] in the menu.",
-    "Open the row named Pip.",
-    "Press the button that turns Pip off and confirm.",
+    "Find the card named Pip.",
+    "Press the button that turns Pip off, then press it again to confirm.",
     "To turn it on again, press the button in the same place."
   ],
   "notes": [
@@ -36,7 +36,7 @@
   "sources": [
     "apps/web/src/components/copilot/PipConsent.tsx",
     "apps/web/src/components/copilot/CopilotDock.tsx",
-    "apps/web/src/app/c/[slug]/settings/PipRow.tsx",
+    "apps/web/src/app/c/[slug]/settings/PipCard.tsx",
     "apps/web/src/app/c/[slug]/settings/SettingsScreen.tsx",
     "apps/web/src/components/copilot/workspace/PipSwitch.tsx",
     "apps/web/src/components/copilot/workspace/AssistantWorkspace.tsx",

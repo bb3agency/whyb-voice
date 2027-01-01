@@ -43,15 +43,20 @@ const open = (routes: Routes = {}, client?: QueryClient) =>
 const sent = (calls: { method: string; path: string; body?: string | null }[], path: string) =>
   calls.filter((call) => call.method === "PUT" && call.path === path).map((call) => JSON.parse(call.body ?? "{}"));
 
+/** What is set now, as the button says it after its own name. */
+const setNow = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
+
 describe("Your words", () => {
   beforeEach(() => window.localStorage.clear());
 
   it("shows each word and each stage as the business reads them, filled in from its details", async () => {
     await open();
     const words = await screen.findByRole("region", { name: "What you call them" });
-    expect(within(words).getByRole("button", { name: "Change: Everyone" }).textContent).toBe("Patients");
-    expect(within(words).getByRole("button", { name: "Change: One person" }).textContent).toBe("patient");
-    expect(within(words).getByRole("button", { name: "Change: A booking" }).textContent).toBe("Appointment");
+    for (const [word, reads] of [["Everyone", "Patients"], ["One person", "A patient"], ["A booking", "Appointment"]] as const) {
+      expect(setNow(within(words).getByRole("button", { name: `Change: ${word}` })), word).toBe(reads);
+    }
+    expect(words.textContent).toContain("Add a patient");
+    expect(words.textContent).toContain("Add an appointment");
     const theirs = screen.getByRole("region", { name: "Their stages" });
     const read = ["First call or message", "You have talked", "Shows interest", "Has a booking", "Came", "Said no"].map(
       (meaning) => within(theirs).getByRole("button", { name: `Change: ${meaning}` }).textContent,
@@ -71,7 +76,7 @@ describe("Your words", () => {
     expect(within(form).getByText("It will read: “Guests”, “Choose guests”, “Add a guest”.")).toBeTruthy();
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent(calls, "/v1/own-words")).toEqual([{ person: "guest", people: "guests" }]));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Change: Everyone" }).textContent).toBe("Guests"));
+    await waitFor(() => expect(setNow(screen.getByRole("button", { name: "Change: Everyone" }))).toBe("Guests"));
     expect(screen.queryByRole("form", { name: "Everyone" })).toBeNull();
     expect(screen.queryByText(/Filled in from your business details/)).toBeNull();
   });
@@ -82,7 +87,7 @@ describe("Your words", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Change: A booking" }));
     fireEvent.click(screen.getByRole("button", { name: "Use “Appointment” again" }));
     await waitFor(() => expect(sent(calls, "/v1/own-words")).toEqual([{ booking: null, bookings: null }]));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Change: A booking" }).textContent).toBe("Appointment"));
+    await waitFor(() => expect(setNow(screen.getByRole("button", { name: "Change: A booking" }))).toBe("Appointment"));
   });
 
   it("keeps what was typed beside a refusal", async () => {
@@ -109,7 +114,7 @@ describe("Your words", () => {
       "PUT /v1/lead-stages": stages({ hot: "Slot given", won: "Treated" }, "stages-2"),
     });
     fireEvent.click(await screen.findByRole("button", { name: "Change: Has a booking" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Slot given" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Slot given" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(sent(calls, "/v1/lead-stages")).toEqual([
@@ -157,10 +162,17 @@ describe("Your words", () => {
     });
   });
 
+  it("does not say it filled anything in for a business it knows nothing of", async () => {
+    const neutral = { person: "person", people: "people", booking: "booking", bookings: "bookings" };
+    await open({ "/v1/own-words": ownWordsRead({ ...neutral, suggested: neutral }), "/v1/lead-stages": PLATFORM_LEAD_STAGES });
+    await screen.findByRole("button", { name: "Change: You have talked" });
+    expect(screen.queryByText(/Filled in from your business details/)).toBeNull();
+  });
+
   it("is read only for staff, and asks for no suggestions", async () => {
     const { calls } = await open({ "/v1/me": { ...OWNER_ME, permissions: ["org:read", "leads:read"] } });
     const words = await screen.findByRole("region", { name: "What you call them" });
-    expect(within(words).getByText("Patients")).toBeTruthy();
+    expect(within(words).getAllByText("Patients").length).toBeGreaterThan(0);
     expect(within(words).queryByRole("button", { name: /^Change/ })).toBeNull();
     expect(calls.some((call) => call.path === "/v1/lead-stages/suggestions")).toBe(false);
   });
