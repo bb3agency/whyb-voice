@@ -1088,9 +1088,14 @@ async def _try_asked_again(session: AsyncSession, callback_id: UUID, *, now: dat
         return
     if await met_no_such_number(session, row.last_call_id):
         return
-    due = align(
-        await load_plan(session), now + timedelta(minutes=platform.asked_call_retry_minutes)
+    plan = await load_plan(session)
+    due = align(plan, now + timedelta(minutes=platform.asked_call_retry_minutes))
+    full = due and await over_the_cap(
+        session, tenant_id=row.tenant_id, phone_e164=row.phone_e164, at=due
     )
+    if due is not None and full and full.opens_at is not None:
+        # They have had their calls of the day: the first minute they may be rung again.
+        due = align(plan, max(due, full.opens_at))
     if due is None:
         return
     booked = await book(
