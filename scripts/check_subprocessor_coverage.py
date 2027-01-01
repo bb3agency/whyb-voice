@@ -34,10 +34,10 @@ structural, both chosen because they are what a vendor integration cannot exist 
    `apps/api/retrieval/<vendor>*.py` are the two directories hard rule 2 lets hold vendor
    payload shapes on this side. A module there is a vendor we speak to.
 
-Each signal yields a TOKEN (`cartesia`, `sarvam`, `azure_openai`, …), and `VENDOR_OF`
+Each signal yields a TOKEN (`cartesia`, `sarvam`, `gemini`, …), and `VENDOR_OF`
 maps a token to the identity the register publishes — the two are not the same string and
 must not be conflated: `gemini_api_key` and `google_oauth_client_secret` are both
-**Google**, `azure_openai_api_key` is **Microsoft**. That map is the one hand-maintained
+**Google**. That map is the one hand-maintained
 thing here, and it is small, one-directional and checked from both ends.
 
 **BOTH DIRECTIONS, on `check_erasure_coverage`'s terms.**
@@ -136,10 +136,6 @@ VENDOR_OF: dict[str, str | None] = {
     "kyc_verification": "Cashfree",
     "resend": "Resend",
     "sentry": "Sentry",
-    "openai": "OpenAI",
-    # Azure OpenAI is Microsoft's product; the register's Identity cell is the COMPANY and
-    # the product is in its Role cell, which is why these two tokens do not agree.
-    "azure_openai": "Microsoft",
     # Three Google services, one identity. `gemini_api_key` is the model leg,
     # `google_oauth_client_secret` the Sheets and Calendar legs.
     "gemini": "Google",

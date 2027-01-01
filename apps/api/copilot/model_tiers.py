@@ -10,12 +10,6 @@ credential installed, price attested — and its data-use attestation is recorde
 else falls to the next rung of the ONE selector (`workers/extraction.assist_capability`)
 and the person is told whose answer it is (D-127 G-6).
 
-THIS SUPERSEDES D-478 ON THE ASSISTANT. The assistant used to run on the ACCOUNT's own
-model where that model's leg could serve the dashboard. It now runs on the platform's
-console-chosen tier for every account, because the assistant is free (the fair-use cap)
-and its model is a platform decision, not a client one. The account's model still runs its
-phone agents, untouched.
-
 THE ROUTING RULE IS DETERMINISTIC and is stated here in full, because a rule that picks a
 paid model has to be one a reader can predict:
 

@@ -108,7 +108,6 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta, role_has
-from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, account_code_check
 from apps.api.crm.assist import ASSIST_FEATURE_COPILOT, meter_assist
 from apps.api.db.base import uuid7
@@ -613,15 +612,11 @@ async def ask_copilot(
                         ref=spend_ref,
                         result=spent,
                         feature=ASSIST_FEATURE_COPILOT,
-                        # The model the answer ran on, when the run knows it (D-478: the
-                        # account's own Gemini id). `None` on the Azure leg, where
-                        # `meter_assist` reads the live `azure_openai_model` setting — the model
-                        # behind Azure's deployment is an operator switch, not a per-run fact.
                         model=spent.model,
                         unused=spent.unused,
                     )
                     # TRUE IF ANY LEG WAS METERED. The flag reaches the browser as "this
-                    # question was charged for", and a run whose Azure leg was metered and whose
+                    # question was charged for", and a run whose Gemini leg was metered and whose
                     # Sarvam standby was not (we absorb that leg's cost) WAS charged for.
                     metered = metered or metering.metered
                 last = spends[-1]
@@ -810,7 +805,6 @@ async def ask_copilot(
             # quota verdict to pass. The fair-use gate above refuses rather than answers.
             tenant_leg=tenant_leg,
             quota_exhausted=False,
-            allow_azure=get_settings().copilot_azure_fallback,
             # What the attached files contribute, read above for this one call (D-781).
             attached=attached,
             paid=paid,

@@ -1563,38 +1563,6 @@
        "details": "From 0 to 20, in tenths: 3 means 0.3. AI makers call this the temperature. It holds for every agent, whichever AI answers.",
        "fine": true,
        "was": "How adventurous agents' wording is"
-      },
-      {
-       "key": "llm_tier_standard_model",
-       "label": "AI behind Standard",
-       "description": "No effect now: on our call service, clients cannot choose a level.",
-       "details": "Clients see three levels, Standard, Plus and Pro, only where a client may choose its own AI. There this is the model a client gets by choosing Standard. Only new choices move: who has already chosen keeps the model they have.",
-       "fine": true,
-       "was": "Standard tier model"
-      },
-      {
-       "key": "llm_tier_plus_model",
-       "label": "AI behind Plus",
-       "description": "No effect now: on our call service, clients cannot choose a level.",
-       "details": "Clients see three levels, Standard, Plus and Pro, only where a client may choose its own AI. There this is the model a client gets by choosing Plus. Only new choices move: who has already chosen keeps the model they have.",
-       "fine": true,
-       "was": "Plus tier model"
-      },
-      {
-       "key": "llm_tier_pro_model",
-       "label": "AI behind Pro",
-       "description": "No effect now: on our call service, clients cannot choose a level.",
-       "details": "Clients see three levels, Standard, Plus and Pro, only where a client may choose its own AI. There this is the model a client gets by choosing Pro. Only new choices move: who has already chosen keeps the model they have.",
-       "fine": true,
-       "was": "Pro tier model"
-      },
-      {
-       "key": "platform_llm_model",
-       "label": "AI for a client that chose none",
-       "description": "No effect on calls; only writing help on the website looks at it.",
-       "details": "Calls are answered by AI that answers calls. When this names a Google model, writing help on clients' pages runs on the AI set as Pip: AI for quick answers. When it names another company's model, that one writes if it is set up, and Google's does if not. A client's own choice comes first where one may be made.",
-       "fine": true,
-       "was": "Platform default LLM"
       }
      ]
     },
@@ -1673,14 +1641,6 @@
        "details": "Used at most once for a question, with everything already looked up. It needs a recorded price of its own; without one the usual AI answers.",
        "heading": "Which AI answers",
        "was": "Assistant: model for the hardest questions"
-      },
-      {
-       "key": "copilot_azure_fallback",
-       "label": "Use Azure when Google is not set up",
-       "description": "On: Azure answers for Pip then. Off: Pip uses its basic backup.",
-       "details": "Not set up means there is no key, no price or no approval for how Google uses the data. When Google fails in the middle of a question, Pip still uses its basic backup.",
-       "heading": "Which AI answers",
-       "was": "Assistant: use Azure when Gemini is not set up"
       },
       {
        "key": "copilot_daily_message_cap",
@@ -3992,37 +3952,6 @@
        "description": "For searches on clients' pages; calls always search our own database.",
        "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database.",
        "was": "Knowledge search store"
-      }
-     ]
-    },
-    {
-     "id": "azure",
-     "label": "Azure, the AI backup",
-     "line": "Used if Google is not set up",
-     "settings": [
-      {
-       "key": "azure_openai_resource",
-       "label": "Name of our Azure account for AI",
-       "description": "The first part of its web address.",
-       "details": "Azure calls it the resource name: it is what stands before the first dot of the address Azure shows. One in another region changes where our backup AI's text is processed.",
-       "was": "Azure OpenAI resource",
-       "risk": "Another region moves where our backup AI's text is handled.",
-       "example": "our-openai-resource"
-      },
-      {
-       "key": "azure_openai_deployment",
-       "label": "Azure: name we gave the AI",
-       "description": "Our questions are sent to the AI under this name.",
-       "details": "Azure calls it the deployment name. It must run the model chosen below.",
-       "was": "Azure OpenAI deployment",
-       "example": "gpt-4o-mini"
-      },
-      {
-       "key": "azure_openai_model",
-       "label": "Azure: which AI model it is",
-       "description": "We work out its cost from this, so change it together with the name.",
-       "details": "It is never sent to Azure. If it is not the model that is really running, our costs are wrong.",
-       "was": "Model behind the Azure deployment"
       }
      ]
     }

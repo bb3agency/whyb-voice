@@ -109,7 +109,6 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
-from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.crm.assist import ASSIST_FEATURE_ADMIN_COPILOT, meter_platform_assist
 from apps.api.db.base import uuid7
@@ -629,7 +628,6 @@ async def ask_admin_copilot(
             # deterministic rule as the client's (`model_tiers.route_tier`), and is priced
             # off that model on the platform ledger.
             tenant_leg=model_tiers.tier_leg(model_tiers.route_tier(payload.question)),
-            allow_azure=get_settings().copilot_azure_fallback,
             attached=attached,
             paid=paid,
             # `require_platform_ai` RAISES at the brake, so this is False on every path that

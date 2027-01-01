@@ -130,7 +130,7 @@ class _Recorded:
 
 @contextlib.contextmanager
 def _offline(recorded: _Recorded) -> Iterator[None]:
-    """Gemini and Sarvam keyed, no Azure, health counters quiet, the transport recorded."""
+    """Gemini and Sarvam keyed, health counters quiet, the transport recorded."""
     from apps.api.core import provider_health
     from apps.api.core.settings import get_settings
     from apps.workers import chat
@@ -145,9 +145,6 @@ def _offline(recorded: _Recorded) -> Iterator[None]:
         for name, value in (
             ("gemini_api_key", "offline-gemini"),
             ("sarvam_api_key", "offline-sarvam"),
-            ("azure_openai_resource", None),
-            ("azure_openai_api_key", None),
-            ("azure_openai_deployment", None),
         ):
             stack.enter_context(mock.patch.object(settings, name, value))
         stack.enter_context(mock.patch.object(provider_health, "note_failure", quiet))

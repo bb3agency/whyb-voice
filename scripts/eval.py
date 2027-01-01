@@ -48,7 +48,7 @@ force runs the real extractor over the real attack text.
 
 It runs against WHATEVER extractor is configured — Sarvam when a key is present and the
 offline baseline when none is (D-127 removed the assist provider from `get_extractor()`
-entirely and D-410 did not put it back: the first post-call pass reads the RAW transcript,
+entirely: the first post-call pass reads the RAW transcript,
 so it stays on Sarvam permanently) — and the report names the model, because comparing
 runs across models is the point of gate 13.
 
@@ -56,7 +56,7 @@ runs across models is the point of gate 13.
 Task #87 ("extraction quality has never been scored against a real model") is blocked
 outside this repo on egress and a Sarvam key; the HARNESS half is not, and it is here:
 
-    uv run python -m scripts.eval --client=ci --provider=sarvam --provider=azure \
+    uv run python -m scripts.eval --client=ci --provider=sarvam --provider=google \
         --evidence=docs/evidence/extraction-provider-scorecard.md
 
 Three properties, each of which is the reason this is not simply "run it twice":
@@ -115,16 +115,17 @@ from typing import Any
 from apps.api.compliance.optout import detect_opt_out
 from apps.api.core.settings import get_settings
 from apps.workers.extraction import (
-    AZURE_PROVIDER,
+    EXTRACTION_TIMEOUT_S,
+    GOOGLE_PROVIDER,
     SARVAM_PROVIDER,
     CallSetting,
     Extractor,
     OfflineExtractor,
     SarvamExtractor,
     TokenUsage,
-    azure_extractor,
     extract_call,
     get_extractor,
+    google_extractor,
 )
 from apps.workers.redaction import redact, spoken_digit_runs
 from whyb_shared.business_outcomes import STARTING_OUTCOMES
@@ -664,10 +665,7 @@ class Provider:
     `build` returns `None` for "this deployment holds no credential for me" rather than
     raising, because that is not an error — it is the ordinary state of every machine
     that has not been given a key, and it has to be reportable as a refusal rather than
-    as a traceback. It is also the only shape that fits both kinds of provider: Sarvam is
-    one string and Azure OpenAI is a resource plus a key plus a deployment id, and
-    `azure_extractor()` already owns the decision about when those three amount to a
-    credential (`azure_credentials()`, D-410).
+    as a traceback.
 
     `requires` is carried so the refusal can NAME what to set. "No credential" sends an
     operator into `Settings` to work out which one; this is the difference between a
@@ -704,6 +702,10 @@ def _sarvam_reasoning_off() -> Extractor | None:
     return SarvamExtractor(key, reasoning_effort="off") if key else None
 
 
+def _google() -> Extractor | None:
+    return google_extractor(get_settings().copilot_fast_model, timeout_s=EXTRACTION_TIMEOUT_S)
+
+
 def _offline() -> Extractor:
     return OfflineExtractor()
 
@@ -715,12 +717,8 @@ def _offline() -> Extractor:
 #: where a column silently labelled `sarvam` because that is what the box happened to
 #: hold would be evidence of something nobody checked.
 #:
-#: `azure` is `azure_extractor()` and nothing else, which is the same refusal D-127 made
-#: of an AI Studio key and D-410 restates for OpenAI direct: a column measured through an
-#: endpoint the residency decision forbids would be evidence gathered by the means the
-#: decision forbids. It is also the only provider here whose credential is not ONE string
-#: — a resource, a key and a deployment id — and `azure_credentials()` is the one place
-#: that decides when three half-set values amount to a credential.
+#: `google` is the assist extractor on the model Pip's quick answers use, over the redacted copy
+#: in production; here it reads synthetic fixtures.
 #:
 #: A new extractor class means one new entry here and nothing else. That is the seam —
 #: this module never asks `get_extractor()` to choose and never reaches past the public
@@ -731,12 +729,7 @@ PROVIDERS: dict[str, Provider] = {
     "sarvam_reasoning_off": Provider(
         "sarvam_reasoning_off", "SARVAM_API_KEY", _sarvam_reasoning_off
     ),
-    AZURE_PROVIDER: Provider(
-        AZURE_PROVIDER,
-        "AZURE_OPENAI_RESOURCE, AZURE_OPENAI_API_KEY and AZURE_OPENAI_DEPLOYMENT (Azure "
-        "OpenAI in AZURE_LOCATION; the deployment id is NOT the model name, D-410)",
-        azure_extractor,
-    ),
+    GOOGLE_PROVIDER: Provider(GOOGLE_PROVIDER, "GEMINI_API_KEY", _google),
     "offline": Provider("offline", None, _offline),
 }
 
@@ -940,8 +933,7 @@ def render_comparison(runs: Sequence[ProviderRun], meta: Mapping[str, Any]) -> s
         '"sovereign", which this line used to say, is not what that buys: Sarvam\'s own '
         "privacy policy permits it to process personal data outside India (D-476, "
         "27 Aug 2026) — "
-        "`GEMINI_EXTRACTION_DEFAULT is False`, a constant D-410 deliberately did not move "
-        "when it took both LLM surfaces to Azure OpenAI. An `azure` column that wins every "
+        "`GEMINI_EXTRACTION_DEFAULT is False`. A `google` column that wins every "
         "field here changes what serves the user-triggered assist, over the REDACTED copy, "
         "and nothing else.",
         "- **Residency is not a score.** Sending transcript text to a provider is a D-36 "
