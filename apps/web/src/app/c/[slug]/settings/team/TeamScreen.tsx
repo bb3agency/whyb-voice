@@ -428,7 +428,7 @@ export function TeamScreen() {
 
       {people && people.length > 0 ? <h2 className="sr-only">People who can sign in</h2> : null}
       {/* On a phone the unused invites come last; beside the staff they stand under the owners. */}
-      <div className="grid items-start gap-3.5 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
         {people && people.length > 0 ? (
           <>
             <RoleCard

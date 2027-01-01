@@ -136,9 +136,12 @@ function TurnOff({ onConfirm, onClose }: { onConfirm: () => void; onClose: () =>
           >
             {TURN_PIP_OFF.press}
           </ActionButton>
-          <button type="button" className={SECONDARY_BUTTON_SM} disabled={turnOff.isPending} onClick={onClose}>
-            Cancel
-          </button>
+          {/* Once it is being turned off there is nothing left to cancel. */}
+          {turnOff.isPending ? null : (
+            <button type="button" className={SECONDARY_BUTTON_SM} onClick={onClose}>
+              Cancel
+            </button>
+          )}
         </div>
       </CardFoot>
     </div>
