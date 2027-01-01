@@ -1753,6 +1753,7 @@ async def _owner_insights_stage(
                         ),
                     ),
                     context=context,
+                    searched=lookups.searched,
                 )
                 found.update(call_mistakes.step_mistakes(progress, snapshot.transcript))
                 found.update(call_mistakes.lookup_mistakes(lookups))

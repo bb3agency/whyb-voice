@@ -183,13 +183,11 @@ class Moment:
             # The call that showed `false_history` had no earlier contact on file.
             prior_contact=False if kind == "false_history" else None,
             context=self.context,
+            searched=searched,
         )
         found.update(call_mistakes.owner_rule_mistakes(turns, self.rules))
         shown = {k for k, at in found.items() if at == self.turn_idx}
-        if searched:
-            # What the search found is in the reply and not in what the agent was given.
-            shown -= {"invented_label", "unbacked_claim", "guessed_place"}
-        elif call_mistakes.needs_lookup(self.said, reply, covered=self.covered):
+        if not searched and call_mistakes.needs_lookup(self.said, reply, covered=self.covered):
             shown.add("missed_lookup")
         return frozenset(shown)
 

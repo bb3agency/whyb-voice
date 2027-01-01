@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents import repair_cases, script_heal
+from apps.api.agents import call_mistakes, repair_cases, script_heal
 from apps.api.analytics import data_figures, proof, today
 from apps.api.analytics.data_query import DataQuery
 from apps.api.billing.plans import IST
@@ -680,6 +680,25 @@ def test_every_mistake_is_attributed_to_its_own_lines_only() -> None:
     lint = script_heal.LintContext()
     mine = improve_fixes._lines_of("brackets", before, changes, lint)
     assert [c.line.after for c in mine] == [PLAIN]
+
+
+def test_what_a_search_found_is_never_called_made_up() -> None:
+    """FAILS IF: a real call whose agent looked the answer up is read as one whose agent made it up.
+    The call keeps how many replies searched and not which, so none of it is judged."""
+    known = "We sell farm diaries."
+    call = [
+        call_mistakes.StoredTurn(0, "agent", "Hello, this is Asha."),
+        call_mistakes.StoredTurn(1, "caller", "How do I add it?"),
+        call_mistakes.StoredTurn(2, "agent", "Tap 'Install now'."),
+    ]
+    context = call_mistakes.CallContext(known=known)
+    made_up = call_mistakes.mistakes_in(call, language="en-IN", context=context)
+    assert made_up["invented_label"] == 2
+    looked_up = call_mistakes.mistakes_in(call, language="en-IN", context=context, searched=True)
+    assert looked_up == {k: at for k, at in made_up.items() if k != "invented_label"}
+    assert call_mistakes.lookup_figures(call, knowledge_turns=1).searched
+    assert not call_mistakes.lookup_figures(call, knowledge_turns=0).searched
+    assert not call_mistakes.lookup_figures(call, knowledge_turns=None).searched
 
 
 @pytest.mark.parametrize(

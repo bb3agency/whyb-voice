@@ -78,6 +78,15 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
     ),
     ("POST", "/v1/agents/{own:agent_id}/script/tests", {"retest_of": "{their:run_id}"}),
     (
+        "POST",
+        "/v1/improve/fixes/said_again/put-back",
+        {
+            "place": "campaign",
+            "place_id": "{their:campaign_id}",
+            "expects": "00000000-0000-4000-8000-000000000001",
+        },
+    ),
+    (
         "PUT",
         "/v1/agents/{own:agent_id}/handoff",
         {"enabled": True, "members": [{"contact_id": "{their:contact_id}"}]},
