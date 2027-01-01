@@ -127,7 +127,7 @@ MIRRORS: list[tuple[str, str, Any]] = [
         "MAX_UPLOAD_MB",
         kb_uploads.MAX_UPLOAD_BYTES // (1024 * 1024),
     ),
-    (f"{CLIENT}/lead-sources/CallingPlan.tsx", "HOLIDAYS_MAX", _longest(LeadCallingIn, "holidays")),
+    (f"{CLIENT}/lead-sources/Holidays.tsx", "HOLIDAYS_MAX", _longest(LeadCallingIn, "holidays")),
     (f"{CLIENT}/lead-sources/FieldsDrawer.tsx", "MAX_ENTRIES", ingest_service.MAX_MAPPING_ENTRIES),
     (f"{CLIENT}/leads/MoreFilters.tsx", "MAX_CAPTURED", _longest(LeadLensIn, "captured")),
     (f"{CLIENT}/settings/BillingAddress.tsx", "RESEND_WAIT_MS", _ms(billing_address.RESEND_WAIT)),

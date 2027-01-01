@@ -58,10 +58,13 @@ const activityKey = (session: Session) => ["ingest-activity", session.orgSlug];
  */
 export type LeadSourceDryRun = Schemas["LeadSourceDryRunOut"];
 
+/** How many of the latest deliveries are read. Fewer came back: there are no more. */
+export const ACTIVITY_LIMIT = 50;
+
 export function useIngestActivity(session: Session): UseQueryResult<IngestActivity> {
   return useQuery({
     queryKey: activityKey(session),
-    queryFn: () => apiRequest<IngestActivity>(session, "/v1/lead-sources/activity"),
+    queryFn: () => apiRequest<IngestActivity>(session, `/v1/lead-sources/activity?limit=${ACTIVITY_LIMIT}`),
     // Deliveries land on the form vendor's schedule, and this screen is usually
     // open precisely because someone just submitted a test form and is waiting
     // to see it appear. 30s keeps that loop tight without hammering the inbox.

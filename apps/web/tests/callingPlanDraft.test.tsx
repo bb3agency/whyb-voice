@@ -7,7 +7,6 @@ import LeadSourcesPage from "@/app/c/[slug]/lead-sources/page";
 import { LEAD_CALLING_DEFAULT, LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading } from "./harness";
-import { openRows } from "./listTools";
 import { askedFor } from "./fixtures/dates";
 
 const OWNER = {
@@ -30,7 +29,7 @@ describe("the calling plan being changed", () => {
       {
         "/v1/me": OWNER,
         [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: stillLoading(),
-        "/v1/lead-sources/activity": { items: [] },
+        "/v1/lead-sources/activity?limit=50": { items: [] },
         "/v1/lead-sources": { items: [] },
         "/v1/agents": [],
         "/v1/lead-fields": LEAD_FIELDS_CORE_ONLY,
@@ -40,7 +39,7 @@ describe("the calling plan being changed", () => {
       "acme",
       client,
     );
-    await openRows();
+    fireEvent.click(await screen.findByRole("button", { name: "Change when we call" }));
     const start = (await screen.findByLabelText("Start calling at")) as HTMLSelectElement;
     fireEvent.change(start, { target: { value: "10:00" } });
     plan = {
@@ -63,7 +62,7 @@ describe("the calling plan being changed", () => {
       {
         "/v1/me": OWNER,
         [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: stillLoading(),
-        "/v1/lead-sources/activity": { items: [] },
+        "/v1/lead-sources/activity?limit=50": { items: [] },
         "/v1/lead-sources": { items: [] },
         "/v1/agents": [],
         "/v1/lead-fields": LEAD_FIELDS_CORE_ONLY,
@@ -85,7 +84,7 @@ describe("the calling plan being changed", () => {
       client,
     );
     const puts = () => calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
-    await openRows();
+    fireEvent.click(await screen.findByRole("button", { name: "Change when we call" }));
     const start = (await screen.findByLabelText("Start calling at")) as HTMLSelectElement;
     fireEvent.change(start, { target: { value: "10:00" } });
     // Somebody else saves, and this screen reads the plan again behind the change.
