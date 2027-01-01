@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from whyb_shared import call_words
 from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.call_answer import AnswerBrief, CallAnswer, answer_section
 from whyb_shared.calling_window import DEFAULT_PARTS_OF_DAY, ist_wall_clock, today_in_india
 from whyb_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
 from whyb_shared.languages import Language, code_mix, find_language
@@ -477,6 +478,9 @@ class ExtractionOutput(BaseModel):
     said: dict[str, str] = Field(default_factory=dict)
     #: The language the details are in now, as a BCP-47 tag, or None while some are still owed.
     notes_language: str | None = None
+    #: What the person answered the campaign that rang them (`call_answer`, D-1413), when the
+    #: request asked; None otherwise.
+    campaign_answer: CallAnswer | None = None
 
 
 #: How long an unlisted answer may be, in characters. It names one thing a caller asked for;
@@ -1042,6 +1046,7 @@ def build_extraction_prompt(
     caller_will_call: bool = False,
     parts_of_day: Mapping[str, time] = DEFAULT_PARTS_OF_DAY,
     in_english: bool = False,
+    answer: AnswerBrief | None = None,
 ) -> str:
     """Generate the extraction instruction. Kept in `shared` so the regression harness
     scores the SAME prompt the pipeline uses (OPERATIONS §3).
@@ -1066,6 +1071,9 @@ def build_extraction_prompt(
     `caller_will_call`: the caller's own words say THEY will ring (`after_call_callbacks.
     caller_will_call`), which the reading is told, because the summary it writes cannot be put
     right afterwards as the next step is. Without it the prompt is unchanged.
+
+    `answer` is the campaign a call belongs to, whose person is also asked for what they answered
+    it (`call_answer.answer_section`). Without it the prompt is unchanged.
 
     `in_english` also asks for the text details in English (`_in_english_section`), beside the
     values, which stay in the caller's own words. Without it the prompt is unchanged.
@@ -1121,6 +1129,7 @@ def build_extraction_prompt(
     evidence = _evidence_line(spec) if moments is not None else ""
     date_rule = _date_field_rule(spec, called_at)
     theirs = _WILL_CALL_LINE if caller_will_call else ""
+    came_to = _business_outcome_section(outcomes, goal=goal) + answer_section(answer)
     return f"""You are extracting structured data from a phone call transcript.
 {_language_context(languages)} Do not translate; extract.
 {_business_line(business_name, agent_name)}{_call_day_line(called_at)}{_outbound_line(direction)}
@@ -1189,7 +1198,7 @@ Also include:
     other           some other reason.
   Null when they agreed, when nothing was asked of them, and when the call never got that
   far. Never guess a reason they did not give: a plain "no" is not_interested.
-{_goal_section(goal)}{_business_outcome_section(outcomes, goal=goal)}{_OUT_OF_SCOPE_LINE}
+{_goal_section(goal)}{came_to}{_OUT_OF_SCOPE_LINE}
 - "callback_requested": true only when the caller asked the BUSINESS to call them: they
   asked to be called back, in any language or script, or said they are busy and to call
   later. False when the caller will call or get in touch themselves ("I'll call you"), when
@@ -1916,7 +1925,7 @@ def _steps_section(steps: str | None) -> str:
     )
 
 
-def _cited_line(raw: object) -> int | None:
+def cited_line(raw: object) -> int | None:
     """A line number a model cited: 4, 4.0, "4" or "[4]", as the transcript numbers its lines. Only
     a strict schema holds a model to the first, and an answer to plain JSON is read here too."""
     if isinstance(raw, str):
@@ -1960,7 +1969,7 @@ def grounded(
         cited = evidence.get(key)
         lines = [
             n
-            for n in map(_cited_line, cited if isinstance(cited, list) else [cited])
+            for n in map(cited_line, cited if isinstance(cited, list) else [cited])
             if n is not None and n in speakers
         ]
         whole = field is not None and call_level_detail(field.key, field.label)
@@ -2224,6 +2233,7 @@ __all__ = [
     "callback_day",
     "caller_language_reason",
     "captured_phone",
+    "cited_line",
     "clean_moment_candidates",
     "clean_unlisted",
     "clip_headline",

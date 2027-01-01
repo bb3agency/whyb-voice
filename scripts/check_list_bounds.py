@@ -480,6 +480,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/campaigns/{campaign_id}/left-out": BoundedByConstruction(
         by="at most `campaigns/controls.MAX_LEAVE_OUT` people, by the LIMIT in its query."
     ),
+    "GET /v1/campaigns/{campaign_id}/sorted": BoundedByConstruction(
+        by="four groups, each with at most `answer_reasons.MAX_A_GROUP` reasons of the campaign's "
+        "own beside the fixed ones of `people_words.json`; the team cut at "
+        "`people_moves.MAX_MEMBERS` in its query; and the campaign's outcomes, at most "
+        "`MAX_BUSINESS_OUTCOMES`."
+    ),
+    "POST /v1/campaigns/{campaign_id}/sorted/aim": BoundedByConstruction(
+        by="at most `workers/again_aim.EXAMPLES` openings, kept with the one aim."
+    ),
     # W6.4: `workspace.copy_sources` keeps at most `COPY_SOURCES_MAX`.
     "GET /v1/campaigns/{campaign_id}/script/copy-sources": BoundedByConstruction(
         by="at most `campaigns/workspace.COPY_SOURCES_MAX` scripts, cut in `copy_sources`."

@@ -100,6 +100,13 @@ KINDS: Final[tuple[AlertKind, ...]] = (
     ),
     AlertKind("campaign_finished", "A campaign finished", ("bell", "email")),
     AlertKind("campaign_not_started", "A planned campaign did not start", ("bell", "email")),
+    AlertKind(
+        "people_given",
+        "People given to you to call",
+        ("bell", "email"),
+        always=True,
+        why="Somebody on your team is counting on you to call them.",
+    ),
     AlertKind("opt_out", "Someone asked not to be called", ("bell",)),
     AlertKind("reminder", "Reminders to call people", ("bell",)),
     AlertKind("milestone", "Milestones", ("bell",)),
@@ -542,6 +549,10 @@ async def gate(
     return "send" if state == "sent" else state
 
 
+#: In a bell item's `ref`: the one member it is for. Without it the item is the whole account's.
+BELL_OF: Final = "for_user"
+
+
 async def post_bell(
     session: AsyncSession,
     *,
@@ -552,15 +563,18 @@ async def post_bell(
     detail: str | None = None,
     href: str | None = None,
     at: datetime | None = None,
+    for_user: UUID | None = None,
 ) -> bool:
-    """Put one item on every bell of the account, once per `dedupe_key`. Whether a person
-    sees it is their bell cell for `kind`, read by the feed. True when it was new."""
+    """Put one item on every bell of the account, or only on `for_user`'s, once per `dedupe_key`.
+    Whether a person sees it is their bell cell for `kind`, read by the feed. True when it was
+    new."""
     inserted = (
         await session.execute(
             text(
                 "INSERT INTO notification_deliveries (id, tenant_id, kind, channel, dedupe_key, "
-                "state, title, detail, href, created_at, updated_at) VALUES (:id, :tid, :kind, "
-                "'bell', :key, 'sent', :title, :detail, :href, :at, :at) "
+                "state, title, detail, href, ref, created_at, updated_at) VALUES (:id, :tid, "
+                ":kind, 'bell', :key, 'sent', :title, :detail, :href, CAST(:ref AS jsonb), :at, "
+                ":at) "
                 "ON CONFLICT (tenant_id, channel, dedupe_key) DO NOTHING RETURNING id"
             ),
             {
@@ -571,6 +585,7 @@ async def post_bell(
                 "title": title,
                 "detail": detail,
                 "href": href,
+                "ref": None if for_user is None else json.dumps({BELL_OF: str(for_user)}),
                 "at": at or datetime.now(UTC),
             },
         )
@@ -581,6 +596,7 @@ async def post_bell(
 __all__ = [
     "ACCOUNT_CHANNELS",
     "ATTENTION_KIND",
+    "BELL_OF",
     "CAPPED_CHANNELS",
     "CHANNELS",
     "KINDS",

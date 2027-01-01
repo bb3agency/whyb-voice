@@ -104,6 +104,7 @@ from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.set_actions import CAMPAIGN_ADD_LEADS, LEADS_BULK_UPDATE
 from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
+from apps.api.crm import handing
 from apps.api.crm import service as crm_service
 from apps.api.db.ownership import assert_visible
 
@@ -227,18 +228,20 @@ async def _plan_lead_assign(
 async def _execute_lead_assign(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`crm_service.update_lead(assignee=...)` — `PATCH /v1/leads/{id}`'s call."""
+    """`handing.give` — `PUT /v1/leads/{id}/with`'s call: the member is told, and no agent calls
+    the person while somebody has them (D-1413)."""
     parsed = parse_args(_LeadAssignArgs, args)
-    before = await crm_service.get_lead(session, parsed.lead_id)
-    after = await crm_service.update_lead(
-        session,
-        parsed.lead_id,
-        status=None,
-        name=None,
-        assignee=crm_service.AssigneeChange(user_id=parsed.user_id),
-        actor=str(actor.user_id),
+    await crm_service.get_lead(session, parsed.lead_id)
+    applied = bool(
+        await handing.give(
+            session,
+            tenant_id=actor.tenant_id,
+            shares={parsed.user_id: [parsed.lead_id]},
+            by_user_id=_principal_of(actor).client_user_id,
+            actor=str(actor.user_id),
+            href=f"/leads/{parsed.lead_id}",
+        )
     )
-    applied = before.assigned_to != after.assigned_to
     return Executed(
         applied=applied,
         detail="Changed who looks after them." if applied else "That was already so.",
@@ -254,7 +257,10 @@ async def _capture_lead_assign(
 ) -> dict[str, Any]:
     del actor
     lead = await crm_service.get_lead(session, parse_args(_LeadAssignArgs, args).lead_id)
-    return {"assigned_to": None if lead.assigned_to is None else str(lead.assigned_to)}
+    return {
+        "assigned_to": None if lead.assigned_to is None else str(lead.assigned_to),
+        "to_call": await handing.with_somebody(session, lead.phone_e164),
+    }
 
 
 async def _invert_lead_assign(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
@@ -282,6 +288,8 @@ async def _invert_lead_assign(session: AsyncSession, actor: ToolActor, record: U
         assignee=crm_service.AssigneeChange(user_id=None if prior is None else UUID(str(prior))),
         actor=str(actor.user_id),
     )
+    if not record.prior_state.get("to_call"):
+        await handing.release(session, lead_id)
     return "They are back with who had them before."
 
 

@@ -249,6 +249,8 @@ def _mount_routers(application: FastAPI) -> None:
     )
     from apps.api.campaigns.provisioning_routes import router as numbers_router
     from apps.api.campaigns.routes import router as campaigns_router
+    from apps.api.campaigns.sorted_routes import lead_router as person_with_router
+    from apps.api.campaigns.sorted_routes import router as sorted_people_router
     from apps.api.campaigns.workspace_routes import router as campaign_workspace_router
     from apps.api.compliance.a2p_filing_routes import board_router as a2p_filing_board_router
     from apps.api.compliance.a2p_filing_routes import tenant_router as a2p_filing_router
@@ -531,6 +533,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(campaign_message_router)
     # Under `/v1/campaigns/{id}/lists`, a literal no route above takes at that place.
     application.include_router(campaign_lists_router)
+    application.include_router(sorted_people_router)
+    application.include_router(person_with_router)
     application.include_router(campaign_improve_router)
     application.include_router(account_improve_router)
     application.include_router(company_training_router)

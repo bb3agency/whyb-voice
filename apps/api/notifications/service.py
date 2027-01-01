@@ -361,7 +361,7 @@ async def feed(
     ]
     words = await caller_words_for(session, tenant_id)
     own: list[tuple[NotificationSource, sources.BellItem]] = [
-        ("posted", b) for b in await sources.posted(session, limit=limit)
+        ("posted", b) for b in await sources.posted(session, limit=limit, user_id=user_id)
     ]
     if on_bell("milestone"):
         own += [
@@ -375,6 +375,7 @@ async def feed(
         ]
     if on_bell("reminder"):
         own += [("reminder", b) for b in await sources.reminders(session, words=words)]
+        own += [("reminder", b) for b in await sources.calls_again(session, user_id=user_id)]
     if on_bell("opt_out"):
         own += [("opt_out", b) for b in await sources.opt_outs(session)]
     if sends_papers:

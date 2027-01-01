@@ -197,7 +197,6 @@ def test_a_business_outcome_moves_the_lead_up_and_never_down() -> None:
         after_call_status(
             outcome="answered",
             connected=True,
-            callback_requested=False,
             sentiment="neutral",
             purpose="sales",
             business_move="interested",
@@ -208,8 +207,7 @@ def test_a_business_outcome_moves_the_lead_up_and_never_down() -> None:
         after_call_status(
             outcome="answered",
             connected=True,
-            callback_requested=True,
-            sentiment="neutral",
+            sentiment="positive",
             purpose="sales",
             business_move="contacted",
         )
@@ -219,7 +217,6 @@ def test_a_business_outcome_moves_the_lead_up_and_never_down() -> None:
         after_call_status(
             outcome="missed",
             connected=False,
-            callback_requested=False,
             sentiment=None,
             purpose="sales",
             business_move="hot",

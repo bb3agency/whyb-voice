@@ -129,6 +129,7 @@ from apps.workers.account_closure import (
 from apps.workers.account_closure import notify_account_closed, sweep_due_erasures
 from apps.workers.action_audit import record_action_invocation
 from apps.workers.action_reach import ask_agent_actions_again
+from apps.workers.again_aim import suggest_again_aim
 from apps.workers.agent_engine_retirement import sweep_agent_engine_retirement
 from apps.workers.agent_test_conversations import (
     improve_agent_test_run,
@@ -475,6 +476,7 @@ from apps.workers.owner_digest import MORNING_MINUTE as OWNER_DIGEST_MORNING_MIN
 from apps.workers.owner_digest import SEND_HOUR as OWNER_DIGEST_HOUR
 from apps.workers.owner_digest import SEND_MINUTE as OWNER_DIGEST_MINUTE
 from apps.workers.owner_digest import send_morning_digests, send_owner_digests
+from apps.workers.people_given import tell_people_given
 from apps.workers.pinned_facts import recompile_pinned_facts
 from apps.workers.pip_notes import (
     SWEEP_HOURS as PIP_NOTES_SWEEP_HOURS,
@@ -727,6 +729,10 @@ FUNCTIONS: list[Any] = [
         # (`teach/questions.list_questions`).
         draft_teach_question,
         name_gap_topics,
+        # The one aim suggested for calling a campaign's undecided people again, and the notice to
+        # a member who was given people to call (D-1413), both from the outbox.
+        suggest_again_aim,
+        tell_people_given,
         # What a saved script's callers will ask that nothing answers (D-1154), from the outbox
         # (`teach/questions.queue_likely`).
         find_likely_questions,

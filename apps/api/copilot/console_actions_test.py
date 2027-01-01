@@ -42,6 +42,7 @@ from apps.api.copilot.campaign_actions import (
     CAMPAIGN_ARCHIVE_ACTIONS,
     CAMPAIGN_CONSENT_SET,
 )
+from apps.api.copilot.campaign_people_actions import CAMPAIGN_PEOPLE_ACTIONS
 from apps.api.copilot.console_actions import CONSOLE_ACTIONS
 from apps.api.copilot.coverage_actions import COVERAGE_ACTIONS, JOB_ALERT_ACTIONS
 from apps.api.copilot.fact_actions import FACT_ACTIONS
@@ -140,7 +141,7 @@ def _later(days: int = 2, hour: int = 11) -> str:
 
 #: The console actions that run without a click, each with the reason it is safe.
 _IMMEDIATE = {
-    "lead_assign": "an owner pointer; the prior owner's id is the exact inverse",
+    "lead_assign": "whose they are to call, told to that member; the prior one is the inverse",
     "campaign_create": "a draft dials nobody; Undo cancels it while empty",
     "campaign_clone": "a draft copy without contacts; Undo cancels it while empty",
     "agent_edit": "refuses a live agent, so no caller hears it; prior settings restored",
@@ -201,6 +202,8 @@ def test_the_console_actions_are_appended_after_the_earlier_ones() -> None:
         + len(SCRIPT_DRAFT_ACTIONS)
         # The job alert actions APPEND.
         + len(JOB_ALERT_ACTIONS)
+        # D-1413: a campaign's people APPEND.
+        + len(CAMPAIGN_PEOPLE_ACTIONS)
     )
     assert names[-len(console) - later : -later] == console
     assert len(set(names)) == len(names)
@@ -265,8 +268,8 @@ async def test_lead_assign_runs_logs_its_prior_owner_and_undoes() -> None:
     ] == owner
     status, tier, prior, result = await _action_row(tenant_id, receipt.action_id)
     assert (status, tier) == ("done", "immediate")
-    assert prior == {"assigned_to": None}
-    assert result == {"assigned_to": str(owner)}
+    assert prior == {"assigned_to": None, "to_call": False}
+    assert result == {"assigned_to": str(owner), "to_call": True}
     assert ("lead.assigned", "lead", str(lead_id)) in await _audit(tenant_id)
 
     async with _client() as http:

@@ -9532,6 +9532,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/my-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reader's own people to call from this campaign, in the order to call them */
+        get: operations["read_my_calls_v1_campaigns__campaign_id__my_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/not-cold-calling": {
         parameters: {
             query?: never;
@@ -10211,6 +10228,142 @@ export interface paths {
          *     call. The agent's own settings are never changed (D-1003).
          */
         put: operations["save_campaign_settings_v1_campaigns__campaign_id__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everybody on the campaign's list in the group their answer puts them in, and why */
+        get: operations["sorted_overview_v1_campaigns__campaign_id__sorted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have the agent call some of these people once more, with something to do this time */
+        post: operations["call_them_again_v1_campaigns__campaign_id__sorted_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted/aim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One suggested aim for calling a group again, made anew when its calls changed */
+        post: operations["suggested_aim_v1_campaigns__campaign_id__sorted_aim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted/marks/{mark_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back a move or a result: your own, or anybody's for the owner */
+        post: operations["undo_mark_v1_campaigns__campaign_id__sorted_marks__mark_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted/people/{contact_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put one person in another group; it stands until a newer answered call */
+        post: operations["move_person_v1_campaigns__campaign_id__sorted_people__contact_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted/people/{contact_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write down how your own call with one person went */
+        post: operations["write_result_v1_campaigns__campaign_id__sorted_people__contact_id__result_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Share these people evenly among members of the business, each of whom is told */
+        post: operations["share_people_v1_campaigns__campaign_id__sorted_share_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/sorted/{group}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The people of one group, or of one reason in it, with the words they were placed by */
+        get: operations["sorted_group_v1_campaigns__campaign_id__sorted__group__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -15681,6 +15834,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/leads/{lead_id}/with": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give one person to another member to call, or back to the business
+         * @description The new member is told by bell and email, the one before no longer has them, and no agent calls them while somebody has them. `assigned_to` on the person is the same fact.
+         */
+        put: operations["reassign_person_v1_leads__lead_id__with_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/legal/acceptances": {
         parameters: {
             query?: never;
@@ -20901,6 +21074,41 @@ export interface components {
             /** Weekly Limit */
             weekly_limit: number;
         };
+        /** AgainIn */
+        AgainIn: {
+            /** Aim */
+            aim?: string | null;
+            /** Contact Ids */
+            contact_ids?: string[] | null;
+            /** Day */
+            day?: string | null;
+            /** Group */
+            group?: ("interested" | "undecided" | "not_interested" | "not_reached") | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "asked" | "day";
+        };
+        /** AgainOut */
+        AgainOut: {
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Left Out */
+            left_out: number;
+            /** People */
+            people: number;
+        };
         /**
          * AgentCallHandlingIn
          * @description Any of the settings. A field left out is untouched; `null` goes back to inheriting,
@@ -22090,6 +22298,26 @@ export interface components {
             state: string;
             /** Used Inr */
             used_inr: string;
+        };
+        /** AimIn */
+        AimIn: {
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "interested" | "undecided";
+        };
+        /** AimOut */
+        AimOut: {
+            /** Aim */
+            aim: string | null;
+            /** Examples */
+            examples: components["schemas"]["ExampleOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "making" | "ready" | "none";
         };
         /**
          * AlertEpisode
@@ -32642,6 +32870,22 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ExampleOut */
+        ExampleOut: {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /** Name */
+            name: string | null;
+            /** Opens */
+            opens: string;
+            /** Said */
+            said: string;
+            /** Said On */
+            said_on: string | null;
+        };
         /**
          * ExampleTurn
          * @description An answer to review: its turn id and, on the client Pip, its account.
@@ -34404,6 +34648,19 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** GroupOut */
+        GroupOut: {
+            /** Count */
+            count: number;
+            days: components["schemas"]["SortedDaysOut"];
+            /** Given */
+            given: number;
+            left_out: components["schemas"]["LeftOut"] | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonOut"][];
+            /** To Call */
+            to_call: number;
         };
         /**
          * HandoffAttemptOut
@@ -38011,6 +38268,13 @@ export interface components {
             /** Payments */
             payments: components["schemas"]["WalletPaymentOut"][];
         };
+        /** LeftOut */
+        LeftOut: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+        };
         /** LeftOutOut */
         LeftOutOut: {
             /**
@@ -39066,6 +39330,14 @@ export interface components {
             /** Numbers */
             numbers: string[];
         };
+        /** MarkOut */
+        MarkOut: {
+            /**
+             * Mark Id
+             * Format: uuid
+             */
+            mark_id: string;
+        };
         /**
          * MaynaHearingOut
          * @description Mayna hearing calls: the switch and what stands before it.
@@ -39549,6 +39821,14 @@ export interface components {
             /** Tts Prices */
             tts_prices: components["schemas"]["TtsPriceOut"][];
         };
+        /** MoveIn */
+        MoveIn: {
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "interested" | "undecided" | "not_interested";
+        };
         /** MovePeopleIn */
         MovePeopleIn: {
             /** Contact Ids */
@@ -39558,6 +39838,48 @@ export interface components {
              * Format: uuid
              */
             to_campaign_id: string;
+        };
+        /** MyCallsOut */
+        MyCallsOut: {
+            /** Done */
+            done: number;
+            /** Left Out */
+            left_out: number;
+            /** People */
+            people: components["schemas"]["MyPersonOut"][];
+            /** Waiting */
+            waiting: number;
+        };
+        /** MyPersonOut */
+        MyPersonOut: {
+            /** Call At */
+            call_at: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** Call On */
+            call_on: string | null;
+            /** Called At */
+            called_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Id */
+            lead_id: string | null;
+            /** Name */
+            name: string | null;
+            /** Phone E164 */
+            phone_e164: string;
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "asked" | "overdue" | "interested" | "question" | "rest" | "later";
+            /** Points */
+            points: string[];
+            /** Question */
+            question: string | null;
         };
         /**
          * NationalDndScrubOut
@@ -44470,6 +44792,17 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ReasonOut */
+        ReasonOut: {
+            /** Count */
+            count: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** To Call */
+            to_call: number;
+        };
         /**
          * ReceiptOut
          * @description A RECEIPT for one payment. It is NOT a tax invoice and never says it is.
@@ -45534,6 +45867,27 @@ export interface components {
             /** Worksheet */
             worksheet: string | null;
         };
+        /** ResultIn */
+        ResultIn: {
+            /** Call On */
+            call_on?: string | null;
+            /** Key */
+            key: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** ResultOut */
+        ResultOut: {
+            /**
+             * Does
+             * @enum {string}
+             */
+            does: "done" | "again" | "no_reply" | "stop";
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** RetentionLineOut */
         RetentionLineOut: {
             /** Days */
@@ -46014,6 +46368,13 @@ export interface components {
             expected_digest?: string | null;
             /** Names */
             names: components["schemas"]["SaidNameIO"][];
+        };
+        /** SaidOut */
+        SaidOut: {
+            /** At Ms */
+            at_ms: number | null;
+            /** Words */
+            words: string;
         };
         /** SaidSoFarOut */
         SaidSoFarOut: {
@@ -47254,6 +47615,28 @@ export interface components {
             /** Voices */
             voices: components["schemas"]["SetupVoiceOut"][];
         };
+        /** ShareIn */
+        ShareIn: {
+            /** Contact Ids */
+            contact_ids?: string[] | null;
+            /** Group */
+            group?: ("interested" | "undecided" | "not_interested" | "not_reached") | null;
+            /** Reason */
+            reason?: string | null;
+            /** User Ids */
+            user_ids: string[];
+        };
+        /** ShareOut */
+        ShareOut: {
+            /** Each */
+            each: {
+                [key: string]: number;
+            };
+            /** Left Out */
+            left_out: number;
+            /** People */
+            people: number;
+        };
         /**
          * SharedRuleOut
          * @description A rule every client's agents carry, because a person accepted it.
@@ -47646,6 +48029,103 @@ export interface components {
             slug: string;
             /** Suggestion */
             suggestion?: string | null;
+        };
+        /** SortedAgentOut */
+        SortedAgentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * SortedDaysOut
+         * @description The first and last day of calling them, each on the day they asked for; null for nobody.
+         */
+        SortedDaysOut: {
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /** Named */
+            named: number;
+        };
+        /** SortedGroupOut */
+        SortedGroupOut: {
+            /** Items */
+            items: components["schemas"]["SortedPersonOut"][];
+            /** Total */
+            total: number;
+        };
+        /** SortedMemberOut */
+        SortedMemberOut: {
+            /** Doing */
+            doing: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** You */
+            you: boolean;
+        };
+        /** SortedOut */
+        SortedOut: {
+            agent: components["schemas"]["SortedAgentOut"];
+            /** Called */
+            called: number;
+            /** Groups */
+            groups: {
+                [key: string]: components["schemas"]["GroupOut"];
+            };
+            /** Mine */
+            mine: number;
+            /** Results */
+            results: components["schemas"]["ResultOut"][];
+            /** Team */
+            team: components["schemas"]["SortedMemberOut"][];
+        };
+        /** SortedPersonOut */
+        SortedPersonOut: {
+            /** Call Id */
+            call_id: string | null;
+            /** Call On */
+            call_on: string | null;
+            /** Called At */
+            called_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lead Id */
+            lead_id: string | null;
+            /** Moved */
+            moved: boolean;
+            /** Name */
+            name: string | null;
+            /** Phone E164 */
+            phone_e164: string;
+            /** Reason */
+            reason: string;
+            /** Result */
+            result: string | null;
+            /** Result Id */
+            result_id: string | null;
+            /** Said */
+            said: components["schemas"]["SaidOut"][];
+            /** Tries */
+            tries: number;
+            /** Why */
+            why: string;
+            /** With Id */
+            with_id: string | null;
+            /** With Name */
+            with_name: string | null;
         };
         /** SourceOut */
         SourceOut: {
@@ -48423,6 +48903,19 @@ export interface components {
             voices_listed: boolean;
         };
         /**
+         * SubjectExportAnswerOut
+         * @description What we took this person's answer to the campaign that rang them to be, the sentence
+         *     redacted on write and masked like `summary`, and the day they gave for another call.
+         */
+        SubjectExportAnswerOut: {
+            /** Asked For Day */
+            asked_for_day: string | null;
+            /** Group */
+            group: string;
+            /** Why */
+            why: string | null;
+        };
+        /**
          * SubjectExportBookingOut
          * @description A booking under this number (`appointments`), which §12 stops and forgets.
          */
@@ -48451,6 +48944,7 @@ export interface components {
         SubjectExportCallOut: {
             /** Call Id */
             call_id: string;
+            campaign_answer: components["schemas"]["SubjectExportAnswerOut"] | null;
             /** Captured */
             captured: {
                 [key: string]: unknown;
@@ -48529,6 +49023,8 @@ export interface components {
             last_attempt_at: string | null;
             /** Name */
             name: string | null;
+            /** Results */
+            results: string[];
             /** Status */
             status: string;
         };
@@ -53762,6 +54258,21 @@ export interface components {
             /** Start */
             start: string;
         };
+        /** WithIn */
+        WithIn: {
+            /** User Id */
+            user_id: string | null;
+        };
+        /** WithOut */
+        WithOut: {
+            /**
+             * Lead Id
+             * Format: uuid
+             */
+            lead_id: string;
+            /** With Id */
+            with_id: string | null;
+        };
         /** WordingIn */
         WordingIn: {
             /**
@@ -53944,6 +54455,21 @@ export interface components {
             body: string;
             /** Notes */
             notes?: string | null;
+        };
+        /** WrittenOut */
+        WrittenOut: {
+            /** Call On */
+            call_on: string | null;
+            /**
+             * Does
+             * @enum {string}
+             */
+            does: "done" | "again" | "no_reply" | "stop";
+            /**
+             * Mark Id
+             * Format: uuid
+             */
+            mark_id: string;
         };
         /** SwitchIn */
         apps__api__actions__job_routes__SwitchIn: {
@@ -72133,6 +72659,39 @@ export interface operations {
             };
         };
     };
+    read_my_calls_v1_campaigns__campaign_id__my_calls_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCallsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     confirm_not_cold_calling_v1_campaigns__campaign_id__not_cold_calling_post: {
         parameters: {
             query?: never;
@@ -73328,6 +73887,280 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignSettingsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    sorted_overview_v1_campaigns__campaign_id__sorted_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    call_them_again_v1_campaigns__campaign_id__sorted_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgainIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgainOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    suggested_aim_v1_campaigns__campaign_id__sorted_aim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AimOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    undo_mark_v1_campaigns__campaign_id__sorted_marks__mark_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                mark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    move_person_v1_campaigns__campaign_id__sorted_people__contact_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    write_result_v1_campaigns__campaign_id__sorted_people__contact_id__result_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    share_people_v1_campaigns__campaign_id__sorted_share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    sorted_group_v1_campaigns__campaign_id__sorted__group__get: {
+        parameters: {
+            query?: {
+                reason?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+                group: "interested" | "undecided" | "not_interested" | "not_reached";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortedGroupOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -83604,6 +84437,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppSendOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    reassign_person_v1_leads__lead_id__with_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
