@@ -425,17 +425,26 @@ the screen's own function; turning off and publishing have none. `follow_up_star
 
 ## The screen
 
-`/c/[slug]/follow-ups` (sidebar, under Leads):
+`/c/[slug]/follow-ups` (a tab of the people's place). People first (D-1418); the words of each line
+are in the chapter "People first", under "Where the pictures and the truth differ".
 
-* **List**: each Follow-up as a row: name, what starts it, On/Paused/Off, running now, reached
-  goal in 30 days. **New Follow-up** opens Pip with "Describe what should happen to a lead";
-  under it, the ready-made ones as buttons.
-* **Detail**: the steps as a vertical list, branches indented under their `decide`, each step
-  one line with a ⋯ menu for the small edits (change wait, change template, change agent,
-  remove). **Ask Pip to change it**. **Publish** when there are unpublished changes, with the
-  problems listed as buttons that open the step. Tabs: **Steps**, **Runs** (lead, where they
-  are, last result, Stop), **Results** (count per step and per exit, last 30 days).
-* Phone width: the same list, one column; menus become sheets.
+* **The page**: Needs you, Today and Later on the light; **Who is next** with its four views; the six
+  situations as cards; **Your other Follow-ups** under their own names; the ready-made ones. Every
+  count is a button to the list it is the length of. A situation's count is its next and its waiting
+  people, shown as two lists. **Tell Pip what you want** opens Pip with the request begun.
+* **One person** (`/follow-ups/people/{lead_id}`): Call now, Change, Stop, what has happened, what
+  comes after. Linked both ways with the person's own page, which keeps what was captured, the notes
+  and the calls.
+* **One Follow-up** (`/follow-ups/{id}`): its numbers from `/now`, its steps, what ends it, Try it.
+  Tabs **Steps**, **People** (where they are, last result, Stop) and **Results**. One of the three
+  situations that are Follow-ups opens on its few choices, which a save puts into force at once;
+  **Change every step** opens the full editor (drafts, publish, undo). Steps somebody shaped by hand
+  have only the full editor, because a card writes its steps whole. While changes wait to be
+  published the choices wait too.
+* **One nobody has made yet** answers to its own word (`/follow-ups/new`, `missed`, `deciding`).
+  Looking makes nothing.
+* **Nobody in any list**: what may be switched on, what each needs first, and one button for the next
+  two that can run now, named. On a free trial nothing is offered as running.
 * **Leads**: with leads ticked, **Call these leads** adds them to a campaign. **Run a
   Follow-up** shows beside it only when a live Follow-up is started by hand.
 * **Call-backs**: a call step's booked call-back is listed with the others and names the

@@ -271,17 +271,20 @@ Needs an API field to show a person's name; today "Open lead" is the way. Flagge
 
 Tests: `callbacksAccess`, `callbacksChange`, `callbackInvalidation`. Risk: low. Size: S. Best first table screen.
 
-### 6. Follow-ups: `/c/[slug]/follow-ups`
-Files: `FollowUpsScreen.tsx`, `Starters.tsx`, `followUpCopy.ts`.
+### 6. Follow-ups: `/c/[slug]/follow-ups`, people first (D-1418)
+Files: `FollowUpsScreen.tsx`, `PeopleBand.tsx`, `PeopleList.tsx`, `FirstDay.tsx`, `Situations.tsx`, `SituationSwitch.tsx`, `Starters.tsx`; words in `peopleCopy.ts` and `situationCopy.ts`.
 
-**Keep list**: New Follow-up (opens Pip with a prompt; only with permission); refusal; refusal of the whole screen without `leads:read`; table Follow-up link, Starts when, Status (Not published / On / Paused / Off), "Changes not published", Running now, Reached goal 30 days, sorting; Ready-made list (name, description, trigger · steps, Making it…, one press only), locked ones with Set up an agent that calls / Connect WhatsApp, "Calling a list once? Use a campaign"; empty, skeleton, failure, own failure of the ready-made list.
+On the light: Needs you, Today, Later, each figure a button to the people it counts. Then Who is next (Next, Needs you, Waiting for them, Finished), one row a person: why, the next thing as a pill, a menu. Then What runs by itself: a tint card for each of the six situations with its switch, its line of steps, who is in it and Change; the stop rule in one line; Your other Follow-ups as rows; Ready-made below. Nobody in any list: one white tile, "Nobody is forgotten", with Turn on the next two and their names.
 
-**Wrong today**: status is small grey text; "Not published" and "Off" look equal; ready-made cards have the same weight as the table.
-**Changes**: summary "**2 on**. 14 running now, 6 reached the goal in 30 days." summed from `counts` (runs, not people). Filled button New Follow-up top right. Panel 1 the table with chips (On green, others grey, "Changes not published" amber word); panel 2 Ready-made as plain rows.
-Tests: `followUps`, `stateDots`. Risk: low. Size: S.
+One person's plan, `people/[leadId]`: the next thing on the light with Call now, Change and Stop; What has happened as a line; What comes after that call as tint rows; Also planned.
+
+Keep: refusal without `leads:read`; Tell Pip what you want (a prompt, only with permission); ready-made rows with what each still needs; "Calling a list once? Use a campaign"; each part's own skeleton and failure.
+Tests: `followUpPeople`, `followUpPlan`, `dayWords`.
 
 ### 7. One follow-up: `/c/[slug]/follow-ups/[followUpId]`
-Files: `FollowUpScreen.tsx`, `PublishPanel.tsx`, `StepsTab.tsx`, `StepEditDialog.tsx`, `RunsTab.tsx`, `ResultsTab.tsx`, `conflict.ts`.
+Files: `FollowUpScreen.tsx`, `NowBand.tsx`, `SimpleSteps.tsx`, `SideCards.tsx`, `TryIt.tsx`, `SituationScreen.tsx` (one nobody has made yet), `PublishPanel.tsx`, `StepsTab.tsx`, `StepEditDialog.tsx`, `RunsTab.tsx`, `ResultsTab.tsx`, `conflict.ts`.
+
+Since D-1418: who is in it and how those who left it did stand on the light; one of the situations opens on sentences with its choices as pills, and Change every step opens the editor below; beside the steps stand It stops when they, Try it on one person and the seven-day rule.
 
 **Keep list**: back; name, status, "Starts when: …", Published date; Pause / Resume / Turn back on / Turn off + confirm with consequence (different for "Call new leads"); refusal; publish panel (not published / changes not published, problems that open their step, Publish); Ask Pip to change it; Start for leads (manual and on only); tabs Steps, Leads, Results; steps with icon, branch words, indent, "Stops here", "Then:" jump, problem lines, ⋯ (change the wait, message, who calls, remove); dialogs with limits and Telugu/Hindi digits; runs (lead or "Unnamed lead" / "Lead being added", where they are, next time, last result in words, started, status, Stop + confirm, Show more); results (started, finished, reached goal, per-step table); colleague-changed toast; empty, skeleton, failure in each tab.
 

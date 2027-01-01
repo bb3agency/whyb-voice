@@ -29,6 +29,7 @@ from apps.api.campaigns import routes as campaign_routes
 from apps.api.campaigns import service as campaigns
 from apps.api.campaigns import weekly_summary, workspace_routes
 from apps.api.compliance import consent, dnc, kyc_documents, preference_scrub
+from apps.api.compliance.models import INQUIRY_CONSENT_WINDOW_DAYS
 from apps.api.copilot import attachments, routine_schemas
 from apps.api.copilot import schemas as copilot_schemas
 from apps.api.copilot.schemas import MAX_HISTORY, CopilotAskIn, CopilotScreen
@@ -38,6 +39,8 @@ from apps.api.crm.models import LEAD_NOTE_MAX_CHARS
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.engine import carrier_complaints
 from apps.api.first_run.schemas import AnswerIn
+from apps.api.follow_ups import deciding as follow_ups_deciding
+from apps.api.follow_ups import plan as follow_ups_plan
 from apps.api.follow_ups import service as follow_ups_service
 from apps.api.forwarding import models as forwarding_models
 from apps.api.inbound import lines as inbound_lines
@@ -119,6 +122,21 @@ MIRRORS: list[tuple[str, str, Any]] = [
         f"{CLIENT}/campaigns/contactList.ts",
         "MAX_FILE_BYTES",
         workspace_routes.CONTACT_SHEET_MAX_BYTES,
+    ),
+    (
+        f"{CLIENT}/follow-ups/[followUpId]/SideCards.tsx",
+        "ENQUIRY_CALL_DAYS",
+        INQUIRY_CONSENT_WINDOW_DAYS,
+    ),
+    (
+        f"{CLIENT}/follow-ups/[followUpId]/SimpleSteps.tsx",
+        "MAX_MESSAGES",
+        follow_ups_deciding.MAX_MESSAGES,
+    ),
+    (
+        f"{CLIENT}/follow-ups/people/[leadId]/PersonPlanScreen.tsx",
+        "MOST",
+        follow_ups_plan.HAPPENED_MAX,
     ),
     (f"{CLIENT}/inbound/InboundLineScreen.tsx", "NAME_MAX", inbound_lines.NAME_MAX),
     (f"{CLIENT}/knowledge/NotesList.tsx", "MAX_NAME", kb_store.MAX_NAME_CHARS),
