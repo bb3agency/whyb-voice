@@ -105,7 +105,8 @@ whole page were switched off. While the page is off nobody is called.
 **What a booking ends** (D-1418). Somebody with a time to come is in no Follow-up any more, whichever
 one they were in, and a call back they asked for on an earlier call is called off: from here only the
 booking speaks to them (`service._ends_what_was_asked`). "Stop everything" on their plan writes the
-step `stopped`: the booking stands, and nothing goes out about the time it holds until it is moved.
+step `stopped`: the booking stands, a call about it that was waiting is called off, and nothing goes
+out about the time it holds until it is moved.
 
 ## 4. What the agent may say
 

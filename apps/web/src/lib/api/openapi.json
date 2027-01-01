@@ -84261,11 +84261,17 @@
         "additionalProperties": false,
         "properties": {
           "bookings": {
+            "description": "Bookings nothing more is called or sent about. The bookings themselves stand.",
             "title": "Bookings",
             "type": "integer"
           },
           "calls": {
             "title": "Calls",
+            "type": "integer"
+          },
+          "campaigns": {
+            "description": "Campaigns they were left out of. Each campaign's page can put them back.",
+            "title": "Campaigns",
             "type": "integer"
           },
           "follow_ups": {
@@ -84276,7 +84282,8 @@
         "required": [
           "follow_ups",
           "calls",
-          "bookings"
+          "bookings",
+          "campaigns"
         ],
         "title": "StopOut",
         "type": "object"

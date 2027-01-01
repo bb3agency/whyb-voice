@@ -325,7 +325,7 @@ async def test_stop_ends_everything_for_this_person_and_nobody_else() -> None:
     await s.asks_for(tenant_id, agent_id, lead_id, number, call_id, at)
     async with tenant_session(tenant_id) as session:
         done = await plan.stop_all(session, tenant_id=tenant_id, lead_id=lead_id, user_id=None)
-    assert (done.follow_ups, done.calls, done.bookings) == (1, 1, 1)
+    assert done == plan.Stopped(follow_ups=1, calls=1, bookings=1, campaigns=0)
     async with tenant_session(tenant_id) as session:
         from apps.api.appointments import service as bookings
 
@@ -351,6 +351,35 @@ async def test_stop_ends_everything_for_this_person_and_nobody_else() -> None:
     assert mine is not None and mine.next is not None and mine.next.source == "booking"
     theirs = await s.seen(tenant_id, other_number)
     assert theirs is not None and theirs.next is not None
+
+
+async def test_stop_calls_off_a_bookings_call_that_was_about_to_be_made(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a reminder already handed to the dialler rings after Stop, or Stop cancels the
+    booking itself."""
+    from apps.api.appointments import calls as booking_calls
+    from apps.api.appointments import service as bookings
+
+    s.by_day(monkeypatch)
+    tenant_id, agent_id, _ = await clinic()
+    lead_id, number = await s.person(tenant_id, agent_id)
+    row = await _books(tenant_id, number)
+    async with tenant_session(tenant_id) as session:
+        due = (await bookings.get(session, row.id)).next_call_at
+        assert due is not None
+        assert await booking_calls.book_due(session, tenant_id=tenant_id, now=due) == 1
+    assert len(await s.waiting_calls(tenant_id, number)) == 1
+    async with tenant_session(tenant_id) as session:
+        done = await plan.stop_all(session, tenant_id=tenant_id, lead_id=lead_id, user_id=None)
+    assert done == plan.Stopped(follow_ups=0, calls=0, bookings=1, campaigns=0)
+    await s.passes(tenant_id, hours=1)
+    assert (await s.dial_due(tenant_id))["dialled"] == 0
+    async with tenant_session(tenant_id) as session:
+        held = await bookings.get(session, row.id)
+        again = await plan.stop_all(session, tenant_id=tenant_id, lead_id=lead_id, user_id=None)
+    assert (held.state, held.next_call_at, held.call_booked_at) == ("booked", None, None)
+    assert again == plan.Stopped(follow_ups=0, calls=0, bookings=0, campaigns=0)
 
 
 async def test_call_now_makes_the_call_they_asked_for_and_not_a_second() -> None:
@@ -414,13 +443,13 @@ async def test_try_it_shows_the_days_and_words_and_writes_nothing() -> None:
     counted = (
         "SELECT (SELECT count(*) FROM follow_up_runs) + (SELECT count(*) FROM scheduled_callbacks) "
         "+ (SELECT count(*) FROM follow_up_run_events) + (SELECT count(*) FROM lead_events) "
-        "+ (SELECT count(*) FROM outbox_messages)"
+        "+ (SELECT count(*) FROM outbox_messages WHERE payload ->> 'tenant_id' = :t)"
     )
     async with tenant_session(tenant_id) as session:
-        before = await session.scalar(text(counted))
+        before = await session.scalar(text(counted), {"t": str(tenant_id)})
         good = await plan.try_it(session, tenant_id=tenant_id, follow_up_id=made, lead_id=lead_id)
         bad = await plan.try_it(session, tenant_id=tenant_id, follow_up_id=made, lead_id=refused)
-        assert await session.scalar(text(counted)) == before
+        assert await session.scalar(text(counted), {"t": str(tenant_id)}) == before
     assert good.starts_not is None and good.words == {"s2": "Hello Kavya, offer is here."}
     [moment] = good.moments
     assert moment.goes and moment.at - datetime.now(UTC) > timedelta(days=1, hours=23)

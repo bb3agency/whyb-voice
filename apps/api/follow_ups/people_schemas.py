@@ -182,7 +182,12 @@ class CallNowOut(_Strict):
 class StopOut(_Strict):
     follow_ups: int
     calls: int
-    bookings: int
+    bookings: int = Field(
+        description="Bookings nothing more is called or sent about. The bookings themselves stand."
+    )
+    campaigns: int = Field(
+        description="Campaigns they were left out of. Each campaign's page can put them back."
+    )
 
 
 class SituationStepOut(_Strict):
