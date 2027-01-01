@@ -3,11 +3,15 @@ across every campaign and Inbound line, or belongs to the account itself. A camp
 line's own Improve tab (`diagnose.py`, `learning.py`) owns its controls; this module only
 finds the patterns that span them and names the holder to fix.
 
+What waits for the owner is `improve_needs.py`, and what Pip repaired is `improve_fixes.py`; this
+module holds what both stand on and what the page says beside them: the calling numbers, the
+campaigns and lines compared, the mistakes nobody has repaired yet and the contact lists.
+
 Every reading is a bounded query under the caller's RLS session over the last `WINDOW_DAYS`
 days, on the same definitions the holder tabs use (`learning.ANSWERED_SQL`,
-`diagnose.EARLY_HANG_UP_S`, `diagnose.MIN_ANSWERED_CALLS`), so a figure here and the same
-figure on a campaign's tab cannot disagree. Only ids, counts, enum columns, step names and the
-business's own names and scripts are read, never transcript words (hard rule 6).
+`diagnose.EARLY_HANG_UP_S`, `diagnose.MIN_ANSWERED_CALLS`, `crm/goal_reached`), so a figure here
+and the same figure on a campaign's tab cannot disagree. Only ids, counts, enum columns, step names
+and the business's own names and scripts are read, never transcript words (hard rule 6).
 
 Money is the client's charge for each holder's calls (`credit_ledger` `usage` debits keyed by
 call id, as `results.summary` reads one campaign's), summed as NUMERIC into a Decimal (hard
@@ -21,7 +25,8 @@ first, so it waits on that decision.
 from __future__ import annotations
 
 import statistics
-from dataclasses import dataclass, field
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, Literal
@@ -30,17 +35,19 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents import call_mistakes
 from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.mistake_fixes import HolderKind
 from apps.api.billing.rates import ROUNDING
-from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import diagnose
+from apps.api.campaigns.improve_fixes import Repair
 from apps.api.campaigns.learning import ANSWERED_SQL, PICKED_UP_SQL, chance_better
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.core.settings import get_settings
 from apps.api.crm.call_times import CALLED_SINCE_SQL
 from apps.api.crm.cut_short import cut_short_sql
-from apps.api.crm.lead_definition import WAITING_FOR_US_SQL
+from apps.api.crm.goal_reached import REACHED_GOAL_SQL
+from apps.api.crm.lead_definition import REAL_CALL_SQL
 
 WINDOW_DAYS: Final = diagnose.WINDOW_DAYS
 #: Campaigns and lines compared, most answered calls first.
@@ -59,24 +66,21 @@ MIN_BASELINE_PLACED: Final = 60
 #: The answer rate falling to this share of its own baseline or lower is a sharp drop, the
 #: pattern a number carriers have started labelling as spam shows.
 SPAM_DROP_RATIO: Final = 0.6
-#: A mistake kind on this many holders or more is the agent's or the company training's,
-#: not one script's.
-MIN_HOLDERS_FOR_PATTERN: Final = 2
-TOP_PATTERNS: Final = 5
-#: Agents named per mistake pattern.
-MAX_PATTERN_AGENTS: Final = 5
+#: Agents whose mistakes are read, the ones with the most of them first.
+MAX_AGENTS: Final = 10
 #: One person rung by two or more campaigns inside this many days is called too often.
 TOO_OFTEN_DAYS: Final = 7
-MAX_FIXES: Final = 20
-#: Automatic script writes shown in the fixes feed (`script_history.Author`).
-PIP_AUTHORS: Final = ("pip_repair", "pip_outcomes", "pip_notices")
 #: Opening lines differing by fewer words than this are the same length.
 MIN_OPENING_WORDS_DIFF: Final = 4
 
 _CENT: Final = Decimal("0.01")
 
+#: Whose turn a mistake is: the owner's, Pip's, our team's, or nobody's until the next calls.
+#: `owner_chose`: they put their own line back, knowing it causes it.
+Turn = Literal["owner", "pip", "calls", "team", "owner_chose"]
 
-def _since(now: datetime | None, days: int = WINDOW_DAYS) -> datetime:
+
+def window_start(now: datetime | None, days: int = WINDOW_DAYS) -> datetime:
     return (now or datetime.now(UTC)) - timedelta(days=days)
 
 
@@ -102,6 +106,9 @@ class NumberHealth:
     recent_answered: int
     baseline_placed: int
     baseline_answered: int
+    #: Its answer rate clearly fell: to `SPAM_DROP_RATIO` of its own four weeks before or less, on
+    #: enough calls in both, by more than luck gives (`_clearly_fell`).
+    dropped: bool = False
 
     @property
     def recent_rate(self) -> float | None:
@@ -111,17 +118,31 @@ class NumberHealth:
     def baseline_rate(self) -> float | None:
         return _rate(self.baseline_answered, self.baseline_placed, MIN_BASELINE_PLACED)
 
-    @property
-    def dropped(self) -> bool:
-        """The last week's answer rate fell to `SPAM_DROP_RATIO` of the four weeks before, on
-        enough calls in both."""
-        recent, baseline = self.recent_rate, self.baseline_rate
-        return (
-            recent is not None
-            and baseline is not None
-            and baseline > 0
-            and recent <= baseline * SPAM_DROP_RATIO
+
+def _clearly_fell(numbers: list[NumberHealth]) -> list[NumberHealth]:
+    """`numbers` with the ones whose answer rate clearly fell marked.
+
+    The ratio alone calls luck a drop where few people ever pick up: one in ten falls to one in
+    thirty on a third of such weeks. So the fall must also be likelier than the console's
+    `campaign_best_false_chance`, shared among the numbers that could have shown one, as the best
+    campaign is named (`best_verdict`)."""
+    judged = [n for n in numbers if n.recent_rate is not None and n.baseline_rate is not None]
+    if not judged:
+        return numbers
+    needed = 1 - get_settings().campaign_best_false_chance / len(judged)
+    fell = {
+        n.e164
+        for n in judged
+        if (n.recent_rate or 0.0) <= (n.baseline_rate or 0.0) * SPAM_DROP_RATIO
+        and chance_better(
+            base_successes=n.recent_answered,
+            base_people=n.recent_placed,
+            other_successes=n.baseline_answered,
+            other_people=n.baseline_placed,
         )
+        >= needed
+    }
+    return [replace(n, dropped=n.e164 in fell) for n in numbers]
 
 
 _OUTBOUND_REAL: Final = (
@@ -177,20 +198,22 @@ async def number_health(
     by_number: dict[str, list[NumberWeek]] = {n: [] for n in numbers}
     for r in week_rows:
         by_number[str(r.e164)].append(NumberWeek(r.wk, int(r.placed), int(r.answered)))
-    return [
-        NumberHealth(
-            e164=str(r.e164),
-            weeks=by_number[str(r.e164)],
-            recent_placed=int(r.recent_placed),
-            recent_answered=int(r.recent_answered),
-            baseline_placed=int(r.base_placed),
-            baseline_answered=int(r.base_answered),
-        )
-        for r in totals
-    ]
+    return _clearly_fell(
+        [
+            NumberHealth(
+                e164=str(r.e164),
+                weeks=by_number[str(r.e164)],
+                recent_placed=int(r.recent_placed),
+                recent_answered=int(r.recent_answered),
+                baseline_placed=int(r.base_placed),
+                baseline_answered=int(r.base_answered),
+            )
+            for r in totals
+        ]
+    )
 
 
-# --- 3 and 8. Compare campaigns and lines, and what each result cost --------------------------
+# --- 2 and 3. Compare campaigns and lines, and what each result cost --------------------------
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,7 +253,7 @@ class HolderFigures:
 
     @property
     def drop_off_share(self) -> float | None:
-        """Judged calls that stopped before the script's last step."""
+        """Judged calls that ended with steps of the script still to come."""
         return _rate(self.dropped, self.judged, diagnose.MIN_JUDGED_CALLS)
 
     @property
@@ -287,10 +310,29 @@ class Comparison:
 
 #: As `diagnose.drop_off` judges: where a call we cut short had got to is no step's fault.
 _JUDGED: Final = f"jsonb_typeof(c.step_progress->'steps') = 'array' AND NOT {cut_short_sql('c')}"
-_DROPPED: Final = (
-    f"{_JUDGED} AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.step_progress->'steps') s "
-    "WHERE s->>'state' = 'not_reached')"
+#: The steps of a judged call, none for any other.
+STEPS_SQL: Final = (
+    "jsonb_array_elements(CASE WHEN jsonb_typeof(c.step_progress->'steps') = 'array' "
+    "THEN c.step_progress->'steps' ELSE '[]'::jsonb END)"
 )
+
+
+def still_to_come_sql(step: str) -> str:
+    """Whether the step reading `step` of the call `c` was never got to. One the call went past is
+    not: leaving a question the caller passed over is right (D-1165), and the call did not stop
+    there."""
+    return (
+        f"({step}->>'state' = 'not_reached' AND NOT EXISTS (SELECT 1 FROM {STEPS_SQL} later "
+        f"WHERE later->>'state' = 'reached' AND later->'step' > {step}->'step'))"
+    )
+
+
+_DROPPED: Final = (
+    f"{_JUDGED} AND EXISTS (SELECT 1 FROM {STEPS_SQL} s WHERE {still_to_come_sql('s')})"
+)
+#: A call that says something of the script, or that reached the goal all the same (a booking made
+#: before we broke the call): a goal is always out of the calls it is counted among.
+_COUNTED: Final = f"({ANSWERED_SQL} OR {REACHED_GOAL_SQL})"
 
 
 def _figures_sql(kind: HolderKind) -> str:
@@ -308,8 +350,8 @@ def _figures_sql(kind: HolderKind) -> str:
         f"SELECT '{kind}' AS kind, {column} AS hid, "
         "count(*) FILTER (WHERE c.not_placed_reason IS NULL) AS placed, "
         f"count(*) FILTER (WHERE {PICKED_UP_SQL}) AS picked_up, "
-        f"count(*) FILTER (WHERE {ANSWERED_SQL}) AS answered, "
-        f"count(*) FILTER (WHERE {ANSWERED_SQL} AND c.goal_reached = 'yes') AS goals, "
+        f"count(*) FILTER (WHERE {_COUNTED}) AS answered, "
+        f"count(*) FILTER (WHERE {REACHED_GOAL_SQL}) AS goals, "
         f"count(*) FILTER (WHERE {ANSWERED_SQL} AND c.outcome_tag = 'hung_up_early' "
         "AND c.duration_s <= :early) AS early, "
         f"count(*) FILTER (WHERE {_JUDGED}) AS judged, "
@@ -346,7 +388,7 @@ async def compare_holders(
     """The last `WINDOW_DAYS` days to `now`, or the calls from `since` to `now` (the weekly
     summary's closed week)."""
     until = now or datetime.now(UTC)
-    since = since or _since(until)
+    since = since or window_start(until)
     rows = (
         await session.execute(
             text(
@@ -527,96 +569,162 @@ def differences(best: HolderFigures, holders: list[HolderFigures]) -> list[Diffe
     return found
 
 
-# --- 4. Mistakes on more than one campaign or line -----------------------------------------
+# --- 4. Mistakes nobody has repaired yet ----------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
-class PatternAgent:
+class MistakeAgent:
     id: UUID
     name: str
 
 
 @dataclass(frozen=True, slots=True)
-class MistakePattern:
-    kind: str
-    label: str
-    calls: int
-    holders: int
-    agents: list[PatternAgent]
+class AccountMistake:
+    """One kind of mistake as one agent of the account has it (`call_mistakes.agent_mistakes`)."""
+
+    agent: MistakeAgent
+    mistake: call_mistakes.AgentMistake
 
 
-async def mistake_patterns(
-    session: AsyncSession, *, now: datetime | None = None
-) -> list[MistakePattern]:
-    rows = (
+#: Whose turn an open mistake is. Every state left out is settled: a repair is in and no call since
+#: has shown the mistake, or enough calls went by without it.
+_TURN: Final[dict[call_mistakes.AgentState, Turn]] = {
+    "owner_question": "owner",
+    "needs_pip": "owner",
+    "script_fixing": "pip",
+    "script_rolled_back": "pip",
+    "agent_testing": "pip",
+    "agent_unseen": "calls",
+    "agent_waiting": "calls",
+    "script_undone": "owner_chose",
+    "with_team": "team",
+}
+
+
+def turn_of(mistake: call_mistakes.AgentMistake) -> Turn | None:
+    """Whose turn `mistake` is, None once it is settled. A repair that calls have shown the mistake
+    after has not settled it, whatever its own row says."""
+    if mistake.state == "script_proposed":
+        return "owner" if mistake.fix_waiting else "calls"
+    if mistake.state in _TURN:
+        return _TURN[mistake.state]
+    return "calls" if mistake.calls_since_fix else None
+
+
+async def account_mistakes(
+    session: AsyncSession, *, now: datetime | None = None, kinds: Collection[str] | None = None
+) -> list[AccountMistake]:
+    """Every agent's mistakes on real calls in the window, each with who has it now. `kinds` reads
+    only the agents that made one of those."""
+    agents = (
         await session.execute(
             text(
-                "SELECT m.kind, count(DISTINCT m.call_id) AS calls, "
-                "count(DISTINCT COALESCE(c.campaign_id, c.inbound_line_id)) AS holders, "
-                "(array_agg(DISTINCT c.agent_id))[1:CAST(:agents AS int)] AS agents "
-                "FROM call_mistakes m JOIN calls c ON c.id = m.call_id "
-                "WHERE m.call_started_at >= :since AND m.kind = ANY(:kinds) "
-                "AND (c.campaign_id IS NOT NULL OR (c.inbound_line_id IS NOT NULL "
-                "AND NOT (c.trial_call OR c.paid_test_call))) "
-                "GROUP BY m.kind "
-                "HAVING count(DISTINCT COALESCE(c.campaign_id, c.inbound_line_id)) >= :min "
-                "ORDER BY calls DESC, m.kind LIMIT :n"
+                "SELECT a.id, a.name FROM (SELECT m.agent_id, count(*) AS n FROM call_mistakes m "
+                "WHERE m.call_started_at >= :since AND m.kind = ANY(:kinds) GROUP BY 1) shown "
+                "JOIN agents a ON a.id = shown.agent_id WHERE a.deleted_at IS NULL "
+                "AND a.archived_at IS NULL ORDER BY shown.n DESC, a.id LIMIT :n"
             ),
-            {
-                "since": _since(now),
-                "kinds": sorted(LESSONS),
-                "min": MIN_HOLDERS_FOR_PATTERN,
-                "n": TOP_PATTERNS,
-                "agents": MAX_PATTERN_AGENTS,
-            },
+            {"since": window_start(now), "kinds": sorted(kinds or LESSONS), "n": MAX_AGENTS},
         )
     ).all()
-    agent_ids = sorted({a for r in rows for a in (r.agents or [])})
-    names: dict[UUID, str] = {}
-    if agent_ids:
-        names = {
-            r.id: str(r.name)
-            for r in (
-                await session.execute(
-                    text("SELECT id, name FROM agents WHERE id = ANY(:ids)"), {"ids": agent_ids}
-                )
-            ).all()
-        }
-    return [
-        MistakePattern(
-            kind=str(r.kind),
-            label=LESSONS[str(r.kind)].label,
-            calls=int(r.calls),
-            holders=int(r.holders),
-            agents=[PatternAgent(a, names[a]) for a in (r.agents or []) if a in names],
-        )
-        for r in rows
-    ]
-
-
-# --- 6. Hot leads and promised call-backs --------------------------------------------------
+    found: list[AccountMistake] = []
+    for row in agents:
+        agent = MistakeAgent(row.id, str(row.name))
+        for mistake in await call_mistakes.agent_mistakes(session, agent.id, now=now):
+            found.append(AccountMistake(agent, mistake))
+    return found
 
 
 @dataclass(frozen=True, slots=True)
-class FollowUpCounts:
-    #: People at the goal-reached stage who wait for the business, as the dashboard counts them.
-    hot_leads: int
-    #: Call-backs booked and not yet made.
-    callbacks_due: int
+class OpenMistake:
+    kind: str
+    label: str
+    #: Real calls in the window that showed it, and the campaigns and lines they were on.
+    calls: int
+    holders: int
+    agents: list[MistakeAgent]
+    turn: Turn
 
 
-async def follow_up_counts(session: AsyncSession) -> FollowUpCounts:
-    hot = (
-        await session.execute(text(f"SELECT count(*) FROM {WAITING_FOR_US_SQL} AS waiting"))
-    ).scalar_one()
-    return FollowUpCounts(hot_leads=int(hot), callbacks_due=await callbacks.count_waiting(session))
+async def open_mistakes(
+    session: AsyncSession,
+    mistakes: Sequence[AccountMistake],
+    repairs: Sequence[Repair],
+    *,
+    now: datetime | None = None,
+) -> list[OpenMistake]:
+    """The mistakes being worked on that ask nothing of the owner, most calls first: the ones that
+    do are cards (`improve_needs`), and the repaired ones are Pip's (`improve_fixes`). A call from
+    before the repair of its own script or agent is that repair's, never one still to fix."""
+    open_now = [
+        (m, turn)
+        for m in mistakes
+        if (turn := turn_of(m.mistake)) is not None and turn != "owner" and not m.mistake.fixed_at
+    ]
+    if not open_now:
+        return []
+    rows = await session.execute(
+        text(
+            "SELECT m.kind, count(DISTINCT m.call_id) AS calls, "
+            "count(DISTINCT COALESCE(c.campaign_id, c.inbound_line_id)) AS holders "
+            "FROM unnest(CAST(:kinds AS text[]), CAST(:agents AS uuid[])) AS o(kind, agent_id) "
+            "JOIN call_mistakes m ON m.kind = o.kind AND m.agent_id = o.agent_id "
+            "JOIN calls c ON c.id = m.call_id WHERE m.call_started_at >= :since "
+            f"AND {REAL_CALL_SQL} AND NOT EXISTS (SELECT 1 FROM unnest("
+            "CAST(:repaired AS text[]), CAST(:places AS uuid[]), CAST(:ats AS timestamptz[])) "
+            "AS r(kind, place, at) WHERE r.kind = m.kind AND m.call_started_at < r.at "
+            "AND r.place IN (COALESCE(c.campaign_id, c.inbound_line_id), c.agent_id)) "
+            "GROUP BY m.kind"
+        ),
+        {
+            "kinds": [m.mistake.kind for m, _ in open_now],
+            "agents": [m.agent.id for m, _ in open_now],
+            "since": window_start(now),
+            "repaired": [r.kind for r in repairs],
+            "places": [r.place_id for r in repairs],
+            "ats": [r.at for r in repairs],
+        },
+    )
+    counted = {str(r.kind): (int(r.calls), int(r.holders)) for r in rows}
+    found: dict[str, OpenMistake] = {}
+    for m, turn in open_now:
+        kind = m.mistake.kind
+        calls, holders = counted.get(kind, (0, 0))
+        if calls == 0:
+            continue  # only the owner's own test calls showed it, or none since its repair
+        had = found.get(kind)
+        found[kind] = OpenMistake(
+            kind=kind,
+            label=m.mistake.label,
+            calls=calls,
+            holders=holders,
+            agents=[*(had.agents if had else []), m.agent],
+            turn=had.turn if had else turn,
+        )
+    return sorted(found.values(), key=lambda o: (-o.calls, o.kind))
 
 
-# --- 7. Contact list health ----------------------------------------------------------------
+# --- 5. Contact list health ----------------------------------------------------------------
+
+
+async def calls_were_checked(session: AsyncSession, *, now: datetime | None = None) -> bool:
+    """Whether any real call of the window was read for mistakes: without one, no mistake found
+    says nothing."""
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM calls c JOIN transcript_turns t ON t.call_id = c.id "
+                f"WHERE {CALLED_SINCE_SQL} AND {REAL_CALL_SQL})"
+            ),
+            {"since": window_start(now)},
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True)
 class ContactHealth:
+    #: Everybody on the account's current campaign lists.
+    on_lists: int
     #: People on the account's current campaign lists who are on a do-not-call list.
     on_dnc: int
     #: People on those lists whose every try failed to connect.
@@ -632,7 +740,8 @@ async def contact_health(session: AsyncSession, *, now: datetime | None = None) 
             text(
                 # IN and not EXISTS or a join: the list is then read once and kept, where either of
                 # those may be planned as an index read or two for everybody on every list.
-                "SELECT count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'dnc_blocked' "
+                "SELECT count(DISTINCT cc.phone_e164) AS listed, "
+                "count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'dnc_blocked' "
                 "OR cc.phone_e164 IN (SELECT d.phone_e164 FROM dnc_list d)) "
                 "AS dnc, count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'failed') "
                 "AS failed FROM campaign_contacts cc JOIN campaigns k ON k.id = cc.campaign_id "
@@ -652,10 +761,11 @@ async def contact_health(session: AsyncSession, *, now: datetime | None = None) 
                 f"AND c.to_e164 IS NOT NULL AND {CALLED_SINCE_SQL} "
                 "GROUP BY 1 HAVING count(DISTINCT c.campaign_id) >= 2) x"
             ),
-            {"since": _since(now, TOO_OFTEN_DAYS)},
+            {"since": window_start(now, TOO_OFTEN_DAYS)},
         )
     ).scalar_one()
     return ContactHealth(
+        on_lists=int(row.listed),
         on_dnc=int(row.dnc),
         unreachable=int(row.failed),
         called_too_often=int(often),
@@ -663,111 +773,36 @@ async def contact_health(session: AsyncSession, *, now: datetime | None = None) 
     )
 
 
-# --- 9. Pip's fixes, in one feed -----------------------------------------------------------
-
-FixKind = Literal["pip_repair", "pip_outcomes", "pip_notices", "best_hours", "opening_winner"]
-
-
-@dataclass(frozen=True, slots=True)
-class PipFix:
-    kind: FixKind
-    holder_kind: HolderKind
-    holder_id: UUID
-    holder_name: str
-    at: datetime
-    #: For an opening test, the opening that won; for best hours, the hours set.
-    detail: str | None
-
-
-def _when(value: Any) -> datetime | None:
-    try:
-        moment = datetime.fromisoformat(str(value))
-    except ValueError:
-        return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
-
-
-async def pip_fixes(session: AsyncSession, *, now: datetime | None = None) -> list[PipFix]:
-    since = _since(now)
-    fixes: list[PipFix] = []
-    for r in (
-        await session.execute(
-            text(
-                "SELECT v.author, v.created_at, v.campaign_id, v.inbound_line_id, "
-                "COALESCE(k.name, l.name) AS name FROM script_versions v "
-                "LEFT JOIN campaigns k ON k.id = v.campaign_id "
-                "LEFT JOIN inbound_lines l ON l.id = v.inbound_line_id "
-                "WHERE v.author = ANY(:authors) AND v.created_at >= :since "
-                "AND COALESCE(k.archived_at, l.archived_at) IS NULL "
-                "ORDER BY v.created_at DESC LIMIT :n"
-            ),
-            {"authors": list(PIP_AUTHORS), "since": since, "n": MAX_FIXES},
-        )
-    ).all():
-        fixes.append(
-            PipFix(
-                kind=r.author,
-                holder_kind="campaign" if r.campaign_id else "inbound_line",
-                holder_id=r.campaign_id or r.inbound_line_id,
-                holder_name=str(r.name or ""),
-                at=r.created_at,
-                detail=None,
-            )
-        )
-    for r in (
-        await session.execute(
-            text(
-                "SELECT id, name, best_hours_applied, opening_test_result FROM campaigns "
-                "WHERE archived_at IS NULL AND ("
-                "best_hours_applied->>'by' = 'pip' OR "
-                "opening_test_result->>'applied' = 'true') "
-                "ORDER BY updated_at DESC LIMIT :n"
-            ),
-            {"n": MAX_FIXES},
-        )
-    ).all():
-        hours = r.best_hours_applied if isinstance(r.best_hours_applied, dict) else {}
-        at = _when(hours.get("at")) if hours.get("by") == "pip" else None
-        if at is not None and at >= since:
-            fixes.append(
-                PipFix("best_hours", "campaign", r.id, str(r.name), at, _hours(hours.get("block")))
-            )
-        test = r.opening_test_result if isinstance(r.opening_test_result, dict) else {}
-        won = _when(test.get("at")) if test.get("applied") and not test.get("undone_at") else None
-        if won is not None and won >= since:
-            opening = str(test.get("opening_b") or "") if test.get("winner") == "b" else None
-            fixes.append(PipFix("opening_winner", "campaign", r.id, str(r.name), won, opening))
-    fixes.sort(key=lambda f: f.at, reverse=True)
-    return fixes[:MAX_FIXES]
-
-
 __all__ = [
-    "MAX_FIXES",
     "MAX_HOLDERS",
     "MAX_NUMBERS",
     "MIN_BASELINE_PLACED",
     "MIN_RECENT_PLACED",
     "NUMBER_WEEKS",
     "SPAM_DROP_RATIO",
+    "STEPS_SQL",
     "TOO_OFTEN_DAYS",
     "WINDOW_DAYS",
+    "AccountMistake",
     "BestState",
     "BestVerdict",
     "Comparison",
     "ContactHealth",
     "Difference",
-    "FollowUpCounts",
     "HolderFigures",
-    "MistakePattern",
+    "MistakeAgent",
     "NumberHealth",
     "NumberWeek",
-    "PipFix",
+    "OpenMistake",
+    "Turn",
+    "account_mistakes",
     "best_verdict",
+    "calls_were_checked",
     "compare_holders",
     "contact_health",
     "differences",
-    "follow_up_counts",
-    "mistake_patterns",
     "number_health",
-    "pip_fixes",
+    "open_mistakes",
+    "still_to_come_sql",
+    "turn_of",
 ]

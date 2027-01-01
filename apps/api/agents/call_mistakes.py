@@ -1098,6 +1098,8 @@ class AgentMistake:
     fix_holder_name: str | None = None
     #: The draft still waits there for the owner to keep or discard.
     fix_waiting: bool = False
+    #: `owner_question`: the question to answer (`teach/questions`).
+    question_key: str | None = None
 
 
 async def _fix_holder(
@@ -1236,6 +1238,7 @@ async def agent_mistakes(
                 fix_holder=holder,
                 fix_holder_name=holder_name,
                 fix_waiting=waiting,
+                question_key=asked.get(kind) if state == "owner_question" else None,
             )
         )
     return sorted(out, key=lambda m: (_AGENT_ORDER[m.state], -m.calls, m.kind))

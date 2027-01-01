@@ -721,7 +721,7 @@ async def _trials(agent: _Agent) -> int:
         return 0
     held = await _in_script(agent, spent)
     async with tenant_session(agent.tenant_id) as session:
-        held |= await repair_cases.asked_questions(
+        asked = await repair_cases.asked_questions(
             session,
             {
                 kind: [(s.call_id, s.turn_idx) for s in agent.seen[kind]]
@@ -729,6 +729,7 @@ async def _trials(agent: _Agent) -> int:
                 if "owner" in REPAIRS[kind].places
             },
         )
+        held |= set(asked)
     begun = 0
     for kind in sorted((k for k in spent if k not in held), key=lambda k: -len(agent.seen[k])):
         rule = speech_heal.rule_on_trial(

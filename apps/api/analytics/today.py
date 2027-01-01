@@ -25,6 +25,7 @@ from apps.api.analytics.schemas import (
     QualityWeeksOut,
 )
 from apps.api.analytics.service import EVERY_CALL, Narrowing, Window, resolve_window, today_ist
+from apps.api.crm.goal_reached import REACHED_GOAL_SQL
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.performance import CONNECTED_SQL, IST_ZONE
 
@@ -143,8 +144,10 @@ MAX_GAP_AGENTS: Final = 5
 _WEEK_OF = f"date_trunc('week', (c.started_at AT TIME ZONE '{IST_ZONE}'))::date"
 _QUALITY_SQL: Final = (
     f"SELECT {_WEEK_OF} AS week, count(*) AS calls_read, "
-    "count(*) FILTER (WHERE c.goal_reached IN ('yes', 'no')) AS judged, "
-    "count(*) FILTER (WHERE c.goal_reached = 'yes') AS goal_reached, "
+    # Out of the calls that have an answer: one that reached the goal without being judged (an
+    # Inbound line's) is in both.
+    f"count(*) FILTER (WHERE c.goal_reached IN ('yes', 'no') OR {REACHED_GOAL_SQL}) AS judged, "
+    f"count(*) FILTER (WHERE {REACHED_GOAL_SQL}) AS goal_reached, "
     "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM knowledge_gap_occurrences g "
     "WHERE g.call_id = c.id)) AS not_known, "
     "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM call_mistakes m "

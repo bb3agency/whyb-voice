@@ -22,6 +22,7 @@ from apps.api.billing.history import CALL_REF_SQL
 from apps.api.billing.wallet import DRAWDOWN_BUCKETS_SQL
 from apps.api.callbacks.service import NOT_A_BOOKINGS_SQL
 from apps.api.crm.cut_short import cut_short_sql
+from apps.api.crm.goal_reached import reached_goal_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.performance import (
     CONNECTED_SQL,
@@ -193,21 +194,17 @@ _FLAGS: Final[dict[Flag, str]] = {
         ", (summary_state = 'ready' AND EXISTS (SELECT 1 FROM call_mistakes m "
         "WHERE m.call_id = calls.id)) AS mistake"
     ),
-    "goal": (
-        ", (business_outcome IS NOT NULL AND (COALESCE(campaign_id, inbound_line_id, agent_id), "
-        "business_outcome) IN (SELECT * FROM unnest(CAST(:goal_jobs AS uuid[]), "
-        "CAST(:goal_keys AS text[])))) AS goal"
-    ),
+    "goal": f", {reached_goal_sql('calls')} AS goal",
 }
-_MEASURE_FLAGS: Final[Mapping[Measure, Flag]] = {
-    "people_answered": "cut",
-    "campaign_goal_met": "cut",
-    "cut_short": "cut",
-    "opt_outs": "opted_out",
-    "not_known": "not_known",
-    "mistakes": "mistake",
-    "goal_calls": "goal",
-    "cost_per_goal": "goal",
+_MEASURE_FLAGS: Final[Mapping[Measure, tuple[Flag, ...]]] = {
+    "people_answered": ("cut",),
+    "campaign_goal_met": ("cut", "goal"),
+    "cut_short": ("cut",),
+    "opt_outs": ("opted_out",),
+    "not_known": ("not_known",),
+    "mistakes": ("mistake",),
+    "goal_calls": ("goal",),
+    "cost_per_goal": ("goal",),
 }
 
 #: The columns each measure reads off its source, by the names `_cell` knows them under.
@@ -237,9 +234,9 @@ _COLUMNS: Final[dict[Measure, str]] = {
     ),
     "goal_calls": ", count(*) FILTER (WHERE goal) AS goal_calls",
     "campaign_goal_met": (
-        ", count(DISTINCT (campaign_id, person)) FILTER (WHERE campaign_id IS NOT NULL "
-        "AND status = 'completed' AND NOT cut AND last_of_campaign AND goal_reached = 'yes') "
-        "AS campaign_goal_met"
+        ", count(DISTINCT (campaign_id, person)) FILTER (WHERE campaign_id IN (SELECT id "
+        "FROM campaigns WHERE goal IS NOT NULL) AND status = 'completed' AND NOT cut "
+        "AND last_of_campaign AND goal) AS campaign_goal_met"
     ),
     "contacts": "",
     "callbacks": "",
@@ -507,22 +504,9 @@ def wallet_statement(dims: Sequence[Dimension]) -> str:
 
 
 def wanted_flags(measures: Iterable[Measure]) -> list[Flag]:
-    return list(dict.fromkeys(_MEASURE_FLAGS[m] for m in measures if m in _MEASURE_FLAGS))
+    return list(dict.fromkeys(f for m in measures for f in _MEASURE_FLAGS.get(m, ())))
 
 
-#: Each kind of ending the stretch's calls came to, with its job's own list of outcomes, for
-#: `proof.reaches_goal` to say which are goals.
-JOB_OUTCOMES_SQL: Final = (
-    "SELECT j.job, j.business_outcome, "
-    "CASE WHEN j.campaign_id IS NOT NULL THEN g.business_outcomes "
-    "WHEN j.inbound_line_id IS NOT NULL THEN i.business_outcomes "
-    "ELSE a.business_outcomes END AS list "
-    "FROM (SELECT DISTINCT COALESCE(campaign_id, inbound_line_id, agent_id) AS job, campaign_id, "
-    "inbound_line_id, agent_id, business_outcome FROM calls "
-    f"WHERE business_outcome IS NOT NULL AND {CALLS_IN_RANGE}) j "
-    "JOIN agents a ON a.id = j.agent_id LEFT JOIN campaigns g ON g.id = j.campaign_id "
-    "LEFT JOIN inbound_lines i ON i.id = j.inbound_line_id"
-)
 NAMES_SQL: Final[dict[str, str]] = {
     "campaign": "SELECT id::text, name FROM campaigns WHERE id = ANY(CAST(:ids AS uuid[]))",
     "line": "SELECT id::text, name FROM inbound_lines WHERE id = ANY(CAST(:ids AS uuid[]))",
@@ -539,7 +523,6 @@ NAMES_SQL: Final[dict[str, str]] = {
 __all__ = [
     "FIRST_SQL",
     "ISO_DAY",
-    "JOB_OUTCOMES_SQL",
     "NAMES_SQL",
     "key_sql",
     "spend_statement",

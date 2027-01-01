@@ -43,6 +43,7 @@ from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.compliance.pacing import said_now
 from apps.api.core.errors import ProblemError
 from apps.api.crm.cut_short import cut_short_sql
+from apps.api.crm.goal_reached import reached_goal_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, LEAD_BAND, ONLY_THE_DESK_SQL
 from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
@@ -106,7 +107,7 @@ _OUTCOME_SQL = """
 _LATEST_ANSWERED_SQL = f"""
     SELECT DISTINCT ON (coalesce(k.to_e164, k.id::text))
            k.to_e164, k.id, k.lead_id, k.outcome_tag, k.sentiment, k.business_outcome,
-           k.business_outcome_label, k.goal_reached,
+           k.business_outcome_label, k.goal_reached, {reached_goal_sql("k")} AS reached_goal,
            {shown_note("k", "goal_reason")} AS goal_reason
     FROM calls k
     WHERE k.campaign_id = :cid AND k.status = 'completed' AND NOT {cut_short_sql("k")}
@@ -240,7 +241,9 @@ async def contacts_page(
         await session.execute(
             text(
                 f"SELECT r.id, r.name, r.phone_e164, r.outcome, r.attempts, r.last_attempt_at, "
-                f"r.next_attempt_at, r.last_call_id, r.status, g.goal_reached, g.goal_reason, "
+                "r.next_attempt_at, r.last_call_id, r.status, "
+                "CASE WHEN g.reached_goal THEN 'yes' ELSE g.goal_reached END, "
+                "CASE WHEN g.reached_goal = (g.goal_reached = 'yes') THEN g.goal_reason END, "
                 f"r.included, g.business_outcome_label, r.waiting_reason, now(), r.custom, "
                 f"r.list_id, li.name "
                 f"FROM ({_OUTCOME_SQL}) r LEFT JOIN contact_lists li ON li.id = r.list_id "
@@ -334,16 +337,16 @@ async def _business_outcomes(session: AsyncSession, campaign_id: UUID) -> dict[s
 
 
 async def _goal_counts(session: AsyncSession, campaign_id: UUID) -> dict[str, int] | None:
-    """The people answered, by whether their latest answered call reached the campaign's
-    goal (D-913 counting); None while the campaign has no goal."""
+    """The people answered, by whether their latest answered call reached the goal
+    (`crm/goal_reached`, D-913 counting); None while the campaign has no goal."""
     row = (
         await session.execute(
             text(
                 "SELECT c.goal IS NOT NULL, "
-                "  count(p.id) FILTER (WHERE p.goal_reached = 'yes'), "
-                "  count(p.id) FILTER (WHERE p.goal_reached = 'no'), "
-                "  count(p.id) FILTER (WHERE p.goal_reached = 'unclear'), "
-                "  count(p.id) FILTER (WHERE p.goal_reached IS NULL) "
+                "  count(p.id) FILTER (WHERE p.reached_goal), "
+                "  count(p.id) FILTER (WHERE NOT p.reached_goal AND p.goal_reached = 'no'), "
+                "  count(p.id) FILTER (WHERE NOT p.reached_goal AND p.goal_reached = 'unclear'), "
+                "  count(p.id) FILTER (WHERE NOT p.reached_goal AND p.goal_reached IS NULL) "
                 f"FROM campaigns c LEFT JOIN ({_LATEST_ANSWERED_SQL}) p ON true "
                 "WHERE c.id = :cid GROUP BY c.goal"
             ),

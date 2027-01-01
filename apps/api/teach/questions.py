@@ -268,12 +268,18 @@ async def store_wording(
     )
 
 
-async def _open_questions(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID | None
+async def caller_questions(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID | None = None
 ) -> list[Question]:
-    rows = (await session.execute(text(_GAPS_SQL), {"aid": agent_id, "limit": MAX_QUESTIONS})).all()
+    """What callers asked and nobody has answered, most asked first."""
     caps = await capabilities_for(session, tenant_id)
-    withheld = withheld_topics(caps)
+    return list((await _asked_by_callers(session, agent_id, withheld_topics(caps))).values())
+
+
+async def _asked_by_callers(
+    session: AsyncSession, agent_id: UUID | None, withheld: frozenset[str]
+) -> dict[str, Question]:
+    rows = (await session.execute(text(_GAPS_SQL), {"aid": agent_id, "limit": MAX_QUESTIONS})).all()
     # The caller's line in English once their call has it (D-1221); the gap keeps their words.
     shown = await quotes_shown(session, [r.example for r in rows])
     found: dict[str, Question] = {}
@@ -292,6 +298,15 @@ async def _open_questions(
             latest_at=r.last_seen,
             example=(example or None),
         )
+    return found
+
+
+async def _open_questions(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID | None
+) -> list[Question]:
+    caps = await capabilities_for(session, tenant_id)
+    withheld = withheld_topics(caps)
+    found = await _asked_by_callers(session, agent_id, withheld)
 
     # The setup questions ask only for what this business has: no price list from one that
     # quotes none, no address from one callers never visit (`Capabilities`, False only).

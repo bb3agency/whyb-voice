@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns.call_timing import Block, blocks_within
 from apps.api.crm.cut_short import cut_short_sql
+from apps.api.crm.goal_reached import REACHED_GOAL_SQL
 from apps.api.crm.outcomes import HUNG_UP_EARLY_S
 
 
@@ -235,7 +236,7 @@ async def opening_results(session: AsyncSession, campaign_id: UUID) -> list[Open
                 f"COALESCE(bool_or({PICKED_UP_SQL} AND {_TESTED}), false) AS picked_up, "
                 f"COALESCE(bool_or({_STAYED} AND {_TESTED}), false) AS stayed, "
                 # Among the answered, as `stayed` is: `chance_better` needs a part of the whole.
-                f"COALESCE(bool_or({PICKED_UP_SQL} AND {_TESTED} AND c.goal_reached = 'yes'), "
+                f"COALESCE(bool_or({PICKED_UP_SQL} AND {_TESTED} AND {REACHED_GOAL_SQL}), "
                 "false) AS reached "
                 "FROM campaigns camp JOIN campaign_contacts cc ON cc.campaign_id = camp.id "
                 "LEFT JOIN calls c ON c.campaign_id = cc.campaign_id "

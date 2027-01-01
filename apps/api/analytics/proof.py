@@ -23,12 +23,11 @@ RUPEES PER RESULT. The rupees are what left the client's wallet (`billing/histor
 spend_series`, the Spend screen's reader), not `usage_events.unit_cost_paid`, which is OUR
 cost and not what the client pays. Divided by answered calls (`crm/performance` rule), the
 people who became a lead (`crm/lead_definition`, each person once) and the calls that reached
-the business's own goal, in the same IST days. A goal is a business outcome (D-836) the
-account's agents mark as moving the lead to hot; its NAME is the owner's own outcome label,
-returned as `goal_labels`, because "booking" is one trade's word and most businesses' goal is
-something else. An account with no such outcome has no goal to price, and says so. A figure
-with nothing to divide by is null, never zero. Every amount is `Decimal`, rounded once by
-`billing/service.to_paise`.
+the goal (`crm/goal_reached`, the one rule every goal figure counts by), in the same IST days.
+What the account's calls may reach is named in `goal_labels`: first the owner's own outcome
+labels, because "booking" is one trade's word and most businesses' goal is something else. An
+account with none has no goal to price, and says so. A figure with nothing to divide by is null,
+never zero. Every amount is `Decimal`, rounded once by `billing/service.to_paise`.
 """
 
 from __future__ import annotations
@@ -42,9 +41,10 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.business_outcomes import match_outcome
 from whyb_shared.languages import LANGUAGES
 
-from apps.api.agents.call_outcomes import account_outcomes, outcome_lead_move, outcomes_in_use
+from apps.api.agents.call_outcomes import account_outcomes, outcomes_in_use
 from apps.api.agents.lead_fields import MAX_JOBS
 from apps.api.analytics.window import (
     DEFAULT_RANGE_DAYS,
@@ -58,6 +58,7 @@ from apps.api.billing.rates import CLIENT_PULSE_SECONDS
 from apps.api.billing.service import to_paise
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
+from apps.api.crm.goal_reached import REACHED_GOAL_SQL
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.performance import CONNECTED_SQL, IST_ZONE
 from apps.api.ops.reply_times import P90_MIN_CALLS
@@ -297,7 +298,7 @@ class CostWindowOut(Strict):
     answered_calls: int
     #: People who became a lead in these days (`crm/lead_definition`), each counted once.
     leads: int
-    #: Calls that reached the business's goal: an outcome named in `goal_labels`.
+    #: Calls that reached the goal (`crm/goal_reached`).
     goals_reached: int
     per_answered_call_inr: Decimal | None
     per_lead_inr: Decimal | None
@@ -306,9 +307,9 @@ class CostWindowOut(Strict):
 
 class CostPerResultOut(Strict):
     windows: list[CostWindowOut]
-    #: The owner's own names for a call that reached the goal: the labels of the outcomes
-    #: their campaigns and lines mark as making a lead hot, each once, newest first. Empty
-    #: when none has one, and then there is no goal to price.
+    #: What a call that reached the goal is called: the labels of the outcomes the account's
+    #: campaigns and lines mark as making a lead hot, each once, newest first, then the other ways
+    #: its calls can reach one (`account_goal_labels`). Empty when there is none to price.
     goal_labels: list[str]
     #: Calls are billed in steps of this many seconds, rounded up (D-681).
     billing_step_seconds: int
@@ -316,11 +317,6 @@ class CostPerResultOut(Strict):
 
 def per_unit(spent: Decimal, count: int) -> Decimal | None:
     return None if count <= 0 else to_paise(spent / Decimal(count))
-
-
-def reaches_goal(outcomes: object, key: str | None) -> bool:
-    """A call whose business outcome its job's own list marks as making the lead hot."""
-    return outcome_lead_move(outcomes, key) == "hot"
 
 
 def goal_labels(lists: Iterable[object]) -> list[str]:
@@ -355,23 +351,22 @@ _LEADS_SQL: Final = text(
     f"SELECT count(*) FROM {BECAME_LEADS_SQL} AS bl "
     "WHERE bl.became_lead_at >= :start AND bl.became_lead_at < :end"
 )
-#: Grouped by list and outcome key, so the rows are bounded by the jobs' lists x 8 outcomes.
-_OUTCOMES_SQL: Final = text(
-    # `call_outcomes.CALL_OUTCOMES_SQL`'s rule, over joins: a job with no list of its own is on
-    # the starting set, not on what its agent's list was.
-    "SELECT CASE WHEN c.campaign_id IS NOT NULL THEN g.business_outcomes "
-    "WHEN c.inbound_line_id IS NOT NULL THEN l.business_outcomes "
-    "ELSE a.business_outcomes END AS list, c.business_outcome, sum(c.n) "
-    # Counted before the lists are joined: a list is a document, and grouping by it hashed
-    # the whole of it once per call.
-    "FROM (SELECT c.agent_id, c.campaign_id, c.inbound_line_id, c.business_outcome, "
-    "count(*) AS n FROM calls c "
-    "WHERE c.started_at >= :start AND c.started_at < :end AND c.business_outcome IS NOT NULL "
-    f"AND {_NOT_TEST_CALL} GROUP BY 1, 2, 3, 4) c JOIN agents a ON a.id = c.agent_id "
-    # A test call is no result, so a call's own campaign is the whole answer here.
-    "LEFT JOIN campaigns g ON g.id = c.campaign_id "
-    "LEFT JOIN inbound_lines l ON l.id = c.inbound_line_id GROUP BY list, c.business_outcome"
+_GOALS_SQL: Final = text(
+    "SELECT count(*) FROM calls c WHERE c.started_at >= :start AND c.started_at < :end "
+    f"AND {_NOT_TEST_CALL} AND {REACHED_GOAL_SQL}"
 )
+#: The campaigns still open that are judged against a goal, newest first.
+_JUDGED_SQL: Final = text(
+    "SELECT goal, business_outcomes FROM campaigns WHERE archived_at IS NULL "
+    "AND goal IS NOT NULL ORDER BY created_at DESC, id LIMIT :n"
+)
+_BOOKED_ON_A_CALL_SQL: Final = text(
+    "SELECT EXISTS (SELECT 1 FROM appointments WHERE source_call_id IS NOT NULL "
+    "AND state <> 'cancelled')"
+)
+#: What a goal is called that no outcome of the owner's names.
+BOOKING_MADE: Final = "Booking made"
+CAMPAIGN_GOAL_MET: Final = "Campaign goal met"
 
 
 async def result_counts(session: AsyncSession, *, start: date, end: date) -> ResultCounts:
@@ -380,16 +375,23 @@ async def result_counts(session: AsyncSession, *, start: date, end: date) -> Res
     binds = {"start": _ist_midnight(start), "end": _ist_midnight(end + timedelta(days=1))}
     answered = int((await session.execute(_ANSWERED_SQL, binds)).scalar_one())
     leads = int((await session.execute(_LEADS_SQL, binds)).scalar_one())
-    goals = sum(
-        int(row[2])
-        for row in (await session.execute(_OUTCOMES_SQL, binds)).all()
-        if reaches_goal(row[0], row[1])
-    )
+    goals = int((await session.execute(_GOALS_SQL, binds)).scalar_one())
     return ResultCounts(answered_calls=answered, leads=leads, goals_reached=goals)
 
 
 async def account_goal_labels(session: AsyncSession) -> list[str]:
-    return goal_labels(await account_outcomes(session, limit=MAX_JOBS))
+    """Every name a call that reached the goal goes by in this account, so that a figure is called
+    by one of them only where there is no other (`crm/goal_reached`'s three ways)."""
+    names = goal_labels(await account_outcomes(session, limit=MAX_JOBS))
+    for goal, outcomes in (await session.execute(_JUDGED_SQL, {"n": MAX_JOBS})).all():
+        named = match_outcome(str(goal), outcomes_in_use(outcomes)[0])
+        names.append(CAMPAIGN_GOAL_MET if named is None else named.label)
+    if await session.scalar(_BOOKED_ON_A_CALL_SQL):
+        names.append(BOOKING_MADE)
+    seen: dict[str, str] = {}
+    for name in names:
+        seen.setdefault(name.casefold(), name)
+    return list(seen.values())
 
 
 async def cost_window(
@@ -452,7 +454,6 @@ __all__ = [
     "fleet_reply_speed",
     "goal_labels",
     "per_unit",
-    "reaches_goal",
     "result_counts",
     "week_start",
     "weeks_window",

@@ -65,7 +65,7 @@ MEASURE_DEFS: Final[Mapping[Measure, MeasureDef]] = {
         "each once",
     ),
     "reached_goal": MeasureDef(
-        "People who reached a goal",
+        "People at the goal stage",
         "count",
         ("leads",),
         "leads:read",
@@ -83,7 +83,8 @@ MEASURE_DEFS: Final[Mapping[Measure, MeasureDef]] = {
         "count",
         ("calls",),
         "calls:read",
-        "calls that ended on an outcome the business marked as its goal",
+        "calls that made a booking, ended on an outcome the business marked as its goal, or met "
+        "their campaign's goal",
     ),
     "campaign_goal_met": MeasureDef(
         "People who met the campaign's goal",

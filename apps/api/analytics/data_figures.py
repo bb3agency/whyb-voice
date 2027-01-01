@@ -54,16 +54,14 @@ from apps.api.analytics.data_query import (
 from apps.api.analytics.data_sql import (
     FIRST_SQL,
     ISO_DAY,
-    JOB_OUTCOMES_SQL,
     NAMES_SQL,
     key_sql,
     spend_statement,
     statement,
     wallet_statement,
-    wanted_flags,
     where_sql,
 )
-from apps.api.analytics.proof import per_unit, reaches_goal
+from apps.api.analytics.proof import per_unit
 from apps.api.analytics.service import Window, summary_buckets, today_ist
 from apps.api.billing.ai_quota import OVERAGE_META_KIND
 from apps.api.billing.history import spend_series
@@ -164,18 +162,6 @@ def _group_key(row: Any) -> GroupKey:
     return (None if row.g1 else str(row.k1), None if row.g2 else str(row.k2))
 
 
-async def _goal_pairs(
-    session: AsyncSession, binds: Mapping[str, Any]
-) -> tuple[list[UUID], list[str]]:
-    """Each (job, outcome key) of the stretch's calls that the job marks as its goal, by the rule
-    "Cost per result" counts goals with (`proof.reaches_goal`)."""
-    rows = (await session.execute(text(JOB_OUTCOMES_SQL), dict(binds))).all()
-    found = [
-        (r.job, str(r.business_outcome)) for r in rows if reaches_goal(r.list, r.business_outcome)
-    ]
-    return [job for job, _ in found], [key for _, key in found]
-
-
 async def _read(
     session: AsyncSession,
     *,
@@ -213,8 +199,6 @@ async def _read(
                 continue
             sql = spend_statement(dims, scope, where)
         else:
-            if source == "calls" and "goal" in wanted_flags(measures):
-                binds["goal_jobs"], binds["goal_keys"] = await _goal_pairs(session, binds)
             sql = statement(source, dims, measures, scope, where)
         rows = (await session.execute(text(sql), binds)).all()
         cut = cut or len(rows) > MAX_GROUPS

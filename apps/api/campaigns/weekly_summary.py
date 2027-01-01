@@ -16,7 +16,8 @@ and `composed_summary` is the paragraph our own code writes when the model's sti
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from collections.abc import Sequence
+from dataclasses import MISSING, asdict, dataclass, fields, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final
 from uuid import UUID
@@ -25,11 +26,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
-from apps.api.campaigns import account_improve, diagnose
-from apps.api.campaigns.learning import ANSWERED_SQL
+from apps.api.campaigns import account_improve, diagnose, improve_fixes
 from apps.api.campaigns.models import WEEKLY_SUMMARY_MAX
 from apps.api.core.shares import percent_words, whole_percent
 from apps.api.crm.cut_short import cut_short_sql
+from apps.api.crm.goal_reached import REACHED_GOAL_SQL
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
@@ -55,7 +56,7 @@ class WeekFigures:
     drop_off_step: str | None
     drop_off_lost: int
     goals: int
-    #: Script repairs, outcomes written, notices woven, best hours and opening winners applied.
+    #: What Pip fixed, as Improve lists it (`improve_fixes.fixes_made`).
     fixes: int
     best_name: str | None
     best_goal_rate: float | None
@@ -78,6 +79,9 @@ class WeekFigures:
     #: calls are fewer than Performance shows.
     cut_short: int = 0
     best_goal_rate_pct: int | None = None
+    #: The rule `goals` was counted by. A row stored before `crm/goal_reached` has none, and counted
+    #: only the calls judged against a campaign's goal (`_recounted`).
+    goals_by: str | None = None
 
 
 def closed_week(moment: datetime) -> tuple[date, datetime, datetime]:
@@ -89,6 +93,7 @@ def closed_week(moment: datetime) -> tuple[date, datetime, datetime]:
 
 
 _AT: Final = "COALESCE(c.started_at, c.created_at)"
+GOALS_BY: Final = "goal_reached"
 #: A person the week's calls reached, read or not.
 _ANSWERED: Final = f"{CONNECTED_SQL} AND NOT {cut_short_sql('c')}"
 _REAL: Final = (
@@ -111,11 +116,11 @@ async def _worst_step(
                 "(s->>'step')::int AS step, "
                 "(array_agg(s->>'name' ORDER BY c.started_at DESC NULLS LAST))[1] AS name, "
                 "count(*) FILTER (WHERE s->>'state' = 'reached') AS reached, "
-                "count(*) FILTER (WHERE s->>'state' = 'not_reached') AS not_reached, "
-                "count(*) FILTER (WHERE s->>'state' = 'unclear') AS unclear "
-                "FROM calls c CROSS JOIN LATERAL jsonb_array_elements("
-                "CASE WHEN jsonb_typeof(c.step_progress->'steps') = 'array' "
-                "THEN c.step_progress->'steps' ELSE '[]'::jsonb END) s "
+                # A step the call went past lost nobody: the person was still there.
+                f"count(*) FILTER (WHERE {account_improve.still_to_come_sql('s')}) "
+                "AS not_reached, "
+                "count(*) FILTER (WHERE s->>'state' = 'unclear') AS unclear, count(*) AS judged "
+                f"FROM calls c CROSS JOIN LATERAL {account_improve.STEPS_SQL} s "
                 f"WHERE {_REAL} AND (c.campaign_id IS NOT NULL OR c.inbound_line_id IS NOT NULL) "
                 "AND (s->>'step') ~ '^[0-9]{1,3}$' "
                 # Where a call we cut short had got to is no step's fault.
@@ -130,49 +135,23 @@ async def _worst_step(
         )
     ).all()
     by_holder: dict[UUID, list[diagnose.StepCount]] = {}
+    readings: dict[UUID, int] = {}
     for r in rows:
+        readings[r.hid] = max(readings.get(r.hid, 0), int(r.judged))
         by_holder.setdefault(r.hid, []).append(
             diagnose.StepCount(
                 int(r.step), str(r.name or ""), int(r.reached), int(r.not_reached), int(r.unclear)
             )
         )
     best: tuple[str, int, int] = ("", 0, 0)
-    for steps in by_holder.values():
-        judged = max((s.reached + s.not_reached + s.unclear for s in steps), default=0)
+    for hid, steps in by_holder.items():
+        judged = readings[hid]
         if judged < diagnose.MIN_JUDGED_CALLS:
             continue
         for s in diagnose.with_losses(steps):
             if s.lost_here > best[1]:
                 best = (s.name, s.lost_here, judged)
     return best
-
-
-async def _fixes(session: AsyncSession, since: datetime, until: datetime) -> int:
-    written = (
-        await session.execute(
-            text(
-                "SELECT count(*) FROM script_versions WHERE author = ANY(:authors) "
-                "AND created_at >= :since AND created_at < :until"
-            ),
-            {"authors": list(account_improve.PIP_AUTHORS), "since": since, "until": until},
-        )
-    ).scalar_one()
-    applied = (
-        await session.execute(
-            text(
-                "SELECT count(*) FILTER (WHERE best_hours_applied->>'by' = 'pip' "
-                "AND (best_hours_applied->>'at')::timestamptz >= :since "
-                "AND (best_hours_applied->>'at')::timestamptz < :until) "
-                "+ count(*) FILTER (WHERE opening_test_result->>'applied' = 'true' "
-                "AND (opening_test_result->>'at')::timestamptz >= :since "
-                "AND (opening_test_result->>'at')::timestamptz < :until) "
-                "FROM campaigns WHERE best_hours_applied IS NOT NULL "
-                "OR opening_test_result IS NOT NULL"
-            ),
-            {"since": since, "until": until},
-        )
-    ).scalar_one()
-    return int(written) + int(applied or 0)
 
 
 async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
@@ -192,7 +171,7 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
                 "AND c.not_placed_reason IS NULL) AS placed_out, "
                 f"count(*) FILTER (WHERE c.direction = 'outbound' AND {_ANSWERED}) "
                 "AS answered_out, "
-                f"count(*) FILTER (WHERE {ANSWERED_SQL} AND c.goal_reached = 'yes') AS goals "
+                f"count(*) FILTER (WHERE {REACHED_GOAL_SQL}) AS goals "
                 f"FROM calls c WHERE {_REAL}"
             ),
             {"since": since, "until": until},
@@ -214,7 +193,7 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         drop_off_step=step or None,
         drop_off_lost=lost,
         goals=int(counts.goals),
-        fixes=await _fixes(session, since, until),
+        fixes=await improve_fixes.fixes_made(session, since=since, until=until),
         best_name=best.name if best else None,
         best_goal_rate=round(best.goal_rate, 4) if best and best.goal_rate is not None else None,
         people_word=words.callers,
@@ -229,6 +208,7 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
         best_goal_rate_pct=(
             whole_percent(best.goals, best.answered) if best and best_measured else None
         ),
+        goals_by=GOALS_BY,
     )
 
 
@@ -296,8 +276,8 @@ SYSTEM_PROMPT: Final = (
     "5. When best_name is given, say it did best. When you give best_goal_rate, give "
     "best_answered beside it, the answered calls it is out of.\n"
     "6. Say how many fixes were made.\n"
-    "7. Call the people on the calls people_word. When goal_name is given, call a reached "
-    "goal by that name.\n"
+    "7. Call the people on the calls people_word. goals counts calls, not people. When "
+    "goal_name is given, call a reached goal by that name.\n"
     "8. Never add a name, a cause, a comparison with another week or advice the facts do "
     "not hold. A fact that is not given is not mentioned.\n"
     "9. No markdown, lists, headings, emoji or quotation marks. Do not name any company or "
@@ -307,7 +287,7 @@ SYSTEM_PROMPT: Final = (
     '"25%", "best_name": "Spring follow-up", "calls": "48", "fixes": "1", "goals": "6", '
     '"outgoing_answered": "16", "outgoing_placed": "40", "people_word": "customers"}\n'
     "Paragraph: Last week your agents had 48 calls and 30 were answered. 40% of 40 "
-    "outgoing calls were picked up, and 6 customers reached the goal. Spring follow-up did "
+    "outgoing calls were picked up, and 6 calls reached the goal. Spring follow-up did "
     "best, reaching its goal on 25% of its 20 answered calls. 1 fix was made."
 )
 
@@ -338,7 +318,8 @@ def composed_summary(figures: WeekFigures) -> str:
     if "answer_rate" in facts:
         placed = _plural(facts["outgoing_placed"], "outgoing call", "outgoing calls")
         parts.append(f"{facts['answer_rate']} of {placed} were picked up.")
-    parts.append(f"{facts['goals']} reached {facts.get('goal_name', 'the goal')}.")
+    reached = _plural(facts["goals"], "call", "calls")
+    parts.append(f"{reached} reached {facts.get('goal_name', 'the goal')}.")
     if "drop_off_step" in facts:
         parts.append(
             f"The step {facts['drop_off_step']} lost the most {facts['people_word']}: "
@@ -406,7 +387,7 @@ class StoredSummary:
     created_at: datetime
 
 
-async def list_summaries(session: AsyncSession, *, limit: int) -> list[StoredSummary]:
+async def list_summaries(session: AsyncSession, *, limit: int) -> Sequence[StoredSummary]:
     rows = (
         await session.execute(
             text(
@@ -416,7 +397,7 @@ async def list_summaries(session: AsyncSession, *, limit: int) -> list[StoredSum
             {"n": min(limit, MAX_LISTED)},
         )
     ).all()
-    return [
+    stored = [
         StoredSummary(
             id=r.id,
             week_start=r.week_start,
@@ -426,6 +407,45 @@ async def list_summaries(session: AsyncSession, *, limit: int) -> list[StoredSum
         )
         for r in rows
     ]
+    return await _recounted(session, stored)
+
+
+async def _recounted(
+    session: AsyncSession, weeks: Sequence[StoredSummary]
+) -> Sequence[StoredSummary]:
+    """`weeks` with the ones whose goals were counted by the old rule (`WeekFigures.goals_by`) said
+    again where the page's rule counts another number: one screen never gives two. Our own code
+    writes those, from the stored figures without a best, which that rule named as well."""
+    old = {w.week_start for w in weeks if w.figures.get("goals_by") is None}
+    if not old:
+        return weeks
+    counted = {
+        r.wk: int(r.goals)
+        for r in await session.execute(
+            text(
+                f"SELECT (date_trunc('week', {_AT} AT TIME ZONE 'Asia/Kolkata'))::date AS wk, "
+                f"count(*) FILTER (WHERE {REACHED_GOAL_SQL}) AS goals FROM calls c WHERE {_REAL} "
+                "GROUP BY 1"
+            ),
+            {
+                "since": datetime.combine(min(old), time.min, tzinfo=IST),
+                "until": datetime.combine(max(old), time.min, tzinfo=IST) + timedelta(days=7),
+            },
+        )
+    }
+    known = {f.name for f in fields(WeekFigures)}
+    needed = {f.name for f in fields(WeekFigures) if f.default is MISSING}
+    out = []
+    for w in weeks:
+        goals = counted.get(w.week_start, 0)
+        if w.week_start in old and needed <= w.figures.keys() and w.figures["goals"] != goals:
+            kept = {k: v for k, v in w.figures.items() if k in known and not k.startswith("best_")}
+            figures = WeekFigures(
+                **{**kept, "goals": goals, "best_name": None, "best_goal_rate": None}
+            )
+            w = replace(w, summary=composed_summary(figures), figures=asdict(figures))
+        out.append(w)
+    return out
 
 
 __all__ = [

@@ -649,18 +649,20 @@ async def accept_for_agent(session: AsyncSession, case: Case) -> bool:
 
 async def asked_questions(
     session: AsyncSession, calls: Mapping[str, Sequence[tuple[UUID, int]]]
-) -> set[str]:
+) -> dict[str, str]:
     """Of these mistakes, each with the calls and lines that showed it, the ones whose caller asked
-    something that is still an open question of the owner's: any line of the caller's turn, because
-    the transcript splits one at a breath (`insights.service.ask_what_was_guessed`)."""
-    found: set[str] = set()
+    something that is still an open question of the owner's, and that question's key
+    (`teach/questions`): any line of the caller's turn, because the transcript splits one at a
+    breath (`insights.service.ask_what_was_guessed`)."""
+    found: dict[str, str] = {}
     for kind, seen in calls.items():
         if not seen:
             continue
         row = (
             await session.execute(
                 text(
-                    "SELECT 1 FROM unnest(CAST(:calls AS uuid[]), CAST(:turns AS integer[])) "
+                    "SELECT g.topic_key "
+                    "FROM unnest(CAST(:calls AS uuid[]), CAST(:turns AS integer[])) "
                     "AS m(call_id, turn_idx) JOIN knowledge_gap_occurrences o "
                     "ON o.call_id = m.call_id JOIN knowledge_gaps g ON g.agent_id = o.agent_id "
                     "AND g.topic_key = o.topic_key AND g.status = 'open' "
@@ -671,13 +673,13 @@ async def asked_questions(
                     "FROM transcript_turns t WHERE t.call_id = m.call_id AND t.speaker = 'caller' "
                     "AND t.idx <= said.idx AND t.idx > COALESCE((SELECT max(a.idx) "
                     "FROM transcript_turns a WHERE a.call_id = m.call_id AND a.speaker = 'agent' "
-                    "AND a.idx < said.idx), -1)) LIMIT 1"
+                    "AND a.idx < said.idx), -1)) ORDER BY g.call_count DESC, g.topic_key LIMIT 1"
                 ),
                 {"calls": [str(c) for c, _ in seen], "turns": [i for _, i in seen]},
             )
         ).first()
         if row is not None:
-            found.add(kind)
+            found[kind] = str(row[0])
     return found
 
 
