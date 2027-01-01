@@ -99,14 +99,14 @@ describe("what is shown once is never lost", () => {
     await renderClientPage(<LeadSourcesPage />, {
       "/v1/me": OWNER,
       [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: stillLoading(),
-      "/v1/lead-sources/activity": { items: [] },
+      "/v1/lead-sources/activity?limit=50": { items: [] },
       "/v1/lead-sources": { items: [] },
       "POST /v1/lead-sources": make.route,
       "/v1/agents": [],
       "/v1/lead-fields": LEAD_FIELDS_CORE_ONLY,
       ...LEAD_CALLING_ROUTES,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Add source" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add your first source" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save source" }));
     await tryToLeave();
     await make.answer({

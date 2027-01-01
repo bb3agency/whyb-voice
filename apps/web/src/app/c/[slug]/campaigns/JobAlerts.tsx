@@ -11,12 +11,14 @@
  */
 
 import Link from "next/link";
-import { Bell, BellRing, Check, UserPlus, Users } from "lucide-react";
+import { Bell, BellRing, UserPlus, Users } from "lucide-react";
 import { useId, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
+import { FloatBar } from "@/components/console/floatBar";
 import { LightBand, LightTile, TintCard, turnOf } from "@/components/console/lightCards";
+import { PressPill } from "@/components/console/pressPill";
 import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -213,8 +215,7 @@ function AlertsForm({
         </div>
       )}
       {changed || feedback.status !== "idle" || save.error ? (
-        // In reach from every card: an answer pressed at the top is saved without going to the end.
-        <div className="sticky bottom-3 z-raised space-y-3 rounded-card border border-line bg-surface p-3 shadow-raised">
+        <FloatBar>
           {save.error ? <ProblemNotice error={save.error} /> : null}
           {isChangedElsewhere(save.error) ? <LoadTheLatest onLoad={loadLatest} /> : null}
           <div className="flex flex-wrap items-center gap-2">
@@ -241,7 +242,7 @@ function AlertsForm({
               </ActionButton>
             ) : null}
           </div>
-        </div>
+        </FloatBar>
       ) : null}
     </form>
   );
@@ -307,28 +308,17 @@ function QuestionCard({ question, at, disabled }: { question: Question; at: numb
     >
       <fieldset aria-describedby={id} className="mt-3.5 flex min-w-0 flex-wrap gap-2">
         <legend className="sr-only">{question.title}</legend>
-        {question.answers.map((answer) => {
-          const pressed = question.chosen.includes(answer.value);
-          return (
-            <label
-              key={answer.value}
-              className={`press inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-[1.125rem] px-3.5 py-1.5 text-body touch:min-h-11 has-[:disabled]:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 ${
-                pressed ? "bg-(--place) font-semibold text-surface" : "bg-surface text-ink [&:not(:has(:disabled))]:hover:bg-surface/70"
-              }`}
-            >
-              <input
-                type="checkbox"
-                className="sr-only"
-                checked={pressed}
-                disabled={disabled}
-                onChange={(event) => question.onChange(answer.value, event.target.checked)}
-              />
-              {pressed ? <Check aria-hidden className="-ml-0.5 size-4 shrink-0" /> : null}
-              <span className="min-w-0 [overflow-wrap:anywhere]">{answer.label}</span>
-              {answer.goal ? <span className={`text-meta font-normal ${pressed ? "" : "text-ink-muted"}`}>Goal</span> : null}
-            </label>
-          );
-        })}
+        {question.answers.map((answer) => (
+          <PressPill
+            key={answer.value}
+            pressed={question.chosen.includes(answer.value)}
+            disabled={disabled}
+            onPress={(next) => question.onChange(answer.value, next)}
+            after={answer.goal ? "Goal" : undefined}
+          >
+            {answer.label}
+          </PressPill>
+        ))}
       </fieldset>
     </TintCard>
   );

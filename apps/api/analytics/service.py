@@ -71,6 +71,7 @@ from apps.api.crm.performance import (
     IST_ZONE,
     OUTCOME_GROUP_SQL,
     OUTCOME_SOURCE_SQL,
+    UNENDED_SQL,
 )
 
 #: The bin widths the ridgeline offers, in seconds, and how many bins every group gets.
@@ -232,12 +233,13 @@ _DURATIONS_FROM = (
 def _durations_totals_sql(group_by: str) -> str:
     key = _GROUP_KEYS[group_by]
     source = _GROUP_SOURCES[group_by]
+    # The second grouping is every call as one: a median of the groups' medians is not the range's.
     return (
-        f"SELECT {key} AS key, count(*) AS n, "
+        f"SELECT {key} AS key, GROUPING({key}) AS every_call, count(*) AS n, "
         "percentile_disc(0.5) WITHIN GROUP (ORDER BY c.duration_s) AS median_s, "
         "percentile_disc(0.9) WITHIN GROUP (ORDER BY c.duration_s) AS p90_s, "
         f"min({source}) AS source "
-        f"{_DURATIONS_FROM} GROUP BY 1 ORDER BY 2 DESC, 1"
+        f"{_DURATIONS_FROM} GROUP BY GROUPING SETS (({key}), ()) ORDER BY 2, 3 DESC, 1"
     )
 
 
@@ -261,7 +263,10 @@ async def durations(
     narrow: Narrowing = EVERY_CALL,
 ) -> DurationsOut:
     params = _params(window, agent_id=agent_id, test_calls=test_calls, narrow=narrow)
-    totals = (await session.execute(text(_durations_totals_sql(group_by)), params)).all()
+    rows = (await session.execute(text(_durations_totals_sql(group_by)), params)).all()
+    totals = [r for r in rows if not r.every_call]
+    # Always one row, with nothing in it where there was no call.
+    whole = next(r for r in rows if r.every_call)
     shown = totals[:limit]
     shown_keys = [str(r.key) for r in shown]
     bins = (
@@ -296,6 +301,9 @@ async def durations(
             for r in shown
         ],
         other_calls=sum(int(r.n) for r in totals[limit:]),
+        calls=int(whole.n),
+        median_s=None if whole.median_s is None else int(whole.median_s),
+        p90_s=None if whole.p90_s is None else int(whole.p90_s),
     )
 
 
@@ -313,15 +321,12 @@ async def _agent_names(session: AsyncSession, ids: Sequence[str]) -> dict[str, s
 
 # --- timelines (brush charts) -------------------------------------------------------
 
-#: A call that has not ended is neither answered nor missed yet.
-_UNENDED = f"(status IN ('queued', 'ringing', 'in_progress') AND NOT {CONNECTED_SQL})"
-
 _TIMELINE_SQL: Final = (
     "WITH d AS (SELECT generate_series(CAST(:start_day AS date), CAST(:end_day AS date), "
     "  interval '1 day')::date AS day), "
     "c AS (SELECT " + _IST_OF.format(column="started_at") + "::date AS day, count(*) AS calls, "
     f"  count(*) FILTER (WHERE {CONNECTED_SQL}) AS answered, "
-    f"  count(*) FILTER (WHERE {_UNENDED}) AS running "
+    f"  count(*) FILTER (WHERE {UNENDED_SQL}) AS running "
     f"  FROM calls WHERE {CALLS_IN_RANGE} GROUP BY 1), "
     "l AS (SELECT " + _IST_OF.format(column="bl.became_lead_at") + "::date AS day, "
     f"  count(*) AS leads FROM {_LEADS_FROM} WHERE {_LEADS_IN_RANGE} GROUP BY 1) "
@@ -393,7 +398,7 @@ async def first_counted_day(
 
 _RUNNING_SQL: Final = (
     "SELECT " + _IST_OF.format(column="started_at") + "::date AS day, agent_id, campaign_id, "
-    f"count(*) AS n FROM calls WHERE {_UNENDED} AND {CALLS_IN_RANGE} GROUP BY 1, 2, 3"
+    f"count(*) AS n FROM calls WHERE {UNENDED_SQL} AND {CALLS_IN_RANGE} GROUP BY 1, 2, 3"
 )
 
 

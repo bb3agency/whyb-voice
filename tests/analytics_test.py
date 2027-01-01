@@ -14,6 +14,7 @@ from decimal import Decimal
 
 import pytest
 from apps.api.analytics import service
+from apps.api.analytics.schemas import DurationsOut
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -138,6 +139,44 @@ async def test_durations_bin_completed_calls_per_outcome_and_keep_long_calls() -
     assert group.counts[-1] == 1  # 5000 s lands in the open-ended last bin
     assert sum(group.counts) == group.calls
     assert out.other_calls == 0
+
+
+async def test_durations_measure_every_call_as_one_beside_their_groups() -> None:
+    """The usual length of all calls is the middle call, not a middle of the groups' own."""
+    tenant_id, _slug, _token = await _make_tenant()
+    day = _today_ist() - timedelta(days=1)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        window = service.resolve_window(days=7, to=None)
+
+        async def read() -> DurationsOut:
+            return await service.durations(
+                session,
+                window=window,
+                group_by="outcome",
+                bin_s=30,
+                limit=1,
+                agent_id=None,
+                test_calls=True,
+            )
+
+        empty = await read()
+        for seconds, outcome in (
+            (10, "hung_up_early"),
+            (20, "answered"),
+            (30, "answered"),
+            (40, "answered"),
+            (300, "needs_you"),
+        ):
+            await _call(
+                session, tenant_id, agent_id, at=_ist(day, 11), duration_s=seconds, outcome=outcome
+            )
+        out = await read()
+
+    assert (empty.calls, empty.median_s, empty.p90_s, empty.groups) == (0, None, None, [])
+    assert (out.calls, out.median_s, out.p90_s) == (5, 30, 300)
+    assert [g.key for g in out.groups] == ["answered"]
+    assert out.other_calls == 2, "the groups left out are still in the whole"
 
 
 async def test_timeline_is_zero_filled_oldest_first_and_counts_answered_and_leads() -> None:

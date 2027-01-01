@@ -40,10 +40,9 @@ import { FoldedPanel } from "../FoldedPanel";
 
 /**
  * One client's lead details, for an operator (founder decision 15; per campaign and line since
- * D-1029): the same screen the client sees, editing each job's list through the operator's
- * twins of the job notes routes, plus the one operator tool, a business type's standard set
- * onto the ticked campaigns and lines, which is how an account set up on the wrong type is
- * moved. Answers already captured stay readable under their old names.
+ * D-1029): each job's list, edited through the operator's twins of the job notes routes, plus the
+ * one operator tool, a business type's standard set onto the ticked campaigns and lines, which is
+ * how an account set up on the wrong type is moved. Answers already captured stay readable under their old names.
  */
 export function LeadDetailsScreen({ tenantId }: { tenantId: string }) {
   const fields = useAdminLeadFields(tenantId);
@@ -133,12 +132,10 @@ export function LeadDetailsScreen({ tenantId }: { tenantId: string }) {
         <>
           <LeadDetailsView
             data={fields.data}
-            audience="operator"
             canWrite={write.allowed}
             writeReason={write.reason}
             writes={{ draft, replace, nameCore, reload }}
             source={source}
-            links={null}
             // The operator-only tool stands beside the lists, under "Always captured" on a phone.
             side={
               write.allowed && fields.data.jobs.length > 0 && businessTypes.data ? (

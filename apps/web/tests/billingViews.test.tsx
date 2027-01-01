@@ -93,7 +93,7 @@ describe("what each result cost (D-944)", () => {
       routes({ [HUB_SPEND_SERIES_ROUTE]: SERIES, [COST_PER_RESULT_ROUTE]: { ...COST_PER_RESULT, goal_labels: [] } }), "Overview");
     expect(await screen.findByText("No goal set")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Choose your goal" }).getAttribute("href")).toBe(
-      "/c/acme/settings/lead-details",
+      "/c/acme/settings/lead-details#how-calls-end",
     );
   });
 });

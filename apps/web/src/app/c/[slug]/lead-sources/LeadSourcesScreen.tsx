@@ -1,12 +1,13 @@
 "use client";
 
-import { GitMerge, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PageTop } from "@/components/console/pageTop";
+import { useDateChoice } from "@/components/console/dateChoice";
+import { LightBand } from "@/components/console/lightCards";
 import { PageStack } from "@/components/console/panel";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
+import { Section } from "@/components/console/section";
+import { ProblemNotice } from "@/components/ui";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import {
@@ -31,43 +32,47 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 import { useOwnWords } from "@/lib/api/ownWords";
 
-import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { AfterNotices, answered } from "../_ui/afterNotices";
 
 import { AddSourceDrawer } from "./AddSourceDrawer";
 import { FieldsDrawer } from "./FieldsDrawer";
-import { CallingPlan } from "./CallingPlan";
-import { openCallingHours } from "./callingHours";
+import { HoursDrawer, HoursTile } from "./CallingHours";
+import { CallingNotices, CallingPlan } from "./CallingPlan";
+import { CALLING_HOURS_ANCHOR } from "./callingHours";
 import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
-import { useDateChoice } from "@/components/console/dateChoice";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";
 import { RotateDrawer } from "./RotateDrawer";
-import { SpeedToLead } from "./SpeedToLead";
-import { SourcesList, arrivesUncalled } from "./SourcesList";
+import { SourceCards } from "./SourceCards";
+import { SourcesTile } from "./SourcesTile";
+import { SPEED_ID, SpeedDrawer, SpeedTile } from "./SpeedToLead";
 import { TestLeadDrawer } from "./TestLeadDrawer";
 import { useLeadSourcesCopilot } from "./copilot";
 import { addedWords } from "./sourceKinds";
 import { sampleText } from "./testSample";
+import { useCallingDraft } from "./useCallingDraft";
 
 const SOURCES_ID = "where-leads-come-from";
 /** What "How fast we called" opens on. */
 const USUAL_SPEED_DAYS = 30;
 
-function sourcesWords(items: LeadSource[]): string {
-  if (items.length === 0) return "None yet";
-  const on = items.filter((item) => item.active).length;
-  return `${items.length} ${items.length === 1 ? "source" : "sources"}, ${on === items.length ? "all on" : `${on} on`}`;
+const bringIntoView = (id: string) => document.getElementById(id)?.scrollIntoView?.({ block: "start" });
+
+/** Takes what a link named out of the address once it is closed, so the same link opens it again. */
+function forgetLink(id: string): void {
+  if (window.location.hash === `#${id}`)
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 }
 
 /**
- * Sources and hours: how new leads are called (one plan for the business, D-716), the leads held
- * for release, where leads come from, and proof that they are arriving.
+ * Sources and hours: who waits for an answer, then where new people come from, when they are called
+ * and how soon they were, each source, how they are called (one plan for the business, D-716), and
+ * proof that they are arriving.
  *
- * PRIMARY JOB: connect a website form or Meta ads, and see that leads land. The sources
- * are rows; adding one, testing one and Meta's setup each open a drawer over the list, so
- * the list stays the screen. Every test, setup and provisioning route is `org:manage`, and
- * the screen says so once at the top rather than on each control.
+ * PRIMARY JOB: connect a website form or Meta ads, and see that people arrive. Adding a source,
+ * testing one, Meta's setup, the calling hours and the speed by source each open a drawer over the
+ * page. Every test, setup and provisioning route is `org:manage`, and the screen says so once at the
+ * top rather than on each control.
  *
  * No `<h1>`: the shell prints "Sources and hours".
  */
@@ -131,9 +136,26 @@ export function LeadSourcesScreen() {
 
   const heldError = latestFailure(release, drop);
 
-  const panelsShown = answered(held) && answered(plan);
+  const calling = useCallingDraft({
+    plan: plan.data,
+    canWrite: write.allowed,
+    refusal: write.reason,
+    saveStatus: savePlanFeedback.status,
+    saveError: savePlan.error,
+    onSave: (next, onSaved) => savePlan.mutate(next, { onSuccess: onSaved }),
+    onReload: async () => {
+      const read = await plan.refetch({ throwOnError: true });
+      if (!read.data) throw new Error("No answer yet.");
+      savePlan.reset();
+      return read.data;
+    },
+  });
+
+  const panelsShown = answered(held) && answered(plan) && answered(sources);
 
   const [adding, setAdding] = useState(false);
+  const [hoursOpen, setHoursOpen] = useState(false);
+  const [speedOpen, setSpeedOpen] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [rotating, setRotating] = useState<LeadSource | null>(null);
   const [editingFields, setEditingFields] = useState<LeadSource | null>(null);
@@ -145,8 +167,8 @@ export function LeadSourcesScreen() {
 
   const items = sources.data?.items ?? [];
   const added = addedWords(items);
-  /** Taken in, and rung by nobody: the list says why beside each. */
-  const uncalled = items.filter(arrivesUncalled).length;
+  /** The list stands on the page: there is a source on it, or a failed read to say so. */
+  const listed = items.length > 0 || (sources.error != null && !sources.data);
   const testSource = items.find((item) => item.id === testSourceId) ?? null;
   const metaSource = items.find((item) => item.id === metaSourceId) ?? null;
 
@@ -210,107 +232,140 @@ export function LeadSourcesScreen() {
     write,
   });
 
+  // What a link from another page names: brought into view once it is drawn, and opened where it is a
+  // drawer's. The browser's own jump comes before there is anything to land on.
+  const land = useRef(() => {});
+  land.current = () => {
+    const id = window.location.hash.slice(1);
+    if (id === "") return;
+    bringIntoView(id);
+    if (id === CALLING_HOURS_ANCHOR && calling && write.allowed) setHoursOpen(true);
+    if (id === SPEED_ID && readsCalls) setSpeedOpen(true);
+  };
+  const landable = panelsShown && !me.isLoading && (calling !== null || plan.error != null);
+  useEffect(() => {
+    if (!landable) return undefined;
+    land.current();
+    const again = () => land.current();
+    window.addEventListener("hashchange", again);
+    return () => window.removeEventListener("hashchange", again);
+  }, [landable]);
+
   return (
     <PageStack>
-      <PageTop
-        actions={
-          <>
-            {/* Half of the page's name, folded two rows down. */}
-            {plan.data ? (
-              <button type="button" onClick={openCallingHours} className={SECONDARY_BUTTON}>
-                Calling hours
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              disabled={!write.allowed}
-              title={write.reason ?? undefined}
-              className={PRIMARY_BUTTON}
-            >
-              <Plus aria-hidden className="h-4 w-4" />
-              Add source
-            </button>
-          </>
-        }
-      />
-      {/* What needs a decision stands open; everything else is a row that says what it holds. */}
       <AfterNotices ready={panelsShown} label="Loading your sources">
-        {/* A list with nobody in it draws nothing, and leaves no gap over the first row. */}
-        <FoldGroup rows className="[&>:empty+*]:mt-0!">
-          {write.reason ? <p className="text-meta text-ink-muted">{write.reason}</p> : null}
-          <div>
-            <HeldLeads
-              held={held}
-              holding={plan.data?.after_hours === "hold"}
-              canWrite={write.allowed}
-              statusOf={(id, action) => {
-                const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
-                return mutation.variables === id ? feedback.status : "idle";
-              }}
-              failure={
-                heldError == null
-                  ? null
-                  : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
-              }
-              leadHref={(leadId) => href(`/c/${session.orgSlug}/leads/${leadId}`)}
-              onRelease={releaseFeedback.run}
-              onDrop={dropFeedback.run}
-            />
-          </div>
-
-          {readsCalls ? <SpeedToLead session={session} dates={speedDates} added={added} /> : null}
-
-          <FoldSection
-            id={SOURCES_ID}
-            title={`Where ${own.people} come from`}
-            tone="materials"
-            icon={GitMerge}
-            value={sources.data ? sourcesWords(items) : sources.error ? NOT_LOADED() : undefined}
-            aside={uncalled > 0 ? `${uncalled} not called` : undefined}
-          >
-              <SourcesList
-                sources={sources}
-                fresh={fresh}
-                activity={activity.data}
-                canWrite={write.allowed}
-                switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
-                onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
-                onTest={openTest}
-                onRotate={setRotating}
-                onFields={setEditingFields}
-                onMeta={(item) => openMeta(item.id)}
-                onAdd={write.allowed ? () => setAdding(true) : undefined}
-              />
-          </FoldSection>
-
-          <CallingPlan
-            plan={plan}
-            shown={panelsShown}
+        {write.reason ? <p className="text-meta text-ink-muted">{write.reason}</p> : null}
+        {/* A list with nobody in it draws nothing, and leaves no gap over the first card. */}
+        <div className="empty:hidden">
+          <HeldLeads
+            held={held}
+            holding={plan.data?.after_hours === "hold"}
             canWrite={write.allowed}
-            refusal={write.reason}
-            saveStatus={savePlanFeedback.status}
-            saveError={savePlan.error}
-            savedAgents={savePlan.data?.agents_updated ?? null}
-            onSave={(next, onSaved) => savePlan.mutate(next, { onSuccess: onSaved })}
-            onReload={async () => {
-              const read = await plan.refetch({ throwOnError: true });
-              if (!read.data) throw new Error("No answer yet.");
-              savePlan.reset();
-              return read.data;
+            statusOf={(id, action) => {
+              const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
+              return mutation.variables === id ? feedback.status : "idle";
             }}
+            failure={
+              heldError == null
+                ? null
+                : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
+            }
+            leadHref={(leadId) => href(`/c/${session.orgSlug}/leads/${leadId}`)}
+            onRelease={releaseFeedback.run}
+            onDrop={dropFeedback.run}
           />
+        </div>
+        {plan.data ? <CallingNotices plan={plan.data} /> : null}
 
-          <DeliveryLog activity={activity} added={added} />
-        </FoldGroup>
+        <LightBand light="sea" className={readsCalls ? "md:grid-cols-3" : "md:grid-cols-2"}>
+          <SourcesTile
+            id={listed ? undefined : SOURCES_ID}
+            items={sources.data?.items}
+            failed={sources.error != null}
+            refusal={write.reason}
+            onAdd={() => setAdding(true)}
+          />
+          <HoursTile
+            plan={plan.data}
+            failed={plan.error != null}
+            changed={calling?.hoursChanged ?? false}
+            refusal={write.reason}
+            onChange={() => setHoursOpen(true)}
+          />
+          {readsCalls ? (
+            <SpeedTile
+              session={session}
+              dates={speedDates}
+              connected={sources.data ? items.length > 0 : null}
+              onMore={() => setSpeedOpen(true)}
+            />
+          ) : null}
+        </LightBand>
+
+        {listed ? (
+          <div id={SOURCES_ID} className="mt-2 scroll-mt-24">
+            <Section title="Your sources">
+              {sources.data ? (
+                <SourceCards
+                  items={items}
+                  fresh={fresh}
+                  activity={activity.data}
+                  canWrite={write.allowed}
+                  switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
+                  onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
+                  onTest={openTest}
+                  onRotate={setRotating}
+                  onFields={setEditingFields}
+                  onMeta={(item) => openMeta(item.id)}
+                />
+              ) : (
+                <ProblemNotice
+                  what="Your sources did not load."
+                  error={sources.error}
+                  onRetry={() => void sources.refetch()}
+                />
+              )}
+            </Section>
+          </div>
+        ) : null}
+
+        <CallingPlan
+          plan={calling}
+          failure={plan.error != null && !plan.data ? { error: plan.error, retry: () => void plan.refetch() } : null}
+          savedAgents={savePlan.data?.agents_updated ?? null}
+          hoursOpen={hoursOpen}
+          onHours={() => setHoursOpen(true)}
+        />
+
+        <DeliveryLog activity={activity} connected={items.length > 0} added={added} />
       </AfterNotices>
 
+      {calling ? (
+        <HoursDrawer
+          plan={calling}
+          open={hoursOpen}
+          onClose={() => {
+            setHoursOpen(false);
+            forgetLink(CALLING_HOURS_ANCHOR);
+          }}
+        />
+      ) : null}
+      {readsCalls ? (
+        <SpeedDrawer
+          open={speedOpen}
+          onClose={() => {
+            setSpeedOpen(false);
+            forgetLink(SPEED_ID);
+          }}
+          session={session}
+          dates={speedDates}
+          added={added}
+        />
+      ) : null}
       <AddSourceDrawer
         open={adding}
         onClose={(addedId) => {
           setAdding(false);
-          // Its row takes the cursor, which a folded one cannot.
-          if (addedId) openFold(SOURCES_ID);
           setFresh(addedId ?? null);
         }}
         create={create}
@@ -355,9 +410,8 @@ export function LeadSourcesScreen() {
         refusal={write.reason}
         onDeliveries={() => {
           openMeta("");
-          openFold(DELIVERIES_ID);
           // After the drawer has gone and given the page its scroll back.
-          window.setTimeout(() => document.getElementById(DELIVERIES_ID)?.scrollIntoView?.({ block: "start" }), 0);
+          window.setTimeout(() => bringIntoView(DELIVERIES_ID), 0);
         }}
       />
     </PageStack>

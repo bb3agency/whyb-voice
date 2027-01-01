@@ -1,9 +1,6 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { ChartPie, Clock, Filter, Timer } from "lucide-react";
-
-import { ActivityHeatmap } from "@/components/arc/activity-heatmap";
 import { BrushChart } from "@/components/arc/brush-chart";
 import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
 import {
@@ -15,15 +12,11 @@ import {
   isISODate,
   todayIST,
 } from "@/components/arc/ist-dates";
-import { Ridgeline } from "@/components/arc/ridgeline";
 import { StatsBand } from "@/components/arc/stats-band";
-import { useAgentColour } from "@/components/console/agentMark";
 import { InfoTip } from "@/components/console/infoTip";
-import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
 import { longPresets } from "@/components/console/dateChoice";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   ProblemNotice,
   RestrictionNote,
@@ -31,7 +24,6 @@ import {
   Skeleton,
   ToggleSwitch,
   formatCount,
-  formatCountOf,
 } from "@/components/ui";
 import {
   useActivityHeatmap,
@@ -46,39 +38,21 @@ import { useClientSession } from "@/lib/api/session";
 import { useAgents } from "@/lib/api/agents";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { useOwnWords } from "@/lib/api/ownWords";
-import { leadWords } from "@/lib/ownWords";
-import { endingLabel } from "@/lib/callReview";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { useKeptState } from "@/lib/keptState";
 
 import { formatDayShort } from "@/lib/istTime";
 import { metricLabel, statItems } from "../analyticsFigures";
-import { EVEN_ROWS, RowValue, WholeFigures } from "@/components/console/rowValue";
-import { FoldGroup, FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { chartError } from "../ChartRetry";
-import { CallGroupsTable, PeriodTable } from "./Breakdowns";
+import { CallGroupsCard, PeriodCard } from "./Breakdowns";
+import { BusyHours, CallLength, CallTiles, HowCallsEnded } from "./DetailCards";
 import { ActiveFilters, FiltersButton, PerformanceFilters, isNarrowed, type Narrowing } from "./Filters";
 import { LastHour } from "./LastHour";
 import { QualityWeeks } from "./QualityWeeks";
 import { ReplySpeed } from "./ReplySpeed";
-import {
-  DURATIONS_NOTE,
-  MOST_CALLS_UNDER,
-  TYPICAL_LENGTH,
-  Funnel,
-  HEATMAP_NOTE,
-  OUTCOMES_NOTE,
-  Outcomes,
-  Updating,
-  busiestWords,
-  durationAxisEnd,
-  durationRows,
-  funnelNote,
-  longestWords,
-  outcomeWords,
-} from "./PerformanceCharts";
-import { PERFORMANCE_COPY as COPY, funnelTitle } from "./copy";
+import { Updating, endingGroups } from "./PerformanceCharts";
+import { PERFORMANCE_COPY as COPY } from "./copy";
 
 /**
  * How the agents are doing over a range of IST days the owner picks (SURFACES §2).
@@ -122,7 +96,8 @@ export function PerformanceScreen() {
   const [groupBy, setGroupBy] = useKeptState<"agent" | "outcome">(`${kept}:lengths`, "agent");
   const [narrow, setNarrow] = useKeptState<Narrowing>(`${kept}:filters`, {});
   const narrowed = isNarrowed(narrow);
-  const agentColour = useAgentColour();
+  const [everyone, setEveryone] = useKeptState(`${kept}:everyone`, false);
+  const detailId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
 
@@ -140,9 +115,6 @@ export function PerformanceScreen() {
 
   const refused = me.data !== undefined && !me.data.permissions.includes("calls:read");
   const rangeWords = formatDateRange(range.start, range.end);
-  // `/v1/performance` takes the dates and the test-call switch, not the filters.
-  const everyCall = narrowed ? `${rangeWords}. ${COPY.everyCall}` : rangeWords;
-  const leadsLabel = metricLabel("leads", own);
   // The business's own words for its callers and leads. Until they are read, what they name waits
   // with them: general words that change a second later read as another figure.
   const copyRead = useBusinessCopy(session);
@@ -178,7 +150,7 @@ export function PerformanceScreen() {
         key: "narrowed",
         label: "Narrowed by agent, campaign or line, or direction",
         value: narrowed
-          ? "yes; the funnel and how calls ended still count every call"
+          ? "yes; the tiles of calls, answered and interested, how calls ended, reply speed, and goals and mistakes still count every call"
           : "no, every call",
       },
       ...(stats.data
@@ -197,8 +169,8 @@ export function PerformanceScreen() {
               key: "outcomes",
               label: "How calls ended",
               value:
-                Object.entries(perf.data.outcomes)
-                  .map(([outcome, count]) => `${endingLabel(outcome)}: ${count}`)
+                endingGroups(perf.data.endings)
+                  .map(({ label, calls: n, parts }) => `${label}: ${n}${parts.length > 0 ? ` (${parts.map((part) => `${part.label}: ${part.calls}`).join(", ")})` : ""}`)
                   .join(", ") || "nothing recorded",
             },
           ]
@@ -226,8 +198,6 @@ export function PerformanceScreen() {
     );
   }
 
-  const lengths = durations.data ? durationRows(durations.data, agentColour) : [];
-  const perfError = perf.data ? null : chartError(perf.error, "These calls did not load.", () => void perf.refetch());
   const busy = [stats, perf, timeline, heatmap, durations].some((read) => read.isFetching && read.data !== undefined);
   const glance = stats.data
     ? statItems(
@@ -241,11 +211,6 @@ export function PerformanceScreen() {
   const spendLeftOut = stats.data?.spend_withheld === "narrowed" || stats.data?.spend_withheld === "one_agent";
 
   const narrowings = [narrow.agentId, narrow.campaignId ?? narrow.lineId, narrow.direction, testCalls].filter(Boolean).length;
-  const unread = (read: { error: unknown }) => (read.error ? NOT_LOADED() : null);
-  const busiest = heatmap.data ? busiestWords(heatmap.data.cells) : null;
-  const busyIn = heatmapMetric === "calls" ? "" : `${leadsLabel}: `;
-  // `/v1/performance` takes no filter, so its rows would stand unmarked beside figures that do.
-  const notFiltered = narrowed ? COPY.notFiltered : null;
 
   return (
     <>
@@ -379,143 +344,29 @@ export function PerformanceScreen() {
           />
         </Panel>
 
-        <div className="sm:pt-1">
-        {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12">In detail</p>
-        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
-          <FoldSection
-            id="performance-funnel"
-            title={funnelTitle(own.people)}
-            tone="compliance"
-            icon={Filter}
-            info={funnelNote(leadsLabel)}
-            value={
-              <RowValue chip={notFiltered} tone="neutral">
-                {perf.data ? (
-                  <WholeFigures>
-                    {`${formatCountOf(perf.data.funnel.calls, "call")}, ${formatCount(perf.data.funnel.connected)} answered, ${formatCount(perf.data.funnel.qualified)} interested`}
-                  </WholeFigures>
-                ) : (
-                  unread(perf)
-                )}
-              </RowValue>
-            }
-          >
-            <Funnel title={funnelTitle(own.people)} funnel={perf.data?.funnel} period={everyCall} error={perfError} />
-            {perf.data && perf.data.funnel.calls > 0 ? (
-              <p className="mt-3 border-t border-line pt-3 text-meta text-ink-muted">
-                {formatCount(perf.data.inbound)} incoming, {formatCount(perf.data.outbound)} outgoing
-              </p>
-            ) : null}
-          </FoldSection>
-
-          <FoldSection
-            id="performance-outcomes"
-            title={COPY.outcomesTitle}
-            tone="materials"
-            icon={ChartPie}
-            info={OUTCOMES_NOTE}
-            value={
-              <RowValue chip={notFiltered} tone="neutral">
-                {perf.data ? <WholeFigures>{outcomeWords(perf.data.outcomes)}</WholeFigures> : unread(perf)}
-              </RowValue>
-            }
-          >
-            <Outcomes outcomes={perf.data?.outcomes} period={everyCall} error={perfError} />
-          </FoldSection>
-
-          <PeriodTable range={window} />
-
-          <FoldSection
-            id="performance-busy"
-            title={COPY.busyTitle}
-            tone="task"
-            icon={Clock}
-            info={HEATMAP_NOTE}
-            value={
-              <RowValue>
-                {!heatmap.data
-                  ? unread(heatmap)
-                  : busiest
-                    ? `${busyIn}${busiest}`
-                    : heatmap.data.cells.some((cell) => cell.count > 0)
-                      ? "No one busiest hour"
-                      : "None in this period"}
-              </RowValue>
-            }
-          >
-            <div className="mb-4">
-              <SegmentedControl
-                label={COPY.busyShow}
-                value={heatmapMetric}
-                onValueChange={(next) => setHeatmapMetric(next === "leads" ? "leads" : "calls")}
-                options={[
-                  { value: "calls", label: COPY.busyCalls },
-                  { value: "leads", label: own.sales ? leadsLabel : COPY.busyInterested },
-                ]}
-              />
+        <section aria-labelledby={detailId} className="@container space-y-3.5">
+          <div className="px-0.5">
+            <h2 id={detailId} className="text-heading text-ink">
+              {COPY.detailTitle}
+            </h2>
+            <p className="text-body text-ink-muted">{rangeWords}</p>
+          </div>
+          <CallTiles read={perf} narrowed={narrowed} />
+          <div className="grid grid-cols-1 gap-3.5 @2xl:grid-cols-2">
+            <HowCallsEnded read={perf} narrowed={narrowed} />
+            <CallLength read={durations} groupBy={groupBy} onGroupBy={setGroupBy} />
+          </div>
+          <PeriodCard range={window} />
+          <BusyHours read={heatmap} metric={heatmapMetric} onMetric={setHeatmapMetric} />
+          <div className="grid grid-cols-1 gap-3.5 @2xl:grid-cols-2">
+            <CallGroupsCard range={window} open={everyone} onOpen={setEveryone} />
+            <div className={`grid ${everyone ? "@2xl:col-span-2" : ""}`}>
+              <ReplySpeed session={session} days={days} to={range.end} narrowed={narrowed} />
             </div>
-            <ActivityHeatmap
-              // At the row's whole width its squares would make it taller than a laptop's window.
-              className="max-w-3xl"
-              title={COPY.busyTitle}
-              hideTitle
-              description={rangeWords}
-              unit={heatmapMetric === "calls" ? "calls" : leadWords(own).newLeads}
-              // The server numbers weekdays 1 (Monday) to 7; the chart counts from 0.
-              cells={heatmap.data ? heatmap.data.cells.map((cell) => ({ weekday: cell.weekday - 1, hour: cell.hour, count: cell.count })) : []}
-              loading={!heatmap.data && !heatmap.error}
-              error={chartError(heatmap.error, COPY.busyError, () => void heatmap.refetch())}
-              empty={heatmapMetric === "calls" ? "No calls in this period." : `No ${leadWords(own).newLeads} in this period.`}
-            />
-          </FoldSection>
-
-          <FoldSection
-            id="performance-length"
-            title={COPY.lengthTitle}
-            tone="script"
-            icon={Timer}
-            info={DURATIONS_NOTE}
-            value={<RowValue>{durations.data ? (longestWords(lengths) ?? "None in this period") : unread(durations)}</RowValue>}
-          >
-            <div className="mb-4">
-              <SegmentedControl
-                label={COPY.lengthCompare}
-                value={groupBy}
-                onValueChange={(next) => setGroupBy(next === "outcome" ? "outcome" : "agent")}
-                options={[
-                  { value: "agent", label: "Agent" },
-                  { value: "outcome", label: "Outcome" },
-                ]}
-              />
-            </div>
-            <Ridgeline
-              title={COPY.lengthTitle}
-              hideTitle
-              description={
-                durations.data && durations.data.other_calls > 0
-                  ? `${rangeWords}. ${formatCountOf(durations.data.other_calls, "call")} from other ${groupBy === "agent" ? "agents" : "outcomes"} are not shown.`
-                  : rangeWords
-              }
-              series={lengths}
-              rowHeight={44}
-              maxValue={durations.data ? durationAxisEnd(durations.data) : undefined}
-              labelColumn={groupBy === "agent" ? "Agent" : "Outcome"}
-              medianColumn={TYPICAL_LENGTH}
-              p90Column={MOST_CALLS_UNDER}
-              loading={!durations.data && !durations.error}
-              error={chartError(durations.error, COPY.lengthError, () => void durations.refetch())}
-              empty={COPY.lengthEmpty}
-            />
-          </FoldSection>
-
-          <CallGroupsTable range={window} />
-
-          {/* Call quality keeps to its own weeks, whatever the dates above, so it stands last. */}
-          <ReplySpeed session={session} days={days} to={range.end} />
-          <QualityWeeks />
-        </FoldGroup>
-        </div>
+          </div>
+          {/* It keeps to its own weeks, whatever the dates above, so it stands last. */}
+          <QualityWeeks narrowed={narrowed} />
+        </section>
       </PageStack>
     </>
   );
