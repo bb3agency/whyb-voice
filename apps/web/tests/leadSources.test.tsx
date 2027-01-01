@@ -1569,6 +1569,15 @@ describe("what the page says in one look", () => {
     expect(await card("Meta Lead Ads (Facebook / Instagram)")).not.toContain("this week");
   });
 
+  it("names the campaign a form is linked to, and opens its people", async () => {
+    const campaign_id = "018f3c00-0000-7000-8000-0000000000c1";
+    const caller = { ...CALLER, chosen_by: "campaign" as const, follow_up_id: null, follow_up_name: null };
+    await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, caller, campaign_id, campaign_name: "January health camp" }) });
+    expect(await card("Website form")).toContain("Asha calls themJanuary health camp");
+    const open = screen.getByRole("link", { name: /^Open the campaign/ });
+    expect(open.getAttribute("href")).toBe(`/c/acme/campaigns/${campaign_id}?tab=people`);
+  });
+
   it("does not say an agent calls people a switched-off source turns away", async () => {
     await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, active: false }) });
     expect(await card("Website form")).toContain("turned away");

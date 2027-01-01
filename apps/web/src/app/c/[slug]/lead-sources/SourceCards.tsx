@@ -52,15 +52,13 @@ const CALLER = "flex min-w-0 flex-col items-start";
 /**
  * WHO CALLS ONE SOURCE'S NEW PEOPLE, read from the server (`LeadSourceOut.caller`). The "Call new
  * leads" Follow-up is the one place that chooses the agent, so the card only says who it is and links
- * there.
+ * there. A form linked to a campaign is that campaign's alone: the card names it and opens its People.
  */
 function CalledBy({
   source,
-  goesTo,
   onFields,
 }: {
   source: LeadSource;
-  goesTo?: string;
   onFields?: (source: LeadSource) => void;
 }) {
   const own = useOwnWords();
@@ -86,7 +84,13 @@ function CalledBy({
       </div>
     );
   }
-  const action = !caller.called ? "Switch on calling" : caller.agent_name ? "Change" : "Choose an agent";
+  const campaign = source.campaign_id ? { id: source.campaign_id, name: source.campaign_name } : null;
+  const action = campaign ? "Open the campaign" : !caller.called ? "Switch on calling" : caller.agent_name ? "Change" : "Choose an agent";
+  const change = campaign
+    ? `campaigns/${campaign.id}?tab=people`
+    : caller.follow_up_id
+      ? `follow-ups/${caller.follow_up_id}`
+      : "follow-ups";
   return (
     <div className={CALLER}>
       {!source.active ? (
@@ -100,9 +104,9 @@ function CalledBy({
           {`${own.People} arrive but nobody calls them`}
         </StatusPill>
       )}
-      {source.active && named && goesTo ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{goesTo}</p> : null}
+      {campaign?.name ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{campaign.name}</p> : null}
       <Link
-        href={href(caller.follow_up_id ? `/c/${session.orgSlug}/follow-ups/${caller.follow_up_id}` : `/c/${session.orgSlug}/follow-ups`)}
+        href={href(`/c/${session.orgSlug}/${change}`)}
         className={`${TEXT_ACTION_SM} -ml-2`}
         aria-label={`${action}: who calls ${own.people} from ${rowName(source)}`}
       >
@@ -126,7 +130,6 @@ export function SourceCards({
   activity,
   canWrite,
   switching,
-  goesTo = () => undefined,
   onToggle,
   onTest,
   onRotate,
@@ -140,8 +143,6 @@ export function SourceCards({
   canWrite: boolean;
   /** The source whose switch is on its way to the server. */
   switching: string | null;
-  /** Which calls a source's people get, where it is not the usual new-enquiry ones: "Spring offer campaign". */
-  goesTo?: (source: LeadSource) => string | undefined;
   onToggle: (source: LeadSource) => void;
   onTest: (source: LeadSource) => void;
   onRotate: (source: LeadSource) => void;
@@ -207,7 +208,7 @@ export function SourceCards({
             ) : null}
             <div className="mt-3.5 flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t border-line pt-3">
               <div className="min-w-0 flex-1 basis-40">
-                <CalledBy source={source} goesTo={goesTo(source)} onFields={canWrite ? onFields : undefined} />
+                <CalledBy source={source} onFields={canWrite ? onFields : undefined} />
               </div>
               <button
                 type="button"
