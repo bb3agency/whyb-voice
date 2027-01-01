@@ -70,6 +70,7 @@ export function useTeachQuestions(
 
 /** Every read a settled question changes. */
 const AFTER_SETTLE = [
+  "account-improve",
   "teach-questions",
   "knowledge-gaps",
   "kb-knows",

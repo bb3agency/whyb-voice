@@ -124,7 +124,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "analytics",
     // Its funnel counts who is interested, from the leads' stages.
     "performance",
-    // Improve counts the people who reached the goal and wait for a word.
+    // Improve says who is ready and waits for a word.
     "account-improve",
     // Whether a WhatsApp follow-up may go: the lead's consent and the connection.
     "lead-whatsapp",
@@ -157,6 +157,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   campaigns: [
     ...SUMMARY,
+    // A script Pip repaired or one put back, and the lists Improve checks.
+    "account-improve",
     // A stalled campaign or a missing pledge is on the board of clients at risk.
     "admin/client-health",
     "campaign",
@@ -217,6 +219,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   appointments: [
     ...SUMMARY,
+    // A booking made on a call is a goal, and one the business made itself ends the wait.
+    "account-improve",
     // One day's people, the strip of days, one person's history and the settings of their calls
     // (D-1332): `appointments`, `appointment_steps` and `appointment_settings` announce it.
     "appointments",
@@ -239,6 +243,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   knowledge_gaps: [
     ...SUMMARY,
+    // The question callers asked that waits for an answer, and the count on Improve's tab.
+    "account-improve",
     "knowledge-gaps",
     "readiness",
     "teach-questions",
@@ -322,6 +328,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   agents: [
     ...SUMMARY,
+    // A rule Pip gave an agent, or one taken out.
+    "account-improve",
     // The agents that can place its calls.
     "appointment-settings",
     // How many of a client's agents are live, and the board that lists agents gone wrong.
@@ -600,6 +608,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   // only, so it never moves when a colleague talks to Pip.
   conversation: ["copilot"],
   assistant: [
+    // Whether Pip may test a fix.
+    "account-improve",
     // A big job Pip finished is in the bell.
     "notifications",
     "copilot-actions",

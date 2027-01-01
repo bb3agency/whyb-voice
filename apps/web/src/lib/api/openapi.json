@@ -107,6 +107,13 @@
       "AccountImproveOut": {
         "additionalProperties": false,
         "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
           "compare": {
             "$ref": "#/components/schemas/CompareOut"
           },
@@ -115,19 +122,16 @@
           },
           "fixes": {
             "items": {
-              "$ref": "#/components/schemas/PipFixOut"
+              "$ref": "#/components/schemas/FixOut"
             },
             "title": "Fixes",
             "type": "array"
           },
-          "follow_ups": {
-            "$ref": "#/components/schemas/FollowUpsOut"
+          "mistakes": {
+            "$ref": "#/components/schemas/MistakesOut"
           },
           "numbers": {
             "$ref": "#/components/schemas/NumbersOut"
-          },
-          "patterns": {
-            "$ref": "#/components/schemas/PatternsOut"
           },
           "window_days": {
             "title": "Window Days",
@@ -138,10 +142,10 @@
           "window_days",
           "numbers",
           "compare",
-          "patterns",
-          "follow_ups",
+          "mistakes",
           "contacts",
-          "fixes"
+          "fixes",
+          "changes"
         ],
         "title": "AccountImproveOut",
         "type": "object"
@@ -21910,6 +21914,66 @@
         "title": "ChainVerifyOut",
         "type": "object"
       },
+      "ChangeOut": {
+        "additionalProperties": false,
+        "description": "Something Pip changed with no mistake behind it, once per place.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "holder_id": {
+            "format": "uuid",
+            "title": "Holder Id",
+            "type": "string"
+          },
+          "holder_kind": {
+            "enum": [
+              "campaign",
+              "inbound_line"
+            ],
+            "title": "Holder Kind",
+            "type": "string"
+          },
+          "holder_name": {
+            "title": "Holder Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pip_repair",
+              "pip_outcomes",
+              "pip_notices",
+              "best_hours",
+              "opening_winner"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "holder_kind",
+          "holder_id",
+          "holder_name",
+          "at",
+          "detail"
+        ],
+        "title": "ChangeOut",
+        "type": "object"
+      },
       "ChargeOut": {
         "additionalProperties": false,
         "properties": {
@@ -24991,28 +25055,6 @@
       "CompareOut": {
         "additionalProperties": false,
         "properties": {
-          "best_chance": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Best Chance"
-          },
-          "best_chance_needed": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Best Chance Needed"
-          },
           "best_id": {
             "anyOf": [
               {
@@ -25056,10 +25098,6 @@
             "title": "Min Answered",
             "type": "integer"
           },
-          "min_judged": {
-            "title": "Min Judged",
-            "type": "integer"
-          },
           "total_cost_per_goal_inr": {
             "anyOf": [
               {
@@ -25093,11 +25131,8 @@
           "holders",
           "best_id",
           "best_state",
-          "best_chance",
-          "best_chance_needed",
           "differences",
           "min_answered",
-          "min_judged",
           "early_seconds",
           "total_spend_inr",
           "total_goals",
@@ -26647,6 +26682,10 @@
             "title": "On Dnc",
             "type": "integer"
           },
+          "on_lists": {
+            "title": "On Lists",
+            "type": "integer"
+          },
           "too_often_days": {
             "title": "Too Often Days",
             "type": "integer"
@@ -26657,6 +26696,7 @@
           }
         },
         "required": [
+          "on_lists",
           "on_dnc",
           "unreachable",
           "called_too_often",
@@ -29898,6 +29938,25 @@
           "per_goal_inr"
         ],
         "title": "CostWindowOut",
+        "type": "object"
+      },
+      "CountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shown",
+          "of"
+        ],
+        "title": "CountOut",
         "type": "object"
       },
       "CountsOut": {
@@ -39193,6 +39252,73 @@
         "title": "FirstWordsPartOut",
         "type": "object"
       },
+      "FixCallOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "since_fix": {
+            "title": "Since Fix",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "name",
+          "since_fix"
+        ],
+        "title": "FixCallOut",
+        "type": "object"
+      },
+      "FixDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/FixCallOut"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
+          "fix": {
+            "$ref": "#/components/schemas/FixOut"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/FixPlaceOut"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fix",
+          "places",
+          "calls"
+        ],
+        "title": "FixDetailOut",
+        "type": "object"
+      },
       "FixHolderOut": {
         "additionalProperties": false,
         "description": "Where a fix's draft waits: an Inbound line or a campaign, by id and name.",
@@ -39221,6 +39347,219 @@
           "name"
         ],
         "title": "FixHolderOut",
+        "type": "object"
+      },
+      "FixLineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "op": {
+            "enum": [
+              "added",
+              "removed",
+              "changed",
+              "same"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "where",
+          "op",
+          "before",
+          "after"
+        ],
+        "title": "FixLineOut",
+        "type": "object"
+      },
+      "FixOut": {
+        "additionalProperties": false,
+        "description": "One mistake Pip repaired, however many writes and places it took.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/components/schemas/CountOut"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "since": {
+            "$ref": "#/components/schemas/CountOut"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "watching",
+              "fixed",
+              "back"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "owner",
+                  "pip",
+                  "calls",
+                  "team",
+                  "owner_chose"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "label",
+          "state",
+          "before",
+          "since",
+          "at",
+          "turn"
+        ],
+        "title": "FixOut",
+        "type": "object"
+      },
+      "FixPlaceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "inbound_line",
+              "agent"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/FixLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "may_put_back": {
+            "title": "May Put Back",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "put_back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixPutBackOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "at",
+          "lines",
+          "rule",
+          "put_back",
+          "may_put_back"
+        ],
+        "title": "FixPlaceOut",
+        "type": "object"
+      },
+      "FixPutBackOut": {
+        "additionalProperties": false,
+        "properties": {
+          "also": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also",
+            "type": "array"
+          },
+          "expects": {
+            "format": "uuid",
+            "title": "Expects",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expects",
+          "also"
+        ],
+        "title": "FixPutBackOut",
         "type": "object"
       },
       "FlagStateOut": {
@@ -41195,25 +41534,6 @@
           "updated_at"
         ],
         "title": "FollowUpSummaryOut",
-        "type": "object"
-      },
-      "FollowUpsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "callbacks_due": {
-            "title": "Callbacks Due",
-            "type": "integer"
-          },
-          "hot_leads": {
-            "title": "Hot Leads",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "hot_leads",
-          "callbacks_due"
-        ],
-        "title": "FollowUpsOut",
         "type": "object"
       },
       "ForJobIn": {
@@ -44454,17 +44774,6 @@
       "HolderRowOut": {
         "additionalProperties": false,
         "properties": {
-          "answer_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer Rate"
-          },
           "answered": {
             "title": "Answered",
             "type": "integer"
@@ -44481,47 +44790,22 @@
             ],
             "title": "Cost Per Goal Inr"
           },
-          "drop_off_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Drop Off Share"
-          },
-          "early_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Early Rate"
-          },
-          "goal_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Goal Rate"
-          },
           "goals": {
             "title": "Goals",
+            "type": "integer"
+          },
+          "hung_up_early": {
+            "title": "Hung Up Early",
             "type": "integer"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "judged": {
+            "title": "Judged",
+            "type": "integer"
           },
           "kind": {
             "enum": [
@@ -44531,9 +44815,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "measured": {
+            "title": "Measured",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "picked_up": {
+            "title": "Picked Up",
+            "type": "integer"
           },
           "placed": {
             "title": "Placed",
@@ -44550,6 +44842,10 @@
               }
             ],
             "title": "Spend Inr"
+          },
+          "stopped_early": {
+            "title": "Stopped Early",
+            "type": "integer"
           }
         },
         "required": [
@@ -44557,12 +44853,13 @@
           "id",
           "name",
           "placed",
+          "picked_up",
           "answered",
           "goals",
-          "answer_rate",
-          "goal_rate",
-          "early_rate",
-          "drop_off_share",
+          "hung_up_early",
+          "judged",
+          "stopped_early",
+          "measured",
           "spend_inr",
           "cost_per_goal_inr"
         ],
@@ -56279,6 +56576,26 @@
         "title": "MinutePartOut",
         "type": "object"
       },
+      "MistakeAgentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MistakeAgentOut",
+        "type": "object"
+      },
       "MistakeExampleOut": {
         "additionalProperties": false,
         "description": "A call that showed the mistake, to open as its client.",
@@ -56354,43 +56671,6 @@
         "title": "MistakeFixOut",
         "type": "object"
       },
-      "MistakePatternOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agents": {
-            "items": {
-              "$ref": "#/components/schemas/PatternAgentOut"
-            },
-            "title": "Agents",
-            "type": "array"
-          },
-          "calls": {
-            "title": "Calls",
-            "type": "integer"
-          },
-          "holders": {
-            "title": "Holders",
-            "type": "integer"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "label",
-          "calls",
-          "holders",
-          "agents"
-        ],
-        "title": "MistakePatternOut",
-        "type": "object"
-      },
       "MistakeUndoOut": {
         "additionalProperties": false,
         "properties": {
@@ -56408,6 +56688,28 @@
           "version"
         ],
         "title": "MistakeUndoOut",
+        "type": "object"
+      },
+      "MistakesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpenMistakeOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked",
+          "items"
+        ],
+        "title": "MistakesOut",
         "type": "object"
       },
       "MobileNumberIn": {
@@ -57005,6 +57307,226 @@
           "is_current"
         ],
         "title": "NationalDndScrubOut",
+        "type": "object"
+      },
+      "NeedHolderOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "campaign",
+              "inbound_line"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "NeedHolderOut",
+        "type": "object"
+      },
+      "NeedNumberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_answered": {
+            "title": "Baseline Answered",
+            "type": "integer"
+          },
+          "baseline_placed": {
+            "title": "Baseline Placed",
+            "type": "integer"
+          },
+          "e164": {
+            "title": "E164",
+            "type": "string"
+          },
+          "recent_answered": {
+            "title": "Recent Answered",
+            "type": "integer"
+          },
+          "recent_placed": {
+            "title": "Recent Placed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "e164",
+          "recent_answered",
+          "recent_placed",
+          "baseline_answered",
+          "baseline_placed"
+        ],
+        "title": "NeedNumberOut",
+        "type": "object"
+      },
+      "NeedOut": {
+        "additionalProperties": false,
+        "description": "One thing that waits for the owner; only what its `kind` has is not null.",
+        "properties": {
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedHolderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "ready",
+              "callbacks",
+              "question",
+              "draft",
+              "pip_off",
+              "number"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mistake": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mistake"
+          },
+          "mistakes": {
+            "title": "Mistakes",
+            "type": "integer"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "now": {
+            "title": "Now",
+            "type": "boolean"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedNumberOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeedQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "kind",
+          "people",
+          "now",
+          "names",
+          "stage",
+          "next_at",
+          "question",
+          "mistake",
+          "mistakes",
+          "holder",
+          "number"
+        ],
+        "title": "NeedOut",
+        "type": "object"
+      },
+      "NeedQuestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "question"
+        ],
+        "title": "NeedQuestionOut",
+        "type": "object"
+      },
+      "NeedsYouOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/NeedOut"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cards",
+          "shown"
+        ],
+        "title": "NeedsYouOut",
         "type": "object"
       },
       "NewInboundLineIn": {
@@ -57982,20 +58504,13 @@
       "NumberHealthOut": {
         "additionalProperties": false,
         "properties": {
+          "baseline_answered": {
+            "title": "Baseline Answered",
+            "type": "integer"
+          },
           "baseline_placed": {
             "title": "Baseline Placed",
             "type": "integer"
-          },
-          "baseline_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Baseline Rate"
           },
           "dropped": {
             "title": "Dropped",
@@ -58005,20 +58520,17 @@
             "title": "E164",
             "type": "string"
           },
+          "judged": {
+            "title": "Judged",
+            "type": "boolean"
+          },
+          "recent_answered": {
+            "title": "Recent Answered",
+            "type": "integer"
+          },
           "recent_placed": {
             "title": "Recent Placed",
             "type": "integer"
-          },
-          "recent_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recent Rate"
           },
           "weeks": {
             "items": {
@@ -58032,9 +58544,10 @@
           "e164",
           "weeks",
           "recent_placed",
-          "recent_rate",
+          "recent_answered",
           "baseline_placed",
-          "baseline_rate",
+          "baseline_answered",
+          "judged",
           "dropped"
         ],
         "title": "NumberHealthOut",
@@ -58294,10 +58807,6 @@
       "NumbersOut": {
         "additionalProperties": false,
         "properties": {
-          "drop_ratio": {
-            "title": "Drop Ratio",
-            "type": "number"
-          },
           "min_baseline_placed": {
             "title": "Min Baseline Placed",
             "type": "integer"
@@ -58317,8 +58826,7 @@
         "required": [
           "numbers",
           "min_recent_placed",
-          "min_baseline_placed",
-          "drop_ratio"
+          "min_baseline_placed"
         ],
         "title": "NumbersOut",
         "type": "object"
@@ -58925,6 +59433,55 @@
           "answer_required"
         ],
         "title": "OpenClientRequestOut",
+        "type": "object"
+      },
+      "OpenMistakeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/MistakeAgentOut"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "holders": {
+            "title": "Holders",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "turn": {
+            "enum": [
+              "owner",
+              "pip",
+              "calls",
+              "team",
+              "owner_chose"
+            ],
+            "title": "Turn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "calls",
+          "holders",
+          "agents",
+          "turn"
+        ],
+        "title": "OpenMistakeOut",
         "type": "object"
       },
       "OpenTeachingOut": {
@@ -61579,48 +62136,6 @@
         "title": "PasteScriptIn",
         "type": "object"
       },
-      "PatternAgentOut": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "PatternAgentOut",
-        "type": "object"
-      },
-      "PatternsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "min_holders": {
-            "title": "Min Holders",
-            "type": "integer"
-          },
-          "patterns": {
-            "items": {
-              "$ref": "#/components/schemas/MistakePatternOut"
-            },
-            "title": "Patterns",
-            "type": "array"
-          }
-        },
-        "required": [
-          "patterns",
-          "min_holders"
-        ],
-        "title": "PatternsOut",
-        "type": "object"
-      },
       "PaymentAlarmOut": {
         "additionalProperties": false,
         "properties": {
@@ -62779,65 +63294,6 @@
           "ids"
         ],
         "title": "PinnedOrderIn",
-        "type": "object"
-      },
-      "PipFixOut": {
-        "additionalProperties": false,
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "holder_id": {
-            "format": "uuid",
-            "title": "Holder Id",
-            "type": "string"
-          },
-          "holder_kind": {
-            "enum": [
-              "campaign",
-              "inbound_line"
-            ],
-            "title": "Holder Kind",
-            "type": "string"
-          },
-          "holder_name": {
-            "title": "Holder Name",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "pip_repair",
-              "pip_outcomes",
-              "pip_notices",
-              "best_hours",
-              "opening_winner"
-            ],
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "holder_kind",
-          "holder_id",
-          "holder_name",
-          "at",
-          "detail"
-        ],
-        "title": "PipFixOut",
         "type": "object"
       },
       "PipecatCloudAccountOut": {
@@ -70114,24 +70570,29 @@
         "title": "PushTestOut",
         "type": "object"
       },
-      "PutBackIn": {
+      "PutBackDoneOut": {
         "additionalProperties": false,
         "properties": {
-          "contact_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 1000,
-            "minItems": 1,
-            "title": "Contact Ids",
-            "type": "array"
+          "place": {
+            "enum": [
+              "campaign",
+              "inbound_line",
+              "agent"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "place_id": {
+            "format": "uuid",
+            "title": "Place Id",
+            "type": "string"
           }
         },
         "required": [
-          "contact_ids"
+          "place",
+          "place_id"
         ],
-        "title": "PutBackIn",
+        "title": "PutBackDoneOut",
         "type": "object"
       },
       "QaQueueClient": {
@@ -95992,6 +96453,17 @@
             ],
             "title": "Calls"
           },
+          "cut_short": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cut Short"
+          },
           "drop_off_step": {
             "anyOf": [
               {
@@ -96139,6 +96611,10 @@
             "title": "Id",
             "type": "string"
           },
+          "last_week": {
+            "title": "Last Week",
+            "type": "boolean"
+          },
           "paragraph": {
             "title": "Paragraph",
             "type": "string"
@@ -96154,7 +96630,8 @@
           "week_start",
           "paragraph",
           "figures",
-          "created_at"
+          "created_at",
+          "last_week"
         ],
         "title": "WeeklySummaryOut",
         "type": "object"
@@ -98506,6 +98983,37 @@
         "title": "TestTurnOut",
         "type": "object"
       },
+      "apps__api__campaigns__account_improve_routes__PutBackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expects": {
+            "format": "uuid",
+            "title": "Expects",
+            "type": "string"
+          },
+          "place": {
+            "enum": [
+              "campaign",
+              "inbound_line",
+              "agent"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "place_id": {
+            "format": "uuid",
+            "title": "Place Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place",
+          "place_id",
+          "expects"
+        ],
+        "title": "PutBackIn",
+        "type": "object"
+      },
       "apps__api__campaigns__improve_routes__SwitchIn": {
         "additionalProperties": false,
         "properties": {
@@ -98518,6 +99026,26 @@
           "on"
         ],
         "title": "SwitchIn",
+        "type": "object"
+      },
+      "apps__api__campaigns__routes__PutBackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Contact Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contact_ids"
+        ],
+        "title": "PutBackIn",
         "type": "object"
       },
       "apps__api__compliance__kyc_routes__KycRecordOut": {
@@ -125480,7 +126008,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PutBackIn"
+                "$ref": "#/components/schemas/apps__api__campaigns__routes__PutBackIn"
               }
             }
           },
@@ -135183,7 +135711,7 @@
     },
     "/v1/improve": {
       "get": {
-        "description": "Answer rate per calling number, the campaigns and lines compared, mistakes on two or more of them, follow-up counts, contact list health and Pip's recent fixes. Spend and cost per goal are null for a role without `billing:read`.",
+        "description": "Each mistake Pip repaired with the calls that showed it before and since, what else it changed, the mistakes still being worked on, the campaigns and lines compared, the calls picked up per calling number, and contact list health. Spend and cost per goal are null for a role without `billing:read`.",
         "operationId": "get_account_improve_v1_improve_get",
         "responses": {
           "200": {
@@ -135203,7 +135731,128 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "What would make results better across every campaign and line",
+        "summary": "What Pip fixed, what works best and what was checked, across every campaign and line",
+        "tags": [
+          "improve"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/improve/fixes/{kind}": {
+      "get": {
+        "operationId": "get_fix_v1_improve_fixes__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One mistake Pip repaired: where, what changed there, and the calls that showed it",
+        "tags": [
+          "improve"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/improve/fixes/{kind}/put-back": {
+      "post": {
+        "description": "Only the lines changed for this mistake go back; every later change to the script stays. For a fix that gave the agent a rule, the rule is taken out. An Inbound line's script and an agent's rule need `org:manage`.",
+        "operationId": "put_fix_back_v1_improve_fixes__kind__put_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apps__api__campaigns__account_improve_routes__PutBackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutBackDoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "It changed since, or cannot be put back on its own"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Put back what one of Pip's fixes changed in one place, and nothing else",
+        "tags": [
+          "improve"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/improve/needs-you": {
+      "get": {
+        "description": "People ready and waiting, call-backs due, a question callers asked that nobody has answered, a mistake only the owner can settle, and a calling number fewer people pick up, each only while it is true now and only when the reader's role may act on it.",
+        "operationId": "get_needs_you_v1_improve_needs_you_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsYouOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What waits for the owner, each with one thing to do",
         "tags": [
           "improve"
         ],

@@ -9,10 +9,10 @@ import { PageTop, PageTopFrame, type PageTopProps } from "@/components/console/p
 import type { PlaceBadge } from "@/components/console/placeMark";
 import { PageColumns, Panel } from "@/components/console/panel";
 import { RouteLoading } from "@/components/console/routeLoading";
+import { useNeedsYou } from "@/lib/api/accountImprove";
 import { useAgents } from "@/lib/api/agents";
 import { useCallbacks } from "@/lib/api/callbacks";
 import { useClientRealm } from "@/lib/api/session";
-import { useTeachQuestions } from "@/lib/api/teachQuestions";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { ownWordsOf, type OwnWords } from "@/lib/ownWords";
 import { clientNavigation, inAccountWords, type NavItem } from "@/lib/clientNav";
@@ -76,8 +76,7 @@ function PlaceRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
 }
 
 function PerformanceRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
-  const questions = useTeachQuestions(useClientRealm().session).data?.items;
-  const open = questions?.filter((question) => question.why === "callers").length;
+  const open = useNeedsYou(useClientRealm().session).data?.cards.length;
   return <PlaceTabs place={place} count={(tab) => (tab === `/c/${slug}/improve` ? open : undefined)} />;
 }
 

@@ -404,10 +404,18 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         name="Improve",
         group=PERFORMANCE,
         summary=(
-            "What would make results better across every campaign and line: number health, "
-            "the weekly summary, campaigns compared, repeated mistakes and Pip's fixes."
+            "What needs the owner, the mistakes Pip fixed with the calls before and since, what "
+            "works best, and what was checked: numbers, contact lists and the weekly note."
         ),
-        aliases=("improve results", "weekly summary", "compare campaigns", "spam", "what works"),
+        aliases=(
+            "improve results",
+            "weekly summary",
+            "compare campaigns",
+            "spam",
+            "what works",
+            "pip's fixes",
+            "put back",
+        ),
         permission="leads:read",
     ),
     Screen(

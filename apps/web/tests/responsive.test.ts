@@ -252,7 +252,7 @@ describe("tap targets", () => {
       ["components/spreadsheetField.tsx", /touch:-my-3 touch:inline-block touch:py-3/],
       ["components/ui.tsx", /data-slot="filter-chip"[\s\S]{0,120}touch:min-h-11 touch:min-w-11/],
       ["app/c/[slug]/campaigns/PeopleLists.tsx", /touch:min-h-11 touch:items-center">\s*<input/],
-      ["components/improve/account/CompareCard.tsx", /overflow-wrap:anywhere\] touch:relative touch:after:absolute touch:after:-inset-y-4/],
+      ["components/improve/account/Checked.tsx", /overflow-wrap:anywhere\] touch:relative touch:after:absolute touch:after:-inset-y-4/],
       ["components/controls.ts", /export const PRIMARY_BUTTON =[^;]*touch:min-w-11[^;]*;[\s\S]*export const SECONDARY_BUTTON =[^;]*touch:min-w-11/],
       ["app/c/[slug]/go-live/GoLiveGuide.tsx", /href=\{agentHref\}[^>]*touch:after:-inset-y-3/],
       ["app/admin/QueueRow.tsx", /export const NAME_LINK =[^;]*touch:-my-3 touch:inline-block touch:py-3/],

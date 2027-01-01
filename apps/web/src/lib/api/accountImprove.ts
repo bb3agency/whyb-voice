@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * The account-wide Improve page (`GET /v1/improve`, `campaigns/account_improve.py`) and Pip's
- * weekly summaries (`GET /v1/improve/weekly-summaries`). One read feeds every section; the
- * knowledge gaps come from the teach questions (`teachQuestions.ts`), which already serve
- * "Knowledge".
+ * The account-wide Improve page (`campaigns/account_improve_routes.py`): what waits for the owner
+ * (`GET /v1/improve/needs-you`, which the Improve tab counts too), everything else on the page
+ * (`GET /v1/improve`), one of Pip's fixes opened and put back (`/v1/improve/fixes/{kind}`), and the
+ * weekly notes (`GET /v1/improve/weekly-summaries`).
  */
 
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
 import type { Holder } from "./improve";
@@ -19,19 +19,62 @@ export type AccountImprove = Schemas["AccountImproveOut"];
 export type NumberHealth = Schemas["NumberHealthOut"];
 export type HolderRow = Schemas["HolderRowOut"];
 export type Difference = Schemas["DifferenceOut"];
-export type PipFix = Schemas["PipFixOut"];
+export type OpenMistake = Schemas["OpenMistakeOut"];
+export type Fix = Schemas["FixOut"];
+export type FixDetail = Schemas["FixDetailOut"];
+export type FixPlace = Schemas["FixPlaceOut"];
+export type Change = Schemas["ChangeOut"];
+export type NeedsYou = Schemas["NeedsYouOut"];
+export type Need = Schemas["NeedOut"];
 export type WeeklySummary = Schemas["WeeklySummaryOut"];
 
 /** Past weeks one read lists (`weekly_summary.MAX_LISTED`). */
 export const PAST_WEEKS = 26;
 
 export const accountImproveKey = (org: string) => ["account-improve", org] as const;
+/** Under the page's own key, so whatever refreshes the page refreshes these. */
+export const needsYouKey = (org: string) => ["account-improve", org, "needs-you"] as const;
+export const fixKey = (org: string, kind: string) => ["account-improve", org, "fix", kind] as const;
 export const weeklySummariesKey = (org: string, limit: number) => ["weekly-summaries", org, limit] as const;
 
 export function useAccountImprove(session: Session): UseQueryResult<AccountImprove> {
   return useQuery({
     queryKey: accountImproveKey(session.orgSlug),
     queryFn: () => apiRequest<AccountImprove>(session, "/v1/improve"),
+  });
+}
+
+/** One read for the page's cards and the count on its tab, so the two are never different. */
+export function useNeedsYou(session: Session): UseQueryResult<NeedsYou> {
+  return useQuery({
+    queryKey: needsYouKey(session.orgSlug),
+    queryFn: () => apiRequest<NeedsYou>(session, "/v1/improve/needs-you"),
+  });
+}
+
+const fixPath = (kind: string) => `/v1/improve/fixes/${encodeURIComponent(kind)}`;
+
+export function useFix(session: Session, kind: string): UseQueryResult<FixDetail> {
+  return useQuery({
+    queryKey: fixKey(session.orgSlug, kind),
+    queryFn: () => apiRequest<FixDetail>(session, fixPath(kind)),
+  });
+}
+
+/** Takes one fix back in one place. Every screen that shows that script or agent reads it again. */
+export function usePutFixBack(session: Session, kind: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (place: { kind: FixPlace["kind"]; id: string; expects: string }) =>
+      apiRequest<Schemas["PutBackDoneOut"]>(session, `${fixPath(kind)}/put-back`, {
+        method: "POST",
+        body: { place: place.kind, place_id: place.id, expects: place.expects },
+      }),
+    onSuccess: () => {
+      for (const family of ["account-improve", "campaign-workspace", "inbound-lines", "script-versions", "call-mistakes", "holder-diagnosis"]) {
+        void client.invalidateQueries({ queryKey: [family, session.orgSlug] });
+      }
+    },
   });
 }
 

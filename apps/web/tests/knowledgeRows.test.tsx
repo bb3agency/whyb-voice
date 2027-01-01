@@ -3,7 +3,6 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { cloneElement } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import ImprovePage from "@/app/c/[slug]/improve/page";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/BusinessProfileScreen";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkProvider";
@@ -13,11 +12,10 @@ import { ClientRealmProvider } from "@/lib/api/session";
 
 import { expectNoA11yViolations } from "./a11y";
 import { businessProfileFixture } from "./businessProfileFixture";
-import { FULL_ACCOUNT_IMPROVE, WEEKLY_SUMMARY } from "./fixtures/accountImprove";
 import { problem, renderClientPage, type Routes } from "./harness";
 
 /**
- * Knowledge, its Business details and Improve as rows (D-1205): what a folded row says, that a press,
+ * Knowledge and its Business details as rows (D-1205): what a folded row says, that a press,
  * a link and a search open it, and that nothing which waits or failed is folded out of sight.
  */
 
@@ -300,34 +298,5 @@ describe("Business details, as rows", () => {
     expect(branches.line()).toBe("MainNot saved");
     fireEvent.click(screen.getByRole("button", { name: "Open all" }));
     await expectNoA11yViolations(container, "Business details, every row open");
-  });
-});
-
-describe("Improve, as rows", () => {
-  it("answers on each line, with what to fix as a chip, and keeps the people waiting in sight", async () => {
-    await renderClientPage(<ImprovePage params={Promise.resolve({ slug: "acme" })} />, {
-      "/v1/me": ME,
-      "/v1/improve": FULL_ACCOUNT_IMPROVE,
-      "/v1/improve/weekly-summaries?limit=2": [WEEKLY_SUMMARY],
-      "/v1/teach/questions": { items: [], open_count: 0 },
-    });
-    expect(await screen.findByRole("list", { name: "People waiting on you" })).toBeTruthy();
-    expect((await row("Number health")).line()).toBe("2 numbers1 answered less");
-    expect((await row("Shared mistakes")).line()).toBe("Said the same line again1 to fix");
-    expect((await row("Compare campaigns")).line()).toBe("Best: Rytu Khata installs, 50% reach the goal");
-    expect((await row("Cost per result")).line()).toBe("₹17 per goal");
-    expect((await row("Open questions")).line()).toBe("None open");
-    fireEvent.click((await row("Compare campaigns")).button);
-    expect(screen.getByRole("table")).toBeTruthy();
-  });
-
-  it("says a read that failed on the row itself", async () => {
-    await renderClientPage(<ImprovePage params={Promise.resolve({ slug: "acme" })} />, {
-      "/v1/me": ME,
-      "/v1/improve": FULL_ACCOUNT_IMPROVE,
-      "/v1/improve/weekly-summaries?limit=2": [WEEKLY_SUMMARY],
-      "/v1/teach/questions": problem(503),
-    });
-    await waitFor(async () => expect((await row("Open questions")).line()).toBe("Did not load"));
   });
 });
