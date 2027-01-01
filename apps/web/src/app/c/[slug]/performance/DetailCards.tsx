@@ -1,7 +1,7 @@
 "use client";
 
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ChartPie, Clock, Timer, UserRound } from "lucide-react";
+import { ChartPie, Clock, Timer } from "lucide-react";
 
 import { ActivityHeatmap } from "@/components/arc/activity-heatmap";
 import { Ridgeline } from "@/components/arc/ridgeline";
@@ -39,9 +39,6 @@ import {
 } from "./PerformanceCharts";
 import { PERFORMANCE_COPY as COPY } from "./copy";
 
-/** As many people as are drawn one by one; the rest are a number. */
-const DRAWN_PEOPLE = 10;
-
 const BIG = "text-[2.375rem] leading-[2.625rem] font-semibold tabular-nums text-ink";
 
 /** "9 farmers interested", in the business's own word; never its sales word, which would say the
@@ -60,7 +57,7 @@ function cameFrom({ inbound, outbound }: Performance): string {
 }
 
 /** Calls, the answered ones and the people who showed interest. The last counts people and not
- *  calls, so it is drawn as people and not as a part of the bar beside it. */
+ *  calls, so it has no bar: it is not a part of the calls beside it. */
 export function CallTiles({ read, narrowed }: { read: UseQueryResult<Performance>; narrowed: boolean }) {
   const own = useOwnWords();
   const data = read.data;
@@ -105,7 +102,6 @@ export function CallTiles({ read, narrowed }: { read: UseQueryResult<Performance
                 </InfoTip>
               </p>
               <p className="text-body text-ink-muted">{COPY.interestedOf}</p>
-              <People count={data.funnel.qualified} />
             </LightTile>
           </>
         )}
@@ -121,18 +117,6 @@ function ShareBar({ part, whole, className }: { part: number; whole: number; cla
       <div className="h-3 overflow-hidden rounded-full bg-surface-muted">
         {part > 0 ? <div className={`h-full min-w-3 rounded-full ${className}`} style={{ width: `${(part / whole) * 100}%` }} /> : null}
       </div>
-    </div>
-  );
-}
-
-function People({ count }: { count: number }) {
-  if (count === 0) return null;
-  return (
-    <div aria-hidden data-people className="mt-auto flex flex-wrap items-center gap-1 pt-3 text-success">
-      {Array.from({ length: Math.min(count, DRAWN_PEOPLE) }, (_, at) => (
-        <UserRound key={at} className="size-4.75" />
-      ))}
-      {count > DRAWN_PEOPLE ? <span className="pl-1 text-meta font-semibold tabular-nums">+{formatCount(count - DRAWN_PEOPLE)}</span> : null}
     </div>
   );
 }

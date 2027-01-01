@@ -309,9 +309,8 @@ describe("the performance report", () => {
     expect(within(tiles).getByText("76.5% of the calls")).toBeTruthy();
     // The business's own word keeps its capitals inside a sentence (D-1334).
     expect(words(tiles)).toMatch(/14NRI guests interested/);
-    // Ten people are drawn and the rest are a number.
-    expect(tiles.querySelectorAll("[data-people] svg")).toHaveLength(10);
-    expect(within(tiles).getByText("+4")).toBeTruthy();
+    // People are not a part of the calls, so their tile has no bar.
+    expect(tiles.querySelectorAll('[data-place="festival"] .overflow-hidden')).toHaveLength(2);
   });
 
   it("splits every call into picked up or not, and the parts add up to the tiles", async () => {
