@@ -100,7 +100,6 @@ export function AddSourceDrawer({
   const [caller, setCaller] = useState<"account" | "campaign">("account");
   const [campaignId, setCampaignId] = useState("");
   const campaigns = useCampaigns(session, open && caller === "campaign");
-  const calling = campaigns.data?.filter((each) => MAY_TAKE_PEOPLE.has(each.status)) ?? [];
   const [issued, setIssued] = useState<IssuedSecret | null>(null);
   const [addedId, setAddedId] = useState<string | undefined>(undefined);
   const valid = useFormValidation();
@@ -335,12 +334,22 @@ export function AddSourceDrawer({
                 <label className="block">
                   <span className={FIELD_LABEL}>Campaign</span>
                   <select className={FIELD} value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-                    <option value="">{campaigns.isPending ? "Loading" : calling.length === 0 ? "You have no campaign for this yet" : "Choose one"}</option>
-                    {calling.map((each) => (
-                      <option key={each.id} value={each.id}>
-                        {each.name}
-                      </option>
-                    ))}
+                    {campaigns.isPending ? (
+                      <option value="">Loading</option>
+                    ) : (
+                      <>
+                        <option value="">
+                          {campaigns.data.some((each) => MAY_TAKE_PEOPLE.has(each.status)) ? "Choose one" : "You have no campaign for this yet"}
+                        </option>
+                        {campaigns.data
+                          .filter((each) => MAY_TAKE_PEOPLE.has(each.status))
+                          .map((each) => (
+                            <option key={each.id} value={each.id}>
+                              {each.name}
+                            </option>
+                          ))}
+                      </>
+                    )}
                   </select>
                   <span className={FIELD_HINT}>Paused: they wait. Ended: “Call new {own.people}” takes them.</span>
                 </label>
