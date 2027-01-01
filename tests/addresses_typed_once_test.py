@@ -94,6 +94,7 @@ MODEL_FILES = frozenset(
         f"{SHARED}config.py",
         f"{SHARED}engine.py",
         f"{SHARED}model_lifecycle.py",
+        f"{SHARED}past_llm_models.py",
         "apps/api/agents/models.py",
         "apps/api/agents/voices.py",
         "apps/api/billing/own_stack_costs.py",
