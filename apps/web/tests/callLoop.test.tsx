@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest";
 
 import CallLoopPage from "@/app/admin/ops/call-loop/page";
-import { answerAddressConfirmation, type EngineSetup } from "@/lib/api/engineSetup";
+import type { EngineSetup } from "@/lib/api/engineSetup";
 import { ALL_LIVE_FAMILIES, familyOf } from "@/lib/live/topics";
 
 import { CALL_LOOP_READY, CALL_LOOP_TO_DO, CARRIER_BALANCE, SETUP_VOICES } from "./fixtures/callLoop";
@@ -86,15 +86,10 @@ const MODEL_STEP = {
   settings: ["in_call_model_default"],
   panel: "model_price" as const,
   model: "gemini-3.1-flash-lite",
-  gives_address: false,
   optional: false,
 };
 
 describe("the Call loop page", () => {
-  it("builds the confirmation the API expects", () => {
-    expect(answerAddressConfirmation("pipecat")).toBe("show_answer_address:pipecat");
-  });
-
   it("is read again when a setting, a key or a price is announced", () => {
     expect(ALL_LIVE_FAMILIES.has(familyOf(["admin", "ops", "engine-setup", "steps"])!)).toBe(true);
   });
@@ -303,27 +298,6 @@ describe("the Call loop page", () => {
     expect(screen.getByRole("switch", { name: /Priya/ })).toHaveProperty("disabled", false);
   });
 
-  it("shows both addresses an answering flow needs, only when asked", async () => {
-    const step = { gives_address: true, ok: false, missing: "Make the flow." };
-    const exotel: EngineSetup = {
-      ...CALL_LOOP_TO_DO,
-      checks: CALL_LOOP_TO_DO.checks.map((c, n) => (n === 0 ? { ...c, ...step } : c)),
-    };
-    await open({
-      [BASE]: exotel,
-      [`POST ${BASE}/answer-address`]: {
-        address: "https://hooks.test/answer",
-        hand_over_address: "https://hooks.test/hand-over",
-      },
-    });
-    const ask = await screen.findByRole("button", { name: "Show our addresses" });
-    expect(screen.queryByText("https://hooks.test/answer")).toBeNull();
-    fireEvent.click(ask);
-    expect(await screen.findByText("https://hooks.test/answer")).toBeTruthy();
-    expect(screen.getByText("https://hooks.test/hand-over")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Copy our hand-over address/ })).toBeTruthy();
-  });
-
   it("keeps a half-typed key when a later read fails, and stops saying that it answers", async () => {
     const step = CALL_LOOP_READY.checks[0]!;
     const answers: Parameters<typeof renderAdminPage>[1] = {
@@ -419,7 +393,6 @@ describe("a step worth doing that holds nothing back", () => {
           settings: [],
           panel: "meaning_search",
           model: null,
-          gives_address: false,
           optional: true,
         },
       ],

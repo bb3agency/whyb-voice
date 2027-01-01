@@ -379,7 +379,7 @@ async def test_a_carrier_that_moves_the_caller_when_we_leave_is_left(stand: Stan
     key, call = stand.call(Reply(calls=[("transfer_call_to_team", {})]), words=("get me a person",))
     call.session["hand_over"] = {"trigger": "When they ask.", "say_before": "Connecting you."}
     call.hand_over_closes = True
-    phone = await stand.phone(key, carrier="exotel")
+    phone = await stand.phone(key)
     await phone.until_agent_stops()
     phone.say(0.8)
     await asyncio.wait_for(phone.closed.wait(), 10)

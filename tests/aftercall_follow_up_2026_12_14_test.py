@@ -470,5 +470,5 @@ async def test_a_dial_that_was_never_placed_is_not_the_first_call_to_a_lead() ->
             text("UPDATE calls SET not_placed_reason = 'lines_full' WHERE id = :c"), {"c": unrung}
         )
         await account.call(lead_id, at=t0 + timedelta(minutes=5))
-        out = await speed.speed_to_lead(session, period="7d")
+        out = await speed.speed_to_lead(session, speed.speed_span("7d"))
     assert (out.total.median_s, out.total.within_60s) == (300, 0)

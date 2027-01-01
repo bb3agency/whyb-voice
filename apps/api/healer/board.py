@@ -550,19 +550,15 @@ def _unset(names: Iterable[str]) -> str | None:
     return next((n for n in names if not str(getattr(cfg, n, None) or "").strip()), None)
 
 
-#: The phone carriers' stored secrets, by the names Keys lists them under.
-CARRIER_KEYS: Final = ("plivo_auth_token", "exotel_api_key", "exotel_api_token")
+#: The phone carrier's stored secret, by the name Keys lists it under.
+CARRIER_KEYS: Final = ("plivo_auth_token",)
 OWN_KEYS: Final = ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key")
 
 
 def _key_action(waits: str) -> Action:
     """Open the first key that is missing: the phone carrier's secret, or one the engine in
     use calls with."""
-    cfg = get_settings()
-    if waits == "carrier_keys":
-        names = tuple(n for n in CARRIER_KEYS if n.startswith(cfg.carrier))
-    else:
-        names = OWN_KEYS
+    names = CARRIER_KEYS if waits == "carrier_keys" else OWN_KEYS
     return Action("open_credential", "Open the keys", target=_unset(names))
 
 

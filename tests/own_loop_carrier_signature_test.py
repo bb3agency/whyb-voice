@@ -39,7 +39,7 @@ async def _loop_settings(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]
 
 def _address() -> str:
     claim = placed_claim("pipecat:00000000-0000-7000-8000-000000000001:x", carrier_call_id=CALL)
-    return stream_address(get_settings(), "plivo", claim=claim)
+    return stream_address(get_settings(), claim=claim)
 
 
 def _sent(**changed: str) -> CarrierSignature:
@@ -139,7 +139,3 @@ async def test_a_stream_signed_with_the_token_just_replaced_is_taken_for_an_hour
 async def test_a_loop_that_cannot_see_plivos_request_is_judged_by_our_claim_alone() -> None:
     """Pipecat Cloud's gateway hands the bot a socket of its own, so nothing is sent at all."""
     assert await _refused_for(None) == PAST_THE_GATE
-
-
-async def test_exotel_is_not_asked_for_plivos_signature() -> None:
-    assert await _refused_for(CarrierSignature(), carrier="exotel") == PAST_THE_GATE

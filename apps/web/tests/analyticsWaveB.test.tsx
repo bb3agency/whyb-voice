@@ -13,6 +13,8 @@ import { tableCsv } from "@/lib/csvDownload";
 
 import { renderClientPage } from "./harness";
 import { SHORT_LINE } from "./shortCopy";
+import { useDateChoice } from "@/components/console/dateChoice";
+import { askedFor } from "./fixtures/dates";
 
 /**
  * Wave B analytics (W8.1, W8.2, W8.3, W8.5). What a wrong render costs here is a claim the
@@ -42,7 +44,7 @@ const SPEED: SpeedData = {
 };
 
 function Card() {
-  return <SpeedToLead session={useClientSession()} />;
+  return <SpeedToLead session={useClientSession()} dates={useDateChoice("test", 30)} />;
 }
 
 describe("How fast we called", () => {
@@ -74,13 +76,13 @@ describe("How fast we called", () => {
   });
 
   it("renders the card and the by-source row; an empty period says so", async () => {
-    await renderClientPage(<Card />, { "/v1/analytics/speed-to-lead?period=7d": SPEED });
+    await renderClientPage(<Card />, { [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: SPEED });
     expect(await screen.findByText("Website form")).toBeTruthy();
     // The band and the source row both state the typical wait.
     expect(screen.getAllByText("18 seconds")).toHaveLength(2);
 
     await renderClientPage(<Card />, {
-      "/v1/analytics/speed-to-lead?period=7d": { ...SPEED, total: { ...FIGURES, leads: 0 }, sources: [] },
+      [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: { ...SPEED, total: { ...FIGURES, leads: 0 }, sources: [] },
     });
     await waitFor(() => expect(screen.getByText(SPEED_COPY.empty)).toBeTruthy());
   });

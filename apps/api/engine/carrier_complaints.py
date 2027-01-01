@@ -281,7 +281,7 @@ def carrier_complaints() -> ComplaintsDesk:
         return desk
     from apps.api.engine.carriers import PlivoCarrier, carrier
 
-    plivo = carrier("plivo")
+    plivo = carrier()
     assert isinstance(plivo, PlivoCarrier)
     if not plivo.ready():
         raise _no_desk()

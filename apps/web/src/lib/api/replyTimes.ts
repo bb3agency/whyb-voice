@@ -38,25 +38,23 @@ export type VoiceTierKey = TierReplyTimes["tier"];
 
 export const REPLY_TIMES_PATH = "/v1/ops/reply-times";
 
-/** The server's own bounds (`DEFAULT_WINDOW_DAYS`, `MAX_WINDOW_DAYS`); the route refuses others. */
+/** The server's own (`ops/reply_times.DEFAULT_WINDOW_DAYS`). */
 export const DEFAULT_WINDOW_DAYS = 7;
-export const MAX_WINDOW_DAYS = 90;
-export const WINDOW_CHOICES: readonly number[] = [1, 7, 30, MAX_WINDOW_DAYS];
 
-/** Not org-scoped: the report belongs to no tenant. The window is in the key. */
+/** Not org-scoped: the report belongs to no tenant. The dates are in the key. */
 export const replyTimeKeys = {
-  report: (days: number) => ["admin", "ops", "reply-times", days] as const,
+  report: (days: number, to: string) => ["admin", "ops", "reply-times", days, to] as const,
 };
 
 /**
  * One window's report. No poll: the server reads every client's calls for it, and a
  * distribution over days does not move inside a minute. `enabled` is `!access.refused`.
  */
-export function useReplyTimes(days: number, enabled = true): UseQueryResult<ReplyTimeReport> {
+export function useReplyTimes(dates: { days: number; to: string }, enabled = true): UseQueryResult<ReplyTimeReport> {
   return useQuery({
-    queryKey: replyTimeKeys.report(days),
+    queryKey: replyTimeKeys.report(dates.days, dates.to),
     queryFn: () =>
-      apiRequest<ReplyTimeReport>(adminSession(), `${REPLY_TIMES_PATH}?days=${days}`),
+      apiRequest<ReplyTimeReport>(adminSession(), `${REPLY_TIMES_PATH}?days=${dates.days}&to=${dates.to}`),
     enabled,
   });
 }
@@ -202,11 +200,6 @@ export const EMPTY_COPY: Record<EmptyReason, { message: string; hint: string }> 
     hint: "It measures only connected calls and can send its figures a little after a call ends. If this persists, the platform is not reporting call quality.",
   },
 };
-
-/** "7 days", and "1 day" rather than "1 days". */
-export function windowLabel(days: number): string {
-  return `${days.toLocaleString("en-IN")} ${days === 1 ? "day" : "days"}`;
-}
 
 /** A calendar day the server already bucketed in IST, printed without shifting it again. */
 export function formatDay(day: string): string {

@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePick, dateFields, fillDates, useDateChoice, type DateChoice } from "@/components/console/dateChoice";
+import { compareDates, todayIST } from "@/components/arc/ist-dates";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { MailWarning } from "lucide-react";
@@ -14,7 +16,6 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageStack, Panel } from "@/components/console/panel";
-import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   FIELD_INLINE,
   MonoValue,
@@ -29,7 +30,6 @@ import {
   DEFAULT_WINDOW_DAYS,
   SEVERITY_MEANINGS,
   SEVERITY_ORDER,
-  WINDOW_CHOICES,
   openCounts,
   recopyTargetsOf,
   severityLabel,
@@ -41,9 +41,7 @@ import {
   type RecopyTarget,
 } from "@/lib/api/alerts";
 import { useMyWarnings, type AdminWarnings } from "@/lib/api/adminWarnings";
-import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
-import { asText } from "@/lib/copilot/types";
 import { viewAsHref } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
@@ -82,9 +80,9 @@ import { useOpenRows } from "../useOpenRows";
  * like an outage.
  */
 export function AlertsScreen() {
-  const [days, setDays] = useKeptState("ops.alerts:days", DEFAULT_WINDOW_DAYS);
+  const dates = useDateChoice("ops.alerts:dates", DEFAULT_WINDOW_DAYS);
   const access = useAdminAccess("ops:manage", "read the platform's alerts");
-  const report = useAlerts(days, useMayRead(access));
+  const report = useAlerts(dates.days, useMayRead(access), dates.picked ? dates.to : undefined);
   // Error before data: a failed poll keeps the last answer, and its "nothing is happening"
   // would stand beside the error as if it were current.
   const data = report.error ? undefined : report.data;
@@ -92,27 +90,15 @@ export function AlertsScreen() {
   /*
    * `platform_alerts` carries no tenant_id, and `detail`/`ids` are redacted at the write
    * with the alert email's own function (`core/alert_records.py`, hard rule 6), so nothing
-   * here is attributable to a client or quotes a caller. The window is the one writable
-   * field, refused against the four declared options rather than sent as a value the
-   * endpoint would 422.
+   * here is attributable to a client or quotes a caller. The dates are the writable fields,
+   * held to what the calendar offers (`fillDates`).
    */
   useCopilotSurface({
     route: "/admin/ops/alerts",
     title: "Alerts",
     realm: "admin",
     saves: "view",
-    fields: [
-      {
-        id: "alerts-window-days",
-        label: "Window (days)",
-        type: "select",
-        value: String(days),
-        options: WINDOW_CHOICES.map((choice) => ({
-          value: String(choice),
-          label: `Last ${windowLabel(choice)}`,
-        })),
-      },
-    ],
+    fields: dateFields("alerts", dates),
     facts: access.refused
       ? [
           {
@@ -123,6 +109,7 @@ export function AlertsScreen() {
         ]
       : data
         ? [
+            { key: "period", label: "Dates the list covers (IST)", value: dates.words },
             {
               key: "open",
               label: "Alarms still happening, by how loud they are",
@@ -147,7 +134,7 @@ export function AlertsScreen() {
             },
             {
               key: "complete",
-              label: "Did every episode in the window fit on this page",
+              label: "Did every episode of the dates fit on this page",
               value: data.complete ? "yes" : "no, the list is truncated",
             },
           ]
@@ -158,12 +145,7 @@ export function AlertsScreen() {
               value: report.error ? "could not be read" : "still loading",
             },
           ],
-    apply: (items) => {
-      const window = items.find((item) => item.field_id === "alerts-window-days");
-      if (window === undefined) return;
-      const chosen = Number(asText(window.value));
-      if (WINDOW_CHOICES.includes(chosen)) setDays(chosen);
-    },
+    apply: (items) => fillDates("alerts", dates, items, data?.kept_from),
   });
 
   return (
@@ -178,18 +160,9 @@ export function AlertsScreen() {
         </Panel>
       ) : (
         <>
-          <SegmentedControl
-            fill
-            label="Window"
-            className={BESIDE_TABS}
-            value={String(days)}
-            onValueChange={(value) => setDays(Number(value))}
-            options={WINDOW_CHOICES.map((choice) => ({
-              value: String(choice),
-              // The control is labelled "Window"; without "Last" all four fit across a phone.
-              label: windowLabel(choice),
-            }))}
-          />
+          <div className={`${BESIDE_TABS} flex`}>
+            <DatePick choice={dates} keptFrom={data?.kept_from} />
+          </div>
           {/* The row that must never be quiet: an alarm loud enough to email that did not
               email means the one mechanism that tells the operator failed. */}
           {data !== undefined && data.open_unmailed_pages > 0 && <NotEmailed count={data.open_unmailed_pages} />}
@@ -208,7 +181,7 @@ export function AlertsScreen() {
               <Skeleton rows={6} label="Loading the platform's alerts" />
             </Panel>
           ) : (
-            <Board report={data} />
+            <Board report={data} dates={dates} />
           )}
           <WhileEmailIsDown />
         </>
@@ -272,11 +245,6 @@ function WhileEmailIsDown() {
   );
 }
 
-/** "7 days", and "1 day" rather than "1 days". */
-function windowLabel(days: number): string {
-  return `${formatCount(days)} ${days === 1 ? "day" : "days"}`;
-}
-
 const PARTIAL_NOTE =
   "Too many alarms for one page. Showing the latest and loudest.";
 
@@ -298,7 +266,7 @@ function sorted(episodes: readonly AlertEpisode[], by: Sort): AlertEpisode[] {
 }
 
 /** The board, given a report that arrived — it cannot see `undefined`, so cannot claim from it. */
-function Board({ report }: { report: AlertReport }) {
+function Board({ report, dates }: { report: AlertReport; dates: DateChoice }) {
   const opened = useOpenRows();
   const [sort, setSort] = useState<Sort>("loudest");
   // Counted over the whole table, so a list cut short cannot change it.
@@ -325,8 +293,12 @@ function Board({ report }: { report: AlertReport }) {
       ) : (
         <ul
           className={ROW_LIST}
-          // The window the SERVER answered for, not the one the control asked for.
-          aria-label={`Every alarm still happening, then every other alarm in the last ${windowLabel(report.window_days)}`}
+          aria-label={
+            // Dates that end before today list only what was seen in them, open or not.
+            compareDates(dates.to, todayIST()) < 0
+              ? `Every alarm seen ${dates.words}`
+              : `Every alarm still happening, then every other alarm seen ${dates.words}`
+          }
         >
           {sorted(report.episodes, sort).map((episode) => (
             <EpisodeRow

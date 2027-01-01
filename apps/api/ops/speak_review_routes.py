@@ -369,7 +369,7 @@ async def _review_voice(
 
 
 def _inr_per_character(row: HostedVoiceRow) -> Decimal:
-    """The provider's published price of one character: Sarvam's list, Gnani's or
+    """The provider's published price of one character: Sarvam's list or
     Koyal's for a Clear voice, Cartesia's past its monthly allowance for a Studio one. Shown before
     a press, never billed."""
     if row.source == "byok":

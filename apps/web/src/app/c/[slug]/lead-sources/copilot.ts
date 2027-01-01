@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFields, fillDates, type DateChoice } from "@/components/console/dateChoice";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
@@ -42,6 +43,7 @@ export function useLeadSourcesCopilot({
   jsonError,
   result,
   write,
+  speedDates,
 }: {
   sources: ReturnType<typeof useLeadSources>;
   activity: ReturnType<typeof useIngestActivity>;
@@ -53,6 +55,8 @@ export function useLeadSourcesCopilot({
   jsonError: string | null;
   result: LeadSourceDryRun | null;
   write: WriteAccess;
+  /** The dates of "How fast we called"; null for somebody who may not read calls. */
+  speedDates: DateChoice | null;
 }) {
   useCopilotSurface({
     route: "/c/{slug}/lead-sources",
@@ -60,6 +64,7 @@ export function useLeadSourcesCopilot({
     realm: "client",
     saves: "view",
     fields: [
+      ...(speedDates ? dateFields("first-call-speed", speedDates) : []),
       {
         id: "lead-source-test-source",
         label: "Which source the test runs against",
@@ -87,6 +92,9 @@ export function useLeadSourcesCopilot({
       },
     ],
     facts: [
+      ...(speedDates
+        ? [{ key: "first_call_dates", label: "Dates \"How fast we called\" covers (IST)", value: speedDates.words }]
+        : []),
       {
         key: "state",
         label: "What is on screen",
@@ -165,6 +173,7 @@ export function useLeadSourcesCopilot({
       },
     ],
     apply: (items) => {
+      if (speedDates) fillDates("first-call-speed", speedDates, items);
       for (const item of items) {
         const wanted = asText(item.value);
         if (item.field_id === "lead-source-test-source") {

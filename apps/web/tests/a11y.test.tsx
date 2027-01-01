@@ -284,6 +284,7 @@ import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady, notShared } from "./fixtures/actions";
 import { UNKNOWN, balances, service, warnings } from "./balancesData";
 import { costPerMinute } from "./costPerMinuteData";
+import { askedFor } from "./fixtures/dates";
 
 /**
  * The accessibility gate, over every screen the router serves.
@@ -2306,6 +2307,7 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       "/v1/healer/incidents?days=30&limit=20": LINE_INCIDENTS,
+      [`/v1/healer/incidents?${askedFor(30)}&limit=100`]: LINE_INCIDENTS,
       "/v1/healer/fallback-phone": {
         phone_e164: "+919000000071",
         updated_at: "2026-10-09T03:00:00Z",
@@ -3535,7 +3537,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/me": ME,
       "/v1/agents": [AGENT],
       // W8.1: a week with timed leads, so the sweep covers the band and the source table.
-      "/v1/analytics/speed-to-lead?period=7d": {
+      [`/v1/analytics/speed-to-lead?${askedFor(30)}`]: {
         window: { period: "7d", start_at: "2026-08-07T00:00:00+05:30", end_at: "2026-08-14T00:00:00+05:30", timezone: "Asia/Kolkata" },
         total: { leads: 4, called: 3, median_s: 22, within_60s: 2, reached: 2, never_reached: 1, waiting: 1, interested: 1, from_release: 0 },
         sources: [
@@ -4248,7 +4250,7 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       // D-944: this week measured in two languages, an earlier week unmeasured.
-      "/v1/analytics/reply-speed?weeks=4": REPLY_SPEED_FIXTURE,
+      [`/v1/analytics/reply-speed?${askedFor(30)}`]: REPLY_SPEED_FIXTURE,
       [`/v1/performance?days=30&to=${todayIST()}&test_calls=false`]: {
         days: 30,
         funnel: { calls: 51, connected: 39, qualified: 14 },
@@ -5190,7 +5192,6 @@ const ADMIN_SCREENS: Screen[] = [
           label: "our own call loop",
           in_use: false,
           buying_blocked: null,
-          answering_blocked: null,
         },
       ],
       "/v1/admin/new-numbers?engine=pipecat": { clients: JOURNEYS, total: JOURNEYS.length },
@@ -5622,7 +5623,7 @@ const ADMIN_SCREENS: Screen[] = [
         ...ADMIN_ME,
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
-      "/v1/ops/reply-times?days=7": replyTimeReport(),
+      [`/v1/ops/reply-times?${askedFor(7)}`]: replyTimeReport(),
     },
   },
   {
@@ -5635,7 +5636,7 @@ const ADMIN_SCREENS: Screen[] = [
         ...ADMIN_ME,
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
-      "/v1/ops/reply-speed-by-language?weeks=4": {
+      [`/v1/ops/reply-speed-by-language?${askedFor(28)}`]: {
         ...REPLY_SPEED_FIXTURE,
         clients: 3,
         complete: true,
@@ -5653,7 +5654,7 @@ const ADMIN_SCREENS: Screen[] = [
         ...ADMIN_ME,
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
-      "/v1/ops/copilot-quality?days=7&realm=client": pipQualityReport(),
+      [`/v1/ops/copilot-quality?${askedFor(7)}&realm=client`]: pipQualityReport(),
     },
   },
   {
@@ -5857,38 +5858,20 @@ const ADMIN_SCREENS: Screen[] = [
         studio_ready: false,
         note: "2 voices are offered to clients.",
       },
-      "/v1/ops/voices/gnani-voices": {
-        enabled: false,
-        ready: false,
-        key_saved: false,
-        price_inr_per_kchar: null,
-        published_inr_per_kchar: "1.80",
-        published_read_on: "2026-12-19",
-        published_source: "https://docs.gnani.ai/resources/limits-and-billing",
-        minutes_attested: false,
-        voices_on: 0,
-        disclosed: false,
-        missing: ["Save our Gnani account."],
-        live_calls: 0,
-        places: 18,
-        can_test: true,
-        test_accounts: [{ tenant_id: "0192f0aa-1111-7000-8000-000000000001", name: "Sri Stores" }],
-        agents_to_change: [],
-      },
       "/v1/ops/voices/koyal-voices": {
         enabled: false,
         ready: false,
         key_saved: false,
         price_inr_per_kchar: null,
-        published_inr_per_kchar: "1.80",
+        published_inr_per_kchar: "0.65",
         published_read_on: "2026-12-19",
-        published_source: "https://docs.gnani.ai/resources/limits-and-billing",
+        published_source: "https://cx.plivo.com/billing/plans-and-pricing",
         minutes_attested: false,
         voices_on: 0,
         disclosed: false,
         missing: ["Save our Koyal account."],
         live_calls: 0,
-        places: 18,
+        places: 45,
         can_test: true,
         test_accounts: [{ tenant_id: "0192f0aa-1111-7000-8000-000000000001", name: "Sri Stores" }],
         agents_to_change: [],

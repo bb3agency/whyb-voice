@@ -29,12 +29,16 @@ import { lookup } from "@/lib/lookup";
 import { RecordLoading } from "../../ClientPageTop";
 import { STATUS_TONES, STATUS_WORDS } from "../followUpCopy";
 import { isFollowUpConflict, useConflictToast } from "./conflict";
+import { dateFields, fillDates, useDateChoice } from "@/components/console/dateChoice";
 import { PublishPanel } from "./PublishPanel";
 import { ResultsTab } from "./ResultsTab";
 import { RunsTab } from "./RunsTab";
 import { StepsTab, type AskedStep } from "./StepsTab";
 import { wordsFor } from "@/lib/plainWords";
 import { useOwnWords } from "@/lib/api/ownWords";
+
+/** What the results open on, the days the page's own heading counts. */
+const RESULT_DAYS = 30;
 
 const tabs = (people: string) => [
   { value: "steps", label: "Steps" },
@@ -64,6 +68,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
   const [tab, setTab] = useState("steps");
   /** The step a publish problem was pressed for, until the list has opened it. */
   const [asked, setAsked] = useState<AskedStep | null>(null);
+  const resultDates = useDateChoice(`follow-up-results:${session.orgSlug}`, RESULT_DAYS);
   const data = query.data;
 
   useCopilotSurface(
@@ -72,7 +77,8 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
           route: `/c/${slug}/follow-ups/${followUpId}`,
           title: data.name,
           realm: "client",
-          fields: [],
+          saves: "view",
+          fields: dateFields("follow-up-results", resultDates),
           facts: [
             { key: "status", label: "Status", value: lookup(STATUS_WORDS, data.status) ?? data.status },
             { key: "starts", label: "What starts it", value: data.starts_when },
@@ -83,8 +89,12 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
               label: "Changes not published",
               value: data.has_unpublished_changes ? "yes" : "no",
             },
+            { key: "result_dates", label: "Dates its Results tab covers (IST)", value: resultDates.words },
           ],
-          apply: () => {},
+          apply: (items) => {
+            fillDates("follow-up-results", resultDates, items);
+            setTab("results");
+          },
         }
       : null,
   );
@@ -194,7 +204,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
             value === "runs" ? (
               <RunsTab followUp={data} canStop={write.allowed} />
             ) : value === "results" ? (
-              <ResultsTab followUp={data} />
+              <ResultsTab followUp={data} dates={resultDates} />
             ) : (
               <StepsTab followUp={data} canEdit={write.allowed} asked={asked} onAsked={() => setAsked(null)} />
             )

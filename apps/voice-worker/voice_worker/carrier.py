@@ -1,8 +1,7 @@
 """A carrier's audio stream: who is calling, whose call the address says it is, and the framing.
 
-VERIFIED-VENDOR-DOCS, read 2 Dec 2026, under `own-loop-findings/2026-12-02/`:
-`plivo/voice-agents_audio-streaming_concepts_audio-streaming-reference.md` and
-`exotel/agentstream_websocket-protocol.md`.
+VERIFIED-VENDOR-DOCS, read 2 Dec 2026:
+`own-loop-findings/2026-12-02/plivo/voice-agents_audio-streaming_concepts_audio-streaming-reference.md`.
 """
 
 from __future__ import annotations
@@ -12,23 +11,20 @@ import base64
 import binascii
 import json
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Final, get_args
-from urllib.parse import parse_qsl
 
 from fastapi import WebSocket, WebSocketDisconnect
 from loguru import logger
 from pipecat.frames.frames import AudioRawFrame, Frame, InputAudioRawFrame
 from pipecat.serializers.base_serializer import FrameSerializer
-from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.serializers.plivo import PlivoFrameSerializer
 from pydantic import ValidationError
 from whyb_shared.line_quality import CallerLine
 from whyb_shared.loop_places import shared_build
 from whyb_shared.voice_session import (
-    CarrierName,
     CarrierSignature,
     HearingProvider,
     OpenSession,
@@ -40,11 +36,10 @@ from voice_worker.settings import SAMPLE_RATE
 
 #: A carrier sends `start` as soon as its socket is open. Anything that does not is not one.
 HANDSHAKE_TIMEOUT_S: Final = 5.0
-#: Exotel greets with `connected` before `start`; nothing sends more than that.
+#: More than a carrier says before `start`.
 _HANDSHAKE_MESSAGES: Final = 4
-#: Audio out, in 10 ms steps per message. Exotel takes 3,200 bytes at the least, which at this
-#: rate is 200 ms; Plivo has no such floor, and smaller is quicker to cut off.
-_OUT_STEPS: Final[dict[CarrierName, int]] = {"plivo": 2, "exotel": 20}
+#: Audio out, in 10 ms steps per message: small, because smaller is quicker to cut off.
+OUT_STEPS: Final = 2
 
 #: A caller who waited longer than this for our loop spoke to nobody meanwhile. An ordinary call is
 #: opened and its providers reached well inside it, and then nothing is left out: the "hello?" of
@@ -61,8 +56,6 @@ _OLDEST_S: Final = 300.0
 _PACE_AFTER_S: Final = 0.5
 _PACE_OF_SPEECH: Final = 0.5
 
-OnStop = Callable[[], Awaitable[None]]
-
 
 class NotACallError(Exception):
     """The socket did not open the way a carrier opens one."""
@@ -70,17 +63,8 @@ class NotACallError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class CarrierStream:
-    carrier: CarrierName
     stream_id: str
     call_id: str
-    from_number: str = ""
-    to_number: str = ""
-    #: The address's parameters as Exotel gives them back in its first message.
-    parameters: Mapping[str, Any] = field(default_factory=dict)
-
-    @property
-    def out_steps(self) -> int:
-        return _OUT_STEPS[self.carrier]
 
 
 def read_claim(body: Any) -> tuple[str, str]:
@@ -98,41 +82,18 @@ def read_claim(body: Any) -> tuple[str, str]:
     return str(body.get("c") or ""), str(body.get("s") or "")
 
 
-def _short_claim(value: Any) -> tuple[str, str]:
-    """The same two in Exotel's one parameter, `<claim>.<signature>`."""
-    claim, dot, signature = value.partition(".") if isinstance(value, str) else ("", "", "")
-    return (claim, signature) if dot else ("", "")
-
-
 def _started(message: Mapping[str, Any]) -> CarrierStream | None:
     start = message.get("start")
     if message.get("event") != "start" or not isinstance(start, Mapping):
         return None
     if start.get("callId") and start.get("streamId"):
-        return CarrierStream("plivo", str(start["streamId"]), str(start["callId"]))
-    stream_id = start.get("stream_sid") or message.get("stream_sid")
-    if start.get("call_sid") and stream_id:
-        return CarrierStream(
-            "exotel",
-            str(stream_id),
-            str(start["call_sid"]),
-            str(start.get("from") or "")[:32],
-            str(start.get("to") or "")[:32],
-            _parameters(start.get("custom_parameters")),
-        )
+        return CarrierStream(str(start["streamId"]), str(start["callId"]))
     return None
 
 
-def _parameters(stated: Any) -> Mapping[str, Any]:
-    """Exotel's page shows an object. Pipecat's own type for it allows the query as text."""
-    if isinstance(stated, str):
-        return dict(parse_qsl(stated.lstrip("?")))
-    return stated if isinstance(stated, Mapping) else {}
-
-
 async def shake_hands(websocket: WebSocket) -> CarrierStream:
-    """Read up to the carrier's `start`. Which carrier it is comes from the message, because
-    Pipecat Cloud hands over the socket without the path it was opened on."""
+    """Read up to the carrier's `start`. A call is known by that message, because Pipecat Cloud
+    hands over the socket without the path it was opened on."""
     try:
         async with asyncio.timeout(HANDSHAKE_TIMEOUT_S):
             for _ in range(_HANDSHAKE_MESSAGES):
@@ -165,28 +126,19 @@ def carrier_signature(websocket: WebSocket) -> CarrierSignature:
 def open_request(
     stream: CarrierStream,
     body: Any,
-    query: Mapping[str, Any],
     *,
     signed: CarrierSignature | None = None,
 ) -> OpenSession:
-    """Where the claim is looked for, in order: what Exotel gave back, the address itself, and
-    the `body` a Plivo address or Pipecat Cloud's gateway carries. Exotel may take parameters
-    off the address it opens (`pipecat/pipecat_telephony_exotel-websockets.md`)."""
-    claim, signature = _short_claim(stream.parameters.get("c"))
-    if not claim:
-        claim, signature = _short_claim(query.get("c"))
-    if not claim:
-        claim, signature = read_claim(body)
+    """`body`: what the stream's address or Pipecat Cloud's gateway carries (`read_claim`)."""
+    claim, signature = read_claim(body)
     try:
         return OpenSession(
-            carrier=stream.carrier,
+            carrier="plivo",
             carrier_call_id=stream.call_id,
             claim=claim,
             signature=signature,
-            from_number=stream.from_number,
-            to_number=stream.to_number,
             announces=True,
-            carrier_signature=signed if stream.carrier == "plivo" else None,
+            carrier_signature=signed,
             # Only our own server sees the carrier's request; Pipecat Cloud hands over the socket.
             place="own_server" if signed is not None else "pipecat_cloud",
             build=shared_build(),
@@ -296,34 +248,6 @@ class _Plivo(PlivoFrameSerializer):
         return await super().serialize(frame)
 
 
-class _Exotel(ExotelFrameSerializer):
-    """Exotel's framing. It says `stop` when the call is over and may leave the socket open."""
-
-    def __init__(
-        self, stream: CarrierStream, on_stop: OnStop, line: CallerLine | None = None
-    ) -> None:
-        self._line = line
-        super().__init__(stream_sid=stream.stream_id, call_sid=stream.call_id)
-        self._on_stop = on_stop
-
-    async def deserialize(self, data: str | bytes) -> Frame | None:
-        # Only a short message is parsed twice; the rest is audio.
-        if len(data) < 1000:
-            with suppress(ValueError, AttributeError):
-                if json.loads(data).get("event") == "stop":
-                    await self._on_stop()
-                    return None
-        frame = await super().deserialize(data)
-        # Its stamps are left alone: its pages give 10 for the second message in one place and 200
-        # in another, and never say of what.
-        _from_caller(self._line, frame, None)
-        return frame
-
-    async def serialize(self, frame: Frame) -> str | bytes | None:
-        _from_agent(self._line, frame)
-        return await super().serialize(frame)
-
-
 def _from_caller(line: CallerLine | None, frame: Frame | None, stamp: object) -> None:
     if line is not None and isinstance(frame, InputAudioRawFrame):
         line.caller(frame.audio, stamp)
@@ -336,19 +260,17 @@ def _from_agent(line: CallerLine | None, frame: Frame) -> None:
 
 def framing(
     stream: CarrierStream,
-    on_stop: OnStop,
     late: LateAudio,
     line: CallerLine | None = None,
     played: Played | None = None,
 ) -> FrameSerializer:
     """`line` is told of every sound either way: the caller's to be measured, the agent's so that
     its echo is not. `played` is told what Plivo has played."""
-    if stream.carrier == "plivo":
-        return _Plivo(stream, late, line, played)
-    return _Exotel(stream, on_stop, line)
+    return _Plivo(stream, late, line, played)
 
 
 __all__ = [
+    "OUT_STEPS",
     "CarrierStream",
     "LateAudio",
     "NotACallError",

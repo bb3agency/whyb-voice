@@ -45,13 +45,10 @@ SARVAM_HEARING_INR_PER_MIN: Final = Decimal("0.49")
 SARVAM_SPEECH_INR_PER_KCHAR: Final = MappingProxyType(
     {"bulbul:v4-flash": Decimal("2.00"), "bulbul:v3": Decimal("3.00")}
 )
-#: Gnani's, for every voice and model: "₹18 per 10,000 characters of `text`", prices excluding GST
-#: (docs.gnani.ai `resources/limits-and-billing`). Under Sarvam's cheapest, so
-#: the Clear floor, struck on Sarvam's voice, holds for a call on a Gnani one.
-GNANI_SPEECH_INR_PER_KCHAR: Final = Decimal("1.80")
 #: Koyal's, for every voice: ₹0.65 per 1,000 characters of all text sent, spoken or cancelled, on an
 #: Indian account, before GST (Plivo support, 19 Dec 2026, relayed by the founder; the same figure
-#: in our console). Under Sarvam's cheapest too.
+#: in our console). Under Sarvam's cheapest, so the Clear floor, struck on Sarvam's voice, holds for
+#: a call on a Koyal one.
 KOYAL_SPEECH_INR_PER_KCHAR: Final = Decimal("0.65")
 
 
@@ -67,11 +64,6 @@ class PublishedSpeech:
 
 PUBLISHED_SPEECH: Final[Mapping[str, PublishedSpeech]] = MappingProxyType(
     {
-        "gnani": PublishedSpeech(
-            GNANI_SPEECH_INR_PER_KCHAR,
-            date(2026, 12, 19),
-            "https://docs.gnani.ai/resources/limits-and-billing",
-        ),
         "plivo": PublishedSpeech(
             KOYAL_SPEECH_INR_PER_KCHAR,
             date(2026, 12, 19),
@@ -166,16 +158,12 @@ def warm_usd_per_day(min_agents: int, usd_per_warm_min: Decimal | None) -> Decim
     return usd_per_warm_min * RESERVED_MINUTES_PER_INSTANCE_DAY * max(min_agents, 0)
 
 
-def _line(carrier: str) -> MinutePart:
+def _line() -> MinutePart:
     return MinutePart(
         label="The phone line",
         published=f"₹{PLIVO_LINE_INR_PER_MIN} a minute on Plivo, in 30-second steps",
         inr_per_min=PLIVO_LINE_INR_PER_MIN,
         source=_PLIVO_PAGE,
-        note=None
-        if carrier == "plivo"
-        else "This account is not on Plivo and its carrier publishes no price. Read the rate "
-        "off the carrier's quote.",
     )
 
 
@@ -204,9 +192,7 @@ def _clear_voice(model: str, chars_per_call_minute: Decimal) -> MinutePart:
 def _line_of(engine: str) -> MinutePart:
     if engine not in OWN_KEY_ENGINES:
         raise ValueError(f"{engine!r} does not run on our own keys")
-    from apps.api.core.settings import get_settings
-
-    return _line(get_settings().carrier)
+    return _line()
 
 
 def carrier_parts(engine: str) -> tuple[MinutePart, ...]:
@@ -241,7 +227,6 @@ def parts_total(parts: tuple[MinutePart, ...]) -> Decimal:
 
 
 __all__ = [
-    "GNANI_SPEECH_INR_PER_KCHAR",
     "KOYAL_SPEECH_INR_PER_KCHAR",
     "MAYNA_HEARING_INR_PER_MIN",
     "PLIVO_LINE_INR_PER_MIN",

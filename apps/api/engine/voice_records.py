@@ -35,7 +35,7 @@ from whyb_shared.engine import (
 )
 from whyb_shared.engine_scope import named_handle
 from whyb_shared.events import TERMINAL_STATUSES, CallDirection, CallStatus
-from whyb_shared.voice_session import CallReport, CarrierName
+from whyb_shared.voice_session import CallReport
 
 from apps.api.core.envelope import open_fields, seal_to_fields
 from apps.api.db.base import uuid7
@@ -362,9 +362,6 @@ class CallFacts(BaseModel):
     #: The call opened on the stopped words (no credit, or an agent that is stopped), not on the
     #: client's agent (`ExecutionSnapshot.turned_away`).
     turned_away: bool = False
-    #: The phone company can put this call through. False for one placed straight into a stream
-    #: where only a call in a flow can be moved.
-    movable: bool = True
     #: The caller's earlier times on the line with our loop, each ended by a transfer nobody
     #: picked up or a stream that broke, and when the present one began on the call's clock.
     parts: list[CallPart] = Field(default_factory=list)
@@ -442,7 +439,8 @@ class CallRow:
     tenant_id: UUID
     engine_agent_ref: str
     direction: CallDirection
-    carrier: CarrierName
+    #: `exotel` on a call from before D-1409 removed it.
+    carrier: str
     carrier_call_id: str | None
     status: CallStatus
     cause: str
@@ -533,7 +531,7 @@ async def insert_call(
     tenant_id: UUID,
     engine_agent_ref: str,
     direction: CallDirection,
-    carrier: CarrierName,
+    carrier: str,
     carrier_call_id: str | None,
     status: CallStatus,
     time_limit_s: int,
@@ -585,7 +583,7 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
     assert row.answered_at is not None
     facts, told = row.facts(), row.own_report()
     if again_at:
-        left = facts.phoned_at or datetime.fromtimestamp(again_at, UTC)
+        left = datetime.fromtimestamp(again_at, UTC)
     else:
         assert row.handed_over_at is not None
         left = told.ended_at if told is not None and row.reported_at else row.handed_over_at

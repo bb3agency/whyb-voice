@@ -47,6 +47,14 @@ export function useLineIncidents(session: Session): UseQueryResult<LineIncidents
   });
 }
 
+/** The problems of the dates chosen, for the row that looks back. */
+export function usePastLineIncidents(session: Session, dates: { days: number; to: string }): UseQueryResult<LineIncidents> {
+  return useQuery({
+    queryKey: [...healerKeys.incidents(session.orgSlug), dates.days, dates.to],
+    queryFn: () => apiRequest<LineIncidents>(session, `${LINE_INCIDENTS_PATH}?days=${dates.days}&to=${dates.to}&limit=100`),
+  });
+}
+
 export function useRestoreLine(session: Session) {
   const client = useQueryClient();
   return useMutation({

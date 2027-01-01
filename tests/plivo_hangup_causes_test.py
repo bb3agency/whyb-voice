@@ -56,14 +56,14 @@ def _hung_up(**fields: str) -> dict[str, str]:
 def test_an_unanswered_calls_cause_is_read_name_then_code_then_raw(
     fields: dict[str, str], status: CallStatus
 ) -> None:
-    event = read_event("plivo", _hung_up(**fields))
+    event = read_event(_hung_up(**fields))
     assert event is not None and event.status == status
 
 
 def test_lines_full_and_our_account_are_told_by_the_code_beside_a_raw_cause() -> None:
-    full = read_event("plivo", _hung_up(HangupCause="NORMAL_CLEARING", HangupCauseCode="5030"))
+    full = read_event(_hung_up(HangupCause="NORMAL_CLEARING", HangupCauseCode="5030"))
     assert full is not None and lines_were_full("plivo", full.cause)
-    broke = read_event("plivo", _hung_up(HangupCause="CALL_REJECTED", HangupCauseCode="1010"))
+    broke = read_event(_hung_up(HangupCause="CALL_REJECTED", HangupCauseCode="1010"))
     assert broke is not None and refused_for_our_account("plivo", broke.cause)
 
 

@@ -1,8 +1,7 @@
 """What a stream address says about its call, and that it fits where it has to go.
 
-FAILS IF: Exotel's address outgrows the 256 characters of parameters its Voicebot step carries,
-a claim can be changed or made by anyone else, a key being rotated out stops opening calls, or
-our API refuses a message from a newer call loop.
+FAILS IF: a claim can be changed or made by anyone else, a key being rotated out stops opening
+calls, or our API refuses a message from a newer call loop.
 """
 
 from __future__ import annotations
@@ -24,7 +23,6 @@ from apps.api.main import app
 from apps.api.reliability import call_claims, engine_intake_keys
 from apps.api.reliability.call_claims import (
     BODY_MAX,
-    EXOTEL_QUERY_MAX,
     CallClaim,
     inbound_claim,
     placed_claim,
@@ -40,7 +38,7 @@ from whyb_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession, Re
 OURS = call_ref(uuid4(), uuid4())
 #: A phone number at its longest: `+` and fifteen digits (E.164).
 LONGEST_NUMBER = "+919876543210987"
-EXOTEL_SID = "0123456789abcdef0123456789abcdef"
+HEX_ID = "0123456789abcdef0123456789abcdef"
 PLIVO_UUID = "78737f83-4660-490d-98e1-025dfe4b5c8f"
 
 
@@ -60,36 +58,7 @@ def _longest_host() -> str:
     return "a" * (limit - 2) + ".b"
 
 
-@pytest.mark.parametrize("host", ["", "longest"])
-@pytest.mark.parametrize(
-    "claim",
-    [
-        lambda: placed_claim(OURS),
-        lambda: placed_claim(OURS, carrier_call_id=EXOTEL_SID),
-        lambda: inbound_claim(EXOTEL_SID, from_number=LONGEST_NUMBER, to_number=LONGEST_NUMBER),
-        lambda: inbound_claim(EXOTEL_SID, from_number="sip:" + "x" * 200, to_number="9" * 200),
-    ],
-    ids=["placed", "placed-named", "inbound", "inbound-with-a-strange-caller"],
-)
-def test_an_exotel_address_fits_the_parameters_exotel_carries(
-    claim: Any, host: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        get_settings(), "voice_worker_service_host", _longest_host() if host else ""
-    )
-    if host:
-        monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
-    query = urlsplit(
-        stream_address(get_settings(), "exotel", claim=claim(), sample_rate=8000)
-    ).query
-    assert len(query) < EXOTEL_QUERY_MAX, (len(query), query)
-    assert len(parse_qs(query)) <= 3
-    assert "%" not in query, "nothing a carrier's own decoding could change"
-
-
-@pytest.mark.parametrize(
-    "call", [EXOTEL_SID, PLIVO_UUID, PLIVO_UUID.upper(), "ex-9", "", "c" * 199]
-)
+@pytest.mark.parametrize("call", [HEX_ID, PLIVO_UUID, PLIVO_UUID.upper(), "ex-9", "", "c" * 199])
 def test_a_claim_comes_back_as_it_was_written(call: str) -> None:
     claim = placed_claim(OURS, carrier_call_id=call)
     held = read_claim(claim, sign_call_claim(claim))
@@ -104,7 +73,7 @@ def test_a_claim_comes_back_as_it_was_written(call: str) -> None:
 
 def test_the_numbers_are_hidden_and_never_the_same_twice() -> None:
     one, two = (
-        inbound_claim(EXOTEL_SID, from_number=LONGEST_NUMBER, to_number=LONGEST_NUMBER)
+        inbound_claim(HEX_ID, from_number=LONGEST_NUMBER, to_number=LONGEST_NUMBER)
         for _ in range(2)
     )
     assert one != two
@@ -112,7 +81,7 @@ def test_the_numbers_are_hidden_and_never_the_same_twice() -> None:
 
 
 def test_the_signature_is_at_least_128_bits_and_covers_every_byte() -> None:
-    claim = inbound_claim(EXOTEL_SID, from_number="1", to_number="2")
+    claim = inbound_claim(HEX_ID, from_number="1", to_number="2")
     signature = sign_call_claim(claim)
     assert len(base64.urlsafe_b64decode(signature + "==")) * 8 >= 128
     for at in range(len(claim)):
@@ -140,7 +109,7 @@ def test_a_key_being_rotated_out_still_opens_the_calls_it_signed(
             monkeypatch.setattr(module, "intake_ring", lambda: held)
 
     ring(old)
-    claim = inbound_claim(EXOTEL_SID, from_number="+911", to_number="+912")
+    claim = inbound_claim(HEX_ID, from_number="+911", to_number="+912")
     signature = sign_call_claim(claim)
     ring(new, old)
     held = read_claim(claim, signature)
@@ -158,7 +127,7 @@ def _body(address: str) -> dict[str, str]:
 
 
 def test_on_our_own_server_plivo_streams_to_the_plivo_path_and_names_no_agent() -> None:
-    address = stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+    address = stream_address(get_settings(), claim=placed_claim(OURS))
     parts = urlsplit(address)
     assert (parts.netloc, parts.path) == ("loop.example.test", "/ws/plivo")
     assert "serviceHost" not in parse_qs(parts.query)
@@ -174,22 +143,12 @@ def test_on_pipecat_cloud_plivo_streams_to_the_generic_endpoint_of_our_agent(
     monkeypatch.setattr(
         get_settings(), "voice_worker_stream_url", "wss://ap-south.api.pipecat.daily.co"
     )
-    address = stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+    address = stream_address(get_settings(), claim=placed_claim(OURS))
     parts = urlsplit(address)
     assert parts.netloc == "ap-south.api.pipecat.daily.co"
     assert parts.path == "/ws/generic/whyb-voice.org-1"
     assert set(parse_qs(parts.query)) == {"body"}
     assert set(_body(address)) == {"c", "s"}
-
-
-def test_on_pipecat_cloud_exotel_streams_where_its_guide_says(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
-    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "whyb-voice.org-1")
-    parts = urlsplit(stream_address(get_settings(), "exotel", claim=placed_claim(OURS)))
-    assert parts.path == "/ws/exotel"
-    assert parse_qs(parts.query)["serviceHost"] == ["whyb-voice.org-1"]
 
 
 def test_pipecat_cloud_without_the_agents_name_streams_nowhere(
@@ -198,7 +157,7 @@ def test_pipecat_cloud_without_the_agents_name_streams_nowhere(
     monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
     monkeypatch.setattr(get_settings(), "voice_worker_service_host", "")
     with pytest.raises(ProblemError) as raised:
-        stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
+        stream_address(get_settings(), claim=placed_claim(OURS))
     assert raised.value.code == "voice_worker_not_configured"
 
 

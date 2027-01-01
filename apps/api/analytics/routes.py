@@ -61,6 +61,16 @@ To = Annotated[
     date | None,
     Query(description="The last IST day of the range (YYYY-MM-DD). Today when left out."),
 ]
+#: `days` for a read that still answers a request naming its period the earlier way.
+DaysIfAny = Annotated[
+    int | None,
+    Query(
+        ge=1,
+        le=service.MAX_RANGE_DAYS,
+        description=f"How many IST calendar days, 1-{service.MAX_RANGE_DAYS}, ending on `to`; "
+        f"{service.DEFAULT_RANGE_DAYS} when left out.",
+    ),
+]
 AgentFilter = Annotated[UUID | None, Query(description="Only this agent's calls and leads.")]
 
 
@@ -309,19 +319,25 @@ async def get_summary(
     "/reply-speed",
     response_model=proof.ReplySpeedOut,
     openapi_extra=permission_meta("calls:read"),
-    summary="How fast the agent answered, per IST week and language (D-944)",
+    summary="How fast the agent answered over a range, whole and per IST week, by language",
     description=(
         "The wait for the first word of the answer: typical (median of the calls' medians) "
         "and slow (90th percentile of their p90s, withheld below `p90_min_calls` calls), "
-        "with answered share and average call length. Test calls are left out."
+        "with answered share and average call length. `whole` is measured over the range's "
+        "calls, not averaged from `weeks`. Test calls are left out. `weeks` in the request is "
+        "the earlier way to ask, and `days` or `to` wins over it."
     ),
 )
 async def get_reply_speed(
     session: Session,
     _: Reader,
-    weeks: Annotated[int, Query(ge=1, le=proof.MAX_WEEKS)] = proof.DEFAULT_WEEKS,
+    days: DaysIfAny = None,
+    to: To = None,
+    weeks: Annotated[int | None, Query(ge=1, le=proof.MAX_WEEKS, deprecated=True)] = None,
 ) -> proof.ReplySpeedOut:
-    return await proof.client_reply_speed(session, weeks=weeks)
+    return await proof.client_reply_speed(
+        session, window=proof.asked_window(days=days, to=to, weeks=weeks)
+    )
 
 
 @router.get(
@@ -409,17 +425,24 @@ async def get_forecast(session: Session, principal: Reader) -> ForecastOut:
     summary="How fast new leads from lead sources were called, in total and per source",
     description=(
         "From the moment a delivery reached us (or, after hours, its release or the opening "
-        "it was booked for) to our first call to the person. `24h` is the last 24 hours; the "
-        "day periods are IST calendar days ending today. `compare` is null below "
-        "`compare_min_leads` called leads."
+        "it was booked for) to our first call to the person. `compare` is null below "
+        "`compare_min_leads` called leads. `period` is the earlier way to ask (`24h` is the last "
+        "24 hours), and `days` or `to` wins over it."
     ),
 )
 async def get_speed_to_lead(
     session: Session,
     _: Reader,
-    period: Annotated[SpeedPeriod, Query(description="24h, 7d, 30d or 90d")] = "7d",
+    days: DaysIfAny = None,
+    to: To = None,
+    period: Annotated[
+        SpeedPeriod | None, Query(description="24h, 7d, 30d or 90d", deprecated=True)
+    ] = None,
 ) -> SpeedToLeadOut:
-    return await speed.speed_to_lead(session, period=period)
+    if period is not None and days is None and to is None:
+        return await speed.speed_to_lead(session, speed.speed_span(period))
+    window = service.resolve_window(days=days or service.DEFAULT_RANGE_DAYS, to=to)
+    return await speed.speed_to_lead(session, speed.dated_span(window))
 
 
 @router.get(

@@ -629,7 +629,7 @@ async def _reply_speed(session: AsyncSession, ctx: ToolContext, args: ChartArgs)
     """The Analytics screen's "How fast your agent answered" card, one row per IST week."""
     del ctx
     weeks = max(1, min(MAX_CHART_ROWS, -(-args.days // 7)))
-    speed = await proof.client_reply_speed(session, weeks=weeks)
+    speed = await proof.client_reply_speed(session, window=proof.weeks_window(weeks))
     totals = [w for w in speed.weeks if w.language == proof.ALL_LANGUAGES]
     rows = [
         [

@@ -862,10 +862,10 @@
        "key": "own_loop_voice_failover",
        "label": "Change voice when one fails on a call",
        "description": "On: a Sarvam voice takes over. Off: the call ends with a short apology.",
-       "details": "For Studio, Gnani and Koyal voices. The Sarvam voice speaks for the rest of that call.",
+       "details": "For Studio and Koyal voices. The Sarvam voice speaks for the rest of that call.",
        "heading": "Every voice",
        "used_when": "own_loop",
-       "was": "Stand in for a failed Studio, Gnani or Koyal voice"
+       "was": "Stand in for a failed Studio or Koyal voice"
       },
       {
        "key": "own_stack_clear_tts_model",
@@ -894,43 +894,6 @@
        "heading": "Every voice",
        "used_when": "own_loop",
        "risk": "Every agent hears callers with the model you name, from its next call. A wrong name leaves agents unable to hear."
-      },
-      {
-       "key": "gnani_voices_enabled",
-       "label": "Offer Gnani voices for Clear",
-       "description": "On: every client can choose them. Off: agents on one speak in a Sarvam voice.",
-       "details": "Needs the Gnani key, its price, what a Clear and a Studio minute cost us, at least one voice switched on, and clients told about it. The Gnani card on the Voices page lists what is missing. Off, the Sarvam voice is of the same gender.",
-       "heading": "Gnani voices",
-       "used_when": "own_loop",
-       "was": "Gnani voices for Clear",
-       "risk": "On, clients are offered Gnani's voices. Off, agents on one speak in a Sarvam voice of the same gender from their next call."
-      },
-      {
-       "key": "gnani_disclosed",
-       "label": "Clients have been told about Gnani",
-       "description": "Turn it on once the privacy pages name Gnani and clients have had their notice.",
-       "details": "Gnani is sent the words a Clear agent on its voices says, names and all. Our data agreement promises notice before a new company is used. Gnani cannot be offered to every client before this.",
-       "heading": "Gnani voices",
-       "used_when": "own_loop"
-      },
-      {
-       "key": "gnani_test_tenant_ids",
-       "label": "Try Gnani with chosen clients",
-       "description": "These clients can choose, hear and use Gnani voices before everyone else.",
-       "details": "Only clients that are ours or that agreed: the words their agents say go to Gnani. Needs the key, its price, what a Clear and a Studio minute cost us, and one voice. A client taken off speaks in the Sarvam voice from its next call.",
-       "heading": "Gnani voices",
-       "used_when": "own_loop",
-       "was": "Test Gnani on chosen accounts",
-       "risk": "Only clients you own or that agreed: their agents' words go to Gnani, and other clients have not been told about it yet."
-      },
-      {
-       "key": "gnani_connection_limit",
-       "label": "Gnani calls at once",
-       "description": "How many calls our Gnani plan lets speak at the same time.",
-       "details": "Gnani counts open connections, and each call holds one: 20 on its Free and Pay as you go plans. Calls past it speak in the Sarvam voice from the first word. A few are kept free (Gnani connections kept free).",
-       "heading": "Gnani voices",
-       "used_when": "own_loop",
-       "was": "Gnani connections at once"
       },
       {
        "key": "koyal_voices_enabled",
@@ -1033,17 +996,9 @@
       },
       {
        "key": "own_loop_first_sound_ms",
-       "label": "Wait for a Gnani or Koyal voice to start",
+       "label": "Wait for a Koyal voice to start",
        "description": "With no sound by then, the Sarvam voice says the sentence instead.",
        "details": "A shorter wait hides a slow moment sooner and changes the voice more often. Once a call has changed voice it stays with the Sarvam one.",
-       "fine": true,
-       "used_when": "own_loop"
-      },
-      {
-       "key": "gnani_connections_spare",
-       "label": "Gnani connections kept free",
-       "description": "Kept for callers who talk over the agent, and for our own speed test.",
-       "details": "A caller who talks over the agent needs a second connection for a moment. It must be fewer than Gnani calls at once.",
        "fine": true,
        "used_when": "own_loop"
       },
@@ -1418,7 +1373,7 @@
        "key": "hand_over_tries",
        "label": "Times a caller is put through in one call",
        "description": "How many times the agent may try in one call when nobody picks up.",
-       "details": "The caller comes back to the agent in between. Each try rings everybody who takes calls, one after another, while the caller waits. Tries for an urgent caller are counted apart, up to the same number. On Exotel it is always one.",
+       "details": "The caller comes back to the agent in between. Each try rings everybody who takes calls, one after another, while the caller waits. Tries for an urgent caller are counted apart, up to the same number.",
        "used_when": "own_loop",
        "was": "Times a caller may be put through in one call"
       },
@@ -2317,7 +2272,6 @@
       "voice platform",
       "attest",
       "rung",
-      "gnani",
       "koyal",
       "per-minute rates"
      ],
@@ -3380,16 +3334,6 @@
        "was": "Plivo calls started per second"
       },
       {
-       "key": "carrier",
-       "label": "Phone company for new numbers",
-       "description": "New numbers are looked for and rented here.",
-       "details": "Its account keys must be saved first. A number already rented stays with its own phone company: its calls, transfers and giving it up still go there. Keep that company's keys saved while it holds a number.",
-       "heading": "Numbers",
-       "used_when": "own_loop",
-       "was": "Phone carrier for new numbers",
-       "risk": "New numbers are looked for and rented at the company you choose. Numbers already rented keep working where they are."
-      },
-      {
        "key": "number_papers_auto_send",
        "label": "Send clients' documents by itself",
        "description": "On: sent to Plivo once a client has paid and is verified. Off: you send each one.",
@@ -4048,47 +3992,6 @@
        "description": "For searches on clients' pages; calls always search our own database.",
        "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database.",
        "was": "Knowledge search store"
-      }
-     ]
-    },
-    {
-     "id": "exotel",
-     "label": "Exotel",
-     "line": "The second phone company",
-     "settings": [
-      {
-       "key": "exotel_account_sid",
-       "label": "Exotel account ID",
-       "description": "It tells Exotel which account our calls belong to.",
-       "details": "Exotel calls it Account SID. It is on its website, under API settings.",
-       "used_when": "own_loop",
-       "was": "Exotel account SID",
-       "example": "ourcompany1"
-      },
-      {
-       "key": "exotel_api_host",
-       "label": "Address of Exotel's system",
-       "description": "The one for our account's region.",
-       "details": "Mumbai is api.in.exotel.com.",
-       "used_when": "own_loop",
-       "was": "Exotel API address"
-      },
-      {
-       "key": "exotel_flow_id",
-       "label": "Exotel's steps for answering a call",
-       "description": "Exotel follows these steps to hand a call to us.",
-       "details": "Exotel calls it a flow. Digits only, from the flow's address on Exotel's website, where it is made once. It has one Voicebot step whose address is our Address for news about calls followed by /hooks/v1/carrier/exotel/answer (runbook: carriers).",
-       "used_when": "own_loop",
-       "was": "Exotel flow that answers calls",
-       "example": "123456"
-      },
-      {
-       "key": "exotel_flow_transfers",
-       "label": "Exotel's steps can put a caller through",
-       "description": "Turn it on only once the steps for it have been added on Exotel's website.",
-       "details": "They are the Connect step and the second Voicebot step. On without them, a caller who asks for a person is cut off (runbook: carriers). Off, a caller on an Exotel line is offered a call-back instead. After changing it, save again the agents that put callers through.",
-       "used_when": "own_loop",
-       "was": "The Exotel flow can put a caller through"
       }
      ]
     },

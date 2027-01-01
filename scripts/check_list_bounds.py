@@ -514,7 +514,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/follow-ups/{follow_up_id}/pause": _FOLLOW_UP,
     "POST /v1/follow-ups/{follow_up_id}/resume": _FOLLOW_UP,
     "POST /v1/follow-ups/{follow_up_id}/turn-off": _FOLLOW_UP,
-    "GET /v1/follow-ups/{follow_up_id}/results": _FOLLOW_UP,
     "GET /v1/follow-ups/{follow_up_id}/runs/{run_id}": _FOLLOW_UP_RUN,
     "POST /v1/follow-ups/{follow_up_id}/runs/{run_id}/stop": _FOLLOW_UP_RUN,
     "GET /v1/follow-ups/starters": BoundedByConstruction(
@@ -600,18 +599,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "`kb/service.HELD_DOCUMENTS_SHOWN` (100) documents (D-882)."
         )
     ),
-    "GET /v1/analytics/reply-speed": BoundedByConstruction(
-        by=(
-            "one row per IST week (`weeks`, at most `analytics/proof.MAX_WEEKS`) and language "
-            "the account's calls used, from at most `proof.MAX_SPEED_CALLS` calls (D-944)."
-        )
-    ),
-    "GET /v1/analytics/speed-to-lead": BoundedByConstruction(
-        by=(
-            "at most `analytics/speed.MAX_SPEED_SOURCES` (20) source rows, cut in Python; "
-            "the rest are summed into `other_sources` (W8.1)."
-        )
-    ),
     "GET /v1/analytics/agents-today": BoundedByConstruction(
         by=(
             "both reads are `LIMIT agents/roster.AGENT_ROSTER_LIMIT` (200) and the merged "
@@ -625,13 +612,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by=(
             "one row per IST week, `weeks` at most `analytics/today.MAX_QUALITY_WEEKS` (12), "
             "and `gap_agents` is `LIMIT analytics/today.MAX_GAP_AGENTS` (5) (W8.5)."
-        )
-    ),
-    "GET /v1/ops/reply-speed-by-language": BoundedByConstruction(
-        by=(
-            "one row per IST week (`weeks`, at most `analytics/proof.MAX_WEEKS`) and language "
-            "(the built languages plus `all` and `unknown`), from at most "
-            "`proof.MAX_SPEED_CALLS` calls (D-944)."
         )
     ),
     # --- the UI wave's backend lane (D-869, D-870) ------------------------------------------
@@ -1711,13 +1691,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "PUT /v1/lead-calling": BoundedByConstruction(
         by="the same one plan as `GET /v1/lead-calling`, read back after the save."
     ),
-    "GET /v1/ops/voices/gnani-voices": BoundedByConstruction(
+    "GET /v1/ops/voices/koyal-voices": BoundedByConstruction(
         by="`missing` is at most the five steps in `company_offer.CompanyReadiness.missing`; "
         "`test_accounts` is the accounts an operator named, at most 54 ids in the setting's 2,000 "
         "characters; `agents_to_change` stops at `hosted_voices.MAX_AGENTS_ON_VOICE`."
-    ),
-    "GET /v1/ops/voices/koyal-voices": BoundedByConstruction(
-        by="the same answer as `GET /v1/ops/voices/gnani-voices`, for the other company."
     ),
     "GET /v1/ops/voices/mayna-hearing": BoundedByConstruction(
         by="`missing` is at most the four steps in `HearingReadiness.missing`; `test_accounts` is "

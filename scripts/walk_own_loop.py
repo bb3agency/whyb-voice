@@ -6,10 +6,10 @@
 
 What runs is ours and real: Postgres, Redis, the object store, the API, voice-runtime, both
 workers and two processes of `apps/voice-worker/serve.py`, each in its own container. What is a
-stand-in is the world outside (`voice_worker_tests/outside.py`): Plivo, Exotel and the phones on
-them, Sarvam, Gemini and Cartesia. They answer at their own host names behind a certificate only
-these containers trust, on a network with no way out. So the code runs on its production
-addresses, and nothing here can reach a real provider or cost anything.
+stand-in is the world outside (`voice_worker_tests/outside.py`): Plivo and the phones on it,
+Sarvam, Gemini and Cartesia. They answer at their own host names behind a certificate only these
+containers trust, on a network with no way out. So the code runs on its production addresses, and
+nothing here can reach a real provider or cost anything.
 
 The walk itself, and what it checks, is `tests/own_loop_walk.py`. Needs Docker; the first run
 fills two volumes with the Python environments and takes a few minutes.
@@ -41,7 +41,6 @@ GOOGLE = _ENGINE.split('_GOOGLE_OPENAI_COMPAT_SUFFIX: Final = "', 1)[1].split("/
 #: The providers' own names, answered by `outside.py`.
 PROVIDERS = (
     "api.plivo.com",
-    "api.in.exotel.com",
     "api.sarvam.ai",
     "api.cartesia.ai",
     GOOGLE,
@@ -141,10 +140,6 @@ def _stack_env() -> dict[str, str]:
         "AWS_DEFAULT_REGION": "us-east-1",
         "PLIVO_AUTH_ID": "MAWALK",
         "PLIVO_AUTH_TOKEN": "walk-plivo-token",
-        "EXOTEL_ACCOUNT_SID": "walk1",
-        "EXOTEL_API_KEY": "walk-exotel-key",
-        "EXOTEL_API_TOKEN": "walk-exotel-token",
-        "EXOTEL_FLOW_ID": "77",
         "SARVAM_VOICE_API_KEY": "walk-sarvam-voice",
         "SARVAM_API_KEY": "walk-sarvam",
         "VOICE_WORKER_API_TOKEN": "walk-loop-token-" + "w" * 24,

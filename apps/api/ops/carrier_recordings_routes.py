@@ -92,7 +92,7 @@ def _not_found() -> ProblemError:
 
 
 def _require_plivo() -> None:
-    if not carrier("plivo").ready():
+    if not carrier().ready():
         raise ProblemError(
             kind="dependency",
             code="carrier_not_configured",
@@ -111,7 +111,7 @@ def _require_plivo() -> None:
 )
 async def list_carrier_recordings(_: Operator) -> CarrierRecordingsOut:
     now = datetime.now(UTC)
-    if not carrier("plivo").ready():
+    if not carrier().ready():
         return CarrierRecordingsOut(connected=False, recordings=[], total=0, as_of=now.isoformat())
     listed = await list_recordings(now=now)
     return CarrierRecordingsOut(

@@ -5,11 +5,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, get_args
+from typing import Final
 
 from whyb_shared.engine_scope import ENGINE_SEPARATOR, vendor_id
 from whyb_shared.extraction import ascii_digits
-from whyb_shared.voice_session import CarrierName
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,16 +45,20 @@ def digits(number: str) -> str:
 # and `bolna:plivo:<id>` on a row the engine D-1408 removed left. So what it costs, who gives it
 # back and what a release must do can be read from the row, without asking anybody.
 
-_CARRIERS: Final[frozenset[str]] = frozenset(get_args(CarrierName))
+#: Carriers a stored handle can name and nothing speaks to any more (D-1409).
+REMOVED_CARRIERS: Final[frozenset[str]] = frozenset({"exotel"})
+HANDLE_CARRIERS: Final[frozenset[str]] = frozenset({"plivo"}) | REMOVED_CARRIERS
 
 
-def renting_carrier(handle: str | None) -> CarrierName | None:
+def renting_carrier(handle: str | None) -> str | None:
     """The carrier account of ours that rents this number, or None for a client's own."""
     head, separator, _rest = vendor_id(handle or "").partition(ENGINE_SEPARATOR)
-    return head if separator and head in _CARRIERS else None  # type: ignore[return-value]
+    return head if separator and head in HANDLE_CARRIERS else None
 
 
 __all__ = [
+    "HANDLE_CARRIERS",
+    "REMOVED_CARRIERS",
     "AvailableCity",
     "AvailableEngineNumber",
     "AvailablePage",

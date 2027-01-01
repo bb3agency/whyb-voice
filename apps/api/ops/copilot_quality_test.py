@@ -193,7 +193,10 @@ async def test_the_scan_reads_every_client_and_the_route_serves_it() -> None:
             )
     async with admin_session() as session:
         window = await scores.read_window(
-            session, realm="client", since=datetime.now(UTC) - timedelta(minutes=5)
+            session,
+            realm="client",
+            since=datetime.now(UTC) - timedelta(minutes=5),
+            until=datetime.now(UTC),
         )
     seen = {a.turn_id: a for a in window.answers}
     assert set(turns) <= set(seen)
@@ -208,7 +211,7 @@ async def test_the_scan_reads_every_client_and_the_route_serves_it() -> None:
             headers={"Authorization": f"Bearer {admin}"},
         )
         too_long = await client.get(
-            "/v1/ops/copilot-quality?days=31", headers={"Authorization": f"Bearer {admin}"}
+            "/v1/ops/copilot-quality?days=367", headers={"Authorization": f"Bearer {admin}"}
         )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -234,8 +237,10 @@ async def test_the_alarm_raises_one_episode_per_low_area(monkeypatch: pytest.Mon
     )
     empty = scores.Window(answers=(), actions=(), complete=True)
 
-    async def fake_read(_session: Any, *, realm: str, since: datetime) -> scores.Window:
-        del since
+    async def fake_read(
+        _session: Any, *, realm: str, since: datetime, until: datetime
+    ) -> scores.Window:
+        del since, until
         return low_calls if realm == "client" else empty
 
     monkeypatch.setattr(alarm_job, "read_window", fake_read)

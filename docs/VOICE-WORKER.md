@@ -6,8 +6,8 @@ carrier's audio stream, hears through Sarvam, answers with our Gemini, speaks th
 (Clear) or Cartesia (Studio), and tells our API what happened. Running it, deploying it and what its
 log lines mean: `runbooks/voice-worker.md`.
 
-**Evidence.** Everything below was run against local doubles of Sarvam, Gemini, Cartesia, both
-carriers and our API, which follow the pages under `own-loop-findings/2026-12-02/`. No real
+**Evidence.** Everything below was run against local doubles of Sarvam, Gemini, Cartesia,
+Plivo and our API, which follow the pages under `own-loop-findings/2026-12-02/`. No real
 provider, carrier or phone has been used. What only a real account can show is the last section.
 
 ## One call
@@ -24,7 +24,7 @@ carrier --wss--> serve.py or bot.py
 The process holds one standing secret, `WORKER_API_TOKEN`. The prompt, the voice, the provider keys,
 the tools and the manners of a call arrive in `VoiceSession` when it connects
 (`whyb_shared/voice_session.py`) and leave with it, so a change in the console reaches the next
-call. It holds no carrier credential: closing the stream ends the call on both carriers.
+call. It holds no carrier credential: closing the stream ends the call.
 
 ```
 carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard -> voice
@@ -128,8 +128,8 @@ before a release", says what it covers.
   is played as the pipeline starts, whatever the voice's socket is doing. It is kept under a digest
   of the exact words and every voice setting, so any change leaves nothing to play, and the loop
   checks the words, the language and the length again (`voice_worker/opening.py`). Spoken live
-  instead, with no gap: an opening with a value of the call in it (a name), a stopped agent's, a
-  Gnani voice's, and one not made yet, which the call asks for. In the transcript, the recording
+  instead, with no gap: an opening with a value of the call in it (a name), a stopped
+  agent's, and one not made yet, which the call asks for. In the transcript, the recording
   and an interruption it is a line like any other; its characters are charged once, when it is
   made, and to no call. `own_loop_opening_ahead` turns it off.
 - **Every voice is as loud as the next** (D-1242). A voice's level is measured from one spoken line
@@ -371,9 +371,9 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | Hearing cannot be reached | An apology and the end |
 | The voice drops or makes no sound | The sentence again, on a new socket |
 | The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
-| Gnani refuses, errors or makes no sound in 1.2 seconds | The same sentence in a Sarvam voice of the same gender, which speaks for the rest of the call ("A Gnani voice", below) |
-| Gnani drops part-way through a sentence | The rest of the sentence in that Sarvam voice, from about a word before it broke |
-| Our Gnani account has no connection free | Sarvam's voice from the first word |
+| Koyal refuses, errors or makes no sound in 1.2 seconds | The same sentence in a Sarvam voice of the same gender, which speaks for the rest of the call ("A Koyal voice", below) |
+| Koyal drops part-way through a sentence | The rest of the sentence in that Sarvam voice, from about a word before it broke |
+| Our Plivo speech account has no connection free | Sarvam's voice from the first word |
 | Both voices fail | As "The voice cannot be reached" |
 | A tool fails or takes over 8.5 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | An "okay" changes nothing. Anything more is answered, and the tool still finishes and the model learns what came of it |
@@ -381,8 +381,8 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | Our API is down or busy during a hand-over | Asked again for up to 9 seconds after the first try; then the agent says nobody could be reached |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
-| The process is stopped | Calls finish, for `DRAIN_SECONDS`. Then Plivo's are left to the next process between two sentences, as if it had died; Exotel's get a goodbye. Their reports are waited for as long as each is tried, so one still being tried while our API restarts is not lost |
-| The process dies, or the line to it breaks | On Plivo, about five seconds of quiet, then the agent says sorry and goes on (below). On Exotel, and when that cannot work, the business's own phone rings if it gave one; otherwise one sentence, or the end |
+| The process is stopped | Calls finish, for `DRAIN_SECONDS`. Then they are left to the next process between two sentences, as if it had died. Their reports are waited for as long as each is tried, so one still being tried while our API restarts is not lost |
+| The process dies, or the line to it breaks | About five seconds of quiet, then the agent says sorry and goes on (below). When that cannot work, the business's own phone rings if it gave one; otherwise one sentence, or the end |
 | The process is down, or has no room, when somebody rings | Their own business's phone rings, if it gave one for callers its agent cannot take. Otherwise a busy line; or, when only the stream failed, one sentence and the end. The call is kept as missed, and nothing is charged |
 | The business already has its share of the places | The same, for that caller |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
@@ -421,29 +421,18 @@ doubles refuse what Google is known to (`doubles.refused_by_google`, each rule w
 the measure with `--shapes` (`runbooks/voice-worker.md`, "Measure the delay") asks the real model
 about every request a call can make.
 
-### A Gnani voice
-
-Gnani speaks some Clear voices (D-1141). The call opens two sockets,
-Gnani's and the Sarvam stand-in's, so a sentence moves across with no connection to wait for
-(`voice_worker/gnani.py`, `voice_links.py`).
-
-- One change of voice a call at the most. It comes back to Gnani only if the stand-in fails too, and a
-  caller connected again stays with the stand-in. A Studio stand-in is of the same gender as the voice.
-- The wait for a first sound is **Wait for a Gnani voice to start** (`own_loop_first_sound_ms`, 1200 unless
-  changed). While earlier words are still being heard, the wait runs to just before they end, so
-  nothing is given up that nobody would have noticed.
-- Gnani has no way to cancel a sentence, so an interruption drops the socket and opens the next one
-  behind it. On the doubles it was open in about 3 ms and first needed some 600 ms later, so no
-  spare is kept: a spare would take a second of our 20 connections for every call.
-- Once a call is on the stand-in its Gnani socket is closed, which frees the place for another call.
-- Our own code adds the same to either voice: on the doubles, 11 to 12 ms from a sentence to its
-  first sound for Gnani and 13 to 17 ms for Sarvam (medians of two runs).
-
 ### A Koyal voice
 
-Plivo's Koyal speaks some Clear voices (D-1151) the way Gnani does, with the same stand-in, the same
-wait for a first sound and one change of voice a call (`voice_links.KoyalLink`). What differs:
+Plivo's Koyal speaks some Clear voices (D-1151). The call opens two sockets, Koyal's and the Sarvam
+stand-in's, so a sentence moves across with no connection to wait for (`voice_worker/linked_voice.py`,
+`voice_links.py`).
 
+- One change of voice a call at the most. It comes back to Koyal only if the stand-in fails too, and a
+  caller connected again stays with the stand-in. A Studio stand-in is of the same gender as the voice.
+- The wait for a first sound is **Wait for a Koyal voice to start** (`own_loop_first_sound_ms`, 1200 unless
+  changed). While earlier words are still being heard, the wait runs to just before they end, so
+  nothing is given up that nobody would have noticed.
+- Once a call is on the stand-in its Koyal socket is closed, which frees the place for another call.
 - Koyal can cancel a sentence, and names each sentence its sound belongs to. An interruption cancels
   it and keeps the socket; sound still on its way is known by its name and dropped.
 - Plivo charges all the text it took, cancelled or not, so the report counts text when it is sent.
@@ -490,8 +479,7 @@ A person a caller is put through to may not pick up. The caller then comes back 
 stream and perhaps on another process: no process keeps anything of a call that has left it.
 
 1. The loop's part ends with `handed_over` and is reported like any other, its recording first.
-2. The carrier asks us what the call does next (Plivo: the `action` address of `<Dial>`; Exotel: the
-   second Voicebot step of the flow) and is given a stream address again. Busy, failed, timed out and
+2. The carrier asks us what the call does next (the `action` address of `<Dial>`) and is given a stream address again. Busy, failed, timed out and
    not answered come back. A conversation that is over, or a caller who hung up on the ringing, ends.
 3. `open` finds the same call and gives out its next part: `part` is 1, `first_words` is empty, and
    `came_back` holds what was said so far and what the model is told. The agent says in its own words
@@ -549,10 +537,6 @@ joined to the audio before it without it.
 
 The loop cannot tell a caller who hung up from a line that broke. Its report says the stream was `cut_off`,
 and such a call is settled when the carrier says it is over, or two minutes later by the sweep.
-
-Exotel's flow can ring a phone after our step and cannot open a stream, so there the business's phone is
-rung at once; if nobody answers, the flow's second Voicebot step brings the caller back to the agent.
-Time talked on the business's phone is not charged.
 
 A loop from before this says nothing (`OpenSession.announces`), and its calls end with their stream, as
 they always did.
@@ -764,8 +748,7 @@ Gates L-1 to L-5.
 
 ## What other code must match
 
-- `POST .../hand-over` has no body. 200 means the carrier is moving the call, or with `close` that it
-  will once the loop has closed its stream (Exotel); 409 means nobody can
+- `POST .../hand-over` has no body. 200 means the carrier is moving the call; 409 means nobody can
   take it, and its `say` is what the model is told. It is asked twice if the answer is lost. A stream
   that closes while it is being asked waits for the answer before the report names the end.
 - The recording is put at its address before the report is sent, so `recorded` is true only when the
@@ -779,9 +762,7 @@ Gates L-1 to L-5.
   meets it.
 - `POST .../open` is tried up to five times in 8 seconds, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
-- The claim of a call is `body` on a Plivo address and one short parameter, `c`, on an Exotel one,
-  whose parameters may hold 256 characters in all. Exotel gives them back in its first message, and
-  the loop reads them there before it looks at the address (`apps/api/reliability/call_claims.py`).
+- The claim of a call is `body` on the stream address (`apps/api/reliability/call_claims.py`).
 - Each side ignores fields it does not know in what it receives and is strict about what it sends, so
   the loop and the API can be deployed in either order.
 - A tool is a POST of the model's values as one JSON object, with the session's headers. Its answer
@@ -795,8 +776,7 @@ Gates L-1 to L-5.
   voice-runtime makes no request of its own. A reading older than 30 seconds is not believed and the
   loop is tried. What follows `<Stream>` in our answer to Plivo is our own address: its page says the
   rest of the document runs "only after stream disconnects", so a stream our loop did not take ends
-  there too, and not in silence. On Exotel the step after the stream is the flow's Connect step
-  (`runbooks/carriers.md`); without it, or without a phone to ring, the call ends.
+  there too, and not in silence.
 - One business's callers have at most `own_loop_places_per_business_pct` of the places (70% unless
   changed), and so have its calls out; neither uses up the other's, and together they never pass
   `client_lines_most` (10), or the business's own number when that is higher. The last places of the
@@ -811,20 +791,14 @@ Gates L-1 to L-5.
   bot a socket of its own, so there only our claim is checked.
 - A stream whose address carries no claim of ours is looked up at the phone company, for at most 30
   of them a minute.
-- Both carriers are told apart by their first message, so `/ws/plivo` and `/ws/exotel` are the same
-  door.
 - The speaking rules (`spoken_style.json`, `call_words.json`) are the ones in the image. A word the
   founder edits in the console reaches calls through the prompt at once and through this guard at
   the next build.
 
 ## What only a real account can show
 
-1. That Plivo and Exotel reach the address, stream as their pages say and end the call when the
-   stream closes. Exotel's page gives 60 minutes as the longest stream.
-   After a transfer nobody answers: that Plivo does what its `action` address says, and that Exotel
-   goes on to the second Voicebot step and sends `DialCallStatus` to `dial_passthru_event_url`. Its
-   page names that address and not what it sends, so a call whose word never comes is settled by the
-   sweep within about ten minutes instead.
+1. That Plivo reaches the address, streams as its pages say and ends the call when the stream closes.
+   After a transfer nobody answers: that it does what its `action` address says.
 2. Delay. The doubles answer in milliseconds; the target is the caller's last word to the agent's
    first sound, on a Mumbai host, over a phone.
 3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms`, `interrupt_words` and the

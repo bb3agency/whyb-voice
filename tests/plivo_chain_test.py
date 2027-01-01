@@ -609,9 +609,9 @@ async def test_each_missing_condition_is_named_and_files_nothing(
     await _certificate(tenant_id, store, kind="gst", slot="business_second")
     assert await _verdict(tenant_id) == "send"
 
-    monkeypatch.setattr(get_settings(), "carrier", "exotel")
+    monkeypatch.setattr(get_settings(), "number_papers_auto_send", False)
     assert await _verdict(tenant_id) == "switched_off"
-    monkeypatch.setattr(get_settings(), "carrier", "plivo")
+    monkeypatch.setattr(get_settings(), "number_papers_auto_send", True)
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE organizations SET closed_at = now(), status = 'churned' WHERE id = :t"),

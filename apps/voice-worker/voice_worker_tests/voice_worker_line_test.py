@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
-import pytest
 from pipecat.frames.frames import (
     InputAudioRawFrame,
     InterimTranscriptionFrame,
@@ -21,8 +20,7 @@ from voice_worker.carrier import CarrierStream, LateAudio, framing
 from voice_worker.gauges import Gauges
 from whyb_shared.line_quality import CallerLine, LineLimits
 
-PLIVO = CarrierStream("plivo", "stream", "call")
-EXOTEL = CarrierStream("exotel", "stream", "call")
+STREAM = CarrierStream("stream", "call")
 
 
 class _Line(CallerLine):
@@ -38,12 +36,8 @@ class _Line(CallerLine):
         self.went.append(len(pcm))
 
 
-async def _stopped() -> None:
-    return None
-
-
-def _framed(stream: CarrierStream, line: CallerLine | None) -> Any:
-    phone: Any = framing(stream, _stopped, LateAudio(), line)
+def _framed(line: CallerLine | None) -> Any:
+    phone: Any = framing(STREAM, LateAudio(), line)
     # What the transport's set-up gives it.
     phone._sample_rate = 8000
     return phone
@@ -56,7 +50,7 @@ def _plivo(payload: bytes, stamp: str) -> str:
 
 async def test_plivos_sound_is_measured_with_its_stamp_and_still_reaches_the_call() -> None:
     line = _Line()
-    phone = _framed(PLIVO, line)
+    phone = _framed(line)
     frame = await phone.deserialize(_plivo(b"\x7f" * 160, "1766000000000"))
     assert isinstance(frame, InputAudioRawFrame)
     assert line.came == [(320, "1766000000000")]
@@ -64,18 +58,9 @@ async def test_plivos_sound_is_measured_with_its_stamp_and_still_reaches_the_cal
     assert len(line.came) == 1
 
 
-async def test_exotels_sound_is_measured_without_a_stamp() -> None:
+async def test_the_agents_sound_is_told_too_and_still_goes_out() -> None:
     line = _Line()
-    phone = _framed(EXOTEL, line)
-    media = {"payload": base64.b64encode(bytes(1600)).decode(), "timestamp": "200", "chunk": "2"}
-    await phone.deserialize(json.dumps({"event": "media", "stream_sid": "s", "media": media}))
-    assert line.came == [(1600, None)]
-
-
-@pytest.mark.parametrize("stream", [PLIVO, EXOTEL])
-async def test_the_agents_sound_is_told_too_and_still_goes_out(stream: CarrierStream) -> None:
-    line = _Line()
-    phone = _framed(stream, line)
+    phone = _framed(line)
     sound = OutputAudioRawFrame(audio=b"\x10\x27" * 160, sample_rate=8000, num_channels=1)
     assert await phone.serialize(sound)
     await phone.serialize(TextFrame("not sound"))
@@ -83,7 +68,7 @@ async def test_the_agents_sound_is_told_too_and_still_goes_out(stream: CarrierSt
 
 
 async def test_a_call_without_a_line_to_measure_is_framed_as_ever() -> None:
-    phone = _framed(PLIVO, None)
+    phone = _framed(None)
     assert await phone.deserialize(_plivo(b"\x7f" * 160, "1766000000000"))
 
 

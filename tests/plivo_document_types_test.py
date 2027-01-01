@@ -58,8 +58,6 @@ def _desk(plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch) -> PlivoPapers:
 def _holding(*kinds: str) -> BusinessPapers:
     return BusinessPapers(
         legal_name="Walk Traders",
-        owner_name="Asha Rao",
-        gstin=None,
         papers=tuple(Paper(kind, f"{kind}.pdf", "application/pdf", PDF) for kind in kinds),
     )
 

@@ -10,13 +10,14 @@ frozen copy. `draft` is NULL exactly when the steps equal the live version's, an
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any, ClassVar, Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.analytics.window import Window, last_days
 from apps.api.core.client_features import refuse_switched_off
 from apps.api.core.errors import ProblemError, ProblemExtension
 from apps.api.core.owner_text import counted
@@ -224,13 +225,13 @@ async def counts(session: AsyncSession, follow_up_ids: list[UUID]) -> dict[UUID,
             text(
                 "SELECT follow_up_id, count(*) FILTER (WHERE status = 'running'), "
                 "count(*) FILTER (WHERE status = 'waiting'), "
-                "count(*) FILTER (WHERE status = 'done' AND ended_at > :since), "
-                "count(*) FILTER (WHERE goal_reached AND ended_at > :since) "
+                "count(*) FILTER (WHERE status = 'done' AND ended_at >= :since), "
+                "count(*) FILTER (WHERE goal_reached AND ended_at >= :since) "
                 "FROM follow_up_runs WHERE follow_up_id = ANY(:ids) "
-                "AND (status IN ('running', 'waiting') OR ended_at > :since) "
+                "AND (status IN ('running', 'waiting') OR ended_at >= :since) "
                 "GROUP BY follow_up_id"
             ),
-            {"ids": follow_up_ids, "since": datetime.now(UTC) - timedelta(days=RESULT_DAYS)},
+            {"ids": follow_up_ids, "since": last_days(RESULT_DAYS).start_at},
         )
     ).all()
     found = {UUID(str(r[0])): Counts(int(r[1]), int(r[2]), int(r[3]), int(r[4])) for r in rows}
@@ -1201,21 +1202,24 @@ def _exit_of(kind: str, result: str) -> str:
     return "next"
 
 
-async def results(session: AsyncSession, follow_up_id: UUID) -> Results:
+async def results(session: AsyncSession, follow_up_id: UUID, *, window: Window) -> Results:
+    """How a Follow-up went over some IST days."""
     row = await get(session, follow_up_id)
-    since = datetime.now(UTC) - timedelta(days=RESULT_DAYS)
+    dates = {"fid": follow_up_id, "since": window.start_at, "until": window.end_at}
     # Finished and the goal by when a run ended, as the list and this page's own heading count
     # them (`counts`): a run begun before these days that ended in them is in both.
     totals = (
         await session.execute(
             text(
-                "SELECT count(*) FILTER (WHERE started_at > :since), "
-                "count(*) FILTER (WHERE status = 'done' AND ended_at > :since), "
-                "count(*) FILTER (WHERE goal_reached AND ended_at > :since) "
-                "FROM follow_up_runs WHERE follow_up_id = :fid "
-                "AND (started_at > :since OR ended_at > :since)"
+                "SELECT count(*) FILTER (WHERE started_at >= :since AND started_at < :until), "
+                "count(*) FILTER (WHERE status = 'done' AND ended_at >= :since "
+                "AND ended_at < :until), "
+                "count(*) FILTER (WHERE goal_reached AND ended_at >= :since "
+                "AND ended_at < :until) "
+                "FROM follow_up_runs WHERE follow_up_id = :fid AND started_at < :until "
+                "AND (started_at >= :since OR ended_at >= :since)"
             ),
-            {"fid": follow_up_id, "since": since},
+            dates,
         )
     ).one()
     # Reached: every run with any event at the step (a run waiting on it has its `start`,
@@ -1226,9 +1230,10 @@ async def results(session: AsyncSession, follow_up_id: UUID) -> Results:
             text(
                 "SELECT e.step_id, count(DISTINCT e.run_id) FROM follow_up_run_events e "
                 "JOIN follow_up_runs r ON r.id = e.run_id "
-                "WHERE r.follow_up_id = :fid AND r.started_at > :since GROUP BY e.step_id"
+                "WHERE r.follow_up_id = :fid AND r.started_at >= :since "
+                "AND r.started_at < :until GROUP BY e.step_id"
             ),
-            {"fid": follow_up_id, "since": since},
+            dates,
         )
     ).all()
     events = (
@@ -1237,11 +1242,12 @@ async def results(session: AsyncSession, follow_up_id: UUID) -> Results:
                 "SELECT step_id, kind, result, count(*) FROM (SELECT DISTINCT ON "
                 "(e.run_id, e.step_id) e.step_id, e.kind, e.result "
                 "FROM follow_up_run_events e JOIN follow_up_runs r ON r.id = e.run_id "
-                "WHERE r.follow_up_id = :fid AND r.started_at > :since "
-                "AND e.kind = ANY(:kinds) ORDER BY e.run_id, e.step_id, e.at DESC, e.id DESC"
+                "WHERE r.follow_up_id = :fid AND r.started_at >= :since "
+                "AND r.started_at < :until AND e.kind = ANY(:kinds) "
+                "ORDER BY e.run_id, e.step_id, e.at DESC, e.id DESC"
                 ") last GROUP BY step_id, kind, result"
             ),
-            {"fid": follow_up_id, "since": since, "kinds": list(_OUTCOME_KINDS)},
+            {**dates, "kinds": list(_OUTCOME_KINDS)},
         )
     ).all()
     per_step: dict[str, dict[str, int]] = {}

@@ -7,6 +7,7 @@ import { REPLY_TIMES_PATH } from "@/lib/api/replyTimes";
 
 import { SLOW_CALL_ID, figures, firstWord, replyTimeReport } from "./fixtures/replyTimes";
 import { problem, renderAdminPage, type Routes } from "./harness";
+import { askedFor } from "./fixtures/dates";
 
 const OPERATOR: AdminMe = {
   realm: "admin",
@@ -15,7 +16,7 @@ const OPERATOR: AdminMe = {
   permissions: ["org:read", "ops:manage"],
 };
 
-const WINDOW_PATH = (days: number) => `${REPLY_TIMES_PATH}?days=${days}`;
+const WINDOW_PATH = (days: number) => `${REPLY_TIMES_PATH}?${askedFor(days)}`;
 
 function routes(over: Routes = {}): Routes {
   return { [ADMIN_ME_PATH]: OPERATOR, [WINDOW_PATH(7)]: replyTimeReport(), ...over };
@@ -309,7 +310,8 @@ describe("the voice response time report", () => {
     );
 
     await screen.findByRole("button", { name: "By client" });
-    fireEvent.click(screen.getByRole("radio", { name: "30 days" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dates/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 30 days" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path === WINDOW_PATH(30))).toBe(true);
     });

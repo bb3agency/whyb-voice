@@ -347,16 +347,6 @@ async def test_a_team_member_who_rings_in_is_not_rung_on_the_phone_they_are_usin
     assert carrier.handed_over[0]["to"] == SITA and "also" not in carrier.handed_over[0]
 
 
-async def test_exotel_rings_the_first_alone(
-    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await staff(place)
-    monkeypatch.setattr(carrier, "rings_several", False)
-    opened = await rings(loop, place.e164)
-    await ask(loop, opened["engine_call_id"])
-    assert carrier.handed_over[0]["to"] == RAVI and "also" not in carrier.handed_over[0]
-
-
 # --- who took them --------------------------------------------------------------------------
 
 

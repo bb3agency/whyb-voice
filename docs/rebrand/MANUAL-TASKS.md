@@ -213,8 +213,6 @@ deploy, the checks and the way back. Claude reads each output before the next bl
         configuration > Credentials and keys > `resend_webhook_secret` yourself
       - Plivo complaints callback: copy it again from Admin > Call complaints
       - KYC provider callback, if one is on
-      - Exotel, only if an Exotel flow is used: in Exotel's console, the flow's Voicebot step
-        holds `https://hooks.whybvoice.com/hooks/v1/carrier/exotel/answer`
 - [ ] **D5. WhatsApp template names**: once Meta has approved a new `whyb_` name that B9 pinned to
       its old name, put the new name in its setting.
 - [ ] **D6. Check by hand**: sign in on both consoles, sign in with Google, one email of each kind

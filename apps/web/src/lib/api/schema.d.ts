@@ -5848,8 +5848,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * How fast the agent answered, per IST week and language (D-944)
-         * @description The wait for the first word of the answer: typical (median of the calls' medians) and slow (90th percentile of their p90s, withheld below `p90_min_calls` calls), with answered share and average call length. Test calls are left out.
+         * How fast the agent answered over a range, whole and per IST week, by language
+         * @description The wait for the first word of the answer: typical (median of the calls' medians) and slow (90th percentile of their p90s, withheld below `p90_min_calls` calls), with answered share and average call length. `whole` is measured over the range's calls, not averaged from `weeks`. Test calls are left out. `weeks` in the request is the earlier way to ask, and `days` or `to` wins over it.
          */
         get: operations["get_reply_speed_v1_analytics_reply_speed_get"];
         put?: never;
@@ -5869,7 +5869,7 @@ export interface paths {
         };
         /**
          * How fast new leads from lead sources were called, in total and per source
-         * @description From the moment a delivery reached us (or, after hours, its release or the opening it was booked for) to our first call to the person. `24h` is the last 24 hours; the day periods are IST calendar days ending today. `compare` is null below `compare_min_leads` called leads.
+         * @description From the moment a delivery reached us (or, after hours, its release or the opening it was booked for) to our first call to the person. `compare` is null below `compare_min_leads` called leads. `period` is the earlier way to ask (`24h` is the last 24 hours), and `days` or `to` wins over it.
          */
         get: operations["get_speed_to_lead_v1_analytics_speed_to_lead_get"];
         put?: never;
@@ -12647,7 +12647,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How many leads reached each step and each exit, last 30 days */
+        /**
+         * How many leads reached each step and each exit, over a range of days
+         * @description Started, each step and each exit count the leads that started in these IST days; finished and the goal count those whose way ended in them.
+         */
         get: operations["follow_up_results_v1_follow_ups__follow_up_id__results_get"];
         put?: never;
         post?: never;
@@ -12923,7 +12926,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Problems with your lines, what we did, and whether you need to act */
+        /**
+         * Problems with your lines, what we did, and whether you need to act
+         * @description Without `to`, every problem still open and those that began in the last `days` days. With `to`, the problems that were going on at some time in those IST days.
+         */
         get: operations["list_client_incidents_v1_healer_incidents_get"];
         put?: never;
         post?: never;
@@ -17068,26 +17074,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/engine-setup/{engine}/answer-address": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The address the phone carrier is given by hand (step-up, audited)
-         * @description It carries the secret that proves a call came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`.
-         */
-        post: operations["show_answer_address_v1_ops_engine_setup__engine__answer_address_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/ops/engine-setup/{engine}/carrier-balance": {
         parameters: {
             query?: never;
@@ -17931,7 +17917,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every client's reply speed per IST week and language (D-944)
+         * Every client's reply speed over a range, whole and per IST week, by language
          * @description The figures a public quality page would use, which nothing public serves while
          *     `public_quality_page_enabled` is off. No audit row, for `read_reply_times`' reason.
          */
@@ -18554,8 +18540,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Cartesia, Sarvam and Gnani voices a round may use (admin realm)
-         * @description Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of theirs the last voice sync listed, added or not.
+         * The Cartesia and Sarvam voices a round may use (admin realm)
+         * @description Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.
          */
         get: operations["get_voices_v1_ops_voice_comparison_voices_get"];
         put?: never;
@@ -18596,23 +18582,6 @@ export interface paths {
          * @description The line as the caller hears it, in the language's own letters, or null for the shipped one. A line of our own call loop is said on the next call; a line of the agents' republishes every live agent with it. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.
          */
         put: operations["change_voice_line_v1_ops_voice_lines__line___language__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/voices/gnani-voices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What is left to do before Gnani's voices can be offered */
-        get: operations["gnani_voices_v1_ops_voices_gnani_voices_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -22271,6 +22240,11 @@ export interface components {
             complete: boolean;
             /** Episodes */
             episodes: components["schemas"]["AlertEpisode"][];
+            /**
+             * Kept From
+             * Format: date
+             */
+            kept_from: string;
             /** Open By Severity */
             open_by_severity: {
                 [key: string]: number;
@@ -22467,13 +22441,6 @@ export interface components {
             target_tenant_id?: string | null;
             /** Tone */
             tone?: ("info" | "success" | "warning" | "critical") | null;
-        };
-        /** AnswerAddressOut */
-        AnswerAddressOut: {
-            /** Address */
-            address: string;
-            /** Hand Over Address */
-            hand_over_address: string;
         };
         /**
          * AnswerIn
@@ -27410,7 +27377,7 @@ export interface components {
         };
         /**
          * ClearCompanyOut
-         * @description The voices of Gnani, or of Koyal, on the Clear level: the switch and what stands before
+         * @description The voices of a company beside Sarvam on the Clear level: the switch and what stands before
          *     it.
          */
         ClearCompanyOut: {
@@ -27678,6 +27645,8 @@ export interface components {
         };
         /** ClientIncidentsOut */
         ClientIncidentsOut: {
+            /** Complete */
+            complete: boolean;
             /** Items */
             items: components["schemas"]["ClientIncidentOut"][];
             /** Open */
@@ -29527,6 +29496,11 @@ export interface components {
             by_tool: components["schemas"]["ToolQuality"][];
             /** Complete */
             complete: boolean;
+            /**
+             * Kept From
+             * Format: date
+             */
+            kept_from: string;
             /** Min Attempts */
             min_attempts: number;
             /** Min Votes */
@@ -33522,6 +33496,8 @@ export interface components {
             typical_target_ms: number;
             /** Weeks */
             weeks: components["schemas"]["WeekSpeed"][];
+            /** Whole */
+            whole: components["schemas"]["LanguageSpeed"][];
         };
         /**
          * FleetSpeakingRateOut
@@ -36330,13 +36306,9 @@ export interface components {
         /** JourneyDetailOut */
         JourneyDetailOut: {
             carrier_account?: components["schemas"]["CarrierAccountOut"] | null;
-            /** Gstin */
-            gstin: string | null;
             journey: components["schemas"]["JourneyOut"];
             /** Legal Name */
             legal_name: string | null;
-            /** Owner Name */
-            owner_name: string | null;
             /** Papers */
             papers: components["schemas"]["PaperOut"][];
             /** Wanted */
@@ -36359,7 +36331,7 @@ export interface components {
         /** JourneyOut */
         JourneyOut: {
             /** Account */
-            account: ("plivo" | "exotel") | null;
+            account: "plivo" | null;
             /** Account Label */
             account_label: string | null;
             application: components["schemas"]["JourneyApplicationOut"] | null;
@@ -36381,8 +36353,6 @@ export interface components {
             new_numbers: components["schemas"]["JourneyNumberOut"][];
             /** Note */
             note: string | null;
-            /** Sends */
-            sends: boolean;
             /**
              * Step
              * @enum {string}
@@ -36823,6 +36793,25 @@ export interface components {
             total: number;
             /** Unpublished Changes */
             unpublished_changes: number;
+        };
+        /** LanguageSpeed */
+        LanguageSpeed: {
+            /** Answered */
+            answered: number;
+            /** Answered Share */
+            answered_share: number | null;
+            /** Average Call S */
+            average_call_s: number | null;
+            /** Calls */
+            calls: number;
+            /** Calls Measured */
+            calls_measured: number;
+            /** Language */
+            language: string;
+            /** Reply Slow Ms */
+            reply_slow_ms: number | null;
+            /** Reply Typical Ms */
+            reply_typical_ms: number | null;
         };
         /** LanguageSummaryOut */
         LanguageSummaryOut: {
@@ -39870,8 +39859,6 @@ export interface components {
          * @description One account of ours a client can be given a number from.
          */
         NumberAccountOut: {
-            /** Answering Blocked */
-            answering_blocked: string | null;
             /** Buying Blocked */
             buying_blocked: string | null;
             /**
@@ -45270,6 +45257,8 @@ export interface components {
             typical_target_ms: number;
             /** Weeks */
             weeks: components["schemas"]["WeekSpeed"][];
+            /** Whole */
+            whole: components["schemas"]["LanguageSpeed"][];
         };
         /**
          * ReplyTimeFigures
@@ -47206,8 +47195,6 @@ export interface components {
             code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "meaning_search" | "price" | "voices";
             /** Credentials */
             credentials: string[];
-            /** Gives Address */
-            gives_address: boolean;
             /** Label */
             label: string;
             /** Missing */
@@ -47878,8 +47865,8 @@ export interface components {
         };
         /**
          * SpeedWindowOut
-         * @description `24h` is the last 24 hours to the minute; `7d`, `30d` and `90d` are IST calendar days
-         *     ending today, both ends inclusive, as every other range here.
+         * @description IST calendar days, both ends inclusive, as every other range here. `period` is set only
+         *     when one was asked for by name; `24h` is the last 24 hours to the minute.
          */
         SpeedWindowOut: {
             /**
@@ -47887,11 +47874,8 @@ export interface components {
              * Format: date-time
              */
             end_at: string;
-            /**
-             * Period
-             * @enum {string}
-             */
-            period: "24h" | "7d" | "30d" | "90d";
+            /** Period */
+            period: ("24h" | "7d" | "30d" | "90d") | null;
             /**
              * Start At
              * Format: date-time
@@ -52285,8 +52269,6 @@ export interface components {
         VoiceComparisonRoundIn: {
             /** Cartesia Voice Ids */
             cartesia_voice_ids?: string[];
-            /** Gnani Voice Ids */
-            gnani_voice_ids?: string[];
             /** Language */
             language?: string | null;
             /** Sarvam Voice Ids */
@@ -52371,8 +52353,6 @@ export interface components {
         VoiceComparisonSetupOut: {
             /** Cartesia Ready */
             cartesia_ready: boolean;
-            /** Gnani Ready */
-            gnani_ready: boolean;
             /** Sarvam Ready */
             sarvam_ready: boolean;
             /** Steps */
@@ -52429,8 +52409,6 @@ export interface components {
         VoiceComparisonVoicesOut: {
             /** Cartesia */
             cartesia: components["schemas"]["VoiceComparisonCandidateOut"][];
-            /** Gnani */
-            gnani: components["schemas"]["VoiceComparisonCandidateOut"][];
             /** Sarvam */
             sarvam: components["schemas"]["VoiceComparisonCandidateOut"][];
         };
@@ -65251,7 +65229,12 @@ export interface operations {
     get_reply_speed_v1_analytics_reply_speed_get: {
         parameters: {
             query?: {
-                weeks?: number;
+                /** @description How many IST calendar days, 1-366, ending on `to`; 30 when left out. */
+                days?: number | null;
+                /** @description The last IST day of the range (YYYY-MM-DD). Today when left out. */
+                to?: string | null;
+                /** @deprecated */
+                weeks?: number | null;
             };
             header?: never;
             path?: never;
@@ -65282,8 +65265,15 @@ export interface operations {
     get_speed_to_lead_v1_analytics_speed_to_lead_get: {
         parameters: {
             query?: {
-                /** @description 24h, 7d, 30d or 90d */
-                period?: "24h" | "7d" | "30d" | "90d";
+                /** @description How many IST calendar days, 1-366, ending on `to`; 30 when left out. */
+                days?: number | null;
+                /** @description The last IST day of the range (YYYY-MM-DD). Today when left out. */
+                to?: string | null;
+                /**
+                 * @deprecated
+                 * @description 24h, 7d, 30d or 90d
+                 */
+                period?: ("24h" | "7d" | "30d" | "90d") | null;
             };
             header?: never;
             path?: never;
@@ -77638,7 +77628,12 @@ export interface operations {
     };
     follow_up_results_v1_follow_ups__follow_up_id__results_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How many IST calendar days, 1-366, ending on `to`. */
+                days?: number;
+                /** @description The last IST day of the range (YYYY-MM-DD). Today when left out. */
+                to?: string | null;
+            };
             header?: never;
             path: {
                 follow_up_id: string;
@@ -78269,6 +78264,8 @@ export interface operations {
             query?: {
                 /** @description How many days of history to include. */
                 days?: number;
+                /** @description The last IST day of the range (YYYY-MM-DD). */
+                to?: string | null;
                 /** @description How many to return. */
                 limit?: number;
             };
@@ -84631,6 +84628,8 @@ export interface operations {
             query?: {
                 /** @description How many days of alert episodes to include. */
                 days?: number;
+                /** @description The last IST day of the range (YYYY-MM-DD). */
+                to?: string | null;
                 /** @description How many episodes to return. */
                 limit?: number;
             };
@@ -85553,6 +85552,8 @@ export interface operations {
             query?: {
                 /** @description How many days of answers to include. */
                 days?: number;
+                /** @description The last IST day of the range (YYYY-MM-DD). */
+                to?: string | null;
                 /** @description The client Pip or the admin Pip. */
                 realm?: "client" | "admin";
             };
@@ -86053,39 +86054,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineSetupOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    show_answer_address_v1_ops_engine_setup__engine__answer_address_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path: {
-                engine: "fake" | "pipecat";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnswerAddressOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -87637,7 +87605,15 @@ export interface operations {
     read_reply_speed_by_language_v1_ops_reply_speed_by_language_get: {
         parameters: {
             query?: {
-                weeks?: number;
+                /** @description How many IST days, ending on `to`; 30 when left out. */
+                days?: number | null;
+                /** @description The last IST day. Today when left out. */
+                to?: string | null;
+                /**
+                 * @deprecated
+                 * @description The earlier way to ask; `days` or `to` wins over it.
+                 */
+                weeks?: number | null;
             };
             header?: never;
             path?: never;
@@ -87670,6 +87646,8 @@ export interface operations {
             query?: {
                 /** @description How many days of calls to include. */
                 days?: number;
+                /** @description The last IST day of the range (YYYY-MM-DD). */
+                to?: string | null;
             };
             header?: never;
             path?: never;
@@ -88856,35 +88834,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceLinesOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    gnani_voices_v1_ops_voices_gnani_voices_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClearCompanyOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

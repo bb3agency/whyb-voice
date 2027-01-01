@@ -67,7 +67,7 @@ _OWN_LOOP: Final = "pipecat"
 async def sweep_carrier_recordings(ctx: dict[str, Any]) -> str:
     """`none`, `found`, or `skipped` where no Plivo keys are saved."""
     del ctx
-    if not carrier("plivo").ready():
+    if not carrier().ready():
         return "skipped"
     listed = await list_recordings(now=datetime.now(UTC))
     if not listed.total:
@@ -151,7 +151,7 @@ async def check_carrier_prices(ctx: dict[str, Any]) -> str:
     compared in rupees, and only once it is known what they are in.
     """
     del ctx
-    if not carrier("plivo").ready():
+    if not carrier().ready():
         return "skipped"
     now = datetime.now(UTC)
     listed = await india_price_list()

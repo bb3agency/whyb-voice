@@ -306,14 +306,13 @@ async def test_with_the_hold_off_the_model_alone_decides(stand: Stand) -> None:
 # -- keys pressed -----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("carrier", ["plivo", "exotel"])
 async def test_keys_pressed_are_an_answer_and_never_logged(
-    stand: Stand, carrier: str, capsys: pytest.CaptureFixture[str]
+    stand: Stand, capsys: pytest.CaptureFixture[str]
 ) -> None:
     key, call = stand.call("Thank you, I have your number.")
     logs.set_up_logging("DEBUG")
     try:
-        phone = await stand.phone(key, carrier=carrier)  # type: ignore[arg-type]
+        phone = await stand.phone(key)
         await phone.until_agent_stops()
         await phone.press("7319#")
         await phone.until_agent_speaks(limit_s=5)

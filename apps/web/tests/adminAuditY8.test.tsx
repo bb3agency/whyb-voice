@@ -8,6 +8,7 @@ import type { AlertEpisode, AlertReport } from "@/lib/api/alerts";
 
 import { warnings } from "./balancesData";
 import { problem, renderAdminPage } from "./harness";
+import { keptFrom } from "./fixtures/dates";
 
 /** Frontend audit round 5, lane Y8 (admin operations): cases not owned by another suite. */
 
@@ -36,6 +37,7 @@ const STOPPED: AlertEpisode = {
 
 const QUIET: AlertReport = {
   window_days: 7,
+  kept_from: keptFrom(90),
   episodes: [STOPPED],
   open_by_severity: {},
   open_unmailed_pages: 0,

@@ -351,13 +351,7 @@ async def test_a_refused_key_stays_open_through_an_hour_with_no_calls(
     assert "voice_provider_failed" not in await _open()
 
 
-@pytest.mark.parametrize(
-    ("code", "key"),
-    [
-        ("gnani_voice_stood_in", "gnani_api_key"),
-        ("koyal_voice_stood_in", "plivo_speech_auth_token"),
-    ],
-)
+@pytest.mark.parametrize(("code", "key"), [("koyal_voice_stood_in", "plivo_speech_auth_token")])
 async def test_a_clear_key_that_is_refused_waits_for_a_key_and_a_slow_moment_for_nobody(
     loop_service: Service, code: str, key: str
 ) -> None:

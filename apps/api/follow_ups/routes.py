@@ -10,6 +10,7 @@ its own transaction.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.analytics.window import MAX_RANGE_DAYS, resolve_window
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -603,12 +605,33 @@ async def stop_follow_up_run(
     "/{follow_up_id}/results",
     response_model=FollowUpResultsOut,
     openapi_extra=permission_meta("leads:read"),
-    summary="How many leads reached each step and each exit, last 30 days",
+    summary="How many leads reached each step and each exit, over a range of days",
+    description=(
+        "Started, each step and each exit count the leads that started in these IST days; "
+        "finished and the goal count those whose way ended in them."
+    ),
 )
-async def follow_up_results(follow_up_id: UUID, session: Session, _: Reader) -> FollowUpResultsOut:
-    found = await service.results(session, follow_up_id)
+async def follow_up_results(
+    follow_up_id: UUID,
+    session: Session,
+    _: Reader,
+    days: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=MAX_RANGE_DAYS,
+            description=f"How many IST calendar days, 1-{MAX_RANGE_DAYS}, ending on `to`.",
+        ),
+    ] = service.RESULT_DAYS,
+    to: Annotated[
+        date | None,
+        Query(description="The last IST day of the range (YYYY-MM-DD). Today when left out."),
+    ] = None,
+) -> FollowUpResultsOut:
+    window = resolve_window(days=days, to=to)
+    found = await service.results(session, follow_up_id, window=window)
     return FollowUpResultsOut(
-        days=service.RESULT_DAYS,
+        days=window.days,
         started=found.started,
         finished=found.finished,
         goal_reached=found.goal_reached,

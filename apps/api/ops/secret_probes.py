@@ -54,7 +54,6 @@ from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
-from whyb_shared import gnani_speech
 from whyb_shared.engine import google_openai_compat_base_url
 
 from apps.api.core.logging import get_logger
@@ -63,8 +62,6 @@ from apps.api.core.transport import RESEND_API
 from apps.api.engine.carriers import account_note
 from apps.api.engine.cartesia_voices import API_VERSION as CARTESIA_VERSION
 from apps.api.engine.cartesia_voices import BASE_URL as CARTESIA_BASE_URL
-from apps.api.engine.gnani_voices import BASE_URL as GNANI_BASE_URL
-from apps.api.engine.gnani_voices import SPEECH_PATH as GNANI_SPEECH_PATH
 from apps.api.engine.koyal_voices import BASE_URL as PLIVO_BASE_URL
 from apps.api.engine.koyal_voices import voices_listed
 from apps.api.engine.pipecat_cloud import PRIVATE_BASE as PIPECAT_CLOUD_BASE
@@ -163,10 +160,6 @@ def _address(probe: Probe) -> str:
     )
 
 
-_EXOTEL_NUMBERS = (
-    "https://{exotel_api_host}/v2_beta/Accounts/{exotel_account_sid}/IncomingPhoneNumbers"
-)
-
 #: The probes this build has. A key absent from here answers `no_probe`.
 #:
 #: Every endpoint and header shape below is READ FROM THIS REPO'S OWN CODE that calls the
@@ -214,25 +207,6 @@ PROBES: Mapping[str, Probe] = {
         source="Pipecat Cloud API (GET /v1/properties, Bearer private key), read 11 Dec 2026",
         verified=False,
     ),
-    # Exotel checks the key and the token as a pair, so each is tried with the other as saved:
-    # the list of our own numbers (`own-loop-findings/2026-12-02/exotel/
-    # exophones_api-reference_list-numbers.md`).
-    "exotel_api_key": Probe(
-        method="GET",
-        url=_EXOTEL_NUMBERS,
-        headers=lambda value: _basic(value, str(get_settings().exotel_api_token)),
-        source="Exotel API (GET IncomingPhoneNumbers, Basic auth), read 2 Dec 2026",
-        verified=False,
-        needs=("exotel_api_token",),
-    ),
-    "exotel_api_token": Probe(
-        method="GET",
-        url=_EXOTEL_NUMBERS,
-        headers=lambda value: _basic(str(get_settings().exotel_api_key), value),
-        source="Exotel API (GET IncomingPhoneNumbers, Basic auth), read 2 Dec 2026",
-        verified=False,
-        needs=("exotel_api_key",),
-    ),
     # The same Sarvam account read, for the key that hears and speaks on our own-key engines
     # (D-1097).
     "sarvam_voice_api_key": Probe(
@@ -241,27 +215,6 @@ PROBES: Mapping[str, Probe] = {
         headers=_bearer,
         source="apps/workers/extraction.py (SARVAM_CHAT_URL host, Bearer auth)",
         verified=False,
-    ),
-    # Gnani documents no read a key opens, so it is asked to say two letters (under a paisa). An
-    # accepted answer therefore also proves the key may use Text-to-Speech, which is a scope of its
-    # own there, and that the account is in credit.
-    "gnani_api_key": Probe(
-        method="POST",
-        url=f"{GNANI_BASE_URL}{GNANI_SPEECH_PATH}",
-        headers=lambda value: {"X-API-Key-ID": value},
-        body=gnani_speech.request(
-            "Ok",
-            voice="Lakshmi",
-            model=gnani_speech.MODELS["v3"],
-            language="en-IN",
-            speed=None,
-            audio={"sample_rate": 8000, "container": "wav"},
-        ),
-        source="Gnani API (POST /api/v1/tts/inference, X-API-Key-ID), read 19 Dec 2026",
-        verified=False,
-        refusal_statuses=(401, 403),
-        inconclusive_detail="402 means the Gnani account is out of credit, and 429 that it is at "
-        "its limit. Try again in a moment.",
     ),
     # One real search, the least Brave sells (about half a rupee): it documents no read a key opens.
     # Open-Meteo has no entry: its key travels in the address, which a probe builds from saved

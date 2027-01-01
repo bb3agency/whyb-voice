@@ -102,8 +102,8 @@ NOT_ACTIVATED_RULE: Final = "number_not_activated"
 
 # Whether this repository holds a CARRIER-DIRECT number adapter: a client of a carrier's own API,
 # holding that carrier's auth id and token, renting numbers from it. True since our own call
-# loop (D-1097): `engine/carriers.PlivoCarrier.search`/`buy` and `ExotelCarrier` rent on our
-# carrier accounts, and `engine/number_papers` files the business's documents. It used to be
+# loop (D-1097): `engine/carriers.PlivoCarrier.search`/`buy` rent on our
+# carrier account, and `engine/number_papers` files the business's documents. It used to be
 # False and was cited as "this repository holds no telephony credential".
 #
 # It is NOT consulted by `number_provisioning_capability()`. Two questions, two answers: "do we

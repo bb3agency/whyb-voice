@@ -1,7 +1,7 @@
 """Pip's live success scores — `GET /v1/ops/copilot-quality` (D-937).
 
 Read, never computed ahead: every figure comes from two stores Pip already writes on every
-answer, over the last 7 or 30 days, for the client Pip or the admin Pip:
+answer, over the dates asked for, for the client Pip or the admin Pip:
 
 * `copilot_answer_outcomes` / `admin_copilot_answer_outcomes` (migration `c9e4a7d2f15b`):
   one row per answer — tool names and their outcomes, the immediate actions executed, the
@@ -45,7 +45,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
@@ -53,11 +53,18 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.analytics.window import MAX_RANGE_DAYS, last_days, resolve_window
+from apps.api.compliance.retention_defaults import ADMIN_PIP_ANSWER_DAYS, PIP_RECORD_DAYS
+
 QualityRealm = Literal["client", "admin"]
 
 DEFAULT_WINDOW_DAYS: Final = 7
-WINDOW_CHOICES: Final[tuple[int, ...]] = (7, 30)
-MAX_WINDOW_DAYS: Final = 30
+MAX_WINDOW_DAYS: Final = MAX_RANGE_DAYS
+#: How long each Pip's answers are kept, the actions beside them at least as long.
+KEPT_DAYS: Final[dict[QualityRealm, int]] = {
+    "client": PIP_RECORD_DAYS,
+    "admin": ADMIN_PIP_ANSWER_DAYS,
+}
 
 #: Answer rows read per report. Above it the report covers the newest and says so.
 MAX_ANSWERS: Final = 100_000
@@ -200,6 +207,8 @@ class CopilotQualityReport(BaseModel):
 
     realm: QualityRealm
     window_days: int
+    #: The first IST day answers are still kept from.
+    kept_from: date
     #: False when the window held more than `MAX_ANSWERS` answers and only the newest were read.
     complete: bool
     questions: int
@@ -433,6 +442,7 @@ def build_report(
     return CopilotQualityReport(
         realm=realm,
         window_days=days,
+        kept_from=last_days(KEPT_DAYS[realm]).start,
         complete=complete,
         questions=len(rows),
         refusals=[ReasonCount(reason=r, count=n) for r, n in sorted(refusals.items())],
@@ -463,7 +473,8 @@ def build_report(
 # --- the reads ----------------------------------------------------------------------------
 
 _CLIENT_SCAN: Final = text(
-    "SELECT s.* FROM copilot_quality_scan(:since) AS s ORDER BY s.created_at DESC LIMIT :cap"
+    "SELECT s.* FROM copilot_quality_scan(:since, :until) AS s "
+    "ORDER BY s.created_at DESC LIMIT :cap"
 )
 
 _ADMIN_ANSWERS: Final = text(
@@ -476,13 +487,14 @@ _ADMIN_ANSWERS: Final = text(
     "WHERE x.id = ANY (a.action_ids) AND x.status = 'undone') AS undone, "
     "a.proposed_tool, a.navigated, a.provider, a.fell_back, a.first_token_ms, a.total_ms, "
     "a.completed, a.refusal, a.vote, a.vote_reason, a.vote_note, a.voted_at "
-    "FROM admin_copilot_answer_outcomes a WHERE a.created_at >= :since "
+    "FROM admin_copilot_answer_outcomes a "
+    "WHERE a.created_at >= :since AND a.created_at < :until "
     "ORDER BY a.created_at DESC LIMIT :cap"
 )
 
 _ADMIN_ACTIONS: Final = text(
     "SELECT tool, tier, status, source FROM admin_copilot_actions "
-    "WHERE created_at >= :since ORDER BY created_at DESC LIMIT :cap"
+    "WHERE created_at >= :since AND created_at < :until ORDER BY created_at DESC LIMIT :cap"
 )
 
 
@@ -520,11 +532,15 @@ class Window:
     complete: bool
 
 
-async def read_window(session: AsyncSession, *, realm: QualityRealm, since: datetime) -> Window:
-    """The rows since `since`. On the client realm `session` must be an `admin_session()`."""
+async def read_window(
+    session: AsyncSession, *, realm: QualityRealm, since: datetime, until: datetime
+) -> Window:
+    """The rows from `since` up to `until`. On the client realm `session` must be an
+    `admin_session()`."""
+    dates = {"since": since, "until": until}
     cap = MAX_ANSWERS + MAX_ACTIONS + 1
     if realm == "client":
-        rows = (await session.execute(_CLIENT_SCAN, {"since": since, "cap": cap})).all()
+        rows = (await session.execute(_CLIENT_SCAN, {**dates, "cap": cap})).all()
         answer_rows = [r for r in rows if r._mapping["kind"] == "answer"]
         action_rows = [
             ActionRow(
@@ -539,13 +555,11 @@ async def read_window(session: AsyncSession, *, realm: QualityRealm, since: date
         complete = len(rows) < cap
     else:
         answer_rows = list(
-            (await session.execute(_ADMIN_ANSWERS, {"since": since, "cap": MAX_ANSWERS + 1})).all()
+            (await session.execute(_ADMIN_ANSWERS, {**dates, "cap": MAX_ANSWERS + 1})).all()
         )
         action_rows = [
             ActionRow(tool=r[0], tier=r[1], status=r[2], source=r[3])
-            for r in (
-                await session.execute(_ADMIN_ACTIONS, {"since": since, "cap": MAX_ACTIONS})
-            ).all()
+            for r in (await session.execute(_ADMIN_ACTIONS, {**dates, "cap": MAX_ACTIONS})).all()
         ]
         complete = len(answer_rows) <= MAX_ANSWERS
     return Window(
@@ -556,13 +570,21 @@ async def read_window(session: AsyncSession, *, realm: QualityRealm, since: date
 
 
 async def copilot_quality_report(
-    session: AsyncSession, *, realm: QualityRealm, days: int = DEFAULT_WINDOW_DAYS
+    session: AsyncSession,
+    *,
+    realm: QualityRealm,
+    days: int = DEFAULT_WINDOW_DAYS,
+    to: date | None = None,
 ) -> CopilotQualityReport:
-    """The window's report (module docstring)."""
+    """The report (module docstring) over the last `days` days to the minute, or `days` IST days
+    ending on `to`."""
     window_days = max(1, min(days, MAX_WINDOW_DAYS))
-    window = await read_window(
-        session, realm=realm, since=datetime.now(UTC) - timedelta(days=window_days)
-    )
+    now = datetime.now(UTC)
+    since, until = now - timedelta(days=window_days), now
+    if to is not None:
+        dates = resolve_window(days=window_days, to=to, now=now)
+        since, until = dates.start_at, dates.end_at
+    window = await read_window(session, realm=realm, since=since, until=until)
     return build_report(
         window.answers,
         window.actions,
@@ -575,6 +597,7 @@ async def copilot_quality_report(
 __all__ = [
     "ACTION_FAILURE_LOW_SHARE",
     "DEFAULT_WINDOW_DAYS",
+    "KEPT_DAYS",
     "MAX_ANSWERS",
     "MAX_EXAMPLES",
     "MAX_WINDOW_DAYS",
@@ -584,7 +607,6 @@ __all__ = [
     "P90_MIN",
     "PLATFORM",
     "THUMBS_DOWN_LOW_SHARE",
-    "WINDOW_CHOICES",
     "ActionRow",
     "AnswerRow",
     "AreaQuality",

@@ -1,8 +1,5 @@
-"""Telephony names shared by the deployables: who holds a number.
-
-The platform carries no telephony of its own: the engine places and answers every call on
-its own numbers (D-678). What remains here is the vocabulary rows and logs still use.
-"""
+"""Telephony names the deployables share: who holds a number, the query parameter our address
+secret travels in, and what a caller hears when nobody of ours takes the call."""
 
 from __future__ import annotations
 
@@ -13,8 +10,8 @@ from whyb_shared.config import SELECTABLE_ENGINES
 
 #: Who holds a recorded calling number (`phone_numbers.provider`), from which its CHECK
 #: constraint is built: the engine whose account it answers and calls on, or a client's own
-#: Plivo connection. `pipecat` is a number on the carrier account our own call loop runs on,
-#: whichever carrier that is (`Settings.carrier`); its handle says which.
+#: Plivo connection. `pipecat` is a number on the carrier account our own call loop runs on;
+#: its handle names the carrier.
 NumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
 
 #: The providers an operator may record a NEW number under: a client's own Plivo connection
@@ -42,9 +39,9 @@ def engine_holding(provider: str | None) -> str | None:
     return next((e for e, held in ENGINE_NUMBER_PROVIDER.items() if held == provider), None)
 
 
-#: The query parameter that carried a shared callback secret on the URLs registered with a
-#: carrier (D-673). Kept so the log redactor (`core/logging._URL_SECRET_PARAMS`) still masks
-#: it in any URL that arrives carrying one.
+#: The query parameter that carries our address secret on every URL the carrier is given
+#: (`call_claims.callback_address`), checked by voice-runtime and masked in logs
+#: (`core/logging._URL_SECRET_PARAMS`).
 CALLBACK_SECRET_PARAM: Final = "callback_key"
 
 

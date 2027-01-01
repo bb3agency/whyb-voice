@@ -5579,8 +5579,8 @@ async def _backup_voice_price(
     session: AsyncSession, used: CallBackupUsage, *, at: datetime
 ) -> Decimal | None:
     """Rupees per thousand characters for a voice outside the minute, or None while nobody has
-    attested one. Cartesia's is its voice price; Sarvam's, Gnani's and Koyal's are cost subjects of
-    their own, because none is the rung a client picks and so has no voice price row (D-629)."""
+    attested one. Cartesia's is its voice price; Sarvam's and Koyal's are cost subjects of
+    their own, because neither is the rung a client picks and so has no voice price row (D-629)."""
     if (subject := _VOICE_SUBJECTS.get(used.provider)) is not None:
         attested = await attested_cost(session, subject=subject, at=at)
         return None if attested is None else attested.value

@@ -50,11 +50,11 @@ BY SETTING. Each call carries the call-handling settings its agent was published
 call began (`calls.voice_settings`, `agents/voice_stamp.py`), so every figure is also split by
 them, with `not_recorded` for calls from before the stamp.
 
-CROSS-CLIENT READ. `call_reply_scan` (migration d3f8b2c6a417) enters each live tenant with
-its own `app.tenant_id` inside one statement, so no session ever holds a cross-tenant view
-of a tenant table. It must be called from an `admin_session()`, the only session that can
-enumerate tenants. The rows come into this process because percentiles do not merge across
-groups; `MAX_CALLS` bounds that and a run that hits it says so (`complete=False`).
+CROSS-CLIENT READ. `call_reply_scan` (migrations d3f8b2c6a417, d1412a7c3e58) enters each live
+tenant with its own `app.tenant_id` inside one statement, so no session ever holds a cross-tenant
+view of a tenant table. It must be called from an `admin_session()`, the only session that can
+enumerate tenants. The rows come into this process because percentiles do not merge across groups;
+`MAX_CALLS` bounds that and a run that hits it says so (`complete=False`).
 """
 
 from __future__ import annotations
@@ -71,12 +71,13 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.events import SLOW_REPLY_MS, CallTimeline, TurnTiming
 
+from apps.api.analytics.window import MAX_RANGE_DAYS, resolve_window
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import PREMIUM_VOICE_TIER, VALUE_VOICE_TIER
 from apps.api.core.settings import get_settings
 
 DEFAULT_WINDOW_DAYS = 7
-MAX_WINDOW_DAYS = 90
+MAX_WINDOW_DAYS = MAX_RANGE_DAYS
 
 #: Below this many measured calls (or timed turns) a group reports no slow (p90) figure.
 P90_MIN_CALLS = 10
@@ -130,7 +131,7 @@ _SCAN_SQL = text(
     "(s.quality ->> 'cold_start')::float8 AS cold_start, "
     "(s.quality ->> 'opening_made_ahead')::float8 AS opening_made_ahead, "
     "s.voice_settings, s.timeline "
-    "FROM call_reply_scan(:since) AS s "
+    "FROM call_reply_scan(:since, :until) AS s "
     "JOIN organizations o ON o.id = s.scanned_tenant_id "
     "ORDER BY s.started_at DESC LIMIT :cap"
 )
@@ -455,12 +456,6 @@ def _median(values: list[float]) -> float | None:
 
 def _p90(values: list[float]) -> float | None:
     return _percentile(values, 0.9) if len(values) >= P90_MIN_CALLS else None
-
-
-#: The same two rules for the weekly reply-speed roll-up (`analytics/proof.py`, D-944), so
-#: the client's figure and this screen's cannot be computed two ways.
-median_or_none = _median
-p90_or_none = _p90
 
 
 def figures(calls: list[_Call], *, target_ms: int) -> ReplyTimeFigures:
@@ -830,12 +825,17 @@ def build_report(
 
 
 async def reply_time_report(
-    directory: AsyncSession, *, days: int = DEFAULT_WINDOW_DAYS
+    directory: AsyncSession, *, days: int = DEFAULT_WINDOW_DAYS, to: date | None = None
 ) -> ReplyTimeReport:
-    """The window's report. `directory` must be an `admin_session()` (module docstring)."""
+    """The window's report: the last `days` days to the minute, or `days` IST days ending on
+    `to`. `directory` must be an `admin_session()` (module docstring)."""
     window = max(1, min(days, MAX_WINDOW_DAYS))
-    since = datetime.now(UTC) - timedelta(days=window)
-    rows = await directory.stream(_SCAN_SQL, {"since": since, "cap": MAX_CALLS + 1})
+    now = datetime.now(UTC)
+    since, until = now - timedelta(days=window), now
+    if to is not None:
+        dates = resolve_window(days=window, to=to, now=now)
+        since, until = dates.start_at, dates.end_at
+    rows = await directory.stream(_SCAN_SQL, {"since": since, "until": until, "cap": MAX_CALLS + 1})
     calls: list[_Call] = []
     async for some in rows.partitions(_ROWS_AT_ONCE):
         calls += [_call(row) for row in some]
@@ -873,8 +873,6 @@ __all__ = [
     "TurnSplit",
     "build_report",
     "figures",
-    "median_or_none",
-    "p90_or_none",
     "reply_time_report",
     "setting_value",
     "timeline_turns",

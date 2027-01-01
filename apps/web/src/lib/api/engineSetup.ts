@@ -63,9 +63,6 @@ export function setupPath(engine: EngineName, rest: Suffix<keyof paths>): string
   return `${ENGINE_SETUP_PATH}/${engine}/${rest}`;
 }
 
-export function answerAddressConfirmation(engine: EngineName): string {
-  return `show_answer_address:${engine}`;
-}
 const voicesKey = (engine: EngineName) => [...ENGINE_SETUP_QUERY_KEY, engine, "voices"] as const;
 
 export function useSetupVoices(engine: EngineName): UseQueryResult<SetupVoices> {
@@ -104,19 +101,6 @@ export function useOfferSetupVoice(engine: EngineName) {
         body: { voice_id: voiceId, offered },
       }),
     onSuccess: settle,
-  });
-}
-
-/** Dropped from memory as soon as the button leaves the page: the address carries a secret. */
-export function useAnswerAddress(engine: EngineName) {
-  return useMutation({
-    mutationFn: () =>
-      confirmedAdminRequest<Schemas["AnswerAddressOut"]>(
-        setupPath(engine, "answer-address"),
-        { method: "POST", confirmAction: answerAddressConfirmation(engine) },
-        "Showing our answer address.",
-      ),
-    gcTime: 0,
   });
 }
 

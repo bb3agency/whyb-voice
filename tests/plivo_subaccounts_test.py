@@ -77,7 +77,6 @@ def plivo(monkeypatch: pytest.MonkeyPatch) -> Any:
     there = PlivoReseller()
     monkeypatch.setattr(get_settings(), "plivo_auth_id", MAIN_AUTH)
     monkeypatch.setattr(get_settings(), "plivo_auth_token", "token")
-    monkeypatch.setattr(get_settings(), "carrier", "plivo")
     install_carrier(PlivoCarrier(there.client()))
     yield there
     install_carrier(None)
@@ -373,7 +372,7 @@ async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_i
     sub = plivo.make_subaccount("whyb-x")
     ref = plivo.paper("accepted", sub)
     plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": None}
-    desk = number_papers("plivo")
+    desk = number_papers()
     assert desk is not None
     # The main account answers through its own already, as the live one did.
     await PlivoCarrier(plivo.client())._application()
@@ -638,8 +637,6 @@ async def test_papers_are_filed_and_read_for_the_clients_sub_account() -> None:
     desk = PlivoPapers(request)
     business = BusinessPapers(
         legal_name="Walk Traders",
-        owner_name="Asha Rao",
-        gstin=None,
         papers=(Paper(kind="gst", filename="g.txt", content_type="text/plain", data=b"x"),),
     )
     assert await desk.find(business, marker="m", account_ref=sub) is None
@@ -703,7 +700,7 @@ async def test_a_dial_from_a_clients_number_is_placed_by_its_sub_account(
         "compliance_application_id": papers,
     }
     line = await line_of_number(PlivoCarrier(plivo.client()), f"+{plivo.sold}", strict=True)
-    way: dict[str, Any] = {"to": "+919000000001", "ref": "r", "time_limit_s": 60, "movable": False}
+    way: dict[str, Any] = {"to": "+919000000001", "ref": "r", "time_limit_s": 60}
     with pytest.raises(ProblemError) as early:
         await line.dial(caller_id=f"+{plivo.sold}", **way)
     assert early.value.code == "carrier_number_papers_not_accepted"

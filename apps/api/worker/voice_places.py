@@ -1,11 +1,11 @@
-"""Which live calls hold one of our connections at Gnani, Koyal or Mayna, and who gets the next one
+"""Which live calls hold one of our connections at Koyal or Mayna, and who gets the next one
 (`engine/clear_companies.SpeechCompany`; each has a count of its own).
 
 A company lets an account hold so many sockets at once and refuses the one past it. The loop
-survives a refusal, by speaking with the stand-in (`voice_worker/gnani.py`), but only after asking,
-and the account is worth nothing to anybody if every call asks. So the API counts: a call that opens
-when the places are taken is given its stand-in's voice in the session, and speaks from its first
-word like any Sarvam call.
+survives a refusal, by speaking with the stand-in (`voice_worker/linked_voice.py`), but only after
+asking, and the account is worth nothing to anybody if every call asks. So the API counts: a call
+that opens when the places are taken is given its stand-in's voice in the session, and speaks from
+its first word like any Sarvam call.
 
 THE COUNT HEALS ITSELF. A place is a member of one sorted set, scored with when it lapses, and
 every count drops the lapsed ones first. The loop's accounts of a call (`voice_service.keep_so_far`)

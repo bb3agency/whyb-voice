@@ -407,11 +407,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_line_nothing_ms": AppliesRule(LIVE),
     "own_loop_line_clear_ms": AppliesRule(LIVE),
     # Read when a call opens and when a voice is offered (`engine/clear_companies`).
-    "gnani_voices_enabled": AppliesRule(LIVE),
-    "gnani_disclosed": AppliesRule(LIVE),
-    "gnani_test_tenant_ids": AppliesRule(LIVE),
-    "gnani_connection_limit": AppliesRule(LIVE),
-    "gnani_connections_spare": AppliesRule(LIVE),
     "plivo_speech_auth_id": AppliesRule(LIVE),
     "koyal_voices_enabled": AppliesRule(LIVE),
     "koyal_disclosed": AppliesRule(LIVE),
@@ -441,7 +436,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_second_model": AppliesRule(LIVE),
     "own_loop_lookup_filler_ms": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.
-    "carrier": AppliesRule(LIVE),
     "plivo_auth_id": AppliesRule(LIVE),
     "plivo_auth_token": AppliesRule(LIVE),
     # Read per Plivo dial (`engine/dial_pace`).
@@ -469,14 +463,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "carrier_charge_tolerance_pct": AppliesRule(LIVE),
     "provider_count_tolerance_pct": AppliesRule(LIVE),  # worker/voice_service, per report
     "plivo_known_applications": AppliesRule(LIVE),  # workers/plivo_hygiene, per sweep
-    "exotel_account_sid": AppliesRule(LIVE),
-    "exotel_api_key": AppliesRule(LIVE),
-    "exotel_api_token": AppliesRule(LIVE),
-    "exotel_api_host": AppliesRule(LIVE),
-    "exotel_flow_id": AppliesRule(LIVE),
-    # `engine/carriers.ExotelCarrier.hands_over`, per publish, per dial and per answered call.
-    "exotel_flow_transfers": AppliesRule(LIVE),
-    # `engine/carriers.stream_address`, per answered call.
+    # `reliability/call_claims.stream_address`, per answered call.
     "voice_worker_stream_url": AppliesRule(LIVE),
     "voice_worker_service_host": AppliesRule(LIVE),
     # `whyb_shared.loop_places`, per loop reading and per answered call.
@@ -1044,7 +1031,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read per use by the voice adapters (`engine/own_stack`).
     "cartesia_api_key": AppliesRule(LIVE),
     "sarvam_voice_api_key": AppliesRule(LIVE),
-    "gnani_api_key": AppliesRule(LIVE),
     "brave_search_api_key": AppliesRule(LIVE),
     "cartesia_admin_api_key": AppliesRule(LIVE),  # ops/balance_reading, per reading
     "hostinger_api_token": AppliesRule(LIVE),

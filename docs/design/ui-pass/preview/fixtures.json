@@ -4628,15 +4628,13 @@
        "plivo_auth_token"
       ],
       "settings": [
-       "carrier",
        "plivo_auth_id",
        "plivo_balance_warning",
        "plivo_balance_critical",
        "carrier_charge_tolerance_pct"
       ],
       "panel": null,
-      "model": null,
-      "gives_address": false
+      "model": null
      },
      {
       "code": "callback_address",
@@ -4649,8 +4647,7 @@
        "engine_actions_base_url"
       ],
       "panel": null,
-      "model": null,
-      "gives_address": false
+      "model": null
      },
      {
       "code": "voices",
@@ -4660,8 +4657,7 @@
       "credentials": [],
       "settings": [],
       "panel": "voices",
-      "model": null,
-      "gives_address": false
+      "model": null
      }
     ],
     "agents": 1,
@@ -4725,15 +4721,13 @@
        "plivo_auth_token"
       ],
       "settings": [
-       "carrier",
        "plivo_auth_id",
        "plivo_balance_warning",
        "plivo_balance_critical",
        "carrier_charge_tolerance_pct"
       ],
       "panel": null,
-      "model": null,
-      "gives_address": false
+      "model": null
      },
      {
       "code": "callback_address",
@@ -4746,8 +4740,7 @@
        "engine_actions_base_url"
       ],
       "panel": null,
-      "model": null,
-      "gives_address": false
+      "model": null
      },
      {
       "code": "voices",
@@ -4757,8 +4750,7 @@
       "credentials": [],
       "settings": [],
       "panel": "voices",
-      "model": null,
-      "gives_address": false
+      "model": null
      }
     ],
     "agents": 1,

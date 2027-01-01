@@ -1493,21 +1493,13 @@ async def test_a_long_retry_after_fails_fast_instead_of_holding_the_request_open
 #: are a vendor's nouns; `status` and `duration` are everybody's.
 _VENDOR_ONLY_KEYS = frozenset(
     {
-        # What Plivo and Exotel post about a call. Ours is `CarrierEvent`.
+        # What Plivo posts about a call. Ours is `CarrierEvent`.
         "AnswerTime",
         "BillDuration",
-        "CallFrom",
-        "CallSid",
         "CallStatus",
-        "CallTo",
-        "ConversationDuration",
-        "DialCallDuration",
         "HangupCause",
         "HangupCauseCode",
         "HangupCauseName",
-        "Leg2Status",
-        "Legs",
-        "OnCallDuration",
         "RequestUUID",
         "TotalCost",
         # Their call records, accounts, applications and numbers. Ours are `CarrierEvent`, the

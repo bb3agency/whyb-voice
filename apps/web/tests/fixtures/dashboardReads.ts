@@ -2,7 +2,7 @@ import { addDays, addMonths, daysBetween, formatDateRange, startOfMonth, todayIS
 import type { CallResults, Forecast, Summary, SummaryBucket, SummaryRow } from "@/lib/api/analytics";
 import type { CostPerResult } from "@/lib/api/proof";
 
-import { COST_PER_RESULT } from "./proof";
+import { COST_WEEK } from "./proof";
 
 /** What the dashboard asks for on the dates it opens on, the last 30 days (D-1407). */
 export const TODAY = todayIST();
@@ -66,8 +66,8 @@ export const NO_FORECAST: Forecast = {
 
 /** The usual week's figures under the dates asked for: one window. */
 export const COST_ON_DATES: CostPerResult = {
-  ...COST_PER_RESULT,
-  windows: [{ ...COST_PER_RESULT.windows[0]!, days: 30, from_date: FIRST_DAY, to_date: TODAY }],
+  ...COST_WEEK,
+  windows: [{ ...COST_WEEK.windows[0]!, days: 30, from_date: FIRST_DAY, to_date: TODAY }],
 };
 
 /** Every read over dates the dashboard makes, answered for an account nothing has happened on. */

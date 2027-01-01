@@ -1324,7 +1324,7 @@ Transport & webhooks
   without a retry — + delivery log.
 - Client-facing webhook ingest (Meta/website): per-endpoint secret; schema-validated;
   rate-limited; payloads treated as untrusted data (never as instructions).
-- Our own loop's carrier callbacks (Plivo and Exotel answer, hand-over and status,
+- Our own loop's carrier callbacks (Plivo's answer, hand-over and status,
   `apps/voice-runtime/carrier_routes.py`): each address carries a `callback_key`.
 - In-call actions: `POST /v1/worker/engine-actions/<engine>/<tool>` on the api. An action is authenticated by a per-agent
   secret header (`X-Agent-Secret`) we mint and store sealed, compared in constant time before

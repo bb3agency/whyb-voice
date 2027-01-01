@@ -29,7 +29,8 @@ step-up. The public read discloses no tenant, agent or alarm code.
 
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
@@ -41,6 +42,7 @@ from whyb_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN, is_indian_mobi
 
 from apps.api.agents.handoff import india_handoff_number
 from apps.api.agents.service import can_forward_line
+from apps.api.analytics.window import MAX_RANGE_DAYS, resolve_window
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -137,6 +139,8 @@ class ClientIncidentOut(_Out):
 class ClientIncidentsOut(_Out):
     open: int
     items: list[ClientIncidentOut]
+    #: False when more problems matched than `limit` returned.
+    complete: bool
 
 
 _CLIENT_ROWS = (
@@ -150,34 +154,57 @@ _CLIENT_ROWS = (
 CALL_BACKS_MAX: Final = 20
 
 
+#: The problems that cut callers short; the others kept the line answering.
+_CUTS_CALLERS: Final = ("line_protected", "platform_outage")
+
+
 async def _call_backs(
-    session: AsyncSession, *, agent_id: UUID | None, since: datetime, until: datetime | None
-) -> list[CallBackOut]:
-    if agent_id is None:
-        return []
+    session: AsyncSession, listed: Sequence[Any]
+) -> dict[UUID, list[CallBackOut]]:
+    """The callers each of these problems (`_CLIENT_ROWS`) cut short, in one statement: a page of a
+    year's problems would otherwise ask once per problem.
+
+    The ends are bound rather than worked out in the statement: row security lets the index use
+    only a plain value, and without an end each problem read every later call of the account."""
+    found: dict[UUID, list[CallBackOut]] = {}
+    problems = [
+        (r[0], r[1], r[6], r[7] or datetime.now(UTC))
+        for r in listed
+        if r[1] is not None and r[3] in _CUTS_CALLERS
+    ]
+    if not problems:
+        return found
+    ids, agents, began, ended = zip(*problems, strict=True)
     rows = (
         await session.execute(
             text(
-                "SELECT id, created_at FROM calls WHERE agent_id = :aid AND direction = "
-                "'inbound' AND NOT trial_call AND created_at >= :since AND (CAST(:until AS "
-                "timestamptz) IS NULL OR created_at <= :until) AND (status = 'failed' OR "
-                "(status = 'completed' AND coalesce(duration_s, 0) < :short)) "
-                "ORDER BY created_at DESC LIMIT :limit"
+                "SELECT p.id, c.id, c.created_at FROM unnest(CAST(:ids AS uuid[]), "
+                "CAST(:agents AS uuid[]), CAST(:began AS timestamptz[]), "
+                "CAST(:ended AS timestamptz[])) AS p(id, agent_id, began, ended) CROSS JOIN "
+                "LATERAL (SELECT k.id, k.created_at FROM calls k WHERE k.agent_id = p.agent_id "
+                "AND k.direction = 'inbound' AND NOT k.trial_call "
+                "AND k.created_at >= p.began AND k.created_at <= p.ended "
+                "AND (k.status = 'failed' OR (k.status = 'completed' "
+                "AND coalesce(k.duration_s, 0) < :short)) "
+                "ORDER BY k.created_at DESC LIMIT :limit) c ORDER BY p.id, c.created_at DESC"
             ),
             {
-                "aid": agent_id,
-                "since": since,
-                "until": until,
+                "ids": list(ids),
+                "agents": list(agents),
+                "began": list(began),
+                "ended": list(ended),
                 "short": SHORT_CALL_S,
                 "limit": CALL_BACKS_MAX,
             },
         )
     ).all()
-    return [CallBackOut(call_id=r[0], at=r[1]) for r in rows]
+    for incident_id, call_id, at in rows:
+        found.setdefault(incident_id, []).append(CallBackOut(call_id=call_id, at=at))
+    return found
 
 
-async def _client_out(
-    session: AsyncSession, row: Any, fallback: str | None, has_proposal: bool
+def _client_out(
+    row: Any, fallback: str | None, has_proposal: bool, call_backs: list[CallBackOut]
 ) -> ClientIncidentOut:
     notice = notices.line_notice(
         kind=str(row[3]),
@@ -209,9 +236,7 @@ async def _client_out(
         what_happened=notice.what_happened,
         what_we_did=notice.what_we_did,
         your_part=notice.your_part,
-        call_backs=await _call_backs(session, agent_id=row[1], since=row[6], until=row[7])
-        if row[3] in ("line_protected", "platform_outage")
-        else [],
+        call_backs=call_backs,
     )
 
 
@@ -220,32 +245,52 @@ async def _client_out(
     response_model=ClientIncidentsOut,
     summary="Problems with your lines, what we did, and whether you need to act",
     openapi_extra=permission_meta("org:read"),
+    description=(
+        "Without `to`, every problem still open and those that began in the last `days` days. "
+        "With `to`, the problems that were going on at some time in those IST days."
+    ),
 )
 async def list_client_incidents(
     session: Session,
     principal: Reader,
-    days: int = Query(30, ge=1, le=90, description="How many days of history to include."),
+    days: int = Query(
+        30, ge=1, le=MAX_RANGE_DAYS, description="How many days of history to include."
+    ),
+    to: Annotated[
+        date | None, Query(description="The last IST day of the range (YYYY-MM-DD).")
+    ] = None,
     limit: int = Query(20, ge=1, le=LIST_MAX, description="How many to return."),
 ) -> ClientIncidentsOut:
+    if to is None:
+        matching = "ci.state = 'open' OR ci.opened_at >= now() - make_interval(days => :days)"
+        binds: dict[str, Any] = {"days": days}
+    else:
+        window = resolve_window(days=days, to=to)
+        matching = (
+            "ci.opened_at < :until AND (ci.state = 'open' "
+            "OR coalesce(ci.resolved_at, ci.opened_at) >= :since)"
+        )
+        binds = {"since": window.start_at, "until": window.end_at}
     rows = (
         await session.execute(
             text(
-                _CLIENT_ROWS + " WHERE ci.state = 'open' OR ci.opened_at >= now() - "
-                "make_interval(days => :days) ORDER BY (ci.state = 'open') DESC, "
+                f"{_CLIENT_ROWS} WHERE {matching} ORDER BY (ci.state = 'open') DESC, "
                 "ci.opened_at DESC LIMIT :limit"
             ),
-            {"days": days, "limit": limit},
+            {**binds, "limit": limit + 1},
         )
     ).all()
+    shown = rows[:limit]
     fallback = await protection.fallback_phone(session)
     has_proposal = bool(await proposals.pending_for_tenant(session, limit=1))
-    items = [await _client_out(session, r, fallback, has_proposal) for r in rows]
+    cut_short = await _call_backs(session, shown)
+    items = [_client_out(r, fallback, has_proposal, cut_short.get(r[0], [])) for r in shown]
     open_count = (
         await session.execute(
             text("SELECT count(*) FROM heal_client_incidents WHERE state = 'open'")
         )
     ).scalar_one()
-    return ClientIncidentsOut(open=int(open_count), items=items)
+    return ClientIncidentsOut(open=int(open_count), items=items, complete=len(rows) <= limit)
 
 
 @router.post(
@@ -309,7 +354,12 @@ async def restore_client_line(
     fresh = (
         await session.execute(text(_CLIENT_ROWS + " WHERE ci.id = :id"), {"id": incident_id})
     ).one()
-    return await _client_out(session, fresh, await protection.fallback_phone(session), False)
+    return _client_out(
+        fresh,
+        await protection.fallback_phone(session),
+        False,
+        (await _call_backs(session, [fresh])).get(fresh[0], []),
+    )
 
 
 def _india_mobile(value: str) -> str:

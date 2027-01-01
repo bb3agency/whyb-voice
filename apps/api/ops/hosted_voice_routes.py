@@ -15,7 +15,6 @@
     POST   /v1/ops/voices/hosted/preview      upload a preview clip for a voice (audited)
     POST   /v1/ops/voices/hosted/preview/fetch  speak and store a preview (audited)
     GET    /v1/ops/voices/studio-voices       whether Studio can be sold
-    GET    /v1/ops/voices/gnani-voices        what is left to do before Gnani's voices are offered
     GET    /v1/ops/voices/koyal-voices        the same for Plivo's Koyal
     GET    /v1/ops/voices/mayna-hearing       the same for Plivo's Mayna, which hears calls
     GET    /v1/ops/voices/own-model/cache-shares  the cached share of listed calls' input
@@ -123,7 +122,7 @@ from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import joined_tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostedVoiceBand, HostsVoices, OwnVoiceKeyState
-from apps.api.engine.clear_companies import COMPANIES, GNANI, KOYAL, ClearCompany, SpeechCompany
+from apps.api.engine.clear_companies import COMPANIES, KOYAL, ClearCompany, SpeechCompany
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.mayna_calls import MAYNA
 from apps.api.engine.own_stack import CLEAR_PROVIDER, STUDIO_PROVIDER
@@ -457,7 +456,7 @@ class ClearCompanyAccountOut(Strict):
 
 
 class ClearCompanyOut(Strict):
-    """The voices of Gnani, or of Koyal, on the Clear level: the switch and what stands before
+    """The voices of a company beside Sarvam on the Clear level: the switch and what stands before
     it."""
 
     enabled: bool
@@ -1229,16 +1228,6 @@ async def studio_voices(session: GlobalSession, _: VoiceCurator) -> StudioVoices
     state = await engine.own_key_state()
     readiness = await studio_readiness(session, engine, state=state)
     return await _studio_out(session, engine, readiness, state)
-
-
-@router.get(
-    "/gnani-voices",
-    response_model=ClearCompanyOut,
-    openapi_extra=permission_meta("ops:manage"),
-    summary="What is left to do before Gnani's voices can be offered",
-)
-async def gnani_voices(session: GlobalSession, _: VoiceCurator) -> ClearCompanyOut:
-    return await _company_out(session, GNANI)
 
 
 @router.get(

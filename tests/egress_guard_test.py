@@ -1287,7 +1287,6 @@ _FIXED_HOSTS = frozenset(
         "apps/api/core/transport.py",
         "apps/api/engine/carriers.py",
         "apps/api/engine/cartesia_voices.py",
-        "apps/api/engine/gnani_voices.py",
         "apps/api/engine/koyal_voices.py",
         "apps/api/engine/loop_health.py",
         "apps/api/engine/mayna_recordings.py",

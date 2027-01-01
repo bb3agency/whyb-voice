@@ -92,7 +92,6 @@ async def test_no_sub_account_is_made_and_no_papers_are_sent_for_it(
 ) -> None:
     """A payment captured after the closure still owes the sub-account job."""
     monkeypatch.setattr(get_settings(), "engine", "pipecat")
-    monkeypatch.setattr(get_settings(), "carrier", "plivo")
     tenant_id = await _closed_account()
 
     class _NoPlivo:

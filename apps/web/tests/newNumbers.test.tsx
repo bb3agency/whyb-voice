@@ -28,7 +28,6 @@ const account = (engine: string, label: string) => ({
   label,
   in_use: false,
   buying_blocked: null,
-  answering_blocked: null,
 });
 
 function board(clients = JOURNEYS, extra: Routes = {}): Routes {
@@ -203,12 +202,8 @@ describe("the operator's list of new numbers", () => {
     expect(await screen.findByText(says)).toBeTruthy();
   });
 
-  it("gives the values to type and records the result where nothing is sent from here", async () => {
-    const client = journey("t1", "Sri Clinic", "send", {
-      account: "exotel",
-      account_label: "Exotel",
-      sends: false,
-    });
+  it("records the result of documents a person filed there themselves", async () => {
+    const client = journey("t1", "Sri Clinic", "send");
     const path = `${NEW_NUMBERS_PATH}/t1`;
     const { calls } = renderAdminPage(
       <NewNumbersPage />,
@@ -217,11 +212,12 @@ describe("the operator's list of new numbers", () => {
         [`PUT ${path}/application`]: journey("t1", "Sri Clinic", "number"),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "File documents: Sri Clinic" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send documents: Sri Clinic" }));
     const drawer = await screen.findByRole("dialog", { name: "Documents" });
-    expect(await within(drawer).findByText("What to give Exotel")).toBeTruthy();
-    expect(within(drawer).getByRole("button", { name: "Copy gst number" })).toBeTruthy();
-    expect(within(drawer).queryByRole("button", { name: /^Send to/ })).toBeNull();
+    fireEvent.click(await within(drawer).findByText("I filed it at Plivo myself"));
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "Application id at Plivo" }), {
+      target: { value: "app-1" },
+    });
     const record = within(drawer).getByRole("button", { name: "Save the result" });
     await waitFor(() => expect(record.matches(":disabled")).toBe(false));
     fireEvent.click(record);
@@ -230,7 +226,7 @@ describe("the operator's list of new numbers", () => {
       expect(JSON.parse(sent?.body ?? "null")).toEqual({
         engine: "pipecat",
         status: "accepted",
-        reference: null,
+        reference: "app-1",
         reason: null,
       });
     });

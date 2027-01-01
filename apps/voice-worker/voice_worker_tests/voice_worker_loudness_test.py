@@ -34,7 +34,7 @@ async def _opening(stand: Stand, voice: str, **session: Any) -> tuple[FakePhone,
     return phone, call
 
 
-@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "gnani", "plivo"])
+@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "plivo"])
 async def test_a_call_adds_what_the_voice_needs(stand: Stand, voice: str) -> None:
     phone, call = await _opening(stand, voice, speaking={"gain_db": 6.0})
     assert _peak(phone.received) == pytest.approx(_COMES * 1.995, rel=_NEAR)

@@ -522,7 +522,7 @@ call_capacity(id = 1, carrier_working, carrier_working_until, carrier_refused_at
   finish_widening, finishes_scored, finishes_inside, …)
   -- one row for the platform: what was measured of the shared lines (D-1210). No tenant_id.
 voice_calls(id = calls.id, tenant_id → organizations RESTRICT, engine_agent_ref, direction,
-  carrier ENUM[plivo,exotel], carrier_call_id, status, cause, time_limit_s, opened_at,
+  carrier ENUM[plivo,exotel] (exotel: removed by D-1409, never written), carrier_call_id, status, cause, time_limit_s, opened_at,
   answered_at, ended_at, duration_s, prompt_sha256, recorded, handed_over_at,
   hand_over_status, hand_over_s, carrier_s, reported_at, carrier_over_at, settled_at,
   dial_sealed JSONB NULL, report_sealed JSONB NULL, created_at, updated_at,
@@ -613,7 +613,7 @@ phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   -- `*_notice_at` stamps are when each email was queued. FORCEd tenant_isolation
   -- (zero-rows proof `tests/number_holds_test.py`). Ids, instants and our codes only, so a
   -- tenant erasure leaves the rows, as it leaves `phone_numbers`.
-number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo,bolna,exotel,other],
+number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo,bolna,exotel,other] (plivo alone is written),
   status ENUM[sending,submitted,accepted,rejected,suspended,expired,unknown], vendor_ref NULL,
   filed_by ENUM[request,itself,hand], attempt INT DEFAULT 1, note NULL (≤1000), sent_at, checked_at NULL,
   created_at, updated_at, UNIQUE(tenant_id, account))
@@ -804,6 +804,8 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
 -- calls.paid_test_call BOOL NOT NULL DEFAULT false (migration b5d8f2a9c741, D-859): a test
 --   call a paying account placed to the owner's own phone; a partial index on
 --   (tenant_id, created_at) WHERE paid_test_call serves its daily cap.
+-- call_reply_scan, call_speed_scan and copilot_quality_scan also take (since, until) (migration
+-- d1412a7c3e58, D-1412), which is what the api calls; the (since) forms stay for a roll-back.
 -- FUNCTION call_reply_scan(since) (migration d3f8b2c6a417, D-770): SECURITY INVOKER loop over
 --   live organizations that binds `app.tenant_id` per tenant and returns each completed call
 --   since `since` with its quality, `slow_reply` signal and metered voice tier; the admin

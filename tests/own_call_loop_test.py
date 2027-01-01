@@ -86,7 +86,7 @@ from apps.api.reliability.engine_intake_keys import (
     sign_call_claim,
 )
 from apps.api.worker import voice_service as service
-from apps.workers import dial_recall, line_truth, pipeline, recording_watch, retention, voice_calls
+from apps.workers import dial_recall, pipeline, recording_watch, retention, voice_calls
 from apps.workers import held_events as held_worker
 from apps.workers.kept_phones import keep_business_phones
 from apps.workers.storage import StorageUnavailableError, recording_key
@@ -157,12 +157,11 @@ def carrier(monkeypatch: pytest.MonkeyPatch, s3: FakeS3) -> Iterator[FakeCarrier
     monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls"))
     # How fast a busy test machine answers is not what any of this is about.
     monkeypatch.setattr(service, "OPEN_BUDGET_S", 60.0)
-    before = dict(carriers._CARRIERS)
+    before = list(carriers._HELD)
     fake = FakeCarrier()
     carriers.install_carrier(fake)
     yield fake
-    carriers._CARRIERS.clear()
-    carriers._CARRIERS.update(before)
+    carriers._HELD[:] = before
 
 
 def config(tenant: UUID, agent: UUID, **more: Any) -> AgentConfig:
@@ -305,7 +304,7 @@ async def set_call(handle: str, assignment: str, **values: Any) -> None:
 
 async def callback(handle: str | None, fields: dict[str, Any], *, kind: str = "over") -> str:
     """One callback, as `voice-runtime` queues it."""
-    key = f"plivo:{fields.get('CallUUID') or fields.get('DialALegUUID') or fields['CallSid']}"
+    key = f"plivo:{fields.get('CallUUID') or fields.get('DialALegUUID') or ''}"
     return await voice_calls.settle_carrier_event(
         {},
         {
@@ -504,14 +503,11 @@ async def test_nobody_is_rung_while_our_loop_would_not_speak_to_them(
 async def test_the_halt_stops_a_dial_on_its_own_carrier_while_new_numbers_go_to_another(
     place: Place, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Stopping a dial needs only the keys of the carrier it went out on (D-1112). Moving new
-    numbers to a carrier whose keys are not in yet must not leave the big red switch unable to
-    stop the dials already ringing on the old one."""
+    """Stopping a dial needs only the carrier's keys (D-1112). A loop whose own keys are gone must
+    not leave the big red switch unable to stop the dials already ringing."""
     handle = await dial(place)
     cfg = get_settings()
-    monkeypatch.setattr(cfg, "carrier", "exotel")
-    for key in ("exotel_account_sid", "exotel_api_key", "exotel_api_token"):
-        monkeypatch.setattr(cfg, key, None)
+    monkeypatch.setattr(cfg, "voice_worker_api_token", None)
     engine = PipecatEngine()
     assert not engine.holds_credentials()
     row = await records.read_call(handle)
@@ -925,16 +921,16 @@ async def test_strangers_who_name_calls_do_not_use_up_our_requests_to_the_phone_
     await rings(loop, place.e164)
 
 
-async def test_a_call_we_placed_through_a_flow_is_never_answered_as_a_callers(
+async def test_a_call_we_placed_that_names_only_itself_is_never_answered_as_a_callers(
     place: Place, loop: httpx.AsyncClient
 ) -> None:
-    """Exotel's flow asks one address for every call in it, so a call we placed says only that it
-    is one. Picked up before its dial had answered us, it has no row under that id yet."""
+    """Answered at an address that does not say which call of ours it is. Picked up before its dial
+    had answered us, it has no row under that id yet."""
     handle = await dial(place)
     row = await records.read_call(handle)
-    await set_call(handle, "carrier_call_id = NULL, carrier = 'exotel'")
+    await set_call(handle, "carrier_call_id = NULL")
     sid = uuid.uuid4().hex
-    body = {**_signed(unnamed_claim(sid), sid), "carrier": "exotel"}
+    body = {**_signed(unnamed_claim(sid), sid), "carrier": "plivo"}
     assert (await loop.post(f"{SESSIONS_PATH}/open", json=body)).status_code == 503
     await set_call(handle, "carrier_call_id = :sid", sid=sid)
     opened = (await loop.post(f"{SESSIONS_PATH}/open", json=body)).json()
@@ -1355,38 +1351,14 @@ async def test_a_stream_that_never_reached_the_loop_is_not_left_silent(
     assert [part.tag for part in ElementTree.fromstring(over.text)] == ["Hangup"]
 
 
-async def test_exotels_connect_step_rings_the_phone_only_for_a_caller_we_never_had(
-    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
-) -> None:
-    await _give_a_phone(place)
-    nobody = {"destination": {"numbers": []}}
-    who = {"CallFrom": f"0{CALLER[3:]}", "CallTo": f"0{place.e164[3:]}", "Direction": "incoming"}
-    call = uuid.uuid4().hex
-    said = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
-    assert said["destination"] == {"numbers": [STAFF]}
-    assert said["outgoing_phone_number"] == place.e164
-    told = said["dial_passthru_event_url"].split("example.test")[-1]
-    assert (await hooks.get(f"{told}&CallSid={call}&DialCallStatus=completed")).status_code == 200
-    placed = {**who, "Direction": "outbound-dial"}
-    assert (await hooks.get(_asks("exotel/hand-over", CallSid=call, **placed))).json() == nobody
-
-    had = uuid.uuid4().hex
-    claim = inbound_claim(had, from_number=CALLER, to_number=place.e164)
-    body = {**_signed(claim, had), "carrier": "exotel"}
-    assert (await loop.post(f"{SESSIONS_PATH}/open", json=body)).json()["direction"] == "inbound"
-    assert (await hooks.get(_asks("exotel/hand-over", CallSid=had, **who))).json() == nobody
-
-
 # --- callers our loop lost --------------------------------------------------------------------
 
 
-async def _has(
-    loop: httpx.AsyncClient, place: Place, call: str = "", *, carrier: str = "plivo"
-) -> dict[str, Any]:
+async def _has(loop: httpx.AsyncClient, place: Place, call: str = "") -> dict[str, Any]:
     """Somebody rings, and a loop that says when it leaves has them."""
     call = call or f"in-{uuid.uuid4()}"
     claim = inbound_claim(call, from_number=CALLER, to_number=place.e164)
-    body = {**_signed(claim, call), "carrier": carrier, "announces": True}
+    body = {**_signed(claim, call), "carrier": "plivo", "announces": True}
     return {
         **(await loop.post(f"{SESSIONS_PATH}/open", json=body)).json(),
         "_carrier_call_id": call,
@@ -1785,64 +1757,6 @@ async def _phones_on(place: Place) -> int:
             await session.scalar(text("SELECT count(*) FROM relayed_calls WHERE over_at IS NULL"))
             or 0
         )
-
-
-async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_not_answer(
-    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await _give_a_phone(place)
-    call = uuid.uuid4().hex
-    opened = await _has(loop, place, call, carrier="exotel")
-    handle = opened["engine_call_id"]
-    assert opened["comes_back"] is False, "its flow cannot open another stream"
-    await _so_far(loop, handle)
-    noted: list[dict[str, Any]] = []
-
-    async def enqueue(job: str, payload: dict[str, Any], *args: Any, **kwargs: Any) -> str:
-        noted.append(payload)
-        return "job"
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(webhook_routes, "enqueue", enqueue)
-        who = {"CallFrom": f"0{CALLER[3:]}", "CallTo": f"0{place.e164[3:]}"}
-        said = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
-    assert said["destination"] == {"numbers": [STAFF]}
-    assert await voice_calls.settle_carrier_event({}, noted[0]) == "phoned"
-    async with tenant_session(place.tenant) as session:
-        await session.execute(
-            text("UPDATE relayed_calls SET began_at = began_at - interval '5 minutes'")
-        )
-    await line_truth._end_relayed(set(), datetime.now(UTC))
-    assert await _phones_on(place) == 1, "a call Plivo never had is not missing from its lists"
-    # What it says of that phone is all it says of the call's end, when somebody answered.
-    assert parse_qs(urlsplit(said["dial_passthru_event_url"]).query)["ref"] == [handle]
-    rang = {"CallSid": call, "DialCallStatus": "busy", "DialCallDuration": "0"}
-    assert await callback(handle, rang, kind="person") == "person:busy"
-    assert (await records.read_call(handle)).carrier_over_at is None
-    assert await _phones_on(place) == 0, "the phone that did not answer holds no line"
-    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
-    back = await _has(loop, place, call, carrier="exotel")
-    assert (back["engine_call_id"], back["part"], back["first_words"]) == (handle, 1, "")
-    assert back["came_back"]["note"] == service.LINE_BROKE_SAY
-    await loop.post(f"{SESSIONS_PATH}/{handle}/leaving", params={"part": 1})
-    ended = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
-    assert ended == {"destination": {"numbers": []}}
-
-
-async def test_exotels_word_that_the_business_has_hung_up_ends_the_call(
-    place: Place, loop: httpx.AsyncClient
-) -> None:
-    call = uuid.uuid4().hex
-    handle = (await _has(loop, place, call, carrier="exotel"))["engine_call_id"]
-    talked = {"CallSid": call, "DialCallStatus": "completed", "DialCallDuration": "300"}
-    row = await records.read_call(handle)
-    facts = row.facts().model_copy(update={"phoned_at": datetime.now(UTC)})
-    async with tenant_session(place.tenant) as session:
-        await records.save_facts(session, facts, row.id)
-        await voice_calls._write_relayed(session, place.tenant, "exotel", call, legs=1)
-    await callback(handle, talked, kind="person")
-    assert (await records.read_call(handle)).carrier_over_at is not None
-    assert await _phones_on(place) == 0
 
 
 async def test_a_line_that_breaks_around_a_transfer_is_one_call_and_one_transfer(
@@ -2915,56 +2829,6 @@ async def test_a_second_try_is_the_clients_to_allow_and_is_its_own_transfer(
     leg = (await PipecatEngine().get_execution(handle)).handoff
     assert leg is not None and (leg.outcome, leg.duration_s) == ("connected", 90)
     assert (await records.read_call(handle)).facts().parts[0].seconds == 42
-
-
-async def test_a_caller_exotel_put_through_is_moved_when_our_loop_leaves(
-    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Its flow asks us who to ring once the stream has closed, and one address answers both of
-    its Voicebot steps, so the caller who comes back is known by when."""
-    for name, value in (
-        ("carrier", "exotel"),
-        ("exotel_flow_id", "4242"),
-        ("exotel_flow_transfers", True),
-        ("hand_over_tries", 3),
-    ):
-        monkeypatch.setattr(get_settings(), name, value)
-    await _somebody_on_duty(place)
-    call = uuid.uuid4().hex
-
-    async def open_it() -> httpx.Response:
-        claim = inbound_claim(call, from_number=CALLER, to_number=place.e164)
-        return await loop.post(
-            f"{SESSIONS_PATH}/open", json={**_signed(claim, call), "carrier": "exotel"}
-        )
-
-    opened = (await open_it()).json()
-    handle = opened["engine_call_id"]
-    moved = await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")
-    assert (moved.status_code, moved.json()["close"]) == (200, True)
-    await report(loop, handle, end_reason="handed_over")
-    rang = {"CallSid": call, "DialCallStatus": "busy", "DialCallDuration": "9"}
-    assert await callback(handle, rang, kind="person") == "person:busy"
-    assert (await records.read_call(handle)).hand_over_s is None, "ringing is not talking"
-    back = (await open_it()).json()
-    assert (back["engine_call_id"], back["part"]) == (handle, 1)
-    # The flow has one Connect step, whatever the console allows elsewhere.
-    assert back["hand_over"] is None
-
-
-async def test_exotel_offers_a_hand_over_only_once_its_flow_is_drawn_for_it(
-    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(get_settings(), "carrier", "exotel")
-    engine = PipecatEngine()
-    assert not engine.capabilities.in_call_handoff
-    # Nor says a broken agent's callers will ring the client's phone.
-    assert not can_forward_line(engine)
-    with pytest.raises(ProblemError):
-        await engine.create_agent(_filled(place.tenant, place.agent))
-    monkeypatch.setattr(get_settings(), "exotel_flow_id", "4242")
-    monkeypatch.setattr(get_settings(), "exotel_flow_transfers", True)
-    assert engine.capabilities.in_call_handoff
 
 
 # --- what the agent can do in a call --------------------------------------------------------

@@ -96,7 +96,7 @@ async def _ring(cfg: Settings, place: LoopPlace) -> tuple[bool, _Seen | None]:
     """(the stream opened, what our API saw of the call)."""
     call_id = f"{CHECK_PREFIX}{uuid7().hex}"
     claim = placed_claim(records.call_ref(uuid7(), uuid7()), carrier_call_id=call_id)
-    url = stream_address(cfg, "plivo", claim=claim, place=place)
+    url = stream_address(cfg, claim=claim, place=place)
     until = time.monotonic() + WAIT_S[place]
     opened = False
     try:
@@ -143,7 +143,7 @@ async def check_place(cfg: Settings, place: LoopPlace) -> list[CheckStep]:
             CheckStep("address", False, "Plivo's token is not saved, so no call can be signed.")
         ]
     try:
-        stream_address(cfg, "plivo", claim="", place=place)
+        stream_address(cfg, claim="", place=place)
     except ProblemError as exc:
         return [CheckStep("address", False, exc.detail or exc.title)]
     steps = [CheckStep("address", True, "Saved.")]

@@ -324,7 +324,6 @@ const OURS: NumberAccount = {
   label: "Our own call loop",
   in_use: true,
   buying_blocked: null,
-  answering_blocked: null,
   rent_currency: "USD",
 };
 const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/pipecat/held`;
@@ -464,7 +463,7 @@ describe("a number from our own account", () => {
     expect(screen.queryByText(/\$200|₹2\.50/)).toBeNull();
   });
 
-  it("says where a number is bought, and what stops it ringing, instead of a dead control", async () => {
+  it("says why no number can be bought here, instead of a dead control", async () => {
     await render({
       ...healthy([]),
       [NUMBER_ACCOUNTS_PATH]: [
@@ -472,15 +471,13 @@ describe("a number from our own account", () => {
           engine: "pipecat",
           label: "our own call loop",
           in_use: true,
-          buying_blocked: "Buy the number in the Exotel dashboard. It then shows here.",
-          answering_blocked: "Incoming calls need one answering flow made by hand in Exotel.",
+          buying_blocked: "The account does not sell numbers from here.",
         } satisfies NumberAccount,
       ],
       [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [],
     });
     await openDrawer();
-    expect(await screen.findByText("Incoming calls are not ready")).toBeTruthy();
-    expect(await screen.findByText("Buy the number in the Exotel dashboard. It then shows here.")).toBeTruthy();
+    expect(await screen.findByText("The account does not sell numbers from here.")).toBeTruthy();
     expect(screen.queryByText("Buy a new one")).toBeNull();
   });
 

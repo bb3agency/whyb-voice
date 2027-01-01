@@ -26,11 +26,11 @@ the cost was incurred, never as a code constant:
   It prices the stand-in voice that speaks for a Studio voice that failed, a leg no minute rate
   covers. It is not a voice price
   (`ops/model_pricing.TTS_PROVIDERS`): Sarvam's voice is no rung a client picks (D-629).
-* `gnani_voice_inr_kchar` — what a Gnani voice costs us per thousand characters, in RUPEES: a
-  Clear voice our own loop pays for by the character, apart from the minute (`own_stack.ran_on`).
-  The figure Gnani publishes is listed beside it (`own_stack_costs.PUBLISHED_SPEECH`).
-* `koyal_voice_inr_kchar` — the same for a voice of Plivo's Koyal. GST is part of it: Plivo adds
-  18% to everything an Indian account spends (Plivo support, 19 Dec 2026, relayed by the founder),
+* `koyal_voice_inr_kchar` — what a voice of Plivo's Koyal costs us per thousand characters, in
+  RUPEES: a Clear voice our own loop pays for by the character, apart from the minute
+  (`own_stack.ran_on`). The figure Plivo publishes is listed beside it
+  (`own_stack_costs.PUBLISHED_SPEECH`). GST is part of it: Plivo adds 18% to everything an Indian
+  account spends (Plivo support, 19 Dec 2026, relayed by the founder),
   and we cannot claim it back.
 
 * `mayna_hearing_inr_min` and `sarvam_hearing_inr_min` — what a minute of hearing costs us with
@@ -38,8 +38,8 @@ the cost was incurred, never as a code constant:
   Plivo's Mayna heard is costed at that minute, less Sarvam's for as long as the call was billed,
   plus Mayna's for the time it was connected (`workers/pipeline`).
 
-Rows of the subjects a retired engine used stay in the table as history and are not read (D-1124,
-D-1408).
+Rows of the subjects of an engine or a voice company we removed stay in the table as history and are
+not read (D-1124, D-1408, D-1409).
 
 An absent subject is UNPRICED, never zero: the meter writes a NULL cost and alarms, and the
 floor names the missing input (hard rule 7).
@@ -56,7 +56,7 @@ from typing import Final, Literal, get_args
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared import gnani_speech, koyal_speech, mayna_hearing
+from whyb_shared import koyal_speech, mayna_hearing
 from whyb_shared.carrier import engine_holding
 from whyb_shared.config import SELECTABLE_ENGINES
 
@@ -70,7 +70,6 @@ CostSubject = Literal[
     "pipecat_cloud_warm_usd_min",
     "sarvam_voice_inr_kchar",
     "own_server_month",
-    "gnani_voice_inr_kchar",
     "koyal_voice_inr_kchar",
     "mayna_hearing_inr_min",
     "sarvam_hearing_inr_min",
@@ -84,9 +83,7 @@ USD_PER_MINUTE_SUBJECTS: Final = frozenset(
     {"pipecat_cloud_session_usd_min", "pipecat_cloud_warm_usd_min"}
 )
 #: Subjects in rupees per thousand characters.
-INR_PER_KCHAR_SUBJECTS: Final = frozenset(
-    {"sarvam_voice_inr_kchar", "gnani_voice_inr_kchar", "koyal_voice_inr_kchar"}
-)
+INR_PER_KCHAR_SUBJECTS: Final = frozenset({"sarvam_voice_inr_kchar", "koyal_voice_inr_kchar"})
 #: Subjects in rupees for a minute of hearing.
 INR_PER_MINUTE_SUBJECTS: Final = frozenset({"mayna_hearing_inr_min", "sarvam_hearing_inr_min"})
 #: What hearing a call costs, by the company that heard it (`CallBackupUsage.provider`).
@@ -97,13 +94,12 @@ HEARING_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
 )
 #: Sarvam's voice, per thousand characters: the stand-in's price (`workers/pipeline`).
 SARVAM_VOICE_SUBJECT: Final[CostSubject] = "sarvam_voice_inr_kchar"
-#: A Gnani voice's and a Koyal one's, which a call on one is costed at and no such voice is offered
-#: without (`engine/clear_companies`).
-GNANI_VOICE_SUBJECT: Final[CostSubject] = "gnani_voice_inr_kchar"
+#: A Koyal voice's, which a call on one is costed at and no such voice is offered without
+#: (`engine/clear_companies`).
 KOYAL_VOICE_SUBJECT: Final[CostSubject] = "koyal_voice_inr_kchar"
 #: By the company, as a call's record spells it.
 COMPANY_VOICE_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
-    {gnani_speech.PROVIDER: GNANI_VOICE_SUBJECT, koyal_speech.PROVIDER: KOYAL_VOICE_SUBJECT}
+    {koyal_speech.PROVIDER: KOYAL_VOICE_SUBJECT}
 )
 #: Pipecat Cloud's minute with a call on it, and its minute held warm with none.
 LOOP_SESSION_SUBJECT: Final[CostSubject] = "pipecat_cloud_session_usd_min"
@@ -136,7 +132,6 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "pipecat_cloud_warm_usd_min": "Pipecat Cloud, a minute held warm",
         "sarvam_voice_inr_kchar": "Sarvam voice (the stand-in), per 1,000 characters",
         "own_server_month": "Our call loop's own server, per month",
-        "gnani_voice_inr_kchar": "Gnani voice, per 1,000 characters",
         "koyal_voice_inr_kchar": "Koyal voice (Plivo), per 1,000 characters, GST included",
         "mayna_hearing_inr_min": "Mayna hearing (Plivo), a minute, GST included",
         "sarvam_hearing_inr_min": "Sarvam hearing, a minute, GST included",
@@ -314,7 +309,6 @@ __all__ = [
     "ENGINE_NUMBER_RENT_SUBJECTS",
     "FRACTION_SUBJECTS",
     "GATEWAY_FEE_SUBJECT",
-    "GNANI_VOICE_SUBJECT",
     "HEARING_SUBJECTS",
     "INR_PER_KCHAR_SUBJECTS",
     "INR_PER_MINUTE_SUBJECTS",

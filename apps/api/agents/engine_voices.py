@@ -2,8 +2,8 @@
 
 A Studio voice is Cartesia on our key on every engine, so it is never changed. A Clear voice is
 Sarvam's Bulbul on our own loop (`engine/own_stack`). An agent on a Clear voice no engine of ours
-speaks (one of the engine D-1124 removed) is given the nearest voice on offer, and
-the pair is written down (`agent_voice_moves`).
+speaks (one of the engine D-1124 or the company D-1409 removed) is given the nearest voice on offer,
+and the pair is written down (`agent_voice_moves`).
 
 `service._load_agent` is the one reader of an agent's row, so it asks `voice_here` and every
 config composed from that row (the agent's, its lines', its campaigns', a dial's) speaks a

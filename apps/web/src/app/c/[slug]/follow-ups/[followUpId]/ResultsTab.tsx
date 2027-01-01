@@ -1,6 +1,7 @@
 "use client";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { DatePick, type DateChoice } from "@/components/console/dateChoice";
 import { Fact, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import { useFollowUpResults, type FollowUpOut, type FollowUpResultsOut } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
@@ -10,16 +11,25 @@ import { exitWords } from "../followUpCopy";
 type StepResult = FollowUpResultsOut["steps"][number] & { summary: string };
 
 /**
- * How it went over the last 30 days: three totals, then each step's count and where its
- * leads went from it. A table, because the reader compares numbers along one row.
+ * How it went over the dates chosen: three totals, then each step's count and where its leads went
+ * from it. A table, because the reader compares numbers along one row.
  */
-export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
+export function ResultsTab({ followUp, dates }: { followUp: FollowUpOut; dates: DateChoice }) {
   const { session } = useClientRealm();
-  const results = useFollowUpResults(session, followUp.id);
+  const results = useFollowUpResults(session, followUp.id, dates);
 
-  if (results.isLoading) return <Skeleton rows={4} label="Loading the results" />;
   const data = results.data;
-  if (!data) return <ProblemNotice what="The results did not load." error={results.error} onRetry={() => void results.refetch()} />;
+  if (!data)
+    return (
+      <div className="space-y-5">
+        <DatePick choice={dates} />
+        {results.isLoading ? (
+          <Skeleton rows={4} label="Loading the results" />
+        ) : (
+          <ProblemNotice what="The results did not load." error={results.error} onRetry={() => void results.refetch()} />
+        )}
+      </div>
+    );
 
   const summaries = new Map(followUp.steps.map((step) => [step.id, step.summary]));
   const rows: StepResult[] = data.steps.map((step) => ({
@@ -69,8 +79,8 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
 
   return (
     <div className="space-y-5">
-      <div className="space-y-2">
-        <p className="text-meta text-ink-muted">Last {data.days} days</p>
+      <div className="space-y-4">
+        <DatePick choice={dates} />
         <dl className="grid grid-cols-3 gap-4">
           <Fact label="Started">
             <span className="tabular-nums">{formatCount(data.started)}</span>
@@ -83,7 +93,7 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
           </Fact>
         </dl>
       </div>
-      <DataTable label={`Each step, last ${data.days} days`} rows={rows} columns={columns} getRowId={(row) => row.step_id} />
+      <DataTable label={`Each step, ${dates.words}`} rows={rows} columns={columns} getRowId={(row) => row.step_id} />
     </div>
   );
 }

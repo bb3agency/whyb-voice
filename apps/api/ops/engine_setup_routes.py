@@ -6,8 +6,6 @@
     POST /v1/ops/engine-setup/{engine}/voices/refresh  read them from it again (audited)
     PUT  /v1/ops/engine-setup/{engine}/voices          offer one voice, or stop (audited)
     GET  /v1/ops/engine-setup/{engine}/voices/sample   one spoken line in a voice
-    POST /v1/ops/engine-setup/{engine}/answer-address  the address our phone carrier is given
-                                                       by hand (step-up, audited)
     POST /v1/ops/engine-setup/{engine}/check           does each of its accounts answer (audited)
     GET  /v1/ops/engine-setup/{engine}/carrier-balance our Plivo balance as last read (own loop)
 
@@ -24,7 +22,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Final
 
 import httpx
-from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES, EngineName, Settings
@@ -49,9 +47,8 @@ from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
 from apps.api.core.settings import get_settings
-from apps.api.core.stepup import StepUpGate
 from apps.api.engine import engine_named, on_engine
-from apps.api.engine.carriers import callback_address, carrier
+from apps.api.engine.carriers import carrier
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.clear_companies import COMPANIES
 from apps.api.engine.loop_health import read_loop_health
@@ -69,10 +66,6 @@ router = APIRouter(prefix="/v1/ops/engine-setup", tags=["ops"])
 GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 EngineId = Annotated[EngineName, Path()]
-
-
-def answer_address_confirmation(engine: str) -> str:
-    return f"show_answer_address:{engine}"
 
 
 class _Out(BaseModel):
@@ -95,8 +88,6 @@ class SetupStepOut(_Out):
     panel: setup.CheckPanel | None
     #: The model a `model_price` panel prices.
     model: str | None
-    #: Our answer address has to be pasted into the phone carrier's own console.
-    gives_address: bool
     #: Worth doing and never in the way of a call.
     optional: bool
 
@@ -140,13 +131,6 @@ class SetupVoicesOut(_Out):
 class SetupVoiceIn(_In):
     voice_id: str = Field(min_length=1, max_length=255)
     offered: bool
-
-
-class AnswerAddressOut(_Out):
-    #: For each Voicebot step of the flow.
-    address: str
-    #: For its Connect step, which puts a caller through to a person.
-    hand_over_address: str
 
 
 class SetupProbeOut(_Out):
@@ -246,8 +230,8 @@ def _is_clear_here(engine: EngineName, row: HostedVoiceRow) -> bool:
         and row.sold
         and row.withdrawn_at is None
         and speaks_here(engine, row.voice_id)
-        # A Gnani or Koyal voice is on this screen once it is one every client may be offered; until
-        # then the Voices page has its steps.
+        # A Koyal voice is on this screen once it is one every client may be offered; until then the
+        # Voices page has its steps.
         and (company is None or company.ready(None))
     )
 
@@ -379,46 +363,6 @@ async def setup_voice_sample(
 # --- the carrier and whether everything answers -----------------------------------------
 
 
-@router.post(
-    "/{engine}/answer-address",
-    response_model=AnswerAddressOut,
-    openapi_extra=permission_meta("platform:config"),
-    summary="The address the phone carrier is given by hand (step-up, audited)",
-    description=(
-        "It carries the secret that proves a call came through our carrier account, so it is "
-        "shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`."
-    ),
-)
-async def show_answer_address(
-    session: GlobalSession,
-    request: Request,
-    principal: Operator,
-    step_up: StepUpGate,
-    engine: EngineId,
-    x_confirm_action: Annotated[str | None, Header()] = None,
-) -> AnswerAddressOut:
-    step_up.require(x_confirm_action, answer_address_confirmation(engine))
-    cfg = get_settings()
-    if not setup.gives_address(cfg, engine):
-        raise ProblemError.business_rule(
-            "answer_address_not_needed",
-            "The phone carrier in use is given our address automatically.",
-        )
-    await _audit(
-        session,
-        request,
-        principal,
-        action="platform.answer_address_shown",
-        object_type="engine",
-        object_id=engine,
-        summary={"engine": engine, "carrier": cfg.carrier},
-    )
-    return AnswerAddressOut(
-        address=callback_address(cfg.webhook_base_url, cfg.carrier, "answer"),
-        hand_over_address=callback_address(cfg.webhook_base_url, cfg.carrier, "hand-over"),
-    )
-
-
 async def _answers(label: str, ask: Callable[[], Awaitable[object]]) -> SetupProbeOut:
     """One account, asked now. A refusal is the answer, not an error of this request."""
     try:
@@ -490,7 +434,6 @@ _OWN_ACCOUNTS: Final[tuple[tuple[str, str], ...]] = (
     ("sarvam_voice_api_key", "Sarvam, hearing and Clear voices"),
     ("gemini_api_key", "Google, the answers"),
     ("cartesia_api_key", "Cartesia, Studio voices"),
-    ("gnani_api_key", "Gnani, Clear voices"),
     ("plivo_speech_auth_token", "Plivo speech, Clear voices and Mayna"),
 )
 _KEY_ANSWERS: Final[dict[ProbeOutcome, str]] = {
@@ -550,7 +493,7 @@ async def check_engine_setup(
         line = (
             SetupProbeOut(label="Phone carrier", ok=False, said=missing)
             if missing
-            else await _answers("Phone carrier", carrier(cfg.carrier).ping)
+            else await _answers("Phone carrier", carrier().ping)
         )
         return SetupCheckOut(results=[line, await _loop_health(cfg), *await _own_accounts(cfg)])
     label = f"{setup.ENGINE_LABELS[engine]} account"
@@ -584,7 +527,7 @@ async def carrier_balance(_: Operator, engine: EngineId) -> CarrierBalanceOut:
     cfg = get_settings()
     held = await kept_balance() or BalanceReading()
     return CarrierBalanceOut(
-        configured=carrier("plivo").ready(),
+        configured=carrier().ready(),
         balance=held.balance,
         shown=held.shown(),
         account_type=held.account_type,
@@ -598,4 +541,4 @@ async def carrier_balance(_: Operator, engine: EngineId) -> CarrierBalanceOut:
     )
 
 
-__all__ = ["answer_address_confirmation", "router"]
+__all__ = ["router"]

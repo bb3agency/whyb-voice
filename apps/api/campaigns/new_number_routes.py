@@ -40,7 +40,6 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on
 from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
-    TAKES_PAPERS,
     CertificateKind,
     PapersAccount,
     PapersState,
@@ -198,8 +197,6 @@ class JourneyOut(Strict):
     #: Where its documents go for a number there, by name.
     account: PapersAccount | None
     account_label: str | None
-    #: Its documents are sent from here; else a person files them and records the result.
-    sends: bool
     #: Its documents can go now: it is verified and they are with nobody.
     can_send: bool
     kyc_status: str | None
@@ -252,10 +249,8 @@ class JourneyDetailOut(Strict):
     journey: JourneyOut
     #: None until the client's first payment, or its first filing, makes one.
     carrier_account: CarrierAccountOut | None = None
-    #: Exactly what is sent, or what a person types at the phone company.
+    #: Exactly what is sent.
     legal_name: str | None
-    owner_name: str | None
-    gstin: str | None
     papers: list[PaperOut]
     #: What the account asks for, read from it now. Empty where a person files them.
     wanted: list[WantedPaperOut]
@@ -285,7 +280,6 @@ def _journey_out(journey: Journey) -> JourneyOut:
         else None,
         account=journey.account,
         account_label=ACCOUNT_NAMES[journey.account] if journey.account else None,
-        sends=journey.account in TAKES_PAPERS,
         can_send=journey.account is not None and _can_send(journey),
         kyc_status=journey.kyc.status,
         application=JourneyApplicationOut(
@@ -445,17 +439,11 @@ async def read_one_new_number(
     )
     wanted: Sequence[WantedPaper] = []
     if journey.account and journey.engine and _can_send(journey):
-        desk = number_papers(journey.account)
-        if desk is not None:
-            with acting_on(journey.engine):
-                wanted = await desk.wanted()
-    more = journey.account != "plivo"
+        with acting_on(journey.engine):
+            wanted = await number_papers().wanted()
     return JourneyDetailOut(
         journey=_journey_out(journey),
         legal_name=journey.kyc.legal_business_name,
-        # Plivo is given the name and the files (`PlivoPapers.send`); the others these two as well.
-        owner_name=(new_number_papers.owner_name(journey.kyc) or None) if more else None,
-        gstin=journey.kyc.gstin if more and journey.kyc.gst_registered else None,
         papers=[
             PaperOut(id=row.id, kind=row.kind, filename=row.filename, content_type=row.content_type)
             for row in rows

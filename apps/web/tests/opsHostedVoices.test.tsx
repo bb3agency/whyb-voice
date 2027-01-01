@@ -212,34 +212,25 @@ const STUDIO_OFF: StudioVoices = {
   },
 };
 
-const OPS_GNANI_VOICES_PATH = OPS_CLEAR_COMPANY_PATHS.gnani;
+const OPS_KOYAL_VOICES_PATH = OPS_CLEAR_COMPANY_PATHS.koyal;
 
-const GNANI_OFF: ClearCompany = {
+const KOYAL_OFF: ClearCompany = {
   enabled: false,
   ready: false,
   key_saved: true,
   price_inr_per_kchar: null,
-  published_inr_per_kchar: "1.80",
+  published_inr_per_kchar: "0.65",
   published_read_on: "2026-12-19",
-  published_source: "https://docs.gnani.ai/resources/limits-and-billing",
+  published_source: "https://cx.plivo.com/billing/plans-and-pricing",
   minutes_attested: true,
   voices_on: 0,
   disclosed: false,
-  missing: ["Attest what Gnani's voice costs."],
+  missing: ["Attest what Koyal's voice costs."],
   live_calls: 0,
-  places: 18,
+  places: 45,
   can_test: false,
   test_accounts: [],
   agents_to_change: [],
-};
-
-const KOYAL_OFF: ClearCompany = {
-  ...GNANI_OFF,
-  key_saved: false,
-  published_inr_per_kchar: "0.65",
-  published_source: "https://cx.plivo.com/billing/plans-and-pricing",
-  missing: ["Save our Koyal account."],
-  places: 45,
 };
 
 const MAYNA_OFF: MaynaHearing = {
@@ -273,8 +264,8 @@ const MAYNA_READY: MaynaHearing = {
 };
 
 const TEST_ACCOUNTS_FIELD: ConfigField = {
-  key: "gnani_test_tenant_ids",
-  env_var: "GNANI_TEST_TENANT_IDS",
+  key: "koyal_test_tenant_ids",
+  env_var: "KOYAL_TEST_TENANT_IDS",
   value: null,
   source: "default",
   default: null,
@@ -292,7 +283,7 @@ const TEST_ACCOUNTS_FIELD: ConfigField = {
   ...SELF_SERVE_PRICE_META,
   nullable: true,
   control: control("entity_picker", { source: "tenants", multiple: true, risk: "high" }),
-  ...placed("voices", "Test Gnani on chosen accounts"),
+  ...placed("voices", "Test Koyal on chosen accounts"),
 };
 
 const ALL_PATH = `${OPS_HOSTED_PATH}?scope=all`;
@@ -311,8 +302,7 @@ function routes(over: Routes = {}): Routes {
     [ADMIN_ME_PATH]: SUPERADMIN,
     [HOSTED_VOICES_PROBE_PATH]: hosted(),
     [OPS_STUDIO_VOICES_PATH]: STUDIO_ON,
-    [OPS_GNANI_VOICES_PATH]: GNANI_OFF,
-    [OPS_CLEAR_COMPANY_PATHS.koyal]: KOYAL_OFF,
+    [OPS_KOYAL_VOICES_PATH]: KOYAL_OFF,
     [OPS_MAYNA_HEARING_PATH]: MAYNA_OFF,
     ...over,
   };
@@ -1033,7 +1023,7 @@ describe("the Ready to use row", () => {
 
   it("names who is on and who is off while it is folded", async () => {
     renderAdminPage(<VoicesPage />, routes());
-    await waitFor(async () => expect(await line()).toContain("Studio, Sarvam. Gnani, Koyal and Mayna off"));
+    await waitFor(async () => expect(await line()).toContain("Studio, Sarvam. Koyal and Mayna off"));
     expect(within(screen.getByRole("button", { name: "Ready to use" }).closest("section")!).getByRole("img", { name: "Done" })).toBeTruthy();
   });
 
@@ -1041,56 +1031,56 @@ describe("the Ready to use row", () => {
     const failing = renderAdminPage(<VoicesPage />, routes({ [OPS_MAYNA_HEARING_PATH]: problem(500, { title: "Down" }) }));
     await waitFor(async () => expect(await line()).toContain("Mayna did not load"));
     failing.unmount();
-    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...GNANI_OFF, enabled: true } }));
-    await waitFor(async () => expect(await line()).toContain("Gnani is not complete"));
+    renderAdminPage(<VoicesPage />, routes({ [OPS_KOYAL_VOICES_PATH]: { ...KOYAL_OFF, enabled: true } }));
+    await waitFor(async () => expect(await line()).toContain("Koyal is not complete"));
   });
 });
 
-describe("Gnani voices", () => {
+describe("Koyal voices", () => {
   const card = async () => {
     await openReady();
-    return (await screen.findByRole("heading", { name: "Gnani voices" })).closest("section")!;
+    return (await screen.findByRole("heading", { name: "Koyal voices" })).closest("section")!;
   };
 
   it("lists what is missing in order, and has no switch to press until nothing is", async () => {
     renderAdminPage(<VoicesPage />, routes());
-    const gnani = within(await card());
-    expect(gnani.getByText("Off")).toBeTruthy();
-    expect(gnani.getByText("2 of 5 done")).toBeTruthy();
-    expect(gnani.getByRole("link", { name: "Open prices" }).getAttribute("href")).toContain("engine_minute_price");
-    expect(gnani.getByText(/₹1\.80 per 1,000 characters/)).toBeTruthy();
-    expect(gnani.queryByRole("link", { name: "Switch on" })).toBeNull();
+    const koyal = within(await card());
+    expect(koyal.getByText("Off")).toBeTruthy();
+    expect(koyal.getByText("2 of 5 done")).toBeTruthy();
+    expect(koyal.getByRole("link", { name: "Open prices" }).getAttribute("href")).toContain("engine_minute_price");
+    expect(koyal.getByText(/₹0\.65 per 1,000 characters/)).toBeTruthy();
+    expect(koyal.queryByRole("link", { name: "Switch on" })).toBeNull();
   });
 
   it("opens the switch once ready, and says how many calls are using it while on", async () => {
-    const done = { ...GNANI_OFF, ready: true, price_inr_per_kchar: "2.124", voices_on: 2, disclosed: true, missing: [] };
-    const off = renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: done }));
+    const done = { ...KOYAL_OFF, ready: true, price_inr_per_kchar: "2.124", voices_on: 2, disclosed: true, missing: [] };
+    const off = renderAdminPage(<VoicesPage />, routes({ [OPS_KOYAL_VOICES_PATH]: done }));
     const link = within(await card()).getByRole("link", { name: "Switch on" });
-    expect(link.getAttribute("href")).toContain("gnani_voices_enabled");
+    expect(link.getAttribute("href")).toContain("koyal_voices_enabled");
     off.unmount();
-    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...done, enabled: true, live_calls: 3 } }));
-    const gnani = within(await card());
-    expect(gnani.getByText("On")).toBeTruthy();
-    expect(gnani.getByText("3 of 18 calls at once in use")).toBeTruthy();
+    renderAdminPage(<VoicesPage />, routes({ [OPS_KOYAL_VOICES_PATH]: { ...done, enabled: true, live_calls: 3 } }));
+    const koyal = within(await card());
+    expect(koyal.getByText("On")).toBeTruthy();
+    expect(koyal.getByText("3 of 45 calls at once in use")).toBeTruthy();
     // On and complete, nothing is left to do "before" it.
-    expect(gnani.queryByText(/^Before Gnani/)).toBeNull();
+    expect(koyal.queryByText(/^Before Koyal/)).toBeNull();
   });
 
   it("lets named accounts test it before clients are told, picked by name", async () => {
     const ours = "0192f0aa-1111-7000-8000-000000000001";
-    const ready = { ...GNANI_OFF, price_inr_per_kchar: "2.124", voices_on: 1, can_test: true };
+    const ready = { ...KOYAL_OFF, price_inr_per_kchar: "2.124", voices_on: 1, can_test: true };
     const page = renderAdminPage(
       <VoicesPage />,
       routes({
-        [OPS_GNANI_VOICES_PATH]: ready,
+        [OPS_KOYAL_VOICES_PATH]: ready,
         "/v1/ops/config": { fields: [TEST_ACCOUNTS_FIELD], groups: [], config_version: 1 },
         "/v1/admin/tenants?sort=name": { total: 1, rows: [{ id: ours, name: "Sri Stores", slug: "sri" }] },
         [`PUT /v1/ops/config/${TEST_ACCOUNTS_FIELD.key}`]: { field: TEST_ACCOUNTS_FIELD, previous: null, recorded: true },
       }),
     );
-    const gnani = within(await card());
-    expect(gnani.getByText(/Only accounts you own or that agreed/)).toBeTruthy();
-    fireEvent.click(gnani.getByRole("button", { name: "Choose accounts" }));
+    const koyal = within(await card());
+    expect(koyal.getByText(/Only accounts you own or that agreed/)).toBeTruthy();
+    fireEvent.click(koyal.getByRole("button", { name: "Choose accounts" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: /Sri Stores/ }));
     fireEvent.click(screen.getByRole("button", { name: "Other" }));
     fireEvent.change(screen.getByLabelText("Why are you changing it?"), { target: { value: "Hear it" } });
@@ -1099,7 +1089,7 @@ describe("Gnani voices", () => {
     await waitFor(() => {
       const sent = page.calls.find((call) => call.method === "PUT");
       expect(JSON.parse(sent?.body ?? "{}")).toEqual({ value: ours, reason: "Hear it" });
-      expect(sent?.headers["X-Confirm-Action"]).toBe("set_config:gnani_test_tenant_ids");
+      expect(sent?.headers["X-Confirm-Action"]).toBe("set_config:koyal_test_tenant_ids");
     });
   });
 
@@ -1109,28 +1099,27 @@ describe("Gnani voices", () => {
       unspoken_language: null,
     };
     const other = { ...agent, agent_id: "a2", agent_name: "Ravi", unspoken_language: "Hindi" };
-    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...GNANI_OFF, agents_to_change: [agent, other] } }));
-    const gnani = within(await card());
-    expect(gnani.getByText("Do the steps above first, except telling clients.")).toBeTruthy();
-    expect(gnani.getByText("2 agents need another voice")).toBeTruthy();
-    expect(gnani.getByRole("link", { name: "Meera" }).closest("li")?.textContent).toContain("the account may not use Gnani");
-    expect(gnani.getByRole("link", { name: "Ravi" }).closest("li")?.textContent).toContain("the voice does not speak Hindi");
-    expect(gnani.getByRole("link", { name: "Meera" }).getAttribute("href")).toBe("/admin/tenants/t1/agents/a1/prompt?section=voice");
+    renderAdminPage(<VoicesPage />, routes({ [OPS_KOYAL_VOICES_PATH]: { ...KOYAL_OFF, agents_to_change: [agent, other] } }));
+    const koyal = within(await card());
+    expect(koyal.getByText("Do the steps above first, except telling clients.")).toBeTruthy();
+    expect(koyal.getByText("2 agents need another voice")).toBeTruthy();
+    expect(koyal.getByRole("link", { name: "Meera" }).closest("li")?.textContent).toContain("the account may not use Koyal");
+    expect(koyal.getByRole("link", { name: "Ravi" }).closest("li")?.textContent).toContain("the voice does not speak Hindi");
+    expect(koyal.getByRole("link", { name: "Meera" }).getAttribute("href")).toBe("/admin/tenants/t1/agents/a1/prompt?section=voice");
   });
 
-  it("has a card of its own for Koyal, which asks for the speech account and says what GST adds", async () => {
-    renderAdminPage(<VoicesPage />, routes());
-    await openReady();
-    const koyal = within((await screen.findByRole("heading", { name: "Koyal voices" })).closest("section")!);
+  it("asks for the speech account and says what GST adds", async () => {
+    renderAdminPage(<VoicesPage />, routes({ [OPS_KOYAL_VOICES_PATH]: { ...KOYAL_OFF, key_saved: false } }));
+    const koyal = within(await card());
     expect(koyal.getByText("1 of 5 done")).toBeTruthy();
     expect(koyal.getByRole("link", { name: "Open the id" }).getAttribute("href")).toContain("plivo_speech_auth_id");
     expect(koyal.getByText(/₹0\.65 per 1,000 characters\. Add the 18% GST/)).toBeTruthy();
     expect(koyal.getByText(/their agents' words go to Plivo, as text/)).toBeTruthy();
-    expect(koyal.queryByText(/Gnani/)).toBeNull();
   });
 
   it("names the company behind each voice for an operator", () => {
     expect(tierText(voice({ company: "Koyal" })).detail).toBe("Our Koyal key");
+    // A voice we no longer have keeps its company's name in the list of every voice.
     expect(tierText(voice({ company: "Gnani" })).detail).toBe("Our Gnani key");
     expect(tierText(STUDIO).detail).toBe("Our Cartesia key");
   });

@@ -159,7 +159,7 @@ real account. E-1 to E-3 pass, on one test agent, before the first client call
 
 | # | Gate | Pass criteria |
 |---|---|---|
-| E-1 H | **The keys work** [NEW, 2 Dec 2026, D-1097] | Platform configuration, Keys, Test: `plivo_auth_token` (or the Exotel pair), `sarvam_voice_api_key`, `cartesia_api_key` and `gemini_api_key` answer "accepted" (`apps/api/ops/secret_probes.PROBES`); Check now asks each of them again with the key saved. |
+| E-1 H | **The keys work** [NEW, 2 Dec 2026, D-1097] | Platform configuration, Keys, Test: `plivo_auth_token`, `sarvam_voice_api_key`, `cartesia_api_key` and `gemini_api_key` answer "accepted" (`apps/api/ops/secret_probes.PROBES`); Check now asks each of them again with the key saved. |
 | E-2 H | **A real call in, a real call out** [NEW, D-1097] | Each is answered, heard, spoken in Telugu and ended cleanly. Its transcript, recording, duration and bill land in the console, and the summary reads right. Listen for the time before the first reply, being cut off mid-sentence, and speaking over the caller. Record the calls here. |
 | E-3 H | **Opt-out, booking, knowledge and hand-over during a real call** [NEW, D-1097] | The caller asks never to be called again and is on the do-not-call list before the call ends; books a time; asks something only the business's knowledge answers; and is put through to a person. If the agent is asked whether it is an AI and whether the call is recorded, it says yes to both. |
 | E-4 H | **~~How Bolna deletes one call~~ RETIRED BY D-1408 — it runs no call of ours.** [closed 31 Dec 2026] | Production held no call of Bolna's. An erasure that ever meets one still writes to the support address it publishes, and is done only on its written word (`runbooks/processor-erasure.md` §3). |

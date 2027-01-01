@@ -138,12 +138,6 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         next_step="If our key was refused, save a working one. Otherwise check that company's "
         "status and our balance there.",
     ),
-    "gnani_voice_stood_in": IncidentKind(
-        title="Gnani refuses our key",
-        meaning="Gnani voices are spoken by a Sarvam voice of the same gender instead. Callers "
-        "hear every word.",
-        next_step="Save a working Gnani key, or switch Offer Gnani voices for Clear off.",
-    ),
     "koyal_voice_stood_in": IncidentKind(
         title="Plivo refuses our speech account",
         meaning="Koyal voices are spoken by a Sarvam voice of the same gender instead. Callers "

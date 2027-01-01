@@ -41,7 +41,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.call_fixtures import operator
 from tests.call_fixtures import usage_rows as _usage
-from tests.gnani_calls_test import _a_report, _apart, _told
+from tests.company_voice_support import call_report, metered_apart, told
 from tests.model_pricing_test import _purge_table
 from tests.own_call_loop_test import CALLER, Place, _signed, carrier, loop, make_place
 from tests.own_key_engine_money_test import _attest, _call_on, _debits, _snapshot, clean_prices
@@ -130,9 +130,9 @@ async def test_switched_on_mayna_hears_it_with_sarvam_behind(
     assert session["keys"]["sarvam"], "the stand-in's key is there from the start"
     assert await voice_places.live(MAYNA) == 1
     ref = session["engine_call_id"]
-    await _told(loop, ref, "so-far", **heard())
+    await told(loop, ref, "so-far", **heard())
     assert await voice_places.live(MAYNA) == 1
-    await _told(loop, ref, **heard())
+    await told(loop, ref, **heard())
     assert await voice_places.live(MAYNA) == 0
 
 
@@ -186,7 +186,7 @@ async def test_the_call_past_plivos_limit_is_heard_by_sarvam_and_an_operator_is_
     assert [s["hearing"]["provider"] for s in (first, second)] == ["plivo", "sarvam"]
     assert raised == ["mayna_places_short", "mayna_places_short"], "nearly full, then full"
     # A call that has moved to Sarvam gives its place to the next one while it goes on.
-    await _told(loop, first["engine_call_id"], "so-far", **heard(hearing_stand_in_why="lost"))
+    await told(loop, first["engine_call_id"], "so-far", **heard(hearing_stand_in_why="lost"))
     assert await voice_places.live(MAYNA) == 0
 
 
@@ -215,7 +215,7 @@ async def test_a_caller_connected_again_keeps_whoever_heard_them_last(
     assert await _hears(place, records.CallFacts(spoken_by="sarvam", heard_by="sarvam")) == "sarvam"
     assert await _hears(place, records.CallFacts(spoken_by="sarvam")) == "sarvam"
     gone = CallPart(
-        report=_a_report(hearing_stand_in_why="lost"), began_ms=0, seconds=9, dropped=True
+        report=call_report(hearing_stand_in_why="lost"), began_ms=0, seconds=9, dropped=True
     )
     after = by_mayna.model_copy(update={"parts": [gone]})
     assert await _hears(place, after) == "sarvam", "one switch a call"
@@ -225,7 +225,7 @@ async def test_a_caller_connected_again_keeps_whoever_heard_them_last(
 
 
 async def failed(ref: str, why: str = "lost") -> None:
-    await hearing_rest.note(ref, _a_report(**heard(hearing_stand_in_why=why)))
+    await hearing_rest.note(ref, call_report(**heard(hearing_stand_in_why=why)))
 
 
 async def test_one_bad_call_rests_nothing_and_three_rest_it_for_every_new_call(
@@ -265,8 +265,8 @@ async def test_after_its_rest_one_call_tries_it_for_all(monkeypatch: pytest.Monk
     assert await hearing_rest.may_be_asked("one") and await hearing_rest.may_be_asked("one")
     assert not await hearing_rest.may_be_asked("two"), "the others stay with Sarvam meanwhile"
     # One that began before it failed proves nothing, and neither does one nobody spoke on.
-    await hearing_rest.note("old", _a_report(**heard()))
-    await hearing_rest.note("one", _a_report(**heard(turns=[])))
+    await hearing_rest.note("old", call_report(**heard()))
+    await hearing_rest.note("one", call_report(**heard(turns=[])))
     assert await hearing_rest.resting()
     with alert_scope() as raised:
         await failed("one", "lost")
@@ -274,7 +274,7 @@ async def test_after_its_rest_one_call_tries_it_for_all(monkeypatch: pytest.Monk
     assert not await hearing_rest.may_be_asked("two")
     clock["at"] += 61
     assert await hearing_rest.may_be_asked("two")
-    await hearing_rest.note("two", _a_report(**heard()))
+    await hearing_rest.note("two", call_report(**heard()))
     assert await hearing_rest.resting() is False
     assert await hearing_rest.may_be_asked("three") and await hearing_rest.may_be_asked("four")
 
@@ -302,8 +302,8 @@ async def test_an_operator_is_told_once_a_day_why_one_call_moved(
         voice_places, "alert", lambda _stage, code, **more: told.append((code, more["detail"]))
     )
     for _ in range(2):
-        await voice_places.note_stand_in(MAYNA, _a_report(hearing_stand_in_why=why))
-    await voice_places.note_stand_in(MAYNA, _a_report(stand_in_why="lost"))
+        await voice_places.note_stand_in(MAYNA, call_report(hearing_stand_in_why=why))
+    await voice_places.note_stand_in(MAYNA, call_report(stand_in_why="lost"))
     ((code, detail),) = told
     assert code == "mayna_hearing_stood_in" and said in detail and "Mayna" in detail
 
@@ -325,7 +325,7 @@ async def _teaches(monkeypatch: pytest.MonkeyPatch, **more: Any) -> list[tuple[s
     monkeypatch.setattr(service_hold, "note_seen_serving", serves)
     spoken_by = more.pop("spoken_by", "cartesia")
     heard_by = more.pop("heard_by", "plivo")
-    await voice_service._note_services(_a_report(**more), spoken_by=spoken_by, heard_by=heard_by)
+    await voice_service._note_services(call_report(**more), spoken_by=spoken_by, heard_by=heard_by)
     return learned
 
 
@@ -403,7 +403,7 @@ async def _costs(spend: CallSpend | None) -> tuple[UUID, UUID, Decimal]:
     """A Clear call of 65 seconds, billed as a minute and a half, and what its minutes cost."""
     tenant_id, call_id, ref = await _call_on("pipecat", "studio")
     call = {"spokenBy": "sarvam", "heardBy": "plivo" if spend is not None else "sarvam"}
-    apart = _heard_apart(call, _a_report(spend=spend or CallSpend(heard_seconds=60)))
+    apart = _heard_apart(call, call_report(spend=spend or CallSpend(heard_seconds=60)))
     snapshot = _snapshot("pipecat", ref, call_id, 65).model_copy(
         update={"billing": _billed_as(call, apart), "backup_usage": apart}
     )
@@ -424,11 +424,12 @@ async def test_hearing_is_paid_once_to_whoever_heard(clean_prices: None, atteste
     await _attest("pipecat", "studio", "3.90")
     await attested(**{MAYNA_HEARING_SUBJECT: MAYNA_PRICE, SARVAM_HEARING_SUBJECT: SARVAM_PRICE})
     plain, plain_call, minute = await _costs(None)
-    assert minute == Decimal("5.8500") and await _apart(plain, plain_call) == []
+    assert minute == Decimal("5.8500") and await metered_apart(plain, plain_call) == []
 
     tenant_id, call_id, minute = await _costs(CallSpend(mayna_seconds=66))
     assert minute == Decimal("1.5") * (Decimal("3.90") - SARVAM_PRICE), "no Sarvam in it"
-    assert await _apart(tenant_id, call_id) == [("plivo", "audio_min", Decimal("1.1"), MAYNA_PRICE)]
+    apart = await metered_apart(tenant_id, call_id)
+    assert apart == [("plivo", "audio_min", Decimal("1.1"), MAYNA_PRICE)]
     assert await _debits(tenant_id) == await _debits(plain), "the client pays the same"
     async with tenant_session(tenant_id) as session:
         month = await period_attribution(session, tenant_id=tenant_id)
@@ -438,7 +439,7 @@ async def test_hearing_is_paid_once_to_whoever_heard(clean_prices: None, atteste
 
     tenant_id, call_id, same = await _costs(CallSpend(mayna_seconds=30, heard_seconds=36))
     assert same == minute
-    assert await _apart(tenant_id, call_id) == [
+    assert await metered_apart(tenant_id, call_id) == [
         ("plivo", "audio_min", Decimal("0.5"), MAYNA_PRICE),
         ("sarvam", "audio_min", Decimal("0.6"), SARVAM_PRICE),
     ]
@@ -464,10 +465,10 @@ async def test_the_operator_reads_who_heard_the_call_and_why_it_changed(
     carrier: FakeCarrier, loop: httpx.AsyncClient, switched_on: None
 ) -> None:
     ref = (await opens(loop, await make_place()))["engine_call_id"]
-    await _told(loop, ref, **heard(hearing_stand_in_why="slow"))
+    await told(loop, ref, **heard(hearing_stand_in_why="slow"))
     ending = (await PipecatEngine().get_execution(ref)).ending
     if ending is None:  # the phone company has not said the call is over
-        report = _a_report(**heard(hearing_stand_in_why="slow"))
+        report = call_report(**heard(hearing_stand_in_why="slow"))
         ending = call_ending("", report, reported=True, heard_by="plivo")
     assert ending is not None
     assert (ending.heard_by, ending.heard_instead) == ("plivo", "slow")

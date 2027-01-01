@@ -1,13 +1,14 @@
-# Phone carriers: Plivo and Exotel
+# The phone carrier: Plivo
 
-Our own call loop (`ENGINE=pipecat`) places and answers calls on a phone carrier account of ours. Vendor facts are from `own-loop-findings/2026-12-02/{plivo,exotel}/`,
-read on 2 Dec 2026 (putting a caller through on Exotel: `own-loop-findings/2026-12-03/exotel/`). The code is `apps/api/engine/carriers.py`, and the addresses the carrier calls are on
-voice-runtime under `/hooks/v1/carrier/`.
+Our own call loop (`ENGINE=pipecat`) places and answers calls on our Plivo account. Vendor facts are from
+`own-loop-findings/2026-12-02/plivo/`, read on 2 Dec 2026. The code is `apps/api/engine/carriers.py`, and the
+addresses Plivo calls are on voice-runtime under `/hooks/v1/carrier/plivo/`.
 
-**Which one.** Plivo: we make everything it needs through its API, it can put a caller through to a
-person, and it publishes its price (₹0.376 a minute in 30-second steps and ₹200 a number a month, on our console's pricing page, 11 Dec 2026). Exotel: one thing is made by
-hand, with two more steps in it if callers are to be put through to a person, and its price is on
-request.
+We make everything it needs through its API, and it publishes its price (₹0.376 a minute in 30-second steps
+and ₹200 a number a month, on our console's pricing page, 11 Dec 2026).
+
+There is no second carrier: Exotel was built beside it, never switched on, and removed (D-1409). A client Plivo
+cannot serve gets no number from us.
 
 ## Plivo
 
@@ -312,31 +313,6 @@ What is not known yet, and what it would change: whether a queued call's id is o
 v1 list is used); and in which time zone Plivo reads a record search's times (the search is widened by six
 hours and each record placed by its own stated time).
 
-## Exotel
-
-1. Make the account and finish its KYC. From API settings copy the account SID, API key and API token, and
-   the server for the account's region (Mumbai is `api.in.exotel.com`).
-2. In our console set **Exotel account ID** and **Address of Exotel's system**, and save `exotel_api_key` and
-   `exotel_api_token`. They are checked as a pair, so save the first and press **Test with the vendor** on the
-   second before saving it.
-3. **Make the flow by hand.** Its API cannot. On Ops, Call loop, open Phone
-   carrier, choose Exotel there, and press **Show our addresses**. They hold a secret, so paste them into Exotel and nowhere
-   else.
-
-   In Exotel's App Bazaar make a flow with one **Voicebot** step and give that step the address. Put the
-   flow's number, from its address in the browser, into **Exotel's steps for answering a call**.
-4. Rent the number in Exotel (an ExoPhone). We attach it to the flow.
-5. **To put callers through to a person**, add two steps to the same flow:
-   1. After the Voicebot step, a **Connect** step. Set it up by URL and give it the second address.
-   2. Under the Connect step's **If nobody answers**, another **Voicebot** step with the first address
-      again. Leave **After the call conversation ends** and **We didn't dial anyone** empty: both end
-      the call, and every ordinary call ends through the second one.
-
-   Then turn on **Exotel's steps can put a caller through** (Platform configuration) and
-   publish again the agents that hand over. Turned on without those steps, a caller who asks for a
-   person is cut off. The same Connect step rings the business's own phone when our loop cannot take a
-   caller, so without it those callers hear the call end. Test it with your own phone: let it ring out once and answer it once.
-
 ## Numbers in each client's name
 
 An Indian number is rented for the business that uses it, after the phone company has accepted that
@@ -383,15 +359,11 @@ its own Phone numbers page, Pip) refuses a number its callers ring until another
 one answers and the client has said its callers have it. An operator can go on with **Give it up anyway**,
 which asks for its own confirmation and is marked in the audit log. A client cannot.
 
-| | Plivo | Exotel |
-|---|---|---|
-| Documents | Any one of GST, incorporation or Udyam by its guide for our kind of account (`plivo.com/docs/numbers/india-kyc-platform-partners`, read 19 Dec 2026); its request page lists a registration certificate **and** GST. We send what we hold of the list, each file once, and it decides | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
-| From our console | Yes | No: file there, then record the result |
-| How long, by their pages | Usually 5 minutes for 080 and 022 numbers | 1 to 3 working days |
-| Numbers for service calls | 080, 022 and other landlines. Not 140 (promotions) or 160 (banks) | Landline or mobile. Toll-free cannot call out |
+- **Documents**: any one of GST, incorporation or Udyam by its guide for our kind of account (`plivo.com/docs/numbers/india-kyc-platform-partners`, read 19 Dec 2026); its request page lists a registration certificate **and** GST. We send what we hold of the list, each file once, and it decides.
+- **How long**, by its pages: usually 5 minutes for 080 and 022 numbers.
+- **Numbers for service calls**: 080, 022 and other landlines. Not 140 (promotions) or 160 (banks).
 
-Read on 3 Dec 2026: `own-loop-findings/2026-12-03/{plivo,exotel}/`.
-Because Exotel rents nothing in the client's own name, use it only when Plivo cannot serve a client.
+Read on 3 Dec 2026: `own-loop-findings/2026-12-03/plivo/`.
 
 **Turned down.** The drawer has the phone company's reason. Usual ones: the name differs from the
 certificate, a blurred or cropped file, a lapsed registration. *Ask the client for a certificate* opens an
@@ -449,7 +421,7 @@ proof from it, and upload it there. We never write a proof. If Plivo turns it do
 
 ## Point our loop at the carrier
 
-On the same page, set **Phone company for new numbers**, **Address of our call service** and, on Pipecat Cloud, its **Pipecat
+On the same page, set **Address of our call service** and, on Pipecat Cloud, its **Pipecat
 Cloud name** (`voice-worker.md`). Then attach one number to a test agent and ring it.
 
 ## When something is wrong
@@ -457,28 +429,20 @@ Cloud name** (`voice-worker.md`). Then attach one number to a test agent and rin
 | What you see | Cause | Do |
 |---|---|---|
 | A call rings, is picked up, and there is silence | The carrier could not open the loop's address | Check **Address of our call service** starts with `wss://` and the loop's `/healthz` answers. On Pipecat Cloud, check the name and that the agent is deployed in that region |
-| The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again (Plivo), or correct the flow (Exotel). On Plivo the alarm's detail may instead say the request did not carry Plivo's signature: check `WEBHOOK_BASE_URL` (step 6), and that the token in the console is the account's current one. `carrier_signing_unavailable` means voice-runtime holds no token: step 6 |
-| Nothing is dialled; "not set up" names a key | A credential is missing for the carrier that holds the calling number, which may not be the one new numbers are rented on | Keys and secrets, then `/healthz/ready` |
+| The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again. The alarm's detail may instead say the request did not carry Plivo's signature: check `WEBHOOK_BASE_URL` (step 6), and that the token in the console is the account's current one. `carrier_signing_unavailable` means voice-runtime holds no token: step 6 |
+| Nothing is dialled; "not set up" names a key | A credential of our Plivo account is missing | Keys and secrets, then `/healthz/ready` |
 | Plivo ends a call with hang-up cause 2070, Violates Media Anchoring (4590 on SIP trunking; plivo.com/docs/voice/concepts/india-calling, read 10 Dec 2026) | The call's sound is ending outside India | It must end on a server in India. Run the loop in Mumbai (`ap-south`), or on our own Indian server |
 | Number cannot be rented | The business's documents are not accepted there | Numbers in each client's name |
 | Calls are refused when busy (`carrier_lines_busy`) | The account's limit on calls at once | Lower **Most calls at once on our call service** to the carrier's limit (Plivo, step 9), or ask the carrier to raise it |
 | Calls out ring a few seconds late, or `dial_pace_backlog` in the logs | More calls a second than the account allows | Check **Calls Plivo lets us start each second** matches the account (Plivo, step 8); ask Plivo for a higher CPS |
 | A call finished but has no transcript | The loop died before it reported | The call is closed from the carrier's own record after a grace period and is marked as having no transcript. See `voice-worker.md` |
 
-## Changing carriers
+## A number on a carrier we cannot reach
 
-**Phone company for new numbers** decides only where a number is searched and rented. Every number stays
-on the carrier that rents it, and its handle says which (`pipecat:plivo:…`, `pipecat:exotel:…`): a call
-from it is placed there, a caller is put through there, and it is given back there. A call coming in is
-answered whichever carrier it arrives from. So both carriers can hold numbers at once, and changing the
-setting moves nothing.
-
-- Keep the old carrier's keys saved for as long as it holds a live number. The daily number check lists
-  every carrier whose keys are saved; a number on a carrier whose keys were removed raises
-  `carrier_numbers_without_credentials`, and its calls fail until the keys are back.
-- To leave a carrier for good: rent the replacement numbers on the new one, move each agent and campaign
-  to them, release the old numbers, and only then delete the old keys.
-- On Exotel the hand-made flow must stay in place while any Exotel number is live.
+A number's handle says which carrier rents it (`pipecat:plivo:…`). While our Plivo keys are not saved, or for a
+number whose handle names a carrier we removed, `carrier_numbers_without_credentials` is raised: no call can be
+placed from it, and it cannot be given back. Save the Plivo keys again. A number of a removed carrier is given
+up in our own records only; end its rent in that company's own console.
 
 ## Changing a carrier key
 
@@ -488,8 +452,7 @@ the old one. The next request uses it. Calls in progress are not touched: the lo
 ## Changing the intake key
 
 `ENGINE_INTAKE_KEK` makes the secret in every address a carrier calls. After a rotation, keep the
-old value in `ENGINE_INTAKE_KEK_RETIRED` until every number has been attached again
-and the Exotel flow's address corrected. Events carrying the old secret are refused as soon
+old value in `ENGINE_INTAKE_KEK_RETIRED` until every number has been attached again. Events carrying the old secret are refused as soon
 as it is removed. Before that, make sure no number is on the healer's hold (Ops shows
 no forwarded agents): a held number rings the client's fallback phone through an address signed with the key
 of the day the hold began, and its callers are refused once that key is gone.
