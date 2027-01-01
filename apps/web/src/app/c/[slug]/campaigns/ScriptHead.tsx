@@ -149,14 +149,14 @@ export function ScriptHead({
           return (
             <LightTile key={key}>
               <section aria-label={label}>
-              <div className="flex items-center gap-2.5">
-                {agent && at === 0 ? <AgentMark id={agent.id} name={agent.name} size="md" /> : null}
-                <p className="min-w-0 flex-1 text-meta font-semibold text-ink-muted">{label}</p>
-                {onOpening ? <Change label={`Change the ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onPress={() => onOpening(key)} /> : null}
-              </div>
-              <p className={`mt-2.5 text-body leading-relaxed [overflow-wrap:anywhere] sm:text-[1.0625rem] ${line ? "text-ink" : "text-ink-muted"}`}>
-                {line || NOT_WRITTEN}
-              </p>
+                <div className="flex items-center gap-2.5">
+                  {agent && at === 0 ? <AgentMark id={agent.id} name={agent.name} size="md" /> : null}
+                  <p className="min-w-0 flex-1 text-meta font-semibold text-ink-muted">{label}</p>
+                  {onOpening ? <Change label={`Change the ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onPress={() => onOpening(key)} /> : null}
+                </div>
+                <p className={`mt-2.5 text-body leading-relaxed [overflow-wrap:anywhere] sm:text-[1.0625rem] ${line ? "text-ink" : "text-ink-muted"}`}>
+                  {line || NOT_WRITTEN}
+                </p>
               </section>
             </LightTile>
           );
