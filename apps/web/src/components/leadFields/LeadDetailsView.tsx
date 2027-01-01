@@ -156,8 +156,8 @@ function CoreFields({
               <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" />
               <span className="min-w-0">
                 <span className="block text-body font-semibold text-ink">{field.label}</span>
-                {coreMeaning(field.key, "operator") && (
-                  <span className="block text-meta text-ink-muted">{coreMeaning(field.key, "operator")}</span>
+                {coreMeaning(field.key) && (
+                  <span className="block text-meta text-ink-muted">{coreMeaning(field.key)}</span>
                 )}
               </span>
             </li>

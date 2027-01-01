@@ -145,7 +145,7 @@ function EveryCall({ data, canWrite, writes }: { data: LeadFields; canWrite: boo
             <ul aria-label="Details of every call" className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 page-lg:grid-cols-3">
               {edit.fields.map((field, at) => {
                 const { icon: Icon, place } = lookup(CORE_SIGN, field.key) ?? { icon: NotebookPen, place: turnOf(at) };
-                const holds = coreMeaning(field.key, "client");
+                const holds = coreMeaning(field.key);
                 return (
                   <li key={field.key} data-place={place} className="flex min-w-0 items-start gap-3">
                     <span aria-hidden className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[0.5625rem] bg-(--place-tint) text-(--place)">

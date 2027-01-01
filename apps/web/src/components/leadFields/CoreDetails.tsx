@@ -17,7 +17,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** The core, in the owner's words. The server's labels head each row; these explain them. */
 const CORE_MEANING: Readonly<Record<string, string>> = {
-  name: "Who called",
+  name: "Who was on the call",
   need: "What they want, or why they called",
   preferred_time: "When they'd like it, or a time to call back",
   other_number: "Another number they asked to be reached on",
@@ -25,10 +25,9 @@ const CORE_MEANING: Readonly<Record<string, string>> = {
   notes: "Anything else worth knowing before you call back",
 };
 
-/** What a core detail holds. The client reads it of calls made as well as calls answered, where the
- *  person on the line did not call. */
-export function coreMeaning(key: string, audience: "client" | "operator"): string | undefined {
-  return audience === "client" && key === "name" ? "Who was on the call" : lookup(CORE_MEANING, key);
+/** What a core detail holds, said so that it is true of calls made as well as calls answered. */
+export function coreMeaning(key: string): string | undefined {
+  return lookup(CORE_MEANING, key);
 }
 
 /** `CoreLabelsIn.labels`' limit (`lead_fields.CORE_LABEL_MAX_CHARS`). */
@@ -102,7 +101,7 @@ export function CoreNamesForm({ edit, audience }: { edit: ReturnType<typeof useC
           <li key={field.key} className="min-w-0">
             <label className="block">
               <span className="block text-meta text-ink-muted">
-                {coreMeaning(field.key, audience) ?? lookup(defaults, field.key)}
+                {coreMeaning(field.key) ?? lookup(defaults, field.key)}
               </span>
               <input
                 value={names[field.key] ?? ""}
