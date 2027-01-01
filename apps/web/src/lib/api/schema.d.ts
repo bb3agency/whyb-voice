@@ -15142,6 +15142,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/kb/uploads/{upload_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An uploaded photo itself, to show beside the words read off it
+         * @description Only a picture a browser can draw (JPEG, PNG, WebP or AVIF); any other upload is refused, and its file is at `/original`.
+         */
+        get: operations["show_photo_v1_kb_uploads__upload_id__photo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/kb/uploads/{upload_id}/read": {
         parameters: {
             query?: never;
@@ -32137,6 +32157,8 @@ export interface components {
             bin_edges_s: number[];
             /** Bin S */
             bin_s: number;
+            /** Calls */
+            calls: number;
             /**
              * Group By
              * @enum {string}
@@ -32144,8 +32166,12 @@ export interface components {
             group_by: "agent" | "outcome" | "business_outcome";
             /** Groups */
             groups: components["schemas"]["DurationGroupOut"][];
+            /** Median S */
+            median_s: number | null;
             /** Other Calls */
             other_calls: number;
+            /** P90 S */
+            p90_s: number | null;
             window: components["schemas"]["RangeOut"];
         };
         /** EarlyHangUpsOut */
@@ -37847,6 +37873,8 @@ export interface components {
             live: boolean;
             /** Name */
             name: string;
+            /** Plays Message */
+            plays_message: boolean;
             /** Status */
             status: string;
             /** Untouched */
@@ -42036,6 +42064,22 @@ export interface components {
             stayed: number;
         };
         /**
+         * PerformanceEndingOut
+         * @description The calls that ended one way. Every call is in exactly one of these: they add up to
+         *     `funnel.calls`, and the `answered` ones to `funnel.connected`.
+         */
+        PerformanceEndingOut: {
+            /** Calls */
+            calls: number;
+            /** Key */
+            key: string;
+            /**
+             * Pickup
+             * @enum {string}
+             */
+            pickup: "answered" | "not_answered" | "running";
+        };
+        /**
          * PerformanceFunnelOut
          * @description Calls → connected conversations → LEADS that moved past `new` (crm/performance.py
          *     states each definition; `qualified` is lead-level on purpose).
@@ -42060,6 +42104,8 @@ export interface components {
             connect_rate_pct: number | null;
             /** Days */
             days: number;
+            /** Endings */
+            endings: components["schemas"]["PerformanceEndingOut"][];
             funnel: components["schemas"]["PerformanceFunnelOut"];
             /** Inbound */
             inbound: number;
@@ -44812,6 +44858,8 @@ export interface components {
         QualityWeeksOut: {
             /** Gap Agents */
             gap_agents: components["schemas"]["QualityGapAgentOut"][];
+            /** Goal Set */
+            goal_set: boolean;
             /** Weeks */
             weeks: components["schemas"]["QualityWeekOut"][];
         };
@@ -83806,6 +83854,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    show_photo_v1_kb_uploads__upload_id__photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description RFC-9457 problem+json */

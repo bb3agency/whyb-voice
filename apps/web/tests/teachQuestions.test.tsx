@@ -107,7 +107,7 @@ describe("the questions to answer", () => {
       "/c/acme/calls/call-9",
     );
     expect(rows[1]!.textContent).toContain("Your setup leaves this open");
-    expect(screen.getByText("2 to answer")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "2 questions to answer" })).toBeTruthy();
   });
 
   it("puts focus back on Answer when the answer is cancelled (audit W2)", async () => {
@@ -128,10 +128,10 @@ describe("the questions to answer", () => {
       ],
       { "POST /v1/teach/questions/delivery/answer": { key: "delivery", fact_id: "f1", gaps_closed: 1 } },
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Review answer: / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Look at the draft: / }));
     const box = screen.getByLabelText("Your answer to: Do you deliver, and where?") as HTMLTextAreaElement;
     expect(box.value).toBe("We deliver across Hyderabad within two days.");
-    expect(screen.getByText(/drafted this from Your business profile/)).toBeTruthy();
+    expect(screen.getByText(/wrote it from Your business profile/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Yes, use this" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/v1/teach/questions/delivery/answer")).toBe(true),
@@ -179,7 +179,7 @@ describe("the questions to answer", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
     fireEvent.click(screen.getByRole("button", { name: "Not something we answer" }));
-    fireEvent.change(screen.getByLabelText("Why not? (optional)"), { target: { value: "No delivery." } });
+    fireEvent.change(screen.getByLabelText("Why not? You can leave this empty"), { target: { value: "No delivery." } });
     fireEvent.click(screen.getByRole("button", { name: "Remove from the list" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/v1/teach/questions/delivery/dismiss")).toBe(true),
@@ -204,7 +204,7 @@ describe("the questions to answer", () => {
     const says = document.getElementById(undo.getAttribute("aria-describedby")!);
     expect(says?.textContent).toBe("Removed from the list. Do you deliver, and where?");
     // Still counted as the server counts it.
-    expect(screen.getByText("2 to answer")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "2 questions to answer" })).toBeTruthy();
     await expectNoA11yViolations(container, "A removed question");
   });
 

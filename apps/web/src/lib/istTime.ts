@@ -74,6 +74,14 @@ export function formatDayOfAxis(day: string): string {
   return Number.isNaN(at.getTime()) ? day : IST_SHORT_DAY.format(at);
 }
 
+/** The days of a part of a longer stretch whose dates are said whole above it: "14 – 20 Dec",
+ *  "28 Dec – 1 Jan", "3 Dec". */
+export function formatDaysOfAxis(from: string, to: string): string {
+  const end = formatDayOfAxis(to);
+  if (from === to) return end;
+  return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : formatDayOfAxis(from)} – ${end}`;
+}
+
 /**
  * The calendar day in India an instant falls on, always with the year: "27 Oct 2027". For a date
  * a year or more away, such as when credit lapses. `null` when there is no instant or it does not

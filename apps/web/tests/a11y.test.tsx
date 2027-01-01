@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { complaint } from "./fixtures/settingsReads";
 import { CALL_LOOP_TO_DO, CARRIER_BALANCE, SETUP_VOICES } from "./fixtures/callLoop";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
@@ -477,6 +478,7 @@ const LEAD_FIELDS = {
       ],
       digest: "d1",
       untouched: true,
+      plays_message: false,
     },
   ],
 };
@@ -1324,6 +1326,9 @@ function performanceAnalytics(): Routes {
         { key: "a2", label: "Recall", calls: 6, counts: Array.from({ length: 20 }, (_, i) => (i === 3 ? 6 : 0)), median_s: 105, p90_s: 110 },
       ],
       other_calls: 0,
+      calls: 18,
+      median_s: 100,
+      p90_s: 140,
       window: ANALYTICS_WINDOW,
     },
     [`/v1/analytics/summary?${q}&bucket=week`]: {
@@ -3537,7 +3542,7 @@ const CLIENT_SCREENS: Screen[] = [
         ],
         secret_header: "X-Ingest-Secret",
       },
-      "/v1/lead-sources/activity": {
+      "/v1/lead-sources/activity?limit=50": {
         items: [
           {
             source: "website_form",
@@ -4226,7 +4231,13 @@ const CLIENT_SCREENS: Screen[] = [
         inbound: 30,
         outbound: 21,
         avg_duration_s: 154,
-        outcomes: { appointment_booked: 14, no_answer: 8, enquiry: 29 },
+        outcomes: { missed: 12, answered: 39 },
+        endings: [
+          { key: "answered", pickup: "answered", calls: 20 },
+          { key: "missed", pickup: "not_answered", calls: 11 },
+          { key: "call_back_booked", pickup: "answered", calls: 19 },
+          { key: "call_back_booked", pickup: "not_answered", calls: 1 },
+        ],
         busiest_hours_ist: [
           0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 3, 1, 0, 0, 4, 6, 9, 12, 7, 2, 0, 0,
           0,
@@ -4264,6 +4275,8 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/compliance/kyc": KYC_RECORD_D692,
       "/v1/compliance/outbound-pledge": PLEDGE,
       "/v1/compliance/rights-requests?limit=100": { items: [], open: 2, due_soon: 0, overdue: 1, reminder_days: 7, response_days: 90 },
+      "/v1/compliance/deletion-requests?limit=100": [],
+      "/v1/call-complaints": [complaint()],
     },
   },
   {
@@ -4279,7 +4292,7 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       "/v1/lead-fields": LEAD_FIELDS,
-      "/v1/inbound-lines/l1/notes": LINE_NOTES,
+      "/v1/inbound-lines": { lines: [] },
       "/v1/call-outcomes": {
         max_outcomes: 8,
         jobs: [

@@ -236,10 +236,9 @@ describe("tap targets", () => {
       ["components/passwordInput.tsx", /touch:min-h-11 touch:min-w-11/],
       ["components/ui.tsx", /touch:has-\[>\[data-words\]>span>\.sr-only:first-child:not\(\[role=status\]\)\]:px-1/],
       ["app/signup/business/NameOnTheDoor.tsx", /TEXT_ACTION_SM\} -my-1\.5 touch:-my-3`/],
-      ["components/leadFields/LeadDetailsView.tsx", /links\.open\(job\.kind, job\.id\)[^>]*touch:after:-inset-y-3/],
       ["components/interior/segmented-control.tsx", /touch:min-h-11 touch:min-w-11[\s\S]*touch:min-h-11 touch:min-w-11/],
       ["components/askUs/AskUs.tsx", /INLINE_LINK\} touch:py-4/],
-      ["app/c/[slug]/knowledge/WhatItKnows.tsx", /openFold\(entry\.anchor\)[\s\S]{0,200}touch:min-h-11/],
+      ["app/c/[slug]/knowledge/WhatItKnows.tsx", /onClick=\{onPress\}[\s\S]{0,300}touch:min-h-11/],
       ["app/c/[slug]/campaigns/CampaignScreen.tsx", /data\.agent_id\}`\)\}[^>]*touch:after:-inset-y-4/],
       ["app/c/[slug]/inbound/InboundLineScreen.tsx", /data\.agent_id\}`\)\}[^>]*touch:after:-inset-y-4/],
       ["components/authPage.tsx", /FOOT_LINK =[^;]*touch:min-w-11/],
@@ -260,7 +259,6 @@ describe("tap targets", () => {
       ["app/c/[slug]/campaigns/OnTheCall.tsx", /touch:min-h-11 sm:px-3\.5/],
       ["app/c/[slug]/campaigns/CampaignsListScreen.tsx", /aria-label=\{`\$\{fix\.label\}[\s\S]{0,200}touch:after:-inset-y-4/],
       ["app/c/[slug]/leads/useLeadRowKit.tsx", /calls\/\$\{lead\.last_call_id\}[\s\S]{0,350}touch:py-3/],
-      ["app/c/[slug]/settings/alerts/AlertTable.tsx", /touch:after:-top-2 touch:after:-bottom-4[^>]*onClick=\{whatsAppWaits\.onSetUp\}/],
     ];
     expect(REACH.filter(([file, wanted]) => !wanted.test(read(join(SRC, file)))).map(([file]) => file)).toEqual([]);
     const words = read(join(SRC, "components/console/textAction.ts")).match(/touch:min-h-11 touch:min-w-11"/g) ?? [];

@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountWords } from "@/app/c/[slug]/AccountWords";
-import { AppLanguageRow } from "@/app/c/[slug]/settings/AppLanguage";
-import { LinkRows } from "@/components/console/linkRows";
+import { AppLanguageCard } from "@/app/c/[slug]/settings/AppLanguage";
 import { ProblemNotice } from "@/components/notice";
 import { ApiProblem } from "@/lib/api/client";
 import { formatCallCap } from "@/components/ui";
@@ -137,31 +136,28 @@ describe("a sentence in Telugu", () => {
 });
 
 describe("the choice in Settings", () => {
-  const row = (routes: Routes) =>
-    renderClientPage(<LinkRows heading="Account" fold={<AppLanguageRow />}>{null}</LinkRows>, routes);
+  const card = (routes: Routes) => renderClientPage(<AppLanguageCard />, routes);
 
   it("is not there while the account has none, and nothing is asked for", async () => {
-    const { calls } = await row({ "/v1/me": reading(null) });
+    const { calls } = await card({ "/v1/me": reading(null) });
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-    expect(screen.queryByRole("button", { name: "App language" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "App language" })).toBeNull();
     expect(calls.map((call) => call.path).filter((path) => path.startsWith(PATH))).toEqual([]);
   });
 
   it("offers each language in its own letters, and saves on the press", async () => {
-    const { calls, container } = await row({ "/v1/me": reading("en-IN"), [`PUT ${PATH}`]: { language: "te-IN" } });
-    fireEvent.click(await screen.findByRole("button", { name: "App language" }));
-    expect((await screen.findAllByRole("radio")).map((one) => one.textContent)).toEqual(["English", "తెలుగు"]);
+    const { calls, container } = await card({ "/v1/me": reading("en-IN"), [`PUT ${PATH}`]: { language: "te-IN" } });
+    expect((await screen.findAllByRole("radio")).map((one) => one.closest("label")?.textContent)).toEqual(["English", "తెలుగు"]);
     await expectNoA11yViolations(container, "the language of the app");
     fireEvent.click(screen.getByRole("radio", { name: "తెలుగు" }));
-    await waitFor(() => expect(screen.getByRole("radio", { name: "తెలుగు" }).getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "తెలుగు" })).toHaveProperty("checked", true));
     expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([JSON.stringify({ language: "te-IN" })]);
   });
 
   it("puts the choice back when the server refuses it", async () => {
-    await row({ "/v1/me": reading("en-IN"), [`PUT ${PATH}`]: problem(422, { title: "This is not open yet" }) });
-    fireEvent.click(await screen.findByRole("button", { name: "App language" }));
+    await card({ "/v1/me": reading("en-IN"), [`PUT ${PATH}`]: problem(422, { title: "This is not open yet" }) });
     fireEvent.click(await screen.findByRole("radio", { name: "తెలుగు" }));
     expect(await screen.findByText("This is not open yet")).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole("radio", { name: "English" }).getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "English" })).toHaveProperty("checked", true));
   });
 });

@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/leadSources";
 import { useOwnWords } from "@/lib/api/ownWords";
 
-import { rowName } from "./SourcesList";
+import { rowName } from "./SourceCards";
 import { META_SOURCE, hasFixedFields } from "./sourceKinds";
 
 /**

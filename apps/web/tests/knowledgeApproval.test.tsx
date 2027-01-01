@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import type { Me } from "@/lib/api/client";
 import type { KbNote } from "@/lib/api/kb";
@@ -15,9 +16,8 @@ import {
   type ProblemResponse,
   type Routes,
 } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, teachingOpen } from "./rows";
 
-everyRowOpen();
 teachingOpen();
 
 /**
@@ -162,10 +162,21 @@ async function renderKnowledge(
   });
   // The teach box is the teach card's "Type or say it" (D-968).
   // Someone who can add nothing gets one sentence instead of the ways in.
-  await screen.findByRole("heading", { name: "Teach your agents" });
+  await screen.findByRole("heading", { name: /^(What should your agents know\?|Teach your agents)$/ });
   const way = screen.queryByRole("radio", { name: "Type or say it" });
   if (way) fireEvent.click(way);
   return page;
+}
+
+/** The notes on their own page, which their card on Knowledge opens. */
+async function renderNotes(notes: SourceWire[], over: Routes = {}) {
+  return await renderClientPage(<SourceScreen sourceId="notes" />, { "/v1/me": ME, "/v1/kb/notes": { notes }, ...over });
+}
+
+/** What the card on Knowledge says of them. */
+async function notesCard(notes: SourceWire[]): Promise<string> {
+  await renderKnowledge(notes);
+  return (await screen.findByRole("link", { name: "Notes" })).closest("li")!.textContent ?? "";
 }
 
 /** The teach box's control, found the way a client finds it. */
@@ -174,11 +185,21 @@ function submitButton(): HTMLButtonElement {
 }
 
 describe("the approval gate as the client sees it", () => {
+  it.each(["getting_ready", "in_review", "needs_attention", "removed"] as const)("never calls a note that is %s in use on its card", async (state) => {
+    expect(await notesCard([source({ state })])).not.toContain("In use");
+  });
+
+  it("calls them in use on their card only when every one is", async () => {
+    expect(await notesCard([source({ state: "in_use" })])).toContain("In use");
+    cleanup();
+    expect(await notesCard([source({ state: "in_use" }), source({ id: "n2", state: "in_review" })])).toContain("1 of 2 in use");
+  });
+
   it("does not call an approved-but-unpublished source live", async () => {
     // THE case this file exists for. The reviewer has said yes; the publish has not
     // run. The agent is still answering with the previous version, and the client must
     // not be told otherwise.
-    const { container } = await renderKnowledge([source({ state: "getting_ready" })]);
+    const { container } = await renderNotes([source({ state: "getting_ready" })]);
 
     await screen.findByText("Opening hours");
     expect(container.textContent).toContain("Approved, not in use yet");
@@ -190,7 +211,7 @@ describe("the approval gate as the client sees it", () => {
     // Approval is an admin action (D-22) and `lib/api/kb.ts` deliberately has no
     // mutation for it. A button here would 403, and — worse — would suggest a client
     // can wave their own text through the gate.
-    const { container } = await renderKnowledge([source({ state: "in_review" })]);
+    const { container } = await renderNotes([source({ state: "in_review" })]);
 
     await screen.findByText("Opening hours");
     expect(container.textContent).toContain("In review");
@@ -202,7 +223,7 @@ describe("the approval gate as the client sees it", () => {
   it("calls a live source live", async () => {
     // The server decides `in_use` from the publish (`kb/store._note_state`, `is_active`
     // first), so a published note carrying an older status string reads as live.
-    const { container } = await renderKnowledge([source({ state: "in_use" })]);
+    const { container } = await renderNotes([source({ state: "in_use" })]);
 
     await screen.findByText("Opening hours");
     expectTextCount(container, "In use", 1);
@@ -211,7 +232,7 @@ describe("the approval gate as the client sees it", () => {
   });
 
   it("tells a client their submission was refused, in words and not in silence", async () => {
-    const { container } = await renderKnowledge([source({ state: "needs_attention" })]);
+    const { container } = await renderNotes([source({ state: "needs_attention" })]);
 
     await screen.findByText("Opening hours");
     expect(container.textContent).toContain("Not accepted");
@@ -220,7 +241,7 @@ describe("the approval gate as the client sees it", () => {
   });
 
   it("lists a removed note apart, to be put back, and never as in use", async () => {
-    const { container } = await renderKnowledge([
+    const { container } = await renderNotes([
       source({ state: "removed", restorable: true }),
     ]);
 
@@ -234,7 +255,7 @@ describe("the approval gate as the client sees it", () => {
     // stuck in an unfamiliar state still has to be able to see that it is stuck, and
     // quote the word to support.
     // Off-contract on purpose (a server newer than this build), so the plain literal.
-    const { container } = await renderKnowledge([], {
+    const { container } = await renderNotes([], {
       "/v1/kb/notes": { notes: [{ ...source(), state: "withdrawn_by_reviewer" }] },
     });
 
@@ -283,15 +304,15 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
       "/v1/me": STAFF,
     });
 
-    await screen.findByText("Opening hours");
+    await screen.findByRole("link", { name: "Notes" });
     // One sentence in place of a form that would be all dead.
     expect(screen.queryByRole("radio", { name: "Type or say it" })).toBeNull();
     expect(
       container.textContent?.split("Only an account owner can teach your agents on this account.").length,
     ).toBe(2);
     expect(screen.queryByRole("button", { name: "Teach this" })).toBeNull();
-    // Reading is `agents:read` and stays open — a staff user still sees the queue.
-    expect(container.textContent).toContain("In review");
+    // Reading is `agents:read` and stays open: a staff user still sees what is there.
+    expect(screen.getByRole("link", { name: "Notes" }).closest("li")!.textContent).toContain("Not in use yet");
   });
 
   it("leaves the submit control live in a view-as session — the withheld act is the APPROVAL", async () => {
@@ -307,13 +328,13 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
      * support jobs D-587 gives as its reason for existing.
      *
      * So the screen asks `useWriteAccess("kb:write")` here, and `useActAccess(...,
-     * "kb.self_approve")` in `UploadList.ExtractedText`, where the approval is.
+     * "kb.self_approve")` in `UploadPage.CheckWords`, where the approval is.
      */
     const { container } = await renderKnowledge([source()], {
       "/v1/me": OPERATOR_VIEWING,
     });
 
-    await screen.findByText("Opening hours");
+    await screen.findByRole("link", { name: "Notes" });
     expect(submitButton().disabled).toBe(false);
     // SCOPED TO THIS FORM, because the page legitimately carries that sentence elsewhere.
     // `ME` holds `kb:write` and NOT `org:manage`, so the owner-only "let staff add
@@ -332,7 +353,7 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
     // "the text I pasted arrived blank" — and a client who believes that deletes the
     // source and starts again, losing their place in the queue. Loading, failure and a
     // genuinely empty source were all one silent branch: `(chunks.data ?? []).map(...)`.
-    const { container } = await renderKnowledge([source()], {
+    const { container } = await renderNotes([source()], {
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: problem(503, {
         title: "Service unavailable",
       }),
@@ -354,7 +375,7 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
     // `error === null`, `data === undefined`. `chunks.data?.length` alone collapsed that
     // into "nothing in this submission" — the emptiness sentence, off a request that
     // never left the browser. The list loads first, then the connection drops.
-    const { container } = await renderKnowledge([source()]);
+    const { container } = await renderNotes([source()]);
     await screen.findByText("Opening hours");
 
     browserOffline();
@@ -374,21 +395,19 @@ describe("the gate when we cannot read it, or cannot write to it", () => {
 });
 
 describe("one body of knowledge for the whole business (D-689)", () => {
-  it("offers no agent picker, even to an account with several agents", async () => {
-    const { container } = await renderKnowledge([source()]);
-    await screen.findByText("Opening hours");
-
-    expect(container.querySelector("select")).toBeNull();
-    expect(container.textContent).not.toContain("Which agent");
-    expect(container.textContent).not.toContain("Goes to");
-    // No knowledge row is attributed to one agent: every agent answers from every row. A
-    // script belongs to an Inbound line or a campaign, not to an agent, so the foot of the
-    // page points at those and names no agent at all.
-    const scripts = await screen.findByRole("list", { name: "Where scripts are written" });
-    expect(scripts.textContent).toContain("Inbound lines");
-    expect(scripts.textContent).toContain("Campaigns");
-    expect(container.textContent).not.toContain("Front desk");
-    expect(container.textContent).not.toContain("Outbound reminders");
+  it("gives no fact, file or note to one agent, and lets the chat alone be with one", async () => {
+    await renderKnowledge([source()], { "/v1/me": { ...ME, permissions: [...ME.permissions, "agents:write"] } });
+    await screen.findByRole("link", { name: "Notes" });
+    expect(screen.queryByText(/Which agent does|Goes to/)).toBeNull();
+    // The one choice of an agent is who answers in the chat that tries all of this.
+    const picker = await screen.findByRole("combobox", { name: "Which agent answers" });
+    expect(screen.getAllByRole("combobox")).toEqual([picker]);
+    expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["Front desk", "Outbound reminders"]);
+    for (const name of ["Files and website", "Facts you wrote", "Scripts add to this"]) {
+      const part = screen.getByRole("region", { name }).textContent;
+      expect(part).not.toContain("Front desk");
+      expect(part).not.toContain("Outbound reminders");
+    }
   });
 
   it("asks Pip to teach the words, with no agent named (D-821)", async () => {
@@ -463,7 +482,7 @@ describe("what the screen says the agent does with the text", () => {
     // the sentence would leave a client to assume the document-retrieval product that
     // every competitor's page describes.
     // Pinned facts are read on every call; the rest are found when a caller asks.
-    expect(text).toContain("Pinned facts");
+    expect(text).toContain("On every call, before anything else");
     // And how it gets there, in the same sentence: D-658 — nobody approves what the
     // account's own people add, and saying otherwise has a client waiting on nobody.
     expect(text).toContain("No approval needed");
@@ -472,7 +491,7 @@ describe("what the screen says the agent does with the text", () => {
 
   it("never tells a client the agent retrieves or looks anything up mid-call", async () => {
     const { container } = await renderKnowledge([]);
-    await screen.findByText("Nothing added yet");
+    await screen.findByText(/^Nothing is here yet/);
     const text = container.textContent ?? "";
     // The exact shape that was here, plus the family it belongs to. Bounded to one
     // sentence (`[^.]{0,40}`) so a legitimate "during the call" elsewhere on a future
@@ -494,7 +513,7 @@ describe("what the screen says the agent does with the text", () => {
     // The one file sentence worth pinning positively is the limit, because a client who
     // learns it from a 413 has already spent the upload. It is in the Add area's File view
     // (D-874), beside the upload it limits.
-    fireEvent.click(screen.getByRole("radio", { name: "Photo or file" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A photo or file" }));
     expect(container.textContent).toMatch(/20 MB/);
   });
 });

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
-import { Check } from "lucide-react";
+import { Check, Phone } from "lucide-react";
 
-import { ListCard } from "@/components/callSentence";
+import { InfoTip } from "@/components/console/infoTip";
+import { TintCard } from "@/components/console/lightCards";
 import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -15,7 +16,6 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatPhone,
 } from "@/components/ui";
@@ -92,7 +92,7 @@ export function CallingNumbers({
   const data = declaration.data;
   if (!data.applies && !data.recorded) return null;
   return (
-    <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-5">
+    <div id={CALLING_NUMBERS_ANCHOR} className="grid min-w-0 scroll-mt-24">
       <DeclarationBody
         session={session}
         data={data}
@@ -128,7 +128,7 @@ function DeclarationBody({
       <NumbersCard
         end={
           access.allowed ? (
-            <button type="button" className={`${TEXT_ACTION} mx-0 -mr-2`} onClick={() => setEditing(true)}>
+            <button type="button" className={`${TEXT_ACTION} mx-0`} onClick={() => setEditing(true)}>
               Change
               <span className="sr-only">: calling numbers</span>
             </button>
@@ -137,7 +137,7 @@ function DeclarationBody({
       >
         <ul ref={numbers} tabIndex={-1} aria-label="Confirmed calling numbers" className="flex scroll-mt-24 flex-wrap gap-2 focus:outline-none">
           {data.declared_clis.map((number) => (
-            <li key={number} className={`${NUMBER_CHIP} bg-brand-soft font-emphasis text-brand-strong`}>
+            <li key={number} className={`${NUMBER_CHIP} bg-surface font-emphasis text-brand-strong`}>
               <Check aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
               {formatPhone(number)}
             </li>
@@ -177,9 +177,21 @@ const NUMBER_CHIP =
 
 function NumbersCard({ end, children }: { end?: ReactNode; children: ReactNode }) {
   return (
-    <ListCard heading="h2" title="Calling numbers" info={<p>{WE_REGISTER}</p>} end={end}>
-      <div className="space-y-4 py-4">{children}</div>
-    </ListCard>
+    <TintCard
+      icon={Phone}
+      place="garden"
+      title="Calling numbers"
+      end={
+        <span className="flex shrink-0 items-center gap-2">
+          {end}
+          <InfoTip label="calling numbers" align="end">
+            <p>{WE_REGISTER}</p>
+          </InfoTip>
+        </span>
+      }
+    >
+      <div className="mt-3 flex flex-1 flex-col gap-4">{children}</div>
+    </TintCard>
   );
 }
 
@@ -192,10 +204,10 @@ function NoNumberYet({ session }: { session: Session }) {
   // The card under this one leads to the same page (`PhoneNumbersNext`), and says what comes first.
   const led = useOwnNumbersStatus(session).data?.available === true;
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col items-start gap-3">
       <p className="text-body text-ink">No calling number yet. Confirm it here once you have one.</p>
       {led ? null : (
-        <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={SECONDARY_BUTTON_SM}>
+        <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={`${SECONDARY_BUTTON} mt-auto max-sm:w-full`}>
           Get a number
         </Link>
       )}
@@ -316,7 +328,7 @@ function DeclarationForm({
               <label
                 key={number}
                 className={`${NUMBER_CHIP} cursor-pointer has-disabled:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${
-                  on ? "bg-brand-soft font-emphasis text-brand-strong" : "text-ink ring-1 ring-line ring-inset hover:bg-ink/[0.04]"
+                  on ? "bg-surface font-emphasis text-brand-strong" : "text-ink ring-1 ring-line ring-inset hover:bg-ink/[0.04]"
                 }`}
               >
                 <input

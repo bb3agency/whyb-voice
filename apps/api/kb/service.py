@@ -602,8 +602,8 @@ async def submit_source(
             title="We cannot read that yet",
             detail="Only written text can be added here.",
             remediation=(
-                "Type or paste the words. To add a file or a web page, use Photo or file, or "
-                "Website link, on the Knowledge page."
+                "Type or paste the words. To add a file or a web page, use A photo or file, "
+                "or A website, on the Knowledge page."
             ),
             status=422,
         )

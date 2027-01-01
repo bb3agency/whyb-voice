@@ -1,10 +1,11 @@
 "use client";
 
-import { Bot, Check, FileText, Mic, ShieldCheck } from "lucide-react";
+import { Bot, Check, FileText, Mic, PenLine, ShieldCheck, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
+import { RowInfo, SentenceList, SentenceRow } from "@/components/callSentence";
+import { CardName, LightBand, LightTile, TileFigure, TintCard } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import { formatCountOf } from "@/components/ui";
 import type { CallerNotice } from "@/lib/api/callerNotice";
@@ -15,7 +16,7 @@ import { blankLabel, valueOf, type BlankValues } from "@/lib/noticeDraft/blanks"
 import { CALLER_NOTICE_COPY as COPY, CALLER_NOTICE_KEPT as KEPT } from "./copy";
 
 /**
- * Over the sheet: how many blanks are filled, and a jump to each.
+ * First on the page: how many blanks are filled, and a jump to each in the full notice.
  */
 export function FillPanel({
   keys,
@@ -37,11 +38,15 @@ export function FillPanel({
 
   if (keys.length === 0) return null;
   return (
-    <SentenceCard
-      heading="h2"
-      title={COPY.fillHeading}
-      foot={
-        <ul aria-label={COPY.fillHeading} className="flex flex-wrap gap-2 border-t border-line py-3.5">
+    <LightBand light="green">
+      <LightTile>
+        <CardName icon={PenLine} place="green" heading="h2">
+          {COPY.fillHeading}
+        </CardName>
+        <TileFigure under={COPY.localOnly}>
+          {done} of {keys.length} blanks filled
+        </TileFigure>
+        <ul aria-label={COPY.fillHeading} className="mt-4 flex flex-wrap gap-2">
           {keys.map((key) => {
             const filled = valueOf(values, key) !== null;
             return (
@@ -50,8 +55,8 @@ export function FillPanel({
                   type="button"
                   onClick={() => jump(key)}
                   aria-label={`Go to the blank: ${blankLabel(key)}${filled ? ", filled" : ""}`}
-                  className={`press inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-[0.625rem] px-3 py-1 text-left text-body [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${
-                    filled ? "bg-brand-soft font-emphasis text-brand-strong" : "bg-surface text-ink ring-1 ring-line ring-inset hover:bg-ink/[0.04]"
+                  className={`press inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-[1.125rem] px-3.5 py-1 text-left text-body [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${
+                    filled ? "bg-brand-soft font-semibold text-brand-strong dark:text-brand-bright" : "bg-app text-ink hover:bg-ink/[0.08]"
                   }`}
                 >
                   {filled ? <Check aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} /> : null}
@@ -61,28 +66,15 @@ export function FillPanel({
             );
           })}
         </ul>
-      }
-    >
-      <SentenceRow
-        icon={FileText}
-        place="festival"
-        plain
-        endBelow
-        end={
-          done > 0 ? (
-            <button type="button" onClick={onClear} className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`}>
+        {done > 0 ? (
+          <div className="pt-3">
+            <button type="button" onClick={onClear} className={TEXT_ACTION}>
               {COPY.clear}
             </button>
-          ) : null
-        }
-      >
-        <span className="font-semibold">
-          {done} of {keys.length}
-        </span>{" "}
-        blanks filled
-        <Under>{COPY.localOnly}</Under>
-      </SentenceRow>
-    </SentenceCard>
+          </div>
+        ) : null}
+      </LightTile>
+    </LightBand>
   );
 }
 
@@ -97,7 +89,9 @@ export function AccountFacts({ notice }: { notice: CallerNotice }) {
   const announcing = notice.ai_disclosure_off.length + notice.recording_notice_off.length === 0;
   if (!nothing && announcing) return null;
   return (
-    <SentenceCard heading="h2" title="Before you publish it">
+    <TintCard icon={TriangleAlert} place="festival" title="Before you publish it">
+      <div className="[&_li_[data-place]]:bg-surface">
+      <SentenceList bare label="Before you publish it">
       {nothing && (
         <SentenceRow icon={FileText} place="sea" plain>
           {COPY.nothingListed}
@@ -107,7 +101,9 @@ export function AccountFacts({ notice }: { notice: CallerNotice }) {
         </SentenceRow>
       )}
       <AnnouncementsOff notice={notice} />
-    </SentenceCard>
+      </SentenceList>
+      </div>
+    </TintCard>
   );
 }
 

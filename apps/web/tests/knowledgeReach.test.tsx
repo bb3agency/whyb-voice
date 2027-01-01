@@ -9,9 +9,8 @@ import type { KbUpload } from "@/lib/api/kb";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, teachingOpen } from "./rows";
 
-everyRowOpen();
 teachingOpen();
 
 /**
@@ -79,7 +78,7 @@ describe("which kinds reach the agents", () => {
   it("never calls a live PDF in use before its words are read", () => {
     const unread = uploadState(upload({ read_state: null }));
     expect(unread.label).toBe("Not read yet");
-    expect(unread.meaning).toContain("Read it again");
+    expect(unread.meaning).toContain("Read again");
   });
 
   it("says why the agents could not read a page, in the platform's reason", () => {
@@ -156,108 +155,44 @@ describe("the one teach card (D-874)", () => {
     expect(within(ways).getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
       "Type or say it",
       "Service and price",
-      "Question and answer",
-      "Photo or file",
-      "Website link",
+      "A question and its answer",
+      "A photo or file",
+      "A website",
     ]);
     expect((within(ways).getByRole("radio", { name: "Type or say it" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole("button", { name: "Teach this" })).toBeTruthy();
-    fireEvent.click(within(ways).getByRole("radio", { name: "Question and answer" }));
+    fireEvent.click(within(ways).getByRole("radio", { name: "A question and its answer" }));
     expect(await screen.findByLabelText("What callers ask")).toBeTruthy();
   });
 
   it("says before a PDF or a link is sent what we do with it, and promises nothing the row may deny", async () => {
     await renderKnowledge();
-    fireEvent.click(await screen.findByRole("radio", { name: "Photo or file" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "A photo or file" }));
     // One short line each by default; the full sentence sits behind the ⓘ beside it.
-    expect(screen.getByText("Scanned PDF pages are read too.")).toBeTruthy();
+    expect(screen.getByText(/Scanned pages too\./)).toBeTruthy();
     expect(screen.getByRole("button", { name: "About what you can send" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Website link" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A website" }));
+    expect(screen.getByText("We read its main pages: services, prices, contact, rules.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "About websites" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Only this page" }));
     expect(screen.getByText("Your agents read that one page.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "About links" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /save link/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read page" })).toBeTruthy();
   });
 
   it("keeps half-typed words when the owner looks at another way and comes back", async () => {
     await renderKnowledge();
     const box = (await screen.findByLabelText("What should your agents know?")) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Open 9 to 9." } });
-    fireEvent.click(screen.getByRole("radio", { name: "Website link" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A website" }));
     fireEvent.click(screen.getByRole("radio", { name: "Type or say it" }));
     expect((screen.getByLabelText("What should your agents know?") as HTMLTextAreaElement).value).toBe(
       "Open 9 to 9.",
     );
   });
-
-  it("opens the first question when prices are not among them, never 'already answered' (audit W2)", async () => {
-    await renderKnowledge({
-      "/v1/teach/questions": {
-        items: [
-          {
-            key: "location",
-            question: "Where are you, and how do callers find you?",
-            topic: "Location",
-            why: "setup",
-            callers: 0,
-            times: 0,
-            agent_ids: [],
-            latest_call_id: null,
-            latest_at: null,
-            example: null,
-            draft: null,
-            draft_source_kind: null,
-            draft_source_label: null,
-            drafting: false,
-            question_kept: true,
-          },
-        ],
-        open_count: 1,
-      },
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "Answer the first questions" }));
-    expect(
-      await screen.findByLabelText("Your answer to: Where are you, and how do callers find you?"),
-    ).toBeTruthy();
-    expect(screen.queryByText("That question is already answered.")).toBeNull();
-  });
-
-  it("sends an empty knowledge list to the questions to answer, open on prices", async () => {
-    await renderKnowledge({
-      "/v1/teach/questions": {
-        items: [
-          {
-            key: "pricing",
-            question: "What do your products or services cost?",
-            topic: "Pricing",
-            why: "practice",
-            callers: 0,
-            times: 0,
-            agent_ids: [],
-            latest_call_id: null,
-            latest_at: null,
-            example: null,
-            draft: null,
-            draft_source_kind: null,
-            draft_source_label: null,
-            drafting: false,
-            question_kept: true,
-          },
-        ],
-        open_count: 1,
-      },
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "Answer the first questions" }));
-    expect(
-      (await screen.findByRole("tab", { name: /^Questions ?1$/ })).getAttribute("aria-selected"),
-    ).toBe("true");
-    expect(
-      await screen.findByLabelText("Your answer to: What do your products or services cost?"),
-    ).toBeTruthy();
-  });
 });
 
 describe("what the agents know, grouped", () => {
-  it("puts files and links in their own groups, each with a status that does not overclaim", async () => {
+  it("gives each file and link a card, with a status that does not overclaim", async () => {
     await renderKnowledge({
       "/v1/kb/uploads": [
         upload({ id: "a", name: "Menu.docx", source_kind: "docx", filename: "Menu.docx" }),
@@ -275,21 +210,18 @@ describe("what the agents know, grouped", () => {
         upload({ id: "d", name: "Old menu.docx", source_kind: "docx", review_state: "archived", is_live: false }),
       ],
     });
-    const files = (await screen.findByRole("heading", { name: "Files" })).closest("section") as HTMLElement;
-    const links = screen.getByRole("heading", { name: "Web pages" }).closest("section") as HTMLElement;
-
-    const menu = within(files).getByText("Menu.docx", { selector: "li *" }).closest("li") as HTMLElement;
-    expect(menu.textContent).toContain("In use");
-    const brochure = within(files).getByText("Brochure.pdf", { selector: "li *" }).closest("li") as HTMLElement;
+    const card = async (name: string) => (await screen.findByRole("link", { name })).closest("li") as HTMLElement;
+    expect((await card("Menu.docx")).textContent).toContain("In use");
+    const brochure = await card("Brochure.pdf");
     expect(brochure.textContent).toContain("Could not be read");
     expect(brochure.textContent).not.toContain("In use");
-    const page = within(links).getByText("Prices page").closest("li") as HTMLElement;
+    const page = await card("Prices page");
     expect(page.textContent).toContain("Agents could not read it");
     expect(page.textContent).not.toContain("In use");
     expect(screen.queryByText("Old menu.docx")).toBeNull();
   });
 
-  it("finds a row by search across the groups, and says so when nothing matches", async () => {
+  it("finds a card by search across the page, and says so when nothing matches", async () => {
     await renderKnowledge({
       "/v1/kb/knows": {
         facts: [
@@ -304,7 +236,7 @@ describe("what the agents know, grouped", () => {
     });
     const search = await screen.findByRole("searchbox", { name: "Search what your agents know" });
     fireEvent.change(search, { target: { value: "menu" } });
-    expect(screen.getByText("Menu.docx", { selector: "li *" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Menu.docx" })).toBeTruthy();
     expect(screen.queryByText("We deliver in Kukatpally.")).toBeNull();
     // The row shows the question it answers, so the search finds it by that too.
     fireEvent.change(search, { target: { value: "workshop" } });
@@ -313,10 +245,14 @@ describe("what the agents know, grouped", () => {
     expect(await screen.findByText("Nothing matches your search.")).toBeTruthy();
   });
 
-  it("invites the first fact when there is nothing at all", async () => {
+  it("offers every way in when there is nothing at all, and no button that hides them", async () => {
+    window.history.replaceState(null, "", "/");
     await renderKnowledge();
-    expect(await screen.findByText("Nothing added yet")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Web pages" })).toBeNull();
+    expect(await screen.findByText("Nothing is here yet. Start any way you like.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read it" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Type it" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Teach your agents" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Files and website" })).toBeNull();
   });
 });
 

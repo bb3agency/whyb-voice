@@ -80,20 +80,23 @@ function roleLabel(role: string): string {
   return lookup(ROLE_COPY, role)?.label ?? role;
 }
 
-/** A person's initial, round: an agent's mark is a square with a speech corner (`AgentMark`). */
+/** A person's initial, round, in their card's colour: an agent's mark is a square with a speech corner (`AgentMark`). */
 function PersonMark({ name }: { name: string | null | undefined }) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-9 shrink-0 select-none items-center justify-center rounded-full bg-brand-soft text-[0.8125rem] font-semibold leading-none text-brand-strong"
+      className="inline-flex size-9 shrink-0 select-none items-center justify-center rounded-full bg-surface text-[0.8125rem] font-semibold leading-none text-(--place)"
     >
       {agentInitial(name)}
     </span>
   );
 }
 
+/** The role's list, white on the card's tint. */
+const ROLE_CHIP = "contents [&_[data-chip]]:bg-surface [&_[data-chip]]:text-ink";
+
 /**
- * One colleague. Their role STAGES the choice and a second, named press commits it: mutating
+ * One colleague, in the card of their role. Their role STAGES the choice and a second, named press commits it: mutating
  * straight from the list let one stray scroll wheel grant `org:manage`, including the power to
  * remove the person who granted it. The staged sentence says what the change does before it is made
  * (GOV.UK's check-answers shape); removal, which destroys access, gets the dialog instead.
@@ -111,17 +114,19 @@ export function PersonRow({ member, email, ctx }: { member: Member; email: strin
     <ThingRow
       mark={<PersonMark name={member.name} />}
       end={
-        isMe || !ctx.canManage ? (
-          <span className="text-ink-muted">{roleLabel(member.role)}</span>
-        ) : (
+        isMe ? (
+          <span className="text-meta text-ink-muted">You</span>
+        ) : !ctx.canManage ? null : (
           <RowEnds>
-            <PickChip
-              label={`Role for ${who}`}
-              value={staged ?? member.role}
-              disabled={busy}
-              options={ROLES.map((value) => ({ value, label: ROLE_COPY[value].label }))}
-              onChange={(next) => setStaged(ROLES.find((value) => value === next) ?? null)}
-            />
+            <span className={ROLE_CHIP}>
+              <PickChip
+                label={`Role for ${who}`}
+                value={staged ?? member.role}
+                disabled={busy}
+                options={ROLES.map((value) => ({ value, label: ROLE_COPY[value].label }))}
+                onChange={(next) => setStaged(ROLES.find((value) => value === next) ?? null)}
+              />
+            </span>
             <RowMenu
               label={who}
               items={[
@@ -139,17 +144,12 @@ export function PersonRow({ member, email, ctx }: { member: Member; email: strin
       }
     >
       <span className="font-semibold">{member.name ?? "Unnamed member"}</span>
-      {isMe ? (
-        <>
-          <span className="ml-1.5 text-ink-muted">(you)</span>
-          {/* The reason where the control would have been: the API refuses self-directed changes
-              so a mis-click cannot cost somebody their own access. */}
-          {ctx.canManage ? (
-            <RowInfo about="your own role">
-              <p>Another owner can change it.</p>
-            </RowInfo>
-          ) : null}
-        </>
+      {/* The reason where the control would have been: the API refuses self-directed changes
+          so a mis-click cannot cost somebody their own access. */}
+      {isMe && ctx.canManage ? (
+        <RowInfo about="your own role">
+          <p>Another owner can change it.</p>
+        </RowInfo>
       ) : null}
       {ctx.showEmail && email ? (
         <span className="mt-0.5 block text-meta text-ink-muted">

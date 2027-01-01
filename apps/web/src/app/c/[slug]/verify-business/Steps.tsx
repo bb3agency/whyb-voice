@@ -4,11 +4,12 @@ import { useClientSession } from "@/lib/api/session";
 import { AskUs } from "@/components/askUs/AskUs";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Clock3 } from "lucide-react";
+import { BadgeCheck, Building2, Check, Clock3, FileBadge, FileSignature, type LucideIcon } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
-import { ListCard } from "@/components/callSentence";
+import { LightBand, PlainCard, TintCard } from "@/components/console/lightCards";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FileDrop, FileSummary } from "@/components/fileDrop";
 import { INLINE_LINK } from "@/components/contactUs";
@@ -60,6 +61,7 @@ import {
 import { takeDigiLockerReturn } from "@/lib/digilockerReturn";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
+import { useNamedPart } from "@/lib/useNamedPart";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** Who may change what, as the server will rule it. Uploads and the pledge are the
@@ -168,11 +170,23 @@ export function stepStatuses(record: KycRecord, pledge: OutboundPledge | undefin
   ];
 }
 
+/** A finished step's card is opened from its tile, by the one thing there is to do with it. */
+function openWord(id: StepId, locked: boolean): string {
+  if (id === "pledge") return "Read it";
+  return locked || id === "owner" ? "See it" : "Change";
+}
+
+const STEP_ICON: Record<StepId, LucideIcon> = {
+  details: Building2,
+  certificate: FileBadge,
+  owner: BadgeCheck,
+  pledge: FileSignature,
+};
+
 /**
- * The four steps that open outgoing calls, as one numbered list: each with its state in a
- * word, one line saying what we need, and the form that does it. The first step left to do
- * is drawn as the next one; finished steps keep their content (a saved certificate stays
- * viewable) but say less.
+ * The four steps that open outgoing calls: a tile each on the light with its state in a word, and
+ * under them a card for each one there is something to do in, the next of them on its tint. A
+ * finished step keeps its content (a saved certificate stays viewable) behind its tile.
  */
 export function VerificationSteps({
   session,
@@ -197,86 +211,97 @@ export function VerificationSteps({
   const fill = (id: StepId) => (leads && id === nextId ? "primary" : "secondary");
   const done = statuses.filter((status) => status.state === "done").length;
   const locked = record.is_verified || inReview(record);
-  const byId = Object.fromEntries(statuses.map((status) => [status.id, status])) as Record<StepId, StepStatus>;
+  const arrivals: Record<StepId, Arrival> = {
+    details: useArrivalFocus<HTMLParagraphElement>(),
+    certificate: useArrivalFocus<HTMLParagraphElement>(),
+    owner: useArrivalFocus<HTMLParagraphElement>(),
+    pledge: useArrivalFocus<HTMLParagraphElement>(),
+  };
+  const [opened, setOpened] = useState<ReadonlySet<StepId>>(new Set());
+  const toggle = (id: StepId, on: boolean) =>
+    setOpened((was) => {
+      const next = new Set(was);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  useNamedPart(true, (named) => {
+    const id = statuses.find((status) => named === `step-${status.id}`)?.id;
+    if (id) toggle(id, true);
+  });
+
+  const parts: Record<StepId, { needed: string; body: ReactNode }> = {
+    details: {
+      needed: "Legal name, business type, and GSTIN if any.",
+      body: locked ? <SavedDetails record={record} /> : <DetailsForm session={session} record={record} access={access.write} fill={fill("details")} />,
+    },
+    certificate: {
+      needed:
+        record.gst_registered === null
+          ? "GST, Incorporation or Udyam certificate."
+          : record.gst_registered
+            ? "Your GST registration certificate."
+            : "Your Incorporation or Udyam certificate.",
+      body: <BusinessDocument session={session} record={record} access={access.upload} />,
+    },
+    owner: {
+      needed: ownerNeeds(record),
+      body: <OwnerStep session={session} record={record} access={access} fill={fill("owner")} />,
+    },
+    pledge: {
+      needed: "Read it and accept for your business.",
+      body: pledge ? (
+        <PledgeBody
+          session={session}
+          pledge={pledge}
+          access={access.pledge}
+          // Someone who may change nothing here is told so once, above the steps.
+          sayWhy={locked || access.write.allowed || !access.write.reason}
+          fill={fill("pledge")}
+        />
+      ) : (
+        <ProblemNotice what="The pledge did not load." error={pledgeError ?? new Error("Try again in a moment.")} onRetry={onPledgeRetry} />
+      ),
+    },
+  };
+  // A step that waits for an earlier one has nothing to show; the pledge that did not load has.
+  const stands = (status: StepStatus) =>
+    status.state === "todo" || status.state === "waiting" || (status.state === "done" ? opened.has(status.id) : status.id === "pledge");
+  const standing = statuses.filter(stands);
 
   return (
-    <ListCard
-      heading="h2"
-      title="Steps to open outgoing calls"
-      end={
-        <span className="text-meta tabular-nums text-ink-muted">
-          {done === statuses.length ? "All done" : `${done} of ${statuses.length} done`}
-        </span>
-      }
-    >
-        {!locked && (access.write.reason ?? access.upload.reason) ? (
-          <div className="border-b border-line py-3">
-            <RestrictionNote reason={access.write.reason ?? access.upload.reason} />
-          </div>
-        ) : null}
-        <ol className="divide-y divide-line">
-          <Step
-            status={byId.details}
-            next={nextId === "details"}
-            needed="Legal name, business type, and GSTIN if any."
-          >
-            {locked ? (
-              <SavedDetails record={record} />
-            ) : detailsSaved(record) ? (
-              // Saved and still changeable until the review starts: the answer first, the form
-              // one tap away, so a finished step does not cost a phone a screen of fields.
-              <div className="space-y-2">
-                <SavedDetails record={record} />
-                <Disclosure variant="inline" headingLevel={4} title="Change the details">
-                  <div className="pt-2">
-                    <DetailsForm session={session} record={record} access={access.write} fill={fill("details")} />
-                  </div>
-                </Disclosure>
-              </div>
-            ) : (
-              <DetailsForm session={session} record={record} access={access.write} fill={fill("details")} />
-            )}
-          </Step>
-          <Step
-            status={byId.certificate}
-            next={nextId === "certificate"}
-            needed={
-              record.gst_registered === null
-                ? "GST, Incorporation or Udyam certificate."
-                : record.gst_registered
-                  ? "Your GST registration certificate."
-                  : "Your Incorporation or Udyam certificate."
-            }
-          >
-            <BusinessDocument session={session} record={record} access={access.upload} />
-          </Step>
-          <Step
-            status={byId.owner}
-            next={nextId === "owner"}
-            needed={ownerNeeds(record)}
-          >
-            <OwnerStep session={session} record={record} access={access} fill={fill("owner")} />
-          </Step>
-          <Step
-            status={byId.pledge}
-            next={nextId === "pledge"}
-            needed="Read it and accept for your business."
-          >
-            {pledge ? (
-              <PledgeBody
-                session={session}
-                pledge={pledge}
-                access={access.pledge}
-                // Someone who may change nothing here is told so once, above the steps.
-                sayWhy={locked || access.write.allowed || !access.write.reason}
-                fill={fill("pledge")}
-              />
-            ) : (
-              <ProblemNotice what="The pledge did not load." error={pledgeError ?? new Error("Try again in a moment.")} onRetry={onPledgeRetry} />
-            )}
-          </Step>
+    <section aria-labelledby="steps-to-open" className="space-y-3 lg:space-y-4">
+      <h2 id="steps-to-open" className="sr-only">
+        <span>Steps to open outgoing calls</span>: <span>{done === statuses.length ? "All done" : `${done} of ${statuses.length} done`}</span>
+      </h2>
+      {!locked && (access.write.reason ?? access.upload.reason) ? <RestrictionNote reason={access.write.reason ?? access.upload.reason} /> : null}
+      <LightBand light="green">
+        <ol className="grid grid-cols-1 gap-2 md:grid-cols-4">
+          {statuses.map((status) => (
+            <StepTile
+              key={status.id}
+              status={status}
+              next={status.id === nextId}
+              // The card takes the name while it stands, so a link to the step lands on it.
+              named={!stands(status)}
+              open={opened.has(status.id)}
+              openWord={openWord(status.id, locked)}
+              onOpen={(on) => toggle(status.id, on)}
+              arrival={arrivals[status.id]}
+            />
+          ))}
         </ol>
-    </ListCard>
+      </LightBand>
+      {standing.length > 0 ? (
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 lg:gap-4 [&>:only-child]:col-span-full">
+          {standing.map((status) => (
+            <StepCard key={status.id} status={status} next={status.id === nextId} needed={parts[status.id].needed}>
+              <StepArrival.Provider value={arrivals[status.id].arrive}>{parts[status.id].body}</StepArrival.Provider>
+            </StepCard>
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -287,64 +312,88 @@ const PILL_TONE: Record<StepState, NoticeTone> = {
   locked: "neutral",
 };
 
-/** Called when a step's own save succeeds, so its heading takes the place of the form it replaces. */
+/** Called when a step's own save succeeds: its tile takes the focus if the form it was in goes. */
 const StepArrival = createContext<() => void>(() => undefined);
 
-/** A finished step's tick already says these; the word stays for a screen reader. */
-const TICKED = new Set(["Done", "Verified", "Accepted"]);
+type Arrival = ReturnType<typeof useArrivalFocus<HTMLParagraphElement>>;
 
-/** One step: its marker, the title with its state, what we need, and the form. */
-function Step({
+/** One step on the light: its number or its tick, its name, and its state in a word. */
+function StepTile({
   status,
   next,
-  needed,
-  children,
+  named,
+  open,
+  openWord: word,
+  onOpen,
+  arrival,
 }: {
   status: StepStatus;
   next: boolean;
-  needed: string;
-  children: ReactNode;
+  named: boolean;
+  open: boolean;
+  openWord: string;
+  onOpen: (open: boolean) => void;
+  arrival: Arrival;
 }) {
-  const headingId = useId();
-  const { ref: heading, arrive } = useArrivalFocus();
-  const word = next && status.word === "To do" ? "Next" : status.word;
+  // While its card stands, the card's name is the heading.
+  const Name = named ? "h3" : "p";
   return (
-    <li id={`step-${status.id}`} aria-labelledby={headingId} className="flex scroll-mt-5 gap-3 py-3.5 sm:gap-4">
+    <li id={named ? `step-${status.id}` : undefined} className="flex min-w-0 scroll-mt-24 items-center gap-3 rounded-[0.9375rem] bg-surface px-4 py-3 md:flex-col md:items-start md:py-4">
       <Marker status={status} next={next} />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h3 ref={heading} id={headingId} tabIndex={-1} className={`scroll-mt-24 focus:outline-none text-body font-semibold ${status.state === "locked" ? "text-ink-muted" : "text-ink"}`}>
-            <span className="sr-only">Step {status.number}: </span>
-            {status.title}
-          </h3>
-          {status.state === "done" && TICKED.has(status.word) ? (
-            <span className="sr-only">{status.word}</span>
-          ) : (
-            <StatusPill tone={next ? "warn" : PILL_TONE[status.state]}>{word}</StatusPill>
-          )}
-        </div>
-        {status.state !== "done" && <p className="mt-0.5 max-w-prose text-body text-ink-muted">{needed}</p>}
-        <div className={`${status.state === "done" ? "mt-0.5" : "mt-3"} empty:hidden`}>
-          <StepArrival.Provider value={arrive}>{children}</StepArrival.Provider>
-        </div>
+      <Name ref={arrival.ref} tabIndex={-1} className={`min-w-0 flex-1 scroll-mt-24 text-body font-semibold focus:outline-none ${status.state === "locked" ? "text-ink-muted" : "text-ink"}`}>
+        <span className="sr-only">Step {status.number}: </span>
+        {status.title}
+      </Name>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-1 max-md:flex-col max-md:items-end md:w-full md:justify-between">
+        <StatusPill tone={next ? "warn" : PILL_TONE[status.state]}>{next && status.word === "To do" ? "Next" : status.word}</StatusPill>
+        {status.state === "done" ? (
+          <button type="button" aria-expanded={open} className={`${TEXT_ACTION_SM} -mr-2`} onClick={() => onOpen(!open)}>
+            {open ? "Close" : word}
+            <span className="sr-only">: {status.title.charAt(0).toLowerCase() + status.title.slice(1)}</span>
+          </button>
+        ) : null}
       </div>
     </li>
   );
 }
 
+/** One step with something in it: what we need, and the form. The next one stands on its tint. */
+function StepCard({ status, next, needed, children }: { status: StepStatus; next: boolean; needed: string; children: ReactNode }) {
+  const title = `Step ${status.number}: ${status.title}`;
+  const body = (
+    <>
+      {status.state === "done" ? null : <p className="mt-2.5 max-w-prose text-body text-ink-muted">{needed}</p>}
+      <div className="mt-3 empty:hidden">{children}</div>
+    </>
+  );
+  return (
+    <div id={`step-${status.id}`} className="grid min-w-0 scroll-mt-24">
+      {next ? (
+        <TintCard icon={STEP_ICON[status.id]} place="sea" title={title}>
+          {body}
+        </TintCard>
+      ) : (
+        <PlainCard icon={STEP_ICON[status.id]} place="green" heading="h3" title={title}>
+          {body}
+        </PlainCard>
+      )}
+    </div>
+  );
+}
+
 function Marker({ status, next }: { status: StepStatus; next: boolean }) {
-  const base = "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-meta font-semibold tabular-nums";
+  const base = "flex size-8 shrink-0 items-center justify-center rounded-full text-meta font-semibold tabular-nums";
   if (status.state === "done") {
     return (
       <span aria-hidden className={`${base} bg-brand-strong text-white`}>
-        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+        <Check className="h-4 w-4" strokeWidth={2.5} />
       </span>
     );
   }
   if (status.state === "waiting") {
     return (
       <span aria-hidden className={`${base} bg-ink/[0.06] text-ink-muted`}>
-        <Clock3 className="h-3.5 w-3.5" />
+        <Clock3 className="h-4 w-4" />
       </span>
     );
   }
@@ -434,7 +483,7 @@ function DetailsForm({
     <form
       ref={form}
       noValidate
-      className="max-w-md space-y-4"
+      className="max-w-xl space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
         setPressed(true);
@@ -765,7 +814,7 @@ function OwnerStep({
   const offered = record.self_verification_available && record.digilocker_consent !== null;
   if (!offered) {
     return (
-      <div className="max-w-md space-y-4">
+      <div className="max-w-xl space-y-4">
         {record.digilocker_outstanding ? (
           <>
             <WhyAsked record={record} />
@@ -779,7 +828,7 @@ function OwnerStep({
   }
   const choice = record.digilocker_outstanding && picked === "manual" ? null : picked;
   return (
-    <div className="max-w-md space-y-4">
+    <div className="max-w-xl space-y-4">
       {record.digilocker_outstanding && <WhyAsked record={record} />}
       <RadioGroup
         label={record.digilocker_outstanding ? "What will the owner share?" : "How will the owner verify?"}
@@ -793,6 +842,8 @@ function OwnerStep({
         ]}
         value={choice}
         onChange={(value) => setPicked(value as OwnerChoice)}
+        // Each on a white card of the step's tint, the chosen one in its colour.
+        className="[&_label]:rounded-xl [&_label]:bg-surface [&_label]:px-4 [&_label]:py-3 [&_label]:ring-1 [&_label]:ring-line [&_label]:ring-inset [&_label:has(:checked)]:ring-2 [&_label:has(:checked)]:ring-(--place) [&>div]:gap-2"
       />
       {locked && <RestrictionNote reason={access.digilocker.reason} />}
       {choice === "manual" ? (

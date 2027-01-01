@@ -21,10 +21,10 @@
   "answer": "[[Alerts]] in Settings lists what we tell you about, and where: bell, computer, phone, email or WhatsApp.",
   "steps": [
     "Open [[Settings]], then [[Alerts]].",
-    "On each row, press a place to switch it on or off. Then press [[Save alerts]].",
-    "To hold alerts at night, open the line about quiet hours and set the hours.",
-    "For a summary of the day, open the line about it and switch on [[Send me a daily summary]].",
-    "To tell others about promising calls, open the line that starts with [[Tell]] and press [[Add someone from your team]]. They get a code, and you type it in."
+    "Each place has its own card. Press an alert on it to switch it on or off. Then press [[Save alerts]].",
+    "To hold alerts at night, press [[Set quiet hours]] and choose the hours.",
+    "For a summary of the day, press [[At 9pm]] or [[At 8am]] under [[Daily summary]]. It saves at once.",
+    "To tell others about promising calls, press [[Add someone from your team]]. They get a code, and you type it in."
   ],
   "notes": [
     "Low credit, a line that stopped, a failed call, your numbers, complaints and your business check are always on.",
@@ -40,7 +40,9 @@
   ],
   "sources": [
     "apps/web/src/app/c/[slug]/settings/alerts/AlertsScreen.tsx",
-    "apps/web/src/app/c/[slug]/settings/alerts/AlertTable.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/AlertCards.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/QuietHours.tsx",
+    "apps/web/src/app/c/[slug]/settings/alerts/WhoHears.tsx",
     "apps/web/src/app/c/[slug]/settings/alerts/DailySummary.tsx",
     "apps/web/src/app/c/[slug]/settings/alerts/PhoneAlerts.tsx",
     "apps/web/src/app/c/[slug]/settings/alerts/TeamList.tsx",

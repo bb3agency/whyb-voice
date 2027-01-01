@@ -101,9 +101,25 @@ export function asksAboutCalls(upload: Pick<KbUpload, "calls_use">): boolean {
   return upload.calls_use === "asked";
 }
 
-/** What an upload counts as on its kind's row: one the owner is asked about is waiting for them. */
+/** What an upload counts as: one the owner is asked about is waiting for them. */
 export function uploadTone(upload: KbUpload): NoticeTone {
   return asksAboutCalls(upload) && !isStopped(upload) ? WAIT_TONE : uploadState(upload).tone;
+}
+
+/** The state its card shows: the question it asks comes before anything else but a refusal. */
+export function sourceBadge(upload: KbUpload): { label: string; tone: NoticeTone } {
+  if (asksAboutCalls(upload) && !isStopped(upload)) return { label: "Use it on calls?", tone: WAIT_TONE };
+  const { label, tone } = uploadState(upload);
+  return { label, tone };
+}
+
+/**
+ * Whether the next step is the owner's: a question to answer, words to check, or a failure to put
+ * right. One that waits for us ("In review") or is still moving is not.
+ */
+export function needsLook(upload: KbUpload): boolean {
+  const state = uploadState(upload);
+  return uploadTone(upload) === STOP_TONE || asksAboutCalls(upload) || state.awaitingConfirmation || (state.tone === WAIT_TONE && upload.is_live);
 }
 
 /** A refusal the owner has to act on, which outranks every other state on the row. */
@@ -169,7 +185,7 @@ export function uploadState(upload: KbUpload): UploadState {
     if (upload.is_live && !reachesAgents(upload)) {
       return {
         label: "Not read yet",
-        meaning: "Open it and tap Read it again.",
+        meaning: "Open it and press Read again.",
         tone: WAIT_TONE,
         working: false,
         awaitingConfirmation: false,
@@ -353,11 +369,11 @@ export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.join(",");
  * (`reaches_agents`), since a PDF with no readable words, or a page that cannot be read,
  * does not reach them.
  */
-export const READ_KINDS_LINE = "PDF, Word, Excel, CSV, text, or a photo of a list.";
+export const READ_KINDS_LINE = "PDF, Word, Excel, CSV, text or a photo.";
 export const READ_KINDS_SENTENCE = "Every agent uses what your file or photo says.";
 
 /** Said beside the file control: scanned pages are read too (`apps/workers/kb_read.py`). */
-export const PDF_LINE = "Scanned PDF pages are read too.";
+export const PDF_LINE = "Scanned pages too.";
 export const PDF_NOTE = "Every PDF page is read, scans too. Rows show the result.";
 
 /** Said beside the link control: the agents read the page itself (D-868). */
@@ -365,8 +381,8 @@ export const LINK_LINE = "Your agents read that one page.";
 export const LINK_NOTE = "You and Pip can open a copy. A failed read says why.";
 
 /** The same two, for a whole website (D-1348). */
-export const SITE_LINE = "We read its main pages for your agents.";
-export const SITE_NOTE = "Services, prices, contact, questions and rules.";
+export const SITE_LINE = "We read its main pages: services, prices, contact, rules.";
+export const SITE_NOTE = "You can read more of its pages afterwards.";
 
 /** `apps/api/kb/uploads.MAX_UPLOAD_BYTES`, said the way the refusal says it. */
 export const MAX_UPLOAD_MB = 20;

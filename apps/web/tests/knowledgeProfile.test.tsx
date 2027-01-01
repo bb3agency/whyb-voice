@@ -7,9 +7,8 @@ import type { Me } from "@/lib/api/client";
 
 import { NEUTRAL_WORDING, businessProfileFixture, profileDigests } from "./businessProfileFixture";
 import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, teachingOpen } from "./rows";
 
-everyRowOpen();
 teachingOpen();
 
 /**
@@ -60,12 +59,6 @@ function patched(calls: { method: string; path: string; body?: string | null }[]
   return patch ? JSON.parse(patch.body ?? "{}") : null;
 }
 
-/** Opens the menu of the one row in a list and presses one of its items. */
-async function fromMenu(list: HTMLElement, item: string) {
-  fireEvent.click(within(list).getByRole("button", { name: /^More actions for/ }));
-  await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
-}
-
 describe("the card that teaches", () => {
   it("closes again with what was typed kept, and gives the focus back to its button", async () => {
     await renderKnowledge(PLANS);
@@ -97,10 +90,10 @@ describe("the name of the offer choice", () => {
 describe("the business profile on Knowledge", () => {
   it("shows what it offers and its questions in the business's own words", async () => {
     await renderKnowledge(PLANS);
-    const offers = await screen.findByRole("list", { name: "What you offer" });
+    const offers = await screen.findByRole("region", { name: "What do you offer?" });
     expect(within(offers).getByText("Gold plan")).toBeTruthy();
     expect(within(offers).getByText("₹999")).toBeTruthy();
-    const questions = screen.getByRole("list", { name: "Common questions" });
+    const questions = screen.getByRole("region", { name: "What do callers often ask?" });
     expect(within(questions).getByText("Do you take UPI?")).toBeTruthy();
     // The add choice is named by the business's labels, never "Service" or "Price".
     expect(screen.getByRole("radio", { name: "Plan and monthly fee" })).toBeTruthy();
@@ -177,7 +170,7 @@ describe("the business profile on Knowledge", () => {
 
   it("adds a question and its answer to the profile's common questions", async () => {
     const { calls } = await renderKnowledge(PLANS, { "PATCH /v1/business-profile": PLANS });
-    fireEvent.click(await screen.findByRole("radio", { name: "Question and answer" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "A question and its answer" }));
     fireEvent.change(await screen.findByLabelText("What callers ask"), { target: { value: "Is there parking?" } });
     fireEvent.change(screen.getByLabelText("The answer"), { target: { value: "Yes, behind the shop." } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -191,27 +184,23 @@ describe("the business profile on Knowledge", () => {
     });
   });
 
-  it("edits a row, and removes one only after asking, through the profile", async () => {
-    const { calls } = await renderKnowledge(PLANS, { "PATCH /v1/business-profile": PLANS });
-    const questions = await screen.findByRole("list", { name: "Common questions" });
-    await fromMenu(questions, "Edit");
-    fireEvent.change(within(questions).getByLabelText("The answer"), { target: { value: "Yes, and cards." } });
-    fireEvent.click(within(questions).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(patched(calls)?.faqs).toEqual([{ question: "Do you take UPI?", answer: "Yes, and cards." }]));
+  it("leads each card to its own part of Business details, where it is changed", async () => {
+    await renderKnowledge(PLANS);
+    const way = async (title: string) => within(await screen.findByRole("region", { name: title })).getByRole("link");
+    expect((await way("What do you offer?")).getAttribute("href")).toBe("/c/acme/settings/business#answers-services");
+    expect((await way("What do callers often ask?")).getAttribute("aria-label")).toBe("Change: What do callers often ask?");
+  });
 
-    const offers = screen.getByRole("list", { name: "What you offer" });
-    await fromMenu(offers, "Remove");
-    const question = await screen.findByRole("dialog", { name: "Remove this plan?" });
-    const removed = () =>
-      calls.some((c) => c.method === "PATCH" && JSON.parse(c.body ?? "{}").services?.length === 0);
-    expect(removed()).toBe(false);
-    await act(async () => fireEvent.click(within(question).getByRole("button", { name: /^Remove/ })));
-    await waitFor(() => expect(removed()).toBe(true));
+  it("says how many there are in all when its card shows only some", async () => {
+    await renderKnowledge({ ...PLANS, services: ["Gold", "Silver", "Family", "Trial"].map((name) => ({ name, price_inr: null, notes: null })) });
+    const offers = await screen.findByRole("region", { name: "What do you offer?" });
+    expect(within(offers).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(offers).getByRole("link", { name: "See all 4: What do you offer?" })).toBeTruthy();
   });
 
   it("says what is missing under the box when Add is pressed too early", async () => {
     const { calls } = await renderKnowledge(PLANS);
-    fireEvent.click(await screen.findByRole("radio", { name: "Question and answer" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "A question and its answer" }));
     await screen.findByLabelText("What callers ask");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add" })));
     expect(screen.getByLabelText("What callers ask").getAttribute("aria-invalid")).toBe("true");
@@ -220,11 +209,11 @@ describe("the business profile on Knowledge", () => {
 
   it("shows the rows but no way to change them without the right to change business details", async () => {
     await renderKnowledge(PLANS, {}, me(["agents:read", "calls:read", "kb:write", "org:read"]));
-    const offers = await screen.findByRole("list", { name: "What you offer" });
-    expect(within(offers).queryByRole("button")).toBeNull();
+    const offers = await screen.findByRole("region", { name: "What do you offer?" });
+    expect(within(offers).getByRole("link", { name: "Open: What do you offer?" })).toBeTruthy();
     // The form is not drawn dead: the reason stands in its place.
     fireEvent.click(await screen.findByRole("radio", { name: "Plan and monthly fee" }));
     expect(screen.queryByLabelText("Plan")).toBeNull();
-    expect(screen.getAllByText(/change your business profile/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/change your business details/).length).toBeGreaterThan(0);
   });
 });

@@ -1,80 +1,56 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
+import { useId } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { ProblemNotice, RestrictionNote, Skeleton, ToggleSwitch } from "@/components/ui";
+import { TintCard } from "@/components/console/lightCards";
+import { PressPill } from "@/components/console/pressPill";
+import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useMe, type WriteAccess } from "@/lib/api/hooks";
 import { useSetStaffCuration, useStaffCuration } from "@/lib/api/kb";
 import { useClientSession } from "@/lib/api/session";
 
-import { NOT_LOADED } from "../campaigns/FoldSection";
-import { Group } from "./KnowledgeGroup";
-
-/** The switch in the page's last row, which says how it stands. */
-export function WhoCanAdd({ write }: { write: WriteAccess }) {
-  const curation = useStaffCuration(useClientSession());
-  return (
-    <Group
-      id="knows-staff"
-      title="Who can add"
-      tone="add"
-      icon={UserPlus}
-      value={curation.data ? (curation.data.staff_may_curate_knowledge ? "Staff can add too" : "Staff cannot add") : curation.isError ? NOT_LOADED() : null}
-      searching={false}
-      hidden={false}
-    >
-      <StaffCurationSwitch write={write} />
-    </Group>
-  );
-}
+import { ANCHORS } from "./tally";
 
 /**
- * WHO ON THIS TEAM MAY ADD KNOWLEDGE — the owner's switch.
- *
- * Rendered where the capability it governs lives rather than buried in account settings,
- * so the person reading "only owners can add knowledge here" is one control away from
- * changing it. Shown to everyone (`org:read`) and writable only by an owner
- * (`org:manage`), which also means a D-22 view-as operator sees it read-only: flipping a
- * permission switch is itself a mutation.
- *
- * **ITS OWN COMPONENT SO THE UNREAD STATES CAN BE THEIR OWN RETURNS.** Written inline it
- * read `curation.data?.staff_may_curate_knowledge ?? false`, and `surfaceStatesGuard`
- * failed it for the right reason: that fallback renders "Off" — a definite claim about
- * this account's permissions — while the request is still in flight or after it has
- * failed. "Off" and "we could not find out" are different answers, and only one of them
- * was earned. After the two early returns TypeScript narrows `data`, so the fallback is
- * gone rather than hidden.
+ * WHO ON THIS TEAM MAY ADD KNOWLEDGE, the owner's answer, where the capability it governs lives rather
+ * than in account settings. Shown to everyone (`org:read`) and changed only by an owner (`org:manage`),
+ * so a view-as operator reads it. Neither answer stands chosen while it is being read or after the read
+ * failed: that would be a claim about this account's permissions nobody has checked.
  */
-export function StaffCurationSwitch({ write }: { write: WriteAccess }) {
+export function WhoCanAdd({ write }: { write: WriteAccess }) {
   const session = useClientSession();
   const curation = useStaffCuration(session);
-  const setCuration = useSetStaffCuration(session);
-  // The switch says "Saved" itself. On a phone it is the last thing above the bottom bar, so a
-  // refusal drawn under it would open out of sight: it is a toast.
-  const feedback = useActionFeedback(setCuration, { errorTitle: "Could not change who may add here" });
-
-  if (curation.isPending) return <Skeleton rows={1} label="Checking who may add things here…" />;
-  if (curation.isError) {
-    return <ProblemNotice
-        what="We could not check who may add here."
-        error={curation.error}
-        onRetry={() => curation.refetch()}
-      />;
-  }
-
-  const on = curation.data.staff_may_curate_knowledge;
+  const save = useSetStaffCuration(session);
+  useActionFeedback(save, { errorTitle: "Could not change who may add here", successToast: (_out, staff) => (staff ? "Staff can add here too" : "Only owners can add here") });
+  const name = useId();
+  const staff = save.isPending ? save.variables : curation.data?.staff_may_curate_knowledge;
+  const choice = (on: boolean, words: string) => (
+    <PressPill type="radio" name={name} pressed={staff === on} disabled={!write.allowed || save.isPending} onPress={() => save.mutate(on)}>
+      {words}
+    </PressPill>
+  );
   return (
-    <div className="space-y-2">
-      <ToggleSwitch
-        label="Let staff add to what your agents know"
-        hint={on ? "No approval needed." : undefined}
-        checked={on}
-        disabled={!write.allowed}
-        status={feedback.status}
-        onChange={(next) => feedback.run(next)}
-      />
-      <RestrictionNote reason={write.reason} />
+    <div id={ANCHORS.staff} className="grid min-w-0 scroll-mt-24">
+      <TintCard icon={UserPlus} place="evening" title="Who can add here">
+        <div className="mt-3">
+          {curation.isPending ? (
+            <Skeleton rows={1} label="Checking who may add things here…" />
+          ) : curation.data === undefined ? (
+            <ProblemNotice what="We could not check who may add here." error={curation.error} onRetry={() => curation.refetch()} />
+          ) : (
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="sr-only">Who can add here</legend>
+              {choice(true, "Owners and staff")}
+              {choice(false, "Owners only")}
+            </fieldset>
+          )}
+        </div>
+        <div className="mt-auto pt-3">
+          {write.reason ? <RestrictionNote reason={write.reason} /> : <p className="text-body text-ink-muted">No approval needed.</p>}
+        </div>
+      </TintCard>
     </div>
   );
 }

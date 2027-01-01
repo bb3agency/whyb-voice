@@ -164,6 +164,8 @@ export type TaskStepsProps = UseTaskStepsOptions & {
    * a live job that is the figure the reader came for ("320 of 1,200").
    */
   size?: "sm" | "md";
+  /** Side by side on one line, for a few short steps under what they are about. */
+  inline?: boolean;
 };
 
 export function TaskSteps({
@@ -174,6 +176,7 @@ export function TaskSteps({
   label = "Task progress",
   className = "",
   size = "sm",
+  inline = false,
 }: TaskStepsProps) {
   const { rows, complete, sentence } = useTaskSteps({ steps, current, failed, hold });
   const md = size === "md";
@@ -188,7 +191,7 @@ export function TaskSteps({
 
   return (
     <div className={`w-full ${className}`}>
-      <ol aria-label={label} className={md ? "space-y-1" : "space-y-0.5"}>
+      <ol aria-label={label} className={inline ? "flex flex-wrap gap-x-4" : md ? "space-y-1" : "space-y-0.5"}>
         {rows.map((row) => {
           const tone =
             row.status === "done"

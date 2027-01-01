@@ -62,7 +62,10 @@ export function DayLine({ start, end }: { start: string; end: string }) {
   );
 }
 
-export function WeekDots({ days }: { days: readonly Weekday[] }) {
+/** `filled`: on a card of its place's own tint, where a soft green would be a second colour. */
+export function WeekDots({ days, filled = false }: { days: readonly Weekday[]; filled?: boolean }) {
+  const onLook = filled ? "bg-(--place) text-surface" : "bg-success-soft text-success";
+  const offLook = filled ? "bg-surface text-ink-muted" : "border border-dashed border-line text-ink-faint";
   return (
     <div aria-hidden className="flex max-w-68 justify-between gap-1">
       {CALLING_DAYS.map((day) => {
@@ -71,7 +74,7 @@ export function WeekDots({ days }: { days: readonly Weekday[] }) {
           <span
             key={day.key}
             data-on={on || undefined}
-            className={`grid size-7 place-items-center rounded-full text-meta font-semibold ${on ? "bg-success-soft text-success" : "border border-dashed border-line text-ink-faint"}`}
+            className={`grid size-7 place-items-center rounded-full text-meta font-semibold ${on ? onLook : offLook}`}
           >
             {day.short[0]}
           </span>

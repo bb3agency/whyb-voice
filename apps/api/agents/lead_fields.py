@@ -313,11 +313,14 @@ class JobRow:
     #: business's starting set or any business type's standard set). An apply of a new
     #: starting set ticks these by default.
     untouched: bool
+    #: Its calls play a message instead of the agent talking (D-1335), so they ask and note
+    #: nothing. Never a line's.
+    plays_message: bool
 
 
 _JOBS_SQL: Final = (
     "SELECT 'campaign' AS kind, g.id, g.name, g.status, g.status = 'running' AS live, "
-    "g.agent_id, a.name AS agent_name, g.extraction_fields FROM campaigns g "
+    "g.agent_id, a.name AS agent_name, g.extraction_fields, g.plays_message FROM campaigns g "
     "JOIN agents a ON a.id = g.agent_id WHERE g.archived_at IS NULL "
     "ORDER BY (g.status = 'running') DESC, lower(g.name), g.id LIMIT :limit"
 )
@@ -326,7 +329,7 @@ _LINES_SQL: Final = (
     "CASE WHEN l.engine_agent_ref IS NOT NULL AND l.published_at IS NOT NULL "
     "THEN 'live' ELSE 'draft' END, "
     "l.engine_agent_ref IS NOT NULL AND l.published_at IS NOT NULL, "
-    "l.agent_id, a.name, l.extraction_fields FROM inbound_lines l "
+    "l.agent_id, a.name, l.extraction_fields, false FROM inbound_lines l "
     "JOIN agents a ON a.id = l.agent_id WHERE l.archived_at IS NULL "
     "ORDER BY (l.engine_agent_ref IS NOT NULL AND l.published_at IS NOT NULL) DESC, "
     "lower(l.name), l.id LIMIT :limit"
@@ -376,6 +379,7 @@ async def jobs_with_fields(
                 fields=fields,
                 digest=digest_of(row[7]),
                 untouched=untouched(fields, offered),
+                plays_message=bool(row[8]),
             )
         )
     return out

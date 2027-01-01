@@ -2,159 +2,203 @@
 
 import { Gauge } from "lucide-react";
 
-import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { Metric } from "@/components/console/metric";
-import { ProblemNotice, Skeleton, formatCount, formatDuration } from "@/components/ui";
+import { ChartFrame, usePlotWidth } from "@/components/arc/chart-core";
+import { addDays } from "@/components/arc/ist-dates";
+import { TintCard } from "@/components/console/lightCards";
+import { ProblemNotice, Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
   ALL_LANGUAGES,
-  percentText,
   secondsText,
   speedLanguageName,
   useReplySpeed,
   type ReplySpeed as ReplySpeedData,
   type WeekSpeed,
 } from "@/lib/api/proof";
+import { formatDayOfAxis, formatDaysOfAxis } from "@/lib/istTime";
 
-import { formatDayShort } from "@/lib/istTime";
-import { RowValue } from "@/components/console/rowValue";
-import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import { CardInfo, Headline, NotFiltered } from "./PerformanceCharts";
 
-/** Nothing to measure, wherever a figure would stand: words at a figure's size read as a result. */
+export const SPEED_COPY = {
+  title: "Reply speed",
+  usual: "The usual wait before your agent speaks",
+  none: "No call was timed in these dates.",
+  tooFew: "Too few calls to say how long the slowest waited.",
+  failed: "Your answer times did not load.",
+  stale: "Your answer times did not refresh.",
+  loading: "Loading how fast your agent answered",
+} as const;
+
+/** Nothing to measure, wherever a figure would stand in the table. */
 const NONE = "—";
+
+/** "1.6 seconds", from the same figure the table says as "1.6 s". */
+const secondsWords = (ms: number) => `${(ms / 1000).toFixed(1)} seconds`;
 
 /** The dates as one, whatever the language. */
 const wholeOf = (speed: ReplySpeedData | undefined) => speed?.whole.find((row) => row.language === ALL_LANGUAGES);
-
-const COLUMNS: DataColumn<WeekSpeed>[] = [
-  { id: "week", header: "Week of", cell: (row) => formatDayShort(row.week_start) },
-  {
-    id: "calls",
-    header: "Calls",
-    align: "right",
-    card: "half",
-    cell: (row) => <span className="tabular-nums">{formatCount(row.calls)}</span>,
-  },
-  {
-    id: "answered",
-    header: "Answered",
-    align: "right",
-    card: "half",
-    cell: (row) => percentText(row.answered_share) ?? NONE,
-  },
-  {
-    id: "typical",
-    header: "Usual wait",
-    align: "right",
-    card: "half",
-    cell: (row) => secondsText(row.reply_typical_ms) ?? NONE,
-  },
-  {
-    id: "slow",
-    header: "Slow wait",
-    align: "right",
-    card: "half",
-    hideBelow: "sm",
-    cell: (row) => secondsText(row.reply_slow_ms) ?? NONE,
-  },
-  {
-    id: "length",
-    header: "Average call",
-    align: "right",
-    hideBelow: "md",
-    cell: (row) => (row.average_call_s == null ? NONE : formatDuration(Math.round(row.average_call_s))),
-  },
-];
 
 /**
  * HOW FAST YOUR AGENT ANSWERED IN THE DATES CHOSEN (D-944, D-1412). The wait is from the caller
  * finishing to the first word of the answer, measured by the voice platform on each call; the server
  * takes the usual wait and the slow one (one wait in ten) over the dates as one, which is the
- * headline, and per IST week, which is the table, with each language between them. Test calls are
- * left out. What the platform did not time shows a dash, never 0.
+ * headline, and per IST week, which is the line. Test calls are always left out and the page's
+ * filters do not reach it, so it says how many calls were timed and never how many there were or how
+ * many were answered: those stand on the tiles above, counted another way.
  */
-export function ReplySpeed({ session, days, to }: { session: Session; days: number; to: string }) {
+export function ReplySpeed({ session, days, to, narrowed }: { session: Session; days: number; to: string; narrowed: boolean }) {
   const speed = useReplySpeed(session, { days, to });
-  const usual = secondsText(wholeOf(speed.data)?.reply_typical_ms ?? null);
-
+  const current = wholeOf(speed.data);
   return (
-    <FoldSection
-      id="performance-reply-speed"
-      title="Reply speed"
-      tone="agent"
+    <TintCard
       icon={Gauge}
-      value={
-        <RowValue chip={speed.data && speed.error ? "Did not refresh" : null}>
-          {speed.data ? (usual ? `Usually ${usual}` : "Not measured in these dates") : speed.error ? NOT_LOADED() : null}
-        </RowValue>
-      }
+      place="garden"
+      title={SPEED_COPY.title}
       info={
-        <p>
-          For the dates chosen above, week by week. From the caller stopping to
-          the agent&apos;s first word. Usual: a typical call.
-          Slow: the slowest call in ten, once enough are timed.
-          A dash: too few calls to say. Test calls left out.
-        </p>
+        <CardInfo name={SPEED_COPY.title}>
+          <p>
+            From the caller stopping to the agent&apos;s first word, on the calls in these dates that were timed. Usual: the middle
+            call. A week with no timed call is a gap in the line. Test calls are left out.
+          </p>
+        </CardInfo>
       }
+      end={narrowed ? <NotFiltered /> : null}
     >
-      <p className="mb-3 text-meta text-ink-muted">How fast your agent answered in these dates.</p>
-      {/* A failed refresh keeps the weeks it had, under the notice. */}
-      {speed.error ? <ProblemNotice what={speed.data ? "Your answer times did not refresh." : "Your answer times did not load."} error={speed.error} onRetry={() => void speed.refetch()} /> : null}
+      {/* A failed refresh keeps the figures it had, under the notice. */}
+      {speed.error ? (
+        <div className="mt-4">
+          <ProblemNotice what={speed.data ? SPEED_COPY.stale : SPEED_COPY.failed} error={speed.error} onRetry={() => void speed.refetch()} />
+        </div>
+      ) : null}
       {!speed.data ? (
-        speed.error ? null :
-        <Skeleton rows={3} label="Loading how fast your agent answered" />
+        speed.error ? null : (
+          <div className="mt-4">
+            <Skeleton rows={4} label={SPEED_COPY.loading} />
+          </div>
+        )
+      ) : current?.reply_typical_ms == null ? (
+        <p className="mt-4 text-body text-ink-muted">{SPEED_COPY.none}</p>
       ) : (
-        <ReplySpeedBody speed={speed.data} />
+        <>
+          <Headline under={SPEED_COPY.usual}>{secondsWords(current.reply_typical_ms)}</Headline>
+          <Weeks speed={speed.data} from={addDays(to, -(days - 1))} to={to} />
+          <Languages speed={speed.data} />
+          <p className="mt-auto pt-3.5 text-body text-ink">
+            {current.reply_slow_ms == null ? (
+              SPEED_COPY.tooFew
+            ) : (
+              <>
+                1 call in 10 waited longer than <span className="font-semibold whitespace-nowrap tabular-nums">{secondsWords(current.reply_slow_ms)}</span>
+              </>
+            )}
+            <span className="block text-meta text-ink-muted">{formatCountOf(current.calls_measured, "call")} timed</span>
+          </p>
+        </>
       )}
-    </FoldSection>
+    </TintCard>
   );
 }
 
-function ReplySpeedBody({ speed }: { speed: ReplySpeedData }) {
-  const totals = speed.weeks.filter((w) => w.language === ALL_LANGUAGES);
-  const current = wholeOf(speed);
-  if (!current || current.calls === 0) {
-    return <p className="text-body text-ink-muted">No calls in these dates.</p>;
-  }
-  const languages = speed.whole.filter((w) => w.language !== ALL_LANGUAGES);
+function Languages({ speed }: { speed: ReplySpeedData }) {
+  const languages = speed.whole.filter((row) => row.language !== ALL_LANGUAGES);
+  if (languages.length < 2) return null;
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-        <Metric
-          label="Usual wait"
-          value={secondsText(current.reply_typical_ms) ?? NONE}
-          hint={`${formatCount(current.calls_measured)} ${current.calls_measured === 1 ? "call" : "calls"} timed`}
-        />
-        <Metric
-          label="Slow wait"
-          value={secondsText(current.reply_slow_ms) ?? NONE}
-          hint={current.reply_slow_ms == null ? "Too few calls" : "1 call in 10 waited longer"}
-        />
-        <Metric
-          label="Answered"
-          value={percentText(current.answered_share) ?? NONE}
-          hint={`${formatCount(current.answered)} of ${formatCount(current.calls)} calls`}
-        />
-        <Metric
-          label="Average call"
-          value={current.average_call_s == null ? NONE : formatDuration(Math.round(current.average_call_s))}
-        />
-      </div>
-      {languages.length > 1 && (
-        <ul className="flex flex-wrap gap-x-6 gap-y-1 text-meta text-ink-muted">
-          {languages.map((w) => (
-            <li key={w.language}>
-              {speedLanguageName(w.language)}: {secondsText(w.reply_typical_ms) ?? "not measured"}
-            </li>
-          ))}
-        </ul>
-      )}
-      <DataTable
-        label="How fast your agent answered, by week"
-        columns={COLUMNS}
-        rows={[...totals].reverse()}
-        getRowId={(row) => row.week_start}
-      />
-    </div>
+    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-meta text-ink-muted">
+      {languages.map((row) => (
+        <li key={row.language}>
+          {speedLanguageName(row.language)}: {secondsText(row.reply_typical_ms) ?? "not measured"}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const HEIGHT = 64;
+/** Two names nearer than this, in percent of the line, would print over each other on a phone. */
+const APART = 33;
+
+/** The days of a week that are inside the dates chosen: the first and the last are cut to them. */
+function daysOf(week: WeekSpeed, from: string, to: string): [string, string] {
+  const last = addDays(week.week_start, 6);
+  return [week.week_start < from ? from : week.week_start, last > to ? to : last];
+}
+
+/** The usual wait of each week that has one. Every week of the dates keeps its place, so a week with
+ *  nothing timed is a gap: its neighbours are joined by dots only, and no point is drawn for it. */
+function Weeks({ speed, from, to }: { speed: ReplySpeedData; from: string; to: string }) {
+  const { ref, width } = usePlotWidth();
+  const weeks = speed.weeks.filter((week) => week.language === ALL_LANGUAGES);
+  const timed = weeks.flatMap((week, at) =>
+    week.reply_typical_ms == null ? [] : [{ at, ms: week.reply_typical_ms, place: (at / Math.max(1, weeks.length - 1)) * 100, day: daysOf(week, from, to)[0] }],
+  );
+  const waits = timed.map((point) => point.ms);
+  const [low, high] = [Math.min(...waits), Math.max(...waits)];
+  const x = (place: number) => 6 + (place / 100) * (width - 12);
+  const y = (ms: number) => (high === low ? HEIGHT / 2 : 8 + (1 - (ms - low) / (high - low)) * (HEIGHT - 16));
+  const [first, last] = [timed[0], timed[timed.length - 1]];
+  const apart = (a: typeof first, b: typeof first) => a !== undefined && b !== undefined && b.place - a.place >= APART;
+  // The newest is always named, the oldest where there is room, and one between them where it is alone.
+  const named = timed.filter(
+    (point) => point === last || (point === first && apart(first, last)) || (timed.length === 3 && apart(first, point) && apart(point, last)),
+  );
+  return (
+    <ChartFrame
+      className="mt-3 [--surface:var(--place-tint)]"
+      title={`${SPEED_COPY.title}, week by week`}
+      hideTitle
+      height={HEIGHT}
+      isEmpty={false}
+      table={{
+        columns: ["Week", "Calls timed", "Usual wait", "Slow wait"],
+        rows: [...weeks]
+          .reverse()
+          .map((week) => [
+            formatDaysOfAxis(...daysOf(week, from, to)),
+            formatCount(week.calls_measured),
+            secondsText(week.reply_typical_ms) ?? NONE,
+            secondsText(week.reply_slow_ms) ?? NONE,
+          ]),
+      }}
+    >
+      {/* One week is the figure above, and a line needs two. */}
+      {timed.length > 1 ? (
+        <div ref={ref}>
+          <svg width="100%" height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} className="block max-w-full">
+            {timed.slice(1).map((point, i) => {
+              const before = timed[i]!;
+              const gap = point.at - before.at > 1;
+              return (
+                <line
+                  key={point.at}
+                  data-gap={gap || undefined}
+                  x1={x(before.place)}
+                  y1={y(before.ms)}
+                  x2={x(point.place)}
+                  y2={y(point.ms)}
+                  stroke="var(--place)"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                  {...(gap ? { strokeDasharray: "1 7", opacity: 0.6 } : {})}
+                />
+              );
+            })}
+            {timed.map((point) => (
+              <circle key={point.at} cx={x(point.place)} cy={y(point.ms)} r={timed.length > 20 ? 3 : 5} fill="var(--place)" />
+            ))}
+          </svg>
+          <div className="relative mt-1 h-5 text-meta tabular-nums text-ink-muted">
+            {named.map((point) => (
+              <span
+                key={point.at}
+                className="absolute whitespace-nowrap"
+                style={{ left: `${point.place}%`, transform: `translateX(${point.place < 15 ? 0 : point.place > 85 ? -100 : -50}%)` }}
+              >
+                {secondsText(point.ms)}, {formatDayOfAxis(point.day)}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </ChartFrame>
   );
 }

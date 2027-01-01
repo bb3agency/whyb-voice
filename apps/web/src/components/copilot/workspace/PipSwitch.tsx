@@ -12,6 +12,13 @@ import { usePipConsent, useTurnPipOff } from "@/lib/copilot/conversation";
 
 import { PipNotOn } from "../PipConsent";
 
+/** What turning it off asks and means, the same on Pip's page and on its card of Settings. */
+export const TURN_PIP_OFF = {
+  press: `Turn ${ASSISTANT_NAME} off`,
+  question: `Turn ${ASSISTANT_NAME} off for everyone?`,
+  means: "Until you turn it on again, nobody here can ask it anything and no new task or routine runs. What it already did stays.",
+} as const;
+
 /** Pip's own settings, on its page. */
 export function PipSwitch({ session }: { session: Session }) {
   return (
@@ -25,7 +32,7 @@ export function PipSwitch({ session }: { session: Session }) {
  * Whether Pip is on for the account, and the owner's switch (D-839). Turning it off and on again
  * is the owner's alone, signed in as themselves; anyone else reads who can.
  */
-export function PipSwitchBody({ session }: { session: Session }) {
+function PipSwitchBody({ session }: { session: Session }) {
   const consent = usePipConsent(session);
   const turnOff = useTurnPipOff(session);
   // The dialog draws a refusal inside itself; on success the section itself says Pip is
@@ -47,7 +54,7 @@ export function PipSwitchBody({ session }: { session: Session }) {
           </p>
           {consent.data.can_withdraw ? (
             <button type="button" className={SECONDARY_BUTTON} onClick={() => setConfirming(true)}>
-              Turn {ASSISTANT_NAME} off
+              {TURN_PIP_OFF.press}
             </button>
           ) : (
             <p className="text-body text-ink-muted">Only an account owner can turn it off.</p>
@@ -59,18 +66,15 @@ export function PipSwitchBody({ session }: { session: Session }) {
 
       {confirming && (
         <ConfirmDialog
-          title={`Turn ${ASSISTANT_NAME} off for everyone?`}
-          confirmLabel={`Turn ${ASSISTANT_NAME} off`}
+          title={TURN_PIP_OFF.question}
+          confirmLabel={TURN_PIP_OFF.press}
           pendingLabel="Turning off…"
           status={turnOffFeedback.status}
           error={turnOff.error}
           onCancel={() => setConfirming(false)}
           onConfirm={() => turnOff.mutate(undefined, { onSuccess: () => setConfirming(false) })}
         >
-          <p>
-            Until you turn it on again, nobody here can ask it anything and no new task or routine
-            runs. What it already did stays.
-          </p>
+          <p>{TURN_PIP_OFF.means}</p>
         </ConfirmDialog>
       )}
     </>

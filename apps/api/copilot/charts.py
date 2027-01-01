@@ -597,7 +597,8 @@ async def _cost_per_result(session: AsyncSession, ctx: ToolContext, args: ChartA
         )
     else:
         goal_note = (
-            " No call result counts as the goal yet: choose one on What is noted, How calls end."
+            " No call result counts as the goal yet: choose one on a campaign's or "
+            "line's own page, under Endings."
         )
     return ChartSpec(
         chart="cost_per_result",

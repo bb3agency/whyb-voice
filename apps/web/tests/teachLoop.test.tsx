@@ -14,9 +14,8 @@ import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { noContent, problem, renderClientPage, stillLoading, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+import { SCRIPT_COUNTS, teachingOpen } from "./rows";
 
-everyRowOpen();
 teachingOpen();
 
 /** The teach box is the teach card's "Type or say it" way (D-968). */
@@ -132,9 +131,9 @@ describe("the teach box", () => {
       target: { value: "Chilli powder is 120 rupees." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Teach this" }));
-    // Pip reading a file sits with the other file path, in the card's "Photo or file" way.
-    fireEvent.click(screen.getByRole("radio", { name: "Photo or file" }));
-    fireEvent.click(screen.getByRole("button", { name: /^Let Pip read a photo or file: / }));
+    // Pip reading a file sits with the other file path, in the card's "A photo or file" way.
+    fireEvent.click(screen.getByRole("radio", { name: "A photo or file" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Check each fact first/ }));
     expect(asked.map((a) => a.prompt)).toEqual([
       "Teach my agents this: Chilli powder is 120 rupees.",
       READ_FILE_REQUEST,
@@ -290,10 +289,10 @@ describe("what it knows", () => {
       "POST /v1/kb/facts/pinned-order": noContent(),
     });
     const pinned = await screen.findByRole("list", { name: "Pinned facts" });
-    expect(within(pinned).getAllByLabelText("Pinned")).toHaveLength(2);
+    expect(within(pinned).getAllByRole("listitem").map((row) => row.textContent?.[0])).toEqual(["1", "2"]);
     expect(within(pinned).getByText("Hours?")).toBeTruthy();
     expect(screen.getByText("We deliver in Kukatpally.")).toBeTruthy();
-    expect(screen.getByText("Our menu")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Our menu" })).toBeTruthy();
     fireEvent.click(within(pinned).getAllByRole("button", { name: "Move up" })[1]!);
     await waitFor(() =>
       expect(JSON.parse(calls.find((c) => c.path === "/v1/kb/facts/pinned-order")?.body ?? "{}")).toEqual({

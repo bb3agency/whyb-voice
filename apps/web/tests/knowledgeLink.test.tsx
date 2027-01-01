@@ -10,9 +10,7 @@ import { ClientRealmProvider } from "@/lib/api/session";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { renderClientPage } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
-
-everyRowOpen();
+import { SCRIPT_COUNTS } from "./rows";
 
 const ME: Me = {
   impersonating: false,

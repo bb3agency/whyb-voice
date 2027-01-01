@@ -11,7 +11,8 @@ import {
 } from "@/lib/api/members";
 
 import { chooseIn } from "./campaignFixtures";
-import { problem, renderClientPage } from "./harness";
+import { OWNER_ME } from "./fixtures/sharedReads";
+import { ownWordsRead, problem, renderClientPage } from "./harness";
 
 /**
  * The team screen — the one client surface where a click changes what a future request
@@ -733,5 +734,25 @@ describe("what staff may also do (D-1305)", () => {
     });
     const calls = await screen.findByRole("switch", { name: /Make calls/ });
     expect(calls.hasAttribute("disabled") || calls.getAttribute("aria-disabled") === "true").toBe(true);
+  });
+});
+
+describe("the two cards of the team", () => {
+  it("count who holds each role, and say when nobody is staff", async () => {
+    await renderClientPage(<TeamPage />, {
+      "/v1/me": OWNER_ME,
+      "/v1/members": [{ id: "u1", name: "Kavya", role: "owner" }],
+      "/v1/team/members": [],
+      "/v1/invitations": [],
+      "/v1/own-words": ownWordsRead({ person: "farmer", people: "farmers" }),
+    });
+    const owners = await screen.findByRole("region", { name: "Owners" });
+    expect(within(owners).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("region", { name: "Staff" }).textContent).toBe("StaffNobody yetFarmers, calls and agents.");
+    // What the role being given opens, part by part.
+    const reach = () => within(screen.getByRole("list", { name: /^What / })).getAllByRole("listitem").filter((each) => each.textContent?.startsWith("No:")).length;
+    expect(reach()).toBe(4);
+    fireEvent.click(screen.getByRole("radio", { name: "Owner" }));
+    expect(reach()).toBe(0);
   });
 });

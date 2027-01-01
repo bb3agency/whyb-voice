@@ -82,6 +82,11 @@ class DurationsOut(Strict):
     #: Groups with the most calls first, at most `limit`; `other_calls` counts the rest.
     groups: list[DurationGroupOut]
     other_calls: int
+    #: Every call the groups split, as one: measured over the calls, never from the groups. Null
+    #: lengths where there was no call.
+    calls: int
+    median_s: int | None
+    p90_s: int | None
 
 
 class TimelineDayOut(Strict):
@@ -447,6 +452,9 @@ class QualityGapAgentOut(Strict):
 
 class QualityWeeksOut(Strict):
     weeks: list[QualityWeekOut]
+    #: Whether any call read in these weeks was for a campaign that has a goal. Without one there is
+    #: nothing to judge a call by, which is not the same as no call reaching its goal.
+    goal_set: bool
     #: Agents with open Questions to answer, most first, at most `MAX_GAP_AGENTS`.
     gap_agents: list[QualityGapAgentOut]
 

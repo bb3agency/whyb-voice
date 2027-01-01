@@ -442,7 +442,7 @@ export function PickChip({
   return (
     <span
       data-chip=""
-      className="relative mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-[0.5625rem] bg-brand-soft px-2.5 py-1 align-middle text-body leading-snug font-semibold text-brand-strong has-disabled:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2"
+      className="relative mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-[0.5625rem] bg-brand-soft px-2.5 py-1 align-middle text-body leading-snug font-semibold text-brand-strong dark:text-brand-bright has-disabled:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2"
     >
       <span aria-hidden className="min-w-0 [overflow-wrap:anywhere]">
         {options.find((option) => option.value === value)?.label}

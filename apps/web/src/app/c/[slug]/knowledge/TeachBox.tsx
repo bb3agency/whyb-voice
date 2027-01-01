@@ -1,17 +1,18 @@
 "use client";
 
 import { useCallback, useId, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Pin, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PipMark } from "@/components/illustration/pip";
 import { SavedTick } from "@/components/console/savedTick";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   PRIMARY_BUTTON,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCountOf,
 } from "@/components/ui";
 import { VoiceButton } from "@/components/voiceButton";
 import { useFormValidation } from "@/components/formValidation";
@@ -176,8 +177,8 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
               mic belongs to the field it fills, not to the row of actions under it). The
               well, not the bare textarea, carries the focus and invalid states. */}
           <div
-            className={`rounded-card border bg-surface transition-[border-color,box-shadow] duration-(--duration-fast) ease-out focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 ${
-              locked ? "border-line bg-surface-muted" : "border-line"
+            className={`rounded-[0.875rem] border transition-[border-color,box-shadow] duration-(--duration-fast) ease-out focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 ${
+              locked ? "border-line bg-surface-muted" : "border-(--button-line) bg-surface"
             } has-[textarea[aria-invalid=true]]:border-danger`}
           >
             <textarea
@@ -189,14 +190,14 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
                 teachField.ref(node);
                 boxRef.current = node;
               }}
-              rows={4}
+              rows={3}
               value={words}
               onChange={(event) => setWords(event.target.value)}
               disabled={locked}
               placeholder={copy.isLoading ? undefined : prompts.placeholder}
-              className="block min-h-28 max-h-72 w-full resize-none rounded-t-card [field-sizing:content] bg-transparent px-4 pt-3 pb-2 text-body text-ink placeholder:text-ink-faint focus:outline-none disabled:cursor-not-allowed"
+              className="block min-h-24 max-h-72 w-full resize-none rounded-t-[0.875rem] [field-sizing:content] bg-transparent px-4 pt-3.5 pb-2 text-heading font-normal! text-ink placeholder:text-ink-faint focus:outline-none disabled:cursor-not-allowed"
             />
-            <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+            <div data-voice className="flex flex-wrap items-center gap-2 px-3.5 pb-3.5">
               <VoiceButton
                 disabled={locked}
                 onRecorded={(blob) => {
@@ -228,13 +229,6 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
               {voice.failure}
             </p>
           ) : null}
-          {saved ? (
-            <p className="text-meta text-ink-muted">{saved.note}</p>
-          ) : (
-            <p className="text-meta text-ink-muted">
-              {ASSISTANT_NAME} sorts it into facts. You check each before saving.
-            </p>
-          )}
           {copy.isLoading ? (
             // The examples of this business are on their way; general ones would change under a finger.
             <div aria-hidden className="space-y-2">
@@ -242,8 +236,8 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
               <span className="block h-[34px] w-52 max-w-full rounded-full bg-ink/[0.06] motion-safe:animate-pulse touch:h-11" />
             </div>
           ) : examples.length ? (
-            <div className="space-y-2">
-              <p id={`${inputId}-ideas`} className="text-meta font-semibold text-ink-muted">
+            <div className={ownExample ? "space-y-2" : "flex flex-wrap items-center gap-x-2.5 gap-y-2"}>
+              <p id={`${inputId}-ideas`} className="text-body text-ink-muted">
                 {ownExample ? "Tap an example to start" : "Start with"}
               </p>
               <ul aria-labelledby={`${inputId}-ideas`} className="flex flex-wrap gap-2">
@@ -253,7 +247,7 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
                       type="button"
                       disabled={locked}
                       onClick={() => addExample(text)}
-                      className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-left text-meta text-ink [&:not(:disabled)]:hover:border-brand/40 [&:not(:disabled)]:hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:text-ink-faint touch:min-h-11"
+                      className="press inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-left text-meta text-ink [&:not(:disabled)]:hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:text-ink-faint touch:min-h-11"
                     >
                       <Plus aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-strong" />
                       <span className="min-w-0 [overflow-wrap:anywhere]">{text.trim()}</span>
@@ -263,6 +257,14 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
               </ul>
             </div>
           ) : null}
+          {saved ? (
+            <p className="text-meta text-ink-muted">{saved.note}</p>
+          ) : (
+            <p className="flex items-start gap-2 text-body text-ink">
+              <PipMark size={18} className="mt-0.5 shrink-0" />
+              <span>{ASSISTANT_NAME} sorts it into facts. You check each one before it is saved.</span>
+            </p>
+          )}
         </form>
       )}
       {open.error ? (
@@ -288,7 +290,6 @@ function Working() {
     </div>
   );
 }
-
 
 function Review({
   teaching,
@@ -322,21 +323,25 @@ function Review({
 
   return (
     <div className="space-y-4">
-      <p className="flex items-start gap-2 text-body text-ink">
-        <PipMark size={16} className="mt-0.5 shrink-0" />
-        Check what {ASSISTANT_NAME} found. Nothing is saved until you press Save.
-      </p>
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[0.5625rem] bg-brand-soft">
+          <PipMark size={20} />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-heading text-ink">{items.length > 0 ? `${ASSISTANT_NAME} found ${formatCountOf(items.length, "fact")}` : `${ASSISTANT_NAME} found no facts`}</h3>
+          <p className="text-body text-ink-muted">Nothing is saved until you press Save.</p>
+        </div>
+      </div>
       {teaching.note ? <p className="text-meta text-ink-muted">{teaching.note}</p> : null}
       {items.length === 0 ? (
         <p className="text-body text-ink-muted">Nothing to keep in that.</p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line" aria-label="Check what we found">
+        <ul className="divide-y divide-line" aria-label="Check what we found">
           {items.map((item) => (
             <ReviewRow key={item.key} item={item} onChange={(patch) => update(item.key, patch)} />
           ))}
         </ul>
       )}
-
 
       {save.error ? <ProblemNotice what="Could not save the facts." error={save.error} /> : null}
       {discard.error ? <ProblemNotice what="Could not discard the facts." error={discard.error} /> : null}
@@ -388,9 +393,10 @@ function ReviewRow({
 }) {
   const [editing, setEditing] = useState(false);
   const id = useId();
+  const mark = "size-4 shrink-0";
   return (
-    <li className={`py-3 ${item.keep ? "" : "opacity-60"}`}>
-      <div className="flex items-start gap-3">
+    <li className={`py-3 ${item.keep ? "" : "text-ink-muted"}`}>
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <input
           id={`${id}-keep`}
           type="checkbox"
@@ -399,10 +405,7 @@ function ReviewRow({
           className="mt-0.5 touch:-mt-0.5"
           aria-label={`Keep: ${item.text}`}
         />
-        <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-meta font-semibold text-ink-muted">
-            {item.pinned ? "Fact, pinned" : "Fact"}
-          </p>
+        <div className="min-w-0 flex-1 basis-60">
           {editing ? (
             <textarea
               aria-label="Edit"
@@ -414,33 +417,36 @@ function ReviewRow({
               className={`${FIELD} mt-0`}
             />
           ) : (
-            <p className="text-body text-ink [overflow-wrap:anywhere]">{item.text}</p>
+            <p className={`text-body [overflow-wrap:anywhere] ${item.keep ? "text-ink" : ""}`}>{item.text}</p>
           )}
-          {item.keep ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={SECONDARY_BUTTON_SM}
-                // Pressing Done blurred the box first, which closed it and turned this into
-                // Edit before the click landed, so the click opened it again.
-                onMouseDown={(event) => {
-                  if (editing) event.preventDefault();
-                }}
-                onClick={() => setEditing(!editing)}
-              >
-                {editing ? "Done" : "Edit"}
-              </button>
-              <button
-                type="button"
-                aria-pressed={Boolean(item.pinned)}
-                className={SECONDARY_BUTTON_SM}
-                onClick={() => onChange({ pinned: !item.pinned })}
-              >
-                {item.pinned ? "Unpin" : "Pin"}
-              </button>
-            </div>
+          {item.pinned && item.keep ? (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-meta text-ink">
+              <Pin aria-hidden className="size-3.5 shrink-0 text-brand-strong" />
+              On every call
+            </p>
           ) : null}
         </div>
+        {item.keep ? (
+          <div className="-my-1 flex gap-x-4 max-sm:basis-full max-sm:pl-7">
+            <button
+              type="button"
+              className={TEXT_ACTION}
+              // Pressing Done blurred the box first, which closed it and turned this into
+              // Edit before the click landed, so the click opened it again.
+              onMouseDown={(event) => {
+                if (editing) event.preventDefault();
+              }}
+              onClick={() => setEditing(!editing)}
+            >
+              <Pencil aria-hidden className={mark} />
+              {editing ? "Done" : "Edit"}
+            </button>
+            <button type="button" aria-pressed={Boolean(item.pinned)} className={TEXT_ACTION} onClick={() => onChange({ pinned: !item.pinned })}>
+              <Pin aria-hidden className={mark} />
+              {item.pinned ? "Unpin" : "Pin"}
+            </button>
+          </div>
+        ) : null}
       </div>
     </li>
   );

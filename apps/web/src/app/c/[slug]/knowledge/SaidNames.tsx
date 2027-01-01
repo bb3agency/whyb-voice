@@ -13,15 +13,14 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
-import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
+import { InfoTip } from "@/components/console/infoTip";
+import { TintCard } from "@/components/console/lightCards";
+import { ProblemNotice } from "@/components/ui";
 import { useSaveSaidNames, type CompanyTraining, type SaidName } from "@/lib/api/companyTraining";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { RowValue } from "@/components/console/rowValue";
-import { FoldSection } from "../campaigns/FoldSection";
-
-export const NAMES_HINT = "Names agents get wrong, and how to say them.";
+export const NAMES_HINT = "Write it the way it sounds, in any letters.";
 export const NAMES_HALF = "Fill in both, or remove this name.";
 export const NAMES_TWICE = "This name is there twice.";
 
@@ -33,7 +32,11 @@ const nameKey = (row: SaidName) => row.word.trim().replace(/\s+/g, " ").toLocale
 /** `QUIET_ICON_BUTTON`'s look over `ActionButton variant="text"`, whose own size and brand colours
  * this has to beat, hence `!`. */
 const QUIET_BIN =
-  "mx-0! size-8 shrink-0 p-0! [&:not(:disabled)]:text-ink-muted! [&:not(:disabled)]:hover:bg-ink/[0.05]! [&:not(:disabled)]:hover:text-ink! touch:size-11";
+  "mx-0! -mr-1.5! size-8 shrink-0 p-0! [&:not(:disabled)]:text-ink-muted! [&:not(:disabled)]:hover:bg-ink/[0.05]! [&:not(:disabled)]:hover:text-ink! touch:size-11";
+
+/** A box that reads as words until the pointer or the cursor is on it. */
+const QUIET_BOX =
+  "-mx-1.5 block w-[calc(100%+0.75rem)] min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-body placeholder:text-ink-faint [&:not(:disabled)]:hover:border-line focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger touch:min-h-10";
 
 /** What is wrong with each row, by its place; nothing for one that can be saved. */
 export function nameProblems(rows: readonly SaidName[]): (string | undefined)[] {
@@ -96,6 +99,12 @@ export function SaidNames({
 
   const edit = (at: number, change: Partial<SaidName>) =>
     setDraft(rows.map((row, i) => (i === at ? { ...row, ...change } : row)));
+  // The new one is where the cursor goes, as it stands at the end of the list.
+  const add = () => {
+    const at = rows.length;
+    setDraft([...rows, { word: "", say_as: "" }]);
+    window.requestAnimationFrame(() => document.getElementById(`said-name-${at}-word`)?.focus());
+  };
   const cancel = () => {
     setDraft(null);
     setChecked(false);
@@ -127,119 +136,113 @@ export function SaidNames({
   };
 
   return (
-    <FoldSection
-      id="said-names"
-      title="How to say names"
-      tone="script"
-      icon={AudioLines}
-      hint={NAMES_HINT}
-      info="Write it the way it sounds, in any letters. A name taught in an agent's own script wins for that agent."
-      done={data.said_names.length > 0 && !dirty}
-      value={
-        <RowValue chip={dirty ? "Not saved" : null}>
-          {data.said_names.map((row) => row.word).join(", ") || "None yet"}
-        </RowValue>
-      }
-    >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
+    <div id="said-names" className="grid scroll-mt-24">
+      <TintCard
+        icon={AudioLines}
+        place="sea"
+        title="How to say names"
+        end={
+          <InfoTip label="how to say names" align="end">
+            A name taught in the script of a line or campaign wins on its own calls.
+          </InfoTip>
+        }
       >
-        <ul className="space-y-3">
-          {rows.map((row, at) => {
-            const problem = shown[at];
-            const field = (name: string) => `said-name-${at}-${name}`;
-            const control = {
-              className: FIELD,
-              disabled: !canWrite,
-              readOnly: save.isPending,
-              title: refusal,
-              "aria-invalid": problem ? true : undefined,
-              "aria-describedby": problem ? field("err") : undefined,
-            } as const;
-            return (
-              <li key={at}>
-                {/* On a phone the bin stands on the Name line and "Say it as" takes the next one. */}
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                  <label className="block min-w-0" htmlFor={field("word")}>
-                    <span className={FIELD_LABEL}>Name</span>
-                    <input
-                      {...control}
-                      id={field("word")}
-                      maxLength={60}
-                      value={row.word}
-                      onChange={(e) => edit(at, { word: e.target.value })}
-                    />
-                  </label>
-                  <label className="block min-w-0 max-sm:col-span-2 max-sm:row-start-2" htmlFor={field("say")}>
-                    <span className={FIELD_LABEL}>Say it as</span>
-                    <input
-                      {...control}
-                      id={field("say")}
-                      maxLength={80}
-                      value={row.say_as}
-                      onChange={(e) => edit(at, { say_as: e.target.value })}
-                    />
-                  </label>
-                  <ActionButton
-                    variant="text"
-                    className={`${QUIET_BIN} mb-1 max-sm:col-start-2 max-sm:row-start-1 touch:mb-0`}
-                    disabled={!canWrite || save.isPending}
-                    title={refusal}
-                    aria-label={`Remove ${row.word.trim() || `name ${at + 1}`}`}
-                    onClick={() => setDraft(rows.filter((_, i) => i !== at))}
-                  >
-                    <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                  </ActionButton>
-                </div>
-                {problem ? (
-                  <p id={field("err")} role="alert" className="mt-1 text-meta text-danger">
-                    {problem}
-                  </p>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-        {rows.length < data.said_names_max ? (
-          <ActionButton
-            variant="text"
-            className={rows.length > 0 ? "mt-3" : undefined}
-            disabled={!canWrite || save.isPending}
-            title={refusal}
-            onClick={() => setDraft([...rows, { word: "", say_as: "" }])}
-          >
-            <Plus aria-hidden className="h-3.5 w-3.5" />
-            Add a name
-          </ActionButton>
-        ) : null}
-        {save.error != null ? (
-          <div className="mt-3 space-y-3">
-            <ProblemNotice what="Could not save the names." error={save.error} />
-            {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
+        <p className="mt-2 text-body text-ink-muted">{NAMES_HINT}</p>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {rows.map((row, at) => {
+              const problem = shown[at];
+              const field = (name: string) => `said-name-${at}-${name}`;
+              const control = {
+                disabled: !canWrite,
+                readOnly: save.isPending,
+                title: refusal,
+                "aria-invalid": problem ? true : undefined,
+                "aria-describedby": problem ? field("err") : undefined,
+              } as const;
+              return (
+                <li key={at} className="min-w-0 rounded-xl bg-surface px-3.5 py-2.5">
+                  <div className="flex items-center gap-2">
+                    {/* Its name over how it sounds, each a box that reads as words until it is pressed. */}
+                    <div className="min-w-0 flex-1">
+                      <label className="sr-only" htmlFor={field("word")}>
+                        Name
+                      </label>
+                      <input
+                        {...control}
+                        id={field("word")}
+                        className={`${QUIET_BOX} font-semibold text-ink`}
+                        placeholder="Name"
+                        maxLength={60}
+                        value={row.word}
+                        onChange={(e) => edit(at, { word: e.target.value })}
+                      />
+                      <label className="sr-only" htmlFor={field("say")}>
+                        Say it as
+                      </label>
+                      <input
+                        {...control}
+                        id={field("say")}
+                        className={`${QUIET_BOX} text-ink-muted`}
+                        placeholder="Say it as"
+                        maxLength={80}
+                        value={row.say_as}
+                        onChange={(e) => edit(at, { say_as: e.target.value })}
+                      />
+                    </div>
+                    {canWrite ? (
+                      <ActionButton
+                        variant="text"
+                        className={QUIET_BIN}
+                        disabled={save.isPending}
+                        aria-label={`Remove ${row.word.trim() || `name ${at + 1}`}`}
+                        onClick={() => setDraft(rows.filter((_, i) => i !== at))}
+                      >
+                        <Trash2 aria-hidden className="h-4 w-4" />
+                      </ActionButton>
+                    ) : null}
+                  </div>
+                  {problem ? (
+                    <p id={field("err")} role="alert" className="mt-1 text-meta text-danger">
+                      {problem}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {save.error != null ? (
+            <div className="mt-3 space-y-3">
+              <ProblemNotice what="Could not save the names." error={save.error} />
+              {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
+            </div>
+          ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2 empty:hidden">
+            {canWrite && rows.length < data.said_names_max ? (
+              <ActionButton variant="secondary" disabled={save.isPending} onClick={add}>
+                <Plus aria-hidden className="h-4 w-4" />
+                Add a name
+              </ActionButton>
+            ) : null}
+            {draft !== null ? (
+              <>
+                <ActionButton type="submit" status={save.isPending ? "pending" : "idle"} pendingLabel="Saving…" disabled={!canWrite || !dirty} title={refusal}>
+                  Save for every agent
+                </ActionButton>
+                <ActionButton variant="secondary" disabled={save.isPending} onClick={cancel}>
+                  Cancel
+                </ActionButton>
+              </>
+            ) : null}
           </div>
-        ) : null}
-        {draft !== null ? (
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <ActionButton
-              type="submit"
-              variant="primary-sm"
-              status={save.isPending ? "pending" : "idle"}
-              pendingLabel="Saving…"
-              disabled={!canWrite || !dirty}
-              title={refusal}
-            >
-              Save for every agent
-            </ActionButton>
-            <ActionButton variant="secondary-sm" disabled={save.isPending} onClick={cancel}>
-              Cancel
-            </ActionButton>
-          </div>
-        ) : null}
-      </form>
-    </FoldSection>
+        </form>
+      </TintCard>
+    </div>
   );
 }

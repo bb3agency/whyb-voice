@@ -752,7 +752,8 @@ async def _billing_overview(
             return "none to divide by" if value is None else display_inr(value)
 
         goal = (
-            "no call result counts as the goal yet (set one on What is noted, How calls end)"
+            "no call result counts as the goal yet (set one on a campaign's or line's own page, "
+            "under Endings)"
             if not goals
             else "per call that ended "
             + " or ".join(f"'{label}'" for label in goals)

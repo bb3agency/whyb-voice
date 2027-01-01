@@ -1,20 +1,16 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import KnowledgePage from "@/app/c/[slug]/knowledge/page";
+import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
 import { ToastProvider } from "@/components/arc/toast";
 import type { Me } from "@/lib/api/client";
 import type { KbNote } from "@/lib/api/kb";
 
 import { expectNoA11yViolations } from "./a11y";
-import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
-import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
-
-everyRowOpen();
 
 /**
- * Typed notes on the knowledge page (D-893 L7): rename in place, remove behind a question
+ * Typed notes on their own page of Knowledge (D-893 L7): rename in place, remove behind a question
  * with an Undo, and put a removed note back. The buttons call `/v1/kb/notes/*`, the same
  * `kb/store` functions Pip's knowledge actions call.
  */
@@ -52,19 +48,11 @@ const DIWALI: KbNote = {
 async function renderNotes(me: Me = OWNER, notes: KbNote[] = [PARKING, DIWALI], over: Routes = {}) {
   return await renderClientPage(
     <ToastProvider>
-      <KnowledgePage />
+      <SourceScreen sourceId="notes" />
     </ToastProvider>,
     {
     "/v1/me": me,
     "/v1/kb/notes": { notes },
-    "/v1/kb/uploads": [],
-    "/v1/teach/questions": { items: [], open_count: 0 },
-    ...SCRIPT_COUNTS,
-    "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
-    "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
-    "/v1/kb/teach/open": { teaching: null },
-    "/v1/business-profile": businessProfileFixture(),
-    "/v1/agents": [],
     ...over,
   });
 }

@@ -1,14 +1,15 @@
 "use client";
 
 import { memo, useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock, PhoneOff } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { ListCard, PickChip, SentenceList, ThingRow } from "@/components/callSentence";
+import { PickChip } from "@/components/callSentence";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { PlainCard } from "@/components/console/lightCards";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import {
   MonoValue,
@@ -166,9 +167,9 @@ export const SuppressedList = memo(function SuppressedList({
     <>
       {/* No count until the server has sent one: "0 entries" while the first request is in
           flight is a statement about the client's compliance posture. */}
-      <ListCard
-        heading="h2"
-        info={rows && rows.length > 10 ? <p>{COPY.listFind}</p> : undefined}
+      <PlainCard
+        icon={PhoneOff}
+        place="sea"
         title={rows && rows.length > 0 && !truncated ? `${entriesLabel(rows.length, formatCount(rows.length))} on your list` : COPY.listHeading}
         end={
           rows && rows.length > 1 ? (
@@ -181,6 +182,7 @@ export const SuppressedList = memo(function SuppressedList({
           ) : null
         }
       >
+        {rows && rows.length > 10 ? <p className="mt-1 text-meta text-ink-muted">{COPY.listFind}</p> : null}
         {/* While the dialog is open the refusal belongs INSIDE it, where the decision is
             being made. */}
         {(remove.error != null && unsuppressing == null) || entries.error != null ? (
@@ -199,38 +201,11 @@ export const SuppressedList = memo(function SuppressedList({
             <Skeleton rows={5} />
           </div>
         ) : !rows ? null : rows.length ? (
-          <SentenceList
-            bare
-            label={COPY.listHeading}
-            foot={
-              truncated || rows.length > shown.length ? (
-                <div className="flex flex-wrap items-center gap-x-4 border-t border-line py-1.5">
-                  {rows.length > shown.length ? (
-                    <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
-                      Show all {formatCount(rows.length)}
-                    </button>
-                  ) : null}
-                  {truncated ? (
-                    <p className="py-1 text-meta text-ink-muted">{showingLatest(formatCount(DNC_LIST_LIMIT))}</p>
-                  ) : null}
-                </div>
-              ) : null
-            }
-          >
+          <>
+          <ul aria-label={COPY.listHeading} className="mt-3 grid grid-cols-1 gap-x-12 border-b border-line md:grid-cols-2">
             {shown.map((entry) => (
-              <ThingRow
-                key={entry.id}
-                end={
-                  <RowAction
-                    entry={entry}
-                    canTakeOff={canTakeOff}
-                    canRestore={restoreAccess.allowed}
-                    removing={removeFeedback.status === "pending" && remove.variables === entry.id}
-                    onRemove={() => setUnsuppressing(entry)}
-                    onRestore={() => setRestoring(entry)}
-                  />
-                }
-              >
+              <li key={entry.id} className="flex items-center justify-between gap-4 border-t border-line py-2.5">
+                <div className="min-w-0 text-body text-ink">
                 {/* IN FULL (D-436): a list a client cannot read back is one they cannot check
                     against the caller complaining that we rang them again. */}
                 <span className="font-semibold whitespace-nowrap tabular-nums">{formatPhone(entry.phone_e164)}</span>
@@ -242,9 +217,33 @@ export const SuppressedList = memo(function SuppressedList({
                   // leave a client wondering why a number they can't find is never dialled.
                   <span className="mt-0.5 block text-meta text-ink-muted">{COPY.platformWide}</span>
                 )}
-              </ThingRow>
+                </div>
+                <div className="shrink-0 max-sm:max-w-32">
+                  <RowAction
+                    entry={entry}
+                    canTakeOff={canTakeOff}
+                    canRestore={restoreAccess.allowed}
+                    removing={removeFeedback.status === "pending" && remove.variables === entry.id}
+                    onRemove={() => setUnsuppressing(entry)}
+                    onRestore={() => setRestoring(entry)}
+                  />
+                </div>
+              </li>
             ))}
-          </SentenceList>
+          </ul>
+          {truncated || rows.length > shown.length ? (
+            <div className="flex flex-wrap items-center gap-x-4 pt-2">
+              {rows.length > shown.length ? (
+                <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
+                  Show all {formatCount(rows.length)}
+                </button>
+              ) : null}
+              {truncated ? (
+                <p className="py-1 text-meta text-ink-muted">{showingLatest(formatCount(DNC_LIST_LIMIT))}</p>
+              ) : null}
+            </div>
+          ) : null}
+          </>
         ) : (
           <div className="py-3">
             <EmptyState
@@ -254,7 +253,7 @@ export const SuppressedList = memo(function SuppressedList({
             />
           </div>
         )}
-      </ListCard>
+      </PlainCard>
 
       {/* The consequence, not a restatement of the command (NN/g, *Preventing User
           Errors*, read 25 Aug 2026). Closes only on success: a failed removal leaves the
@@ -327,8 +326,8 @@ function RowAction({
     // recorded by mistake or they have since asked to be called.
     if (!canTakeOff || !canRestore) {
       return (
-        <span className="inline-flex items-center gap-1.5 text-meta text-ink-faint">
-          <Lock className="h-3.5 w-3.5" aria-hidden />
+        <span className="inline-flex max-w-40 items-center gap-1.5 text-meta text-ink-faint">
+          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
           {COPY.ownerCanRestore}
         </span>
       );
@@ -346,8 +345,8 @@ function RowAction({
   }
   if (!entry.removable) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-meta text-ink-faint">
-        <Lock className="h-3.5 w-3.5" aria-hidden />
+      <span className="inline-flex max-w-40 items-center gap-1.5 text-meta text-ink-faint">
+        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
         {entry.scope === "global" ? COPY.opsOnly : COPY.permanent}
       </span>
     );

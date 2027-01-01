@@ -127,8 +127,7 @@ describe("Alerts in an operator's view of the account", () => {
 });
 
 describe("the client's own WhatsApp alert opt-in", () => {
-  beforeEach(() => at("who-hears"));
-  it("renders the server's wording and records the version it showed", async () => {
+    it("renders the server's wording and records the version it showed", async () => {
     const { calls, container } = await renderClientPage(
       <AlertsPage />,
       clientRoutes(optIn(), ME, {
@@ -197,7 +196,7 @@ describe("the client's own WhatsApp alert opt-in", () => {
         }),
       },
     );
-    expect(await screen.findByText("Off · needs your mobile number")).toBeTruthy();
+    expect(await screen.findByText("It needs your mobile number.")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Add your mobile number" }).getAttribute("href"),
     ).toBe("/c/acme/account#mobile-number");
@@ -339,8 +338,8 @@ describe("the client's own WhatsApp alert opt-in", () => {
     );
 
     // The owner's row, named as theirs: "You" and an agreement here would be the staff member's own.
-    expect(await screen.findByText("The owner")).toBeTruthy();
-    expect(screen.queryByText("You")).toBeNull();
+    expect(await screen.findByText("Only the owner")).toBeTruthy();
+    expect(screen.queryByText("Only you")).toBeNull();
     expect(screen.queryByRole("button", { name: /I agree/ })).toBeNull();
     await waitFor(() => {
       // `useWriteAccess`'s own sentence — the one place in this app that answers "may
@@ -542,27 +541,26 @@ describe("the owner's daily summary (D-944)", () => {
     const { calls } = await renderClientPage(
       <AlertsPage />,
       clientRoutes(optIn(), ME, {
-        [`PUT ${DAILY_SUMMARY_PATH}`]: { enabled: true, email_addresses: 1, whatsapp: false },
+        [`PUT ${DAILY_SUMMARY_PATH}`]: { enabled: true, slot: "evening", email_addresses: 1, whatsapp: false },
       }),
     );
-    const toggle = await screen.findByRole("switch", { name: /Send me a daily summary/ });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText(/By email, around 9pm/)).toBeTruthy();
-    fireEvent.click(toggle);
+    const off = (await screen.findByRole("radio", { name: "Off" })) as HTMLInputElement;
+    expect(off.checked).toBe(true);
+    expect(screen.queryByText("Evening, 9pm")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "At 9pm" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
-    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ enabled: true });
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ enabled: true, slot: "evening" });
   });
 
   it("does not let staff switch it", async () => {
     await renderClientPage(<AlertsPage />, clientRoutes(optIn(), STAFF));
-    const toggle = await screen.findByRole("switch", { name: /Send me a daily summary/ });
-    expect((toggle as HTMLInputElement).disabled).toBe(true);
+    await screen.findByRole("radio", { name: "At 9pm" });
+    await waitFor(() => expect(screen.getAllByRole("radio").every((choice) => (choice as HTMLInputElement).disabled)).toBe(true));
   });
 });
 
 describe("granting and withdrawing consent sit in the same weight class", () => {
-  beforeEach(() => at("who-hears"));
-  it("does not style withdrawal as a destructive action", async () => {
+    it("does not style withdrawal as a destructive action", async () => {
     await renderClientPage(
       <AlertsPage />,
       clientRoutes(

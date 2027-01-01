@@ -16,7 +16,7 @@
   "answer": "Write the name and how it sounds, once. Every agent then says it that way.",
   "steps": [
     "Open [[Knowledge]], then [[Training]].",
-    "Open [[How to say names]] and press [[Add a name]].",
+    "Under [[How to say names]], press [[Add a name]].",
     "Type the word under [[Name]], and how it sounds under [[Say it as]]. Any letters are fine.",
     "Press [[Save for every agent]]."
   ],
