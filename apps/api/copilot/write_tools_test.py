@@ -334,6 +334,11 @@ def test_the_tool_schemas_are_the_same_bytes_for_every_caller() -> None:
         # D-1332's bookings APPEND.
         "appointment_add",
         "appointment_change",
+        # D-1413: a campaign's people after its calls APPEND.
+        "campaign_people_again",
+        "campaign_people_share",
+        "campaign_person_move",
+        "campaign_person_result",
     ]
     for schema in write_tools.write_tool_schemas():
         function = schema["function"]

@@ -842,12 +842,13 @@ describe("one campaign's page", () => {
       }),
     );
     await openTab("People");
-    await screen.findByText("Priya");
+    expect(await screen.findAllByText("Busy")).not.toHaveLength(0);
+    expect(screen.getByRole("link", { name: "Open the call with Priya" }).getAttribute("href")).toBe("/c/acme/calls/call-9");
+    // One word on the row; the tries and the rest open with the name.
+    expect(container.textContent).not.toContain("Try 1 of 3");
+    fireEvent.click(screen.getByRole("button", { name: "What happened with Priya" }));
     expect(container.textContent).toContain("Next try");
     expect(container.textContent).toContain("Try 1 of 3");
-    expect(screen.getByRole("link", { name: "Open the call with Priya" }).getAttribute("href")).toBe(
-      "/c/acme/calls/call-9",
-    );
     // The money is in the results, a tab away from the people.
     await openTab("Progress");
     expect(await screen.findByText(/₹12\.5/)).toBeTruthy();
@@ -881,7 +882,7 @@ describe("one campaign's page", () => {
       }),
     );
     await openTab("People");
-    await screen.findByText("Ravi");
+    fireEvent.click(await screen.findByRole("button", { name: "What happened with Ravi" }));
     expect(container.textContent).toContain("Called recently, so this campaign waits");
     expect(container.textContent).toContain("Next try");
   });
@@ -1178,7 +1179,8 @@ describe("what a campaign is for", () => {
         }),
       }),
     );
-    await screen.findByText("Priya");
+    await openTab("People");
+    fireEvent.click(await screen.findByRole("button", { name: "What happened with Priya" }));
     expect(container.textContent).toContain("They book a service visit");
     expect(container.textContent).toContain("Campaign goal reached");
     // The why sits under the verdict, so "Campaign goal unclear" on a row says what was missing.

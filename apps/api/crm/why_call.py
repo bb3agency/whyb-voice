@@ -11,6 +11,7 @@ never another call with the person: remembering those is the owner's switch (`ca
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -28,6 +29,22 @@ from apps.api.crm.cut_short import cut_short_sql
 #: the reason itself.
 SUMMARY_CHARS: Final = 300
 LEFT_TO_DO_CHARS: Final = 120
+
+SENTENCE_END: Final = re.compile(r"(?<=[.!?\u0964])\s+")
+
+
+def whole_sentences(words: str, limit: int) -> str:
+    """As many whole sentences of `words` as fit in `limit`, so an agent is never told half of one
+    and takes it for the whole. A first sentence longer than that is cut on a word."""
+    line = " ".join(words.split())
+    kept = ""
+    for sentence in SENTENCE_END.split(line):
+        longer = f"{kept} {sentence}".strip()
+        if len(longer) > limit:
+            break
+        kept = longer
+    return kept or call_variable_value(line, limit)
+
 
 BROKE_OFF: Final = "That call broke off before it was finished, through a fault of ours."
 
@@ -66,13 +83,13 @@ def told_of(
 
     ago = f", {when_was(at, datetime.now(UTC))}" if at is not None else ""
     said = of_then(summary)
-    told = f"On that call{ago}: {call_variable_value(said, SUMMARY_CHARS)}"
+    told = f"On that call{ago}: {whole_sentences(said, SUMMARY_CHARS)}"
     parts = [told] if said.strip() else []
     if cut:
         parts.append(BROKE_OFF)
     left = of_then(next_step)
     if left.strip() and next_step_by != "nobody":
-        parts.append(f"Left to do: {call_variable_value(left, LEFT_TO_DO_CHARS)}")
+        parts.append(f"Left to do: {whole_sentences(left, LEFT_TO_DO_CHARS)}")
     return " ".join(part if part[-1] in ".!?" else f"{part}." for part in parts)
 
 
@@ -112,4 +129,12 @@ async def followed_call(session: AsyncSession, call_id: UUID | None) -> Followed
     )
 
 
-__all__ = ["BROKE_OFF", "FollowedCall", "followed_call", "told_of", "why_after"]
+__all__ = [
+    "BROKE_OFF",
+    "SENTENCE_END",
+    "FollowedCall",
+    "followed_call",
+    "told_of",
+    "whole_sentences",
+    "why_after",
+]

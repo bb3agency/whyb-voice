@@ -373,7 +373,10 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         "caller_memories.fact",
     ),
     "lead": (
-        "call_extractions.data",
+        "call_extractions.data+campaign_answer",
+        # How the agent would open with a few people of a campaign called again (D-1413): our
+        # sentences on what those people said, from when they were written.
+        "campaigns.again_aim",
         "webhook_deliveries.payload_ref",
         # The same projection under the CRM clock, because the lead scope's chunks are the
         # same class of thing as `call_extractions.data` — structured fields the client
@@ -794,7 +797,7 @@ def _reading_holds_words(row: str = "") -> str:
     caller said."""
     return (
         f"({row}data <> '{{}}'::jsonb OR {row}unlisted IS NOT NULL "
-        f"OR {row}data_said IS NOT NULL "
+        f"OR {row}data_said IS NOT NULL OR {row}campaign_answer IS NOT NULL "
         f"OR COALESCE({row}moments, '[]'::jsonb) <> '[]'::jsonb "
         f"OR {row}errors IS NOT NULL OR {row}needs_review IS NOT NULL)"
     )
@@ -1805,7 +1808,8 @@ WITH picked AS MATERIALIZED (
     + """
 UPDATE call_extractions
    SET data = '{}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
-       unlisted = NULL, data_said = NULL, scrubbed_at = now(), updated_at = now()
+       unlisted = NULL, data_said = NULL, campaign_answer = NULL, scrubbed_at = now(),
+       updated_at = now()
 WHERE id IN (SELECT id FROM picked)
 """
 )
@@ -1881,6 +1885,15 @@ SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
     next_attempt_at = NULL,
     updated_at = now()
 WHERE id IN (SELECT id FROM picked)
+"""
+
+_AGAIN_AIM_EXPIRE_SQL = """
+UPDATE campaigns SET again_aim = NULL
+WHERE id IN (
+  SELECT id FROM campaigns
+  WHERE again_aim IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_each(again_aim) a
+    WHERE CAST(a.value ->> 'asked_at' AS timestamptz) < :cutoff)
+  ORDER BY id LIMIT :batch FOR NO KEY UPDATE SKIP LOCKED)
 """
 
 _CONTACT_LIST_ROW_EXPIRE_SQL = """
@@ -2509,6 +2522,10 @@ async def _apply_one(
         )
         counts["campaign_contacts"] += listed
         counts["deferred"] += int(deferred)
+        _aims, deferred = await _sweep_in_batches(
+            session, _AGAIN_AIM_EXPIRE_SQL, {"cutoff": cutoff}
+        )
+        counts["deferred"] += int(deferred)
         counts["follow_up_runs"], deferred = await _sweep_in_batches(
             session, _FOLLOW_UP_RUN_EXPIRE_SQL, {"cutoff": cutoff, "anon": ANONYMIZED_PHONE[:9]}
         )
@@ -2956,6 +2973,14 @@ async def _erase_campaign_contacts(session: AsyncSession, *, phone: str | None =
     params: dict[str, Any] = {"anon": ANONYMIZED_PHONE[:9]}
     if phone is not None:
         params["phone"] = phone
+    # What their campaigns suggest saying to them (D-1413), while they can still be found by number.
+    await session.execute(
+        text(
+            "UPDATE campaigns SET again_aim = NULL WHERE again_aim IS NOT NULL AND id IN ("
+            f"SELECT campaign_id FROM campaign_contacts WHERE {predicate})"
+        ),
+        {} if phone is None else {"phone": phone},
+    )
     result = await session.execute(
         text(_CAMPAIGN_CONTACT_ERASE_SQL.format(predicate=predicate)), params
     )
@@ -3969,7 +3994,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                     # reader asks a question the erasure predicate does not answer.
                     "UPDATE call_extractions SET data = '{}'::jsonb, moments = NULL, "
                     "errors = NULL, needs_review = NULL, unlisted = NULL, data_said = NULL, "
-                    "scrubbed_at = now(), "
+                    "campaign_answer = NULL, scrubbed_at = now(), "
                     "updated_at = now() "
                     f"WHERE call_id = ANY(:ids) AND {_reading_holds_words()}"
                 ),
@@ -4700,7 +4725,7 @@ async def _erase_tenant_calls(
                 # destroyed this extraction", recorded by every path that does it.
                 "UPDATE call_extractions SET data = '{}'::jsonb, moments = NULL, "
                 "errors = NULL, needs_review = NULL, unlisted = NULL, data_said = NULL, "
-                "scrubbed_at = now(), "
+                "campaign_answer = NULL, scrubbed_at = now(), "
                 "updated_at = now() "
                 f"WHERE call_id = ANY(:ids) AND {_reading_holds_words()}"
             ),

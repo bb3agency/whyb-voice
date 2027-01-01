@@ -71,7 +71,9 @@ describe("the campaign screens on a phone", () => {
       },
     );
     // One person of the two, shown once beside them and once under them on a phone.
-    expect(await screen.findAllByText("This number does not exist. Check it.")).toHaveLength(2);
+    expect(await screen.findAllByText("Number not working")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: /^What happened with/ })[0]!);
+    expect(screen.getByText("This number does not exist. Check it.")).toBeTruthy();
   });
 
   it("makes a fold's coloured pill and Collapse all thumb-sized", async () => {

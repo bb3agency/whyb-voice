@@ -235,6 +235,7 @@ from apps.workers import (
     call_language,
     call_notes,
     call_timeline,
+    campaign_answers,
     reading_truth,
     step_progress,
     step_truth,
@@ -2463,6 +2464,7 @@ async def _extract_stage(
                     direction=direction,
                     steps=step_truth.prompt_note(facts) if facts is not None else None,
                     caller_will_call=caller_will_call(snapshot.transcript),
+                    answer=await campaign_answers.brief_of(tenant_id, call_id),
                 ),
             )
             if extraction.in_english:
@@ -2680,6 +2682,9 @@ async def _extract_stage(
                 moments=moments,
                 model=extraction_model,
                 new_words=None if reused else booked,
+                answer=await campaign_answers.settled(
+                    tenant_id, call_id, extraction, snapshot.transcript or []
+                ),
             )
         if extraction.unlisted and not reused:
             # The second caller asking for something no choice fits brings it to the owner
@@ -3625,6 +3630,7 @@ async def _persist_extraction(
     moments: list[dict[str, Any]] | None = None,
     model: str | None = None,
     new_words: reading_truth.BookedFacts | None = None,
+    answer: dict[str, Any] | None = None,
 ) -> None:
     """One call has ONE extraction, however many times the pipeline runs.
 
@@ -3651,6 +3657,9 @@ async def _persist_extraction(
     summary, headline and next step are then stored in this transaction too, held to those facts.
     STEP 3d settles them, but a run killed before it is followed by one that reuses this row, and
     the words stored nowhere were lost for good ("could not be written").
+
+    `answer` is what the person answered the campaign (`campaign_answers.settled`), for a reading
+    the model has just made; a reused one leaves what is stored.
     """
     async with tenant_session(tenant_id) as session:
         # The call before its reading, as an erasure and the translation take them.
@@ -3704,6 +3713,8 @@ async def _persist_extraction(
                 "said": _json(extraction.said) if extraction.said else None,
             },
         )
+        if answer is not None:
+            await campaign_answers.store(session, call_id, answer)
         # The outcome is NOT written here: it is derived from facts this pass does not hold
         # (STEP 3e). Nor is the summary settled here: it has a second source (the engine's
         # own, STEP 3d).
@@ -4360,15 +4371,17 @@ def after_call_status(
     *,
     outcome: OutcomeTag | None,
     connected: bool,
-    callback_requested: bool,
     sentiment: str | None,
     purpose: AgentPurpose,
     business_move: LeadMove | None = None,
     goal_reached: str | None = None,
 ) -> str | None:
-    """Where one call moves its lead: `interested` on a booked or requested call back or, for
-    a sales agent, a caller who sounded keen; `contacted` on any call that reached somebody;
-    else nowhere.
+    """Where one call moves its lead: `interested` for a sales agent's caller who sounded keen;
+    `contacted` on any call that reached somebody; else nowhere.
+
+    A call back asked for or booked is no interest by itself (D-1413): "call me later" is how
+    somebody who has not decided, or is only busy, ends a call. It is still made, and still on
+    the list of what needs the owner.
 
     A support agent's caller sounding pleased is a helped caller, not an interested buyer
     (founder, 21 Nov 2026), so tone alone moves nobody there. `business_move` is how far the
@@ -4383,12 +4396,11 @@ def after_call_status(
     """
     if business_move == "hot" and goal_reached in _GOAL_NOT_SHOWN:
         business_move = "interested"
-    if outcome == "call_back_booked" or callback_requested:
-        target: str | None = "interested"
-    elif (
+    target: str | None
+    if (
         purpose == "sales"
         and sentiment == "positive"
-        and outcome in ("answered", "needs_you", "transferred")
+        and outcome in ("answered", "needs_you", "transferred", "call_back_booked")
     ):
         target = "interested"
     else:
@@ -5031,7 +5043,6 @@ async def _upsert_lead(
             target = after_call_status(
                 outcome=outcome,
                 connected=connected,
-                callback_requested=reading.callback_requested if reading else False,
                 sentiment=reading.sentiment if reading else None,
                 purpose="support" if call_row is not None and call_row[4] == "support" else "sales",
                 business_move=business_move,

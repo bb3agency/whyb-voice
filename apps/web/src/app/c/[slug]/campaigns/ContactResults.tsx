@@ -20,6 +20,7 @@ import {
   formatIST,
   formatPhone,
   type NoticeTone,
+  SECONDARY_BUTTON_SM,
 } from "@/components/ui";
 import {
   useContactResults,
@@ -185,10 +186,11 @@ export function ContactResults({
         <span className="max-sm:sr-only">Open the call</span>
       </Link>
     ) : null;
+  const fixed = (row: ContactResult) => row.outcome === "calling" || row.outcome === "do_not_call";
   const action = (row: ContactResult, who: string) => (
     <span className="inline-flex items-center justify-end gap-1">
       {openCall(row, who)}
-      {row.outcome === "calling" || row.outcome === "do_not_call" ? null : (
+      {fixed(row) ? null : (
         <button
           type="button"
           className={`press ${QUIET_ICON_BUTTON}`}
@@ -326,12 +328,21 @@ export function ContactResults({
                 {data.items.map((row) => {
                   const named = row.name?.trim();
                   const who = named || formatPhone(row.phone_e164);
-                  const told = Object.values(row.details ?? {}).join(", ");
                   if (editing === row.id) {
                     return (
                       <tr key={row.id}>
                         <td colSpan={5} className="py-3">
-                          <EditPersonRow campaignId={campaignId} person={row} onClose={() => setEditing(null)} />
+                          <div className="mb-3">
+                            <p className="mb-1.5 text-body font-emphasis text-ink [overflow-wrap:anywhere]">{who}</p>
+                            <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
+                          </div>
+                          {canWrite && !fixed(row) ? (
+                            <EditPersonRow campaignId={campaignId} person={row} onClose={() => setEditing(null)} />
+                          ) : (
+                            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(null)}>
+                              Close
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -350,24 +361,26 @@ export function ContactResults({
                         </label>
                       </td>
                       <th scope="row" className={`${CELL} text-left font-normal`}>
-                        <p
-                          className={`text-body font-emphasis [overflow-wrap:anywhere] ${row.included === false ? "text-ink-muted" : "text-ink"}`}
+                        <button
+                          type="button"
+                          aria-label={`What happened with ${who}`}
+                          className={`text-left text-body font-emphasis underline-offset-2 [overflow-wrap:anywhere] hover:underline ${row.included === false ? "text-ink-muted" : "text-ink"}`}
+                          onClick={() => setEditing(row.id)}
                         >
                           {who}
-                        </p>
+                        </button>
                         {named ? (
                           <p className="text-meta whitespace-nowrap tabular-nums text-ink-muted @4xl:hidden">{formatPhone(row.phone_e164)}</p>
                         ) : null}
-                        {told ? <p className="line-clamp-2 text-meta text-ink-muted [overflow-wrap:anywhere]">{told}</p> : null}
                         <div className="mt-1.5 sm:hidden">
-                          <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
+                          <PersonState row={row} plays={plays} />
                         </div>
                       </th>
                       <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted @4xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>
                       <td className={`${CELL} hidden sm:table-cell`}>
-                        <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
+                        <PersonState row={row} plays={plays} />
                       </td>
                       <td className={`${CELL} text-right`}>{action(row, who)}</td>
                     </tr>
@@ -402,6 +415,17 @@ function PickPage({ picked, here, onChange }: { picked: number; here: number; on
         onChange={() => onChange(!all)}
       />
     </label>
+  );
+}
+
+/** What happened to one person in a word; the tries and the rest open with a press on the name. */
+function PersonState({ row, plays }: { row: ContactResult; plays: boolean }) {
+  return row.included === false && row.attempts === 0 ? (
+    <StatusPill dot={STATE_DOT.draft}>Not included</StatusPill>
+  ) : (
+    <StatusPill tone={OUTCOME_TONE[row.outcome]} dot={row.outcome === "not_called" ? STATE_DOT.draft : undefined}>
+      {row.number_gone ? "Number not working" : personOutcomeWords(row.outcome, plays)}
+    </StatusPill>
   );
 }
 

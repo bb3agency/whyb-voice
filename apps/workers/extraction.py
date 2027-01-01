@@ -89,6 +89,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
 import httpx
 from whyb_shared.business_outcomes import BusinessOutcome, match_outcome
+from whyb_shared.call_answer import ANSWER_KEY, AnswerBrief, read_answer, with_answer
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import extend as _extend
@@ -504,6 +505,7 @@ class SarvamExtractor:
             caller_will_call=setting.caller_will_call if setting else False,
             parts_of_day=get_settings().parts_of_day,
             in_english=in_english,
+            answer=setting.answer if setting and unlisted else None,
         )
         schema = build_response_schema(
             spec,
@@ -513,6 +515,7 @@ class SarvamExtractor:
             goal=goal,
             in_english=in_english,
         )
+        schema = with_answer(schema, setting.answer if setting and unlisted else None)
 
         outcome = await self._ask(prompt, schema, self._reasoning_effort)
         # Before the truncation check: a truncated answer was still paid for.
@@ -2135,6 +2138,9 @@ class CallSetting:
     steps: str | None = None
     #: The caller's own words say they will ring us (`after_call_callbacks.caller_will_call`).
     caller_will_call: bool = False
+    #: The campaign whose person is asked for their answer (D-1413); an extra on the reading, as
+    #: `unlisted` is, so a reading that fails with it is asked once more without it.
+    answer: AnswerBrief | None = None
 
 
 #: What `extract_call` files as a model failure rather than letting it fail the call.
@@ -2263,7 +2269,7 @@ async def extract_call(
         except _MODEL_ERRORS as exc:
             if not (
                 retry_without_unlisted
-                and (_asks_unlisted(spec) or in_english)
+                and (_asks_unlisted(spec) or in_english or (setting and setting.answer))
                 and getattr(runner, "reads_unlisted", False)
             ):
                 raise
@@ -2386,6 +2392,16 @@ async def extract_call(
         ),
         unlisted=clean_unlisted(spec, raw.get("unlisted"), outcome.data),
         in_english=clean_in_english(spec, raw.get("in_english")) if in_english else {},
+        campaign_answer=(
+            read_answer(
+                raw.get(ANSWER_KEY),
+                setting.answer,
+                speakers=line_speakers(transcript),
+                called_at=setting.called_at,
+            )
+            if setting is not None and setting.answer is not None
+            else None
+        ),
     )
 
 

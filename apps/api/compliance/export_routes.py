@@ -158,6 +158,15 @@ class SubjectExportNoteOut(Strict):
     edited_at: str | None
 
 
+class SubjectExportAnswerOut(Strict):
+    """What we took this person's answer to the campaign that rang them to be, the sentence
+    redacted on write and masked like `summary`, and the day they gave for another call."""
+
+    group: str
+    why: str | None
+    asked_for_day: str | None
+
+
 class SubjectExportCallOut(Strict):
     """One call, with the audio reported as a fact rather than as a link.
 
@@ -180,6 +189,7 @@ class SubjectExportCallOut(Strict):
     recording_available: bool
     # Why the call did or did not reach its goal (model prose, masked like `summary`).
     goal_reason: str | None
+    campaign_answer: SubjectExportAnswerOut | None
     # The objections and problems the caller voiced, quoted texts redacted on write and
     # masked like `summary`; null when the call was not read for them.
     insights: CallInsightsOut | None
@@ -288,6 +298,8 @@ class SubjectExportCampaignContactOut(Strict):
     attempts: int
     last_attempt_at: str | None
     has_custom_fields: bool
+    #: What the business wrote down of its own calls with them, in its own words.
+    results: list[str]
     added_at: str | None
 
 

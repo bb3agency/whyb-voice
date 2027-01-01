@@ -109,7 +109,7 @@ from apps.api.agents.service import (
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.callbacks import service as callbacks_service
 from apps.api.callbacks.service import DIAL_REFUSED_RULE
-from apps.api.campaigns import cut_short, played_message
+from apps.api.campaigns import cut_short, people_moves, played_message
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.call_timing import spread_retry_at
@@ -1431,6 +1431,14 @@ async def _dispatch_for_campaign(
             # (`controls.leave_out`, `set_included`) while the batch claimed before it rings.
             if not (await session.execute(_STILL_INCLUDED_SQL, {"id": contact_id})).scalar():
                 await _refuse_contact(session, contact_id, rule=CONTACT_LEFT_OUT_RULE, prior=prior)
+                blocked += 1
+                passed_over += 1
+                continue
+            # A member of the business has them to call, or wrote "no more calls" (D-1413).
+            if await people_moves.why_not_ring(
+                session, campaign_id=campaign_id, phone_e164=phone, since=None, its_own_try=True
+            ):
+                await cut_short.settle_unrung(session, contact_id, prior_at=prior_at)
                 blocked += 1
                 passed_over += 1
                 continue

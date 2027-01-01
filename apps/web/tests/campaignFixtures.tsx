@@ -1,3 +1,4 @@
+import { PEOPLE_GROUPS, type PeopleGroup, type SortedGroup, type SortedPeople } from "@/lib/api/sortedPeople";
 import CampaignPage from "@/app/c/[slug]/campaigns/[campaignId]/page";
 import CampaignsPage from "@/app/c/[slug]/campaigns/page";
 import NewCampaignPage from "@/app/c/[slug]/campaigns/new/page";
@@ -282,11 +283,28 @@ export function notesFixture(over: Partial<JobNotes> = {}): JobNotes {
 }
 
 /** The reads every render of one campaign makes, besides the progress and launch check. */
+const NO_GROUP: SortedGroup = { count: 0, reasons: [], to_call: 0, given: 0, left_out: null, days: { first: null, last: null, named: 0 } };
+
+/** A campaign's people sorted after their calls (D-1413); `groups` names only what differs from empty. */
+export function sortedFixture({ groups = {}, ...over }: { groups?: Partial<Record<PeopleGroup, Partial<SortedGroup>>> } & Partial<Omit<SortedPeople, "groups">> = {}): SortedPeople {
+  return {
+    called: 0,
+    agent: { id: "a1", name: "Asha" },
+    team: [{ id: "u1", name: "Meera Rao", doing: 0, you: true }],
+    results: [],
+    mine: 0,
+    groups: Object.fromEntries(PEOPLE_GROUPS.map((group) => [group, { ...NO_GROUP, ...groups[group] }])),
+    ...over,
+  };
+}
+
 export function detailRoutes(id: string = FIXTURE_CAMPAIGN_ID): Routes {
   return {
     [contactsPath(id)]: contactsFixture(),
     [`/v1/campaigns/${id}/results`]: resultsFixture(),
     [`/v1/campaigns/${id}/workspace`]: workspaceFixture({ campaign_id: id }),
+    // Its people after their calls: nobody sorted yet.
+    [`/v1/campaigns/${id}/sorted`]: sortedFixture(),
     [`/v1/campaigns/${id}/insights`]: insightsFixture(),
     // The Improve tab's Questions to answer, and its count on the tab: none yet.
     [`/v1/campaigns/${id}/questions`]: [],

@@ -697,6 +697,16 @@ Compliance API (client realm)
   are `leads:read`. `POST …/resume` is refused while an automatic pause's cause holds
   (`complaint_review_required`, `no_credits`, `spend_cap`). `GET /v1/calls?campaign_id=`
   lists one campaign's calls.
+- **A campaign's people after its calls** (D-1413), under `/v1/campaigns/{campaign_id}`:
+  `GET …/sorted` (the four groups with why, whom an action takes, the team, the results and how many
+  wait on the reader's own list), `GET …/sorted/{group}?reason=` (a page of people with the lines
+  they were placed by; `reason=not_clear` lists those) and `GET …/my-calls` are `leads:read`.
+  `POST …/sorted/aim` (one suggested aim for a group), `POST …/sorted/again` (the agent calls them
+  once more), `POST …/sorted/share` and `POST …/sorted/people/{contact_id}/move` are
+  `leads:dispatch`. `POST …/sorted/people/{contact_id}/result` and `POST …/sorted/marks/{mark_id}/undo`
+  are `leads:write`, for staff only on a person they have and a mark they made.
+  `PUT /v1/leads/{lead_id}/with` (`leads:write`) gives one person to another member, or back. All of
+  the writes are audited. Refused for a campaign that plays a message.
 - **A campaign's list is confirmed as not cold calling** (D-1379):
   `POST /v1/campaigns/{campaign_id}/not-cold-calling` with `confirmed` and the
   `statement_version` that was on the screen (`leads:dispatch`, audited, a person of the business

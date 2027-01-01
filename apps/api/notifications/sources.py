@@ -22,15 +22,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST, ist_wall_clock
 
 from apps.api.billing.display import display_count
 from apps.api.compliance.optout import OPTOUT_PURPOSE
+from apps.api.core.owner_text import counted
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.lead_definition import (
     BECAME_LEADS_SQL,
@@ -40,6 +42,7 @@ from apps.api.crm.lead_definition import (
     REAL_CALL_SQL,
 )
 from apps.api.crm.performance import CONNECTED_SQL
+from apps.api.notifications.preferences import BELL_OF
 from apps.api.reliability.blocked_callers import OWN_PHONES_SQL
 from apps.api.tenancy.caller_words import CallerWords
 from apps.api.tenancy.own_words import with_article
@@ -73,12 +76,17 @@ class BellItem:
 _POSTED_SQL: Final = text(
     "SELECT id, kind, title, detail, href, created_at FROM notification_deliveries "
     "WHERE channel = 'bell' AND created_at > now() - make_interval(days => :days) "
+    f"AND COALESCE(ref ->> '{BELL_OF}', CAST(:me AS text)) IS NOT DISTINCT FROM CAST(:me AS text) "
     "ORDER BY created_at DESC LIMIT :lim"
 )
 
 
-async def posted(session: AsyncSession, *, limit: int) -> list[BellItem]:
-    rows = (await session.execute(_POSTED_SQL, {"days": POSTED_DAYS, "lim": limit})).all()
+async def posted(
+    session: AsyncSession, *, limit: int, user_id: UUID | None = None
+) -> list[BellItem]:
+    """What jobs put on the bell of the account, or of this one member."""
+    given = {"days": POSTED_DAYS, "lim": limit, "me": None if user_id is None else str(user_id)}
+    rows = (await session.execute(_POSTED_SQL, given)).all()
     return [
         BellItem(
             id=f"posted:{r[0]}",
@@ -214,6 +222,42 @@ async def reminders(session: AsyncSession, *, words: CallerWords) -> list[BellIt
             )
         )
     return items
+
+
+#: One row a campaign: the people a member wrote "call again" for, whose day is today or went by.
+_CALLS_AGAIN_SQL: Final = text(
+    "SELECT r.campaign_id, count(*), max(r.call_on) FROM (SELECT DISTINCT ON (m.contact_id) "
+    "  m.campaign_id, m.contact_id, m.call_on FROM campaign_people_marks m "
+    "  WHERE m.kind = 'result' AND m.undone_at IS NULL "
+    "  ORDER BY m.contact_id, m.created_at DESC, m.id DESC) r "
+    "JOIN campaign_contacts cc ON cc.id = r.contact_id "
+    "WHERE r.call_on <= CAST(:today AS date) AND EXISTS (SELECT 1 FROM leads l "
+    "  WHERE l.phone_e164 = cc.phone_e164 AND l.assigned_to = :me AND l.handed_at IS NOT NULL "
+    "  AND l.deleted_at IS NULL) GROUP BY r.campaign_id ORDER BY r.campaign_id LIMIT :lim"
+)
+
+
+async def calls_again(session: AsyncSession, *, user_id: UUID | None) -> list[BellItem]:
+    """The reminder a member set by writing down a day to call somebody again (D-1413), from the
+    time calling opens that day."""
+    now = ist_wall_clock(datetime.now(UTC))
+    if user_id is None or now.time() < DEFAULT_WINDOW[0]:
+        return []
+    rows = await session.execute(
+        _CALLS_AGAIN_SQL, {"today": now.date(), "me": user_id, "lim": MAX_REMINDERS}
+    )
+    return [
+        BellItem(
+            id=f"calls_again:{campaign_id}:{day.isoformat()}",
+            kind="reminder",
+            title=f"{counted(int(people), 'person', 'people')} to call again today",
+            detail=None,
+            href=f"/campaigns/{campaign_id}",
+            occurred_at=datetime.combine(day, DEFAULT_WINDOW[0], tzinfo=IST),
+            tone="warning",
+        )
+        for campaign_id, people, day in rows
+    ]
 
 
 _OPT_OUTS_SQL: Final = text(

@@ -2831,6 +2831,125 @@
         "title": "AdminWhatsAppOut",
         "type": "object"
       },
+      "AgainIn": {
+        "additionalProperties": false,
+        "properties": {
+          "aim": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aim"
+          },
+          "contact_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Ids"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interested",
+                  "undecided",
+                  "not_interested",
+                  "not_reached"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "when": {
+            "enum": [
+              "asked",
+              "day"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "when"
+        ],
+        "title": "AgainIn",
+        "type": "object"
+      },
+      "AgainOut": {
+        "additionalProperties": false,
+        "properties": {
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "left_out",
+          "first_day",
+          "last_day"
+        ],
+        "title": "AgainOut",
+        "type": "object"
+      },
       "AgentCallHandlingIn": {
         "additionalProperties": false,
         "description": "Any of the settings. A field left out is untouched; `null` goes back to inheriting,\nexcept `opening_waits_for_caller`, which inherits nothing and takes only true or false.",
@@ -6257,6 +6376,63 @@
         "title": "AiQuotaOut",
         "type": "object"
       },
+      "AimIn": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "enum": [
+              "interested",
+              "undecided"
+            ],
+            "title": "Group",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group"
+        ],
+        "title": "AimIn",
+        "type": "object"
+      },
+      "AimOut": {
+        "additionalProperties": false,
+        "properties": {
+          "aim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aim"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleOut"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "making",
+              "ready",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "aim",
+          "examples"
+        ],
+        "title": "AimOut",
+        "type": "object"
+      },
       "AlertEpisode": {
         "description": "One episode of one alarm, exactly as the row holds it.",
         "properties": {
@@ -6539,7 +6715,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 80,
+            "maxItems": 85,
             "title": "Off",
             "type": "array"
           },
@@ -36847,6 +37023,56 @@
         "title": "ExampleLine",
         "type": "object"
       },
+      "ExampleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "opens": {
+            "title": "Opens",
+            "type": "string"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "said_on": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said On"
+          }
+        },
+        "required": [
+          "contact_id",
+          "name",
+          "said",
+          "said_on",
+          "opens"
+        ],
+        "title": "ExampleOut",
+        "type": "object"
+      },
       "ExampleTurn": {
         "additionalProperties": false,
         "description": "An answer to review: its turn id and, on the client Pip, its account.",
@@ -42161,6 +42387,53 @@
           "recorded"
         ],
         "title": "GrantOut",
+        "type": "object"
+      },
+      "GroupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "days": {
+            "$ref": "#/components/schemas/SortedDaysOut"
+          },
+          "given": {
+            "title": "Given",
+            "type": "integer"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeftOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "to_call": {
+            "title": "To Call",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "reasons",
+          "to_call",
+          "given",
+          "left_out",
+          "days"
+        ],
+        "title": "GroupOut",
         "type": "object"
       },
       "HandoffAttemptOut": {
@@ -52201,6 +52474,25 @@
         "title": "LedgerOut",
         "type": "object"
       },
+      "LeftOut": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "LeftOut",
+        "type": "object"
+      },
       "LeftOutOut": {
         "additionalProperties": false,
         "properties": {
@@ -55099,6 +55391,21 @@
         "title": "MarkFiledIn",
         "type": "object"
       },
+      "MarkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "mark_id": {
+            "format": "uuid",
+            "title": "Mark Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mark_id"
+        ],
+        "title": "MarkOut",
+        "type": "object"
+      },
       "MaynaHearingOut": {
         "additionalProperties": false,
         "description": "Mayna hearing calls: the switch and what stands before it.",
@@ -56401,6 +56708,25 @@
         "title": "ModelPricesOut",
         "type": "object"
       },
+      "MoveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "enum": [
+              "interested",
+              "undecided",
+              "not_interested"
+            ],
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "MoveIn",
+        "type": "object"
+      },
       "MovePeopleIn": {
         "additionalProperties": false,
         "properties": {
@@ -56425,6 +56751,168 @@
           "to_campaign_id"
         ],
         "title": "MovePeopleIn",
+        "type": "object"
+      },
+      "MyCallsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/MyPersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "waiting",
+          "left_out",
+          "people"
+        ],
+        "title": "MyCallsOut",
+        "type": "object"
+      },
+      "MyPersonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call At"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call On"
+          },
+          "called_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Called At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone_e164": {
+            "title": "Phone E164",
+            "type": "string"
+          },
+          "place": {
+            "enum": [
+              "asked",
+              "overdue",
+              "interested",
+              "question",
+              "rest",
+              "later"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          }
+        },
+        "required": [
+          "id",
+          "lead_id",
+          "name",
+          "phone_e164",
+          "place",
+          "call_on",
+          "call_at",
+          "question",
+          "points",
+          "call_id",
+          "called_at"
+        ],
+        "title": "MyPersonOut",
         "type": "object"
       },
       "NationalDndScrubOut": {
@@ -71015,6 +71503,35 @@
         "title": "ReasonCount",
         "type": "object"
       },
+      "ReasonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "to_call": {
+            "title": "To Call",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "to_call"
+        ],
+        "title": "ReasonOut",
+        "type": "object"
+      },
       "ReceiptOut": {
         "additionalProperties": false,
         "description": "A RECEIPT for one payment. It is NOT a tax invoice and never says it is.\n\nThe business is not registered for GST, being below the registration threshold\n(D-659), so `gst.supplier_identity().is_registered` is false on every deployment:\nthere is no GSTIN to print, no tax is charged, and CGST s.32 forbids an unregistered\nperson collecting any. `document_type` is therefore\n`receipt` \u2014 an acknowledgement that money was received \u2014 and the console renders its\nheading from THIS field, never from a literal, exactly as the monthly statement does.\nNothing here carries a tax head, a rate, or an estimate of one.",
@@ -73955,6 +74472,76 @@
         "title": "ResultDestinationOut",
         "type": "object"
       },
+      "ResultIn": {
+        "additionalProperties": false,
+        "properties": {
+          "call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call On"
+          },
+          "key": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ResultIn",
+        "type": "object"
+      },
+      "ResultOut": {
+        "additionalProperties": false,
+        "properties": {
+          "does": {
+            "enum": [
+              "done",
+              "again",
+              "no_reply",
+              "stop"
+            ],
+            "title": "Does",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "does"
+        ],
+        "title": "ResultOut",
+        "type": "object"
+      },
       "RetentionLineOut": {
         "additionalProperties": false,
         "properties": {
@@ -75382,6 +75969,32 @@
           "names"
         ],
         "title": "SaidNamesIn",
+        "type": "object"
+      },
+      "SaidOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "at_ms"
+        ],
+        "title": "SaidOut",
         "type": "object"
       },
       "SaidSoFarOut": {
@@ -78622,6 +79235,102 @@
         "title": "SetupVoicesOut",
         "type": "object"
       },
+      "ShareIn": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Ids"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interested",
+                  "undecided",
+                  "not_interested",
+                  "not_reached"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "user_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "User Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "user_ids"
+        ],
+        "title": "ShareIn",
+        "type": "object"
+      },
+      "ShareOut": {
+        "additionalProperties": false,
+        "properties": {
+          "each": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Each",
+            "type": "object"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "left_out",
+          "each"
+        ],
+        "title": "ShareOut",
+        "type": "object"
+      },
       "SharedRuleOut": {
         "additionalProperties": false,
         "description": "A rule every client's agents carry, because a person accepted it.",
@@ -79711,6 +80420,336 @@
           "free_trial"
         ],
         "title": "SlugAvailabilityOut",
+        "type": "object"
+      },
+      "SortedAgentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SortedAgentOut",
+        "type": "object"
+      },
+      "SortedDaysOut": {
+        "additionalProperties": false,
+        "description": "The first and last day of calling them, each on the day they asked for; null for nobody.",
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "named": {
+            "title": "Named",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first",
+          "last",
+          "named"
+        ],
+        "title": "SortedDaysOut",
+        "type": "object"
+      },
+      "SortedGroupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SortedPersonOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SortedGroupOut",
+        "type": "object"
+      },
+      "SortedMemberOut": {
+        "additionalProperties": false,
+        "properties": {
+          "doing": {
+            "title": "Doing",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "you": {
+            "title": "You",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "doing",
+          "you"
+        ],
+        "title": "SortedMemberOut",
+        "type": "object"
+      },
+      "SortedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/SortedAgentOut"
+          },
+          "called": {
+            "title": "Called",
+            "type": "integer"
+          },
+          "groups": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "propertyNames": {
+              "enum": [
+                "interested",
+                "undecided",
+                "not_interested",
+                "not_reached"
+              ]
+            },
+            "title": "Groups",
+            "type": "object"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "team": {
+            "items": {
+              "$ref": "#/components/schemas/SortedMemberOut"
+            },
+            "title": "Team",
+            "type": "array"
+          }
+        },
+        "required": [
+          "called",
+          "groups",
+          "agent",
+          "team",
+          "results",
+          "mine"
+        ],
+        "title": "SortedOut",
+        "type": "object"
+      },
+      "SortedPersonOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call On"
+          },
+          "called_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Called At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone_e164": {
+            "title": "Phone E164",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "result_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Id"
+          },
+          "said": {
+            "items": {
+              "$ref": "#/components/schemas/SaidOut"
+            },
+            "title": "Said",
+            "type": "array"
+          },
+          "tries": {
+            "title": "Tries",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          },
+          "with_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Id"
+          },
+          "with_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Name"
+          }
+        },
+        "required": [
+          "id",
+          "lead_id",
+          "name",
+          "phone_e164",
+          "why",
+          "reason",
+          "moved",
+          "tries",
+          "call_on",
+          "with_id",
+          "with_name",
+          "result",
+          "result_id",
+          "call_id",
+          "called_at",
+          "said"
+        ],
+        "title": "SortedPersonOut",
         "type": "object"
       },
       "SourceOut": {
@@ -81688,6 +82727,45 @@
         "title": "StudioVoicesOut",
         "type": "object"
       },
+      "SubjectExportAnswerOut": {
+        "additionalProperties": false,
+        "description": "What we took this person's answer to the campaign that rang them to be, the sentence\nredacted on write and masked like `summary`, and the day they gave for another call.",
+        "properties": {
+          "asked_for_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked For Day"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "group",
+          "why",
+          "asked_for_day"
+        ],
+        "title": "SubjectExportAnswerOut",
+        "type": "object"
+      },
       "SubjectExportBookingOut": {
         "additionalProperties": false,
         "description": "A booking under this number (`appointments`), which \u00a712 stops and forgets.",
@@ -81770,6 +82848,16 @@
           "call_id": {
             "title": "Call Id",
             "type": "string"
+          },
+          "campaign_answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubjectExportAnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "captured": {
             "additionalProperties": true,
@@ -81913,6 +83001,7 @@
           "summary",
           "recording_available",
           "goal_reason",
+          "campaign_answer",
           "insights",
           "captured",
           "said",
@@ -82033,6 +83122,13 @@
             ],
             "title": "Name"
           },
+          "results": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Results",
+            "type": "array"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -82045,6 +83141,7 @@
           "attempts",
           "last_attempt_at",
           "has_custom_fields",
+          "results",
           "added_at"
         ],
         "title": "SubjectExportCampaignContactOut",
@@ -96690,6 +97787,56 @@
         "title": "WindowOut",
         "type": "object"
       },
+      "WithIn": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "WithIn",
+        "type": "object"
+      },
+      "WithOut": {
+        "additionalProperties": false,
+        "properties": {
+          "lead_id": {
+            "format": "uuid",
+            "title": "Lead Id",
+            "type": "string"
+          },
+          "with_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Id"
+          }
+        },
+        "required": [
+          "lead_id",
+          "with_id"
+        ],
+        "title": "WithOut",
+        "type": "object"
+      },
       "WordingIn": {
         "additionalProperties": false,
         "properties": {
@@ -97146,6 +98293,45 @@
           "body"
         ],
         "title": "WritePromptIn",
+        "type": "object"
+      },
+      "WrittenOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call On"
+          },
+          "does": {
+            "enum": [
+              "done",
+              "again",
+              "no_reply",
+              "stop"
+            ],
+            "title": "Does",
+            "type": "string"
+          },
+          "mark_id": {
+            "format": "uuid",
+            "title": "Mark Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mark_id",
+          "does",
+          "call_on"
+        ],
+        "title": "WrittenOut",
         "type": "object"
       },
       "apps__api__actions__job_routes__SwitchIn": {
@@ -125163,6 +126349,58 @@
         "x-whyb-permission": "leads:dispatch"
       }
     },
+    "/v1/campaigns/{campaign_id}/my-calls": {
+      "get": {
+        "operationId": "read_my_calls_v1_campaigns__campaign_id__my_calls_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCallsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The reader's own people to call from this campaign, in the order to call them",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
     "/v1/campaigns/{campaign_id}/not-cold-calling": {
       "post": {
         "description": "One tick, asked for before the first start, and again when people were added since or the last one is too old: `not_cold_calling.needed` on the campaign says when. Send the `statement_version` that was on the screen. A start or resume without it is refused.",
@@ -126842,6 +128080,455 @@
           "campaigns"
         ],
         "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted": {
+      "get": {
+        "operationId": "sorted_overview_v1_campaigns__campaign_id__sorted_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SortedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Everybody on the campaign's list in the group their answer puts them in, and why",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted/again": {
+      "post": {
+        "operationId": "call_them_again_v1_campaigns__campaign_id__sorted_again_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgainOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Have the agent call some of these people once more, with something to do this time",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted/aim": {
+      "post": {
+        "operationId": "suggested_aim_v1_campaigns__campaign_id__sorted_aim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AimOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One suggested aim for calling a group again, made anew when its calls changed",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted/marks/{mark_id}/undo": {
+      "post": {
+        "operationId": "undo_mark_v1_campaigns__campaign_id__sorted_marks__mark_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mark_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mark Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Take back a move or a result: your own, or anybody's for the owner",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:write"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted/people/{contact_id}/move": {
+      "post": {
+        "operationId": "move_person_v1_campaigns__campaign_id__sorted_people__contact_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Put one person in another group; it stands until a newer answered call",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted/people/{contact_id}/result": {
+      "post": {
+        "operationId": "write_result_v1_campaigns__campaign_id__sorted_people__contact_id__result_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Write down how your own call with one person went",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:write"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted/share": {
+      "post": {
+        "operationId": "share_people_v1_campaigns__campaign_id__sorted_share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Share these people evenly among members of the business, each of whom is told",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/sorted/{group}": {
+      "get": {
+        "operationId": "sorted_group_v1_campaigns__campaign_id__sorted__group__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "enum": [
+                "interested",
+                "undecided",
+                "not_interested",
+                "not_reached"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SortedGroupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The people of one group, or of one reason in it, with the words they were placed by",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:read"
       }
     },
     "/v1/campaigns/{campaign_id}/sources": {
@@ -140713,6 +142400,57 @@
           "crm"
         ],
         "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/leads/{lead_id}/with": {
+      "put": {
+        "description": "The new member is told by bell and email, the one before no longer has them, and no agent calls them while somebody has them. `assigned_to` on the person is the same fact.",
+        "operationId": "reassign_person_v1_leads__lead_id__with_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Give one person to another member to call, or back to the business",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "leads:write"
       }
     },
     "/v1/legal/acceptances": {

@@ -253,6 +253,16 @@ class DueCallback:
 #: not that the person asked for it — they may not have.
 CLIENT_SCHEDULE_PREFIX: Final = "client-schedule:"
 
+#: One a person scheduled from a campaign's sorted people, to call them again with something to do
+#: (`campaigns/call_again`, D-1413): its note is that aim, and the agent is told of the call it
+#: follows. Still a call a person scheduled, in every list and rule that asks.
+AGAIN_PREFIX: Final = "client-schedule:again:"
+_IS_AGAIN: Final = "left(s.source_execution_id, 22) = 'client-schedule:again:'"
+#: How long after its day such a call may still be made. Nobody waits by the phone for it, and a
+#: long list can outlast the lines of one day; then it ends as any call back not made in time.
+AGAIN_KEEPS: Final[timedelta] = timedelta(days=3)
+AGAIN_TAKES_OVER_REASON: Final = "You set up another call to them, which takes its place."
+
 #: `source_execution_id` prefixes of a call-back the post-call reading booked because the
 #: caller asked to talk again and no call-back was booked in the call
 #: (`workers/after_call_callbacks`): at the time they named, or at the default when they
@@ -338,6 +348,10 @@ _OUR_OWN_CALL: Final[dict[CallWhy | None, str]] = {
 }
 
 
+def our_own_call(why: CallWhy | None) -> str:
+    return _OUR_OWN_CALL.get(why, _OUR_OWN_CALL[None])
+
+
 async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing:
     """What booked this call-back, and so what it may say (D-1170). Only a caller's own request
     reads as one: until then a missed caller, a Follow-up and a new lead's next try were all
@@ -356,6 +370,10 @@ async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing
             session, of_booking, agent_id=callback.agent_id
         )
         return WhyWeRing(None, told_of_it, name)
+    if source is not None and source.startswith(AGAIN_PREFIX):
+        from apps.api.campaigns.call_again import told as told_again
+
+        return await told_again(session, callback)
     if source is not None and source.startswith(CLIENT_SCHEDULE_PREFIX):
         return WhyWeRing(None, context_note(callback.requested_at, callback.note, source=source))
     if new_lead_attempt(source) is not None:
@@ -579,6 +597,63 @@ def _ours_to_wait_for() -> list[str]:
         "engine_rate_limited",
         *sorted(ENGINE_DOWN_CODES),
     ]
+
+
+async def taken_over(session: AsyncSession, *, campaign_id: UUID, phones: Sequence[str]) -> int:
+    """Call off what these people were waiting for from this campaign, now that a call to each was
+    set up by hand (`campaigns/call_again`): rung for both, they would be called twice. The call it
+    was promised on goes on saying that one is booked, which is so. Returns how many."""
+    result = await session.execute(
+        text(
+            "UPDATE scheduled_callbacks s SET status = 'cancelled', settled_at = now(), "
+            "  last_refusal_reason = :reason, updated_at = now() FROM calls k "
+            "WHERE k.id = s.source_call_id AND k.campaign_id = :cid AND s.status = 'scheduled' "
+            f"  AND s.phone_e164 = ANY(:phones) AND NOT {_IS_AGAIN} RETURNING s.id"
+        ),
+        {"reason": AGAIN_TAKES_OVER_REASON, "cid": campaign_id, "phones": list(phones)},
+    )
+    return len(result.scalars().all())
+
+
+async def carry_over_again(session: AsyncSession, *, now: datetime | None = None) -> int:
+    """Keep the calls of a campaign's people called again that did not get a line in their time, for
+    `AGAIN_KEEPS` after it: each waits for the campaign's hours, and its grace counts from there.
+    Before `expire_stale`, which ends what this leaves. Returns how many."""
+    # Imported here: both import this module.
+    from apps.api.campaigns.scheduling import first_dial_not_before
+    from apps.api.ingest.lead_policy import business_holidays
+
+    moment = now or datetime.now(UTC)
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT s.id, {effective_hours_sql('c')} FROM scheduled_callbacks s "
+                "JOIN calls k ON k.id = s.source_call_id JOIN campaigns c ON c.id = k.campaign_id "
+                f"WHERE s.status = 'scheduled' AND {_IS_AGAIN} "
+                "  AND s.last_refusal_rule IS DISTINCT FROM :held "
+                "  AND greatest(s.requested_at, coalesce(s.grace_from, s.requested_at)) "
+                f"    < CAST(:now AS timestamptz) - {_GRACE_SQL} "
+                "  AND s.requested_at > CAST(:now AS timestamptz) - CAST(:keeps AS interval) "
+                "FOR UPDATE OF s SKIP LOCKED"
+            ),
+            {
+                "now": moment,
+                "keeps": AGAIN_KEEPS,
+                "held": CAMPAIGN_PAUSED_RULE,
+                "default_grace_minutes": int(GRACE.total_seconds() // 60),
+            },
+        )
+    ).all()
+    holidays = await business_holidays(session) if rows else ()
+    for callback_id, hours in rows:
+        await session.execute(
+            text(
+                "UPDATE scheduled_callbacks SET grace_from = :at, next_attempt_at = :at, "
+                "updated_at = now() WHERE id = :id AND status = 'scheduled'"
+            ),
+            {"id": callback_id, "at": first_dial_not_before(moment, hours, holidays)},
+        )
+    return len(rows)
 
 
 async def expire_stale(session: AsyncSession, *, now: datetime | None = None) -> int:
@@ -975,7 +1050,9 @@ async def claim_due(
                 # mark and this statement still stops the dial.
                 "  AND last_refusal_rule IS DISTINCT FROM :held "
                 f"  AND NOT {_PAUSED_OR_STOPPED} "
-                "  ORDER BY requested_at, id LIMIT :n FOR UPDATE OF s SKIP LOCKED"
+                # Somebody promised a time comes before a list the business set going, however long
+                # that list has waited.
+                f"  ORDER BY {_IS_AGAIN}, requested_at, id LIMIT :n FOR UPDATE OF s SKIP LOCKED"
                 ") "
                 # The refusal that deferred the last attempt is cleared: it is what the
                 # client's screen explains a row with, and from here the row is either
@@ -1534,6 +1611,8 @@ __all__ = [
     "ACCOUNT_REOPENED_REASON",
     "AFTER_CALL_DEFAULT_PREFIX",
     "AFTER_CALL_PREFIX",
+    "AGAIN_PREFIX",
+    "AGAIN_TAKES_OVER_REASON",
     "CAMPAIGN_ARCHIVED_REASON",
     "CAMPAIGN_ARCHIVED_RULE",
     "CAMPAIGN_ENDED_RULES",
@@ -1564,6 +1643,7 @@ __all__ = [
     "cancel_for_phones_fleet_wide",
     "cancel_one",
     "cancel_recalled",
+    "carry_over_again",
     "claim_due",
     "context_note",
     "count_waiting",
@@ -1578,11 +1658,13 @@ __all__ = [
     "hold_if_campaign_paused",
     "link_callback_to_call",
     "list_callbacks",
+    "our_own_call",
     "promise_on_another_call",
     "release_resumed",
     "replace_earlier_promises",
     "settle",
     "settle_dialled",
+    "taken_over",
     "time_from",
     "wait_until_open",
     "why_we_ring",

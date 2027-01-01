@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from typing import Final
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
@@ -25,7 +26,7 @@ from apps.api.agents.dial_through import calls_now, campaign_through, dial_throu
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
 from apps.api.appointments import calls as appointment_calls
 from apps.api.callbacks import service as callbacks
-from apps.api.campaigns import played_message
+from apps.api.campaigns import people_moves, played_message
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
 from apps.api.campaigns.waiting import named_reason
@@ -206,6 +207,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
         settled += await callbacks.call_off_for_ended_campaigns(session, tenant_id=tenant_id)
         await callbacks.hold_for_paused_campaigns(session)
         await callbacks.release_resumed(session)
+        await callbacks.carry_over_again(session)
         settled += await callbacks.expire_stale(session)
         due = await callbacks.claim_due(session, limit=min(slots, MAX_PER_TICK))
     # The claim is COMMITTED here. Everything below runs in its own short transaction.
@@ -301,6 +303,21 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 session, callback, rule=CALLING_HOURS_RULE, reason=CALLING_HOURS_REASON
             ):
                 blocked += 1
+                continue
+            by_hand = (
+                await people_moves.why_not_ring(
+                    session,
+                    campaign_id=await _campaign_of(session, callback),
+                    phone_e164=callback.phone_e164,
+                    since=callback.booked_at,
+                )
+                if booking is None
+                else None
+            )
+            if by_hand is not None:
+                await callbacks.settle(session, callback.id, status="cancelled", reason=by_hand)
+                if step_call is not None:
+                    await follow_up_runner.call_answered_elsewhere(session, step_call)
                 continue
             # THE GATE (hard rule 5), per callback, at the moment of dialling. This is the
             # dispatch tick DNC additions must precede, and its DNC read is uncached — so a
@@ -636,6 +653,13 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             dialled += 1
     await _give_back_after_calls(tenant_id)
     return {"dialled": dialled, "blocked": blocked, "settled": settled}
+
+
+async def _campaign_of(session: AsyncSession, callback: callbacks.DueCallback) -> UUID | None:
+    campaign_id: UUID | None = await session.scalar(
+        text("SELECT campaign_id FROM calls WHERE id = :cid"), {"cid": callback.source_call_id}
+    )
+    return campaign_id
 
 
 class _PlaysAgain:

@@ -36,6 +36,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { placeOf } from "@/lib/places";
 import { useClientRealm } from "@/lib/api/session";
+import { useSortedPeople } from "@/lib/api/sortedPeople";
 import { useOwnWords } from "@/lib/api/ownWords";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
@@ -96,6 +97,8 @@ const CampaignDays = dynamic(() => import("./CampaignTimeline").then((m) => m.Ca
   loading: panelLoading,
 });
 const CampaignCalls = dynamic(() => import("./CampaignCalls").then((m) => m.CampaignCalls), { loading: panelLoading });
+const PeopleOfGroup = dynamic(() => import("./SortedPeople").then((m) => m.PeopleOfGroup), { loading: panelLoading });
+const AfterTheCalls = dynamic(() => import("./SortedPeople").then((m) => m.AfterTheCalls));
 const CampaignLeads = dynamic(() => import("./CampaignLeads").then((m) => m.CampaignLeads), { loading: panelLoading });
 const CampaignQuestions = dynamic(() => import("./CampaignQuestions").then((m) => m.CampaignQuestions), {
   loading: panelLoading,
@@ -120,6 +123,8 @@ function tabLabel(tab: CampaignTab, leads: string, plays: boolean): string {
       return "Progress";
     case "leads":
       return leads;
+    case "undecided":
+      return "Undecided";
     case "calls":
       return "Calls";
     case "improve":
@@ -205,6 +210,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const live = status === "running" || status === "paused";
   const own = useOwnWords();
   const results = useCampaignResults(session, campaignId, live, launched);
+  // The Interested and Undecided tabs count them; a message played to people asks nobody anything.
+  const sorted = useSortedPeople(session, campaignId, launched && !plays);
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
   const questions = useCampaignQuestions(session, campaignId, launched && !plays);
   const list = { href: href(`/c/${slug}/campaigns`), label: "All campaigns" };
@@ -515,6 +522,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </div>
     ) : (
       <FoldGroup rows>
+        {/* While it still calls, most people are only not reached yet. */}
+        {data.status === "completed" ? <AfterTheCalls slug={slug} campaignId={campaignId} onOpen={(next) => selectTab(next === "interested" ? "leads" : "undecided")} /> : null}
         <AfterCutShort slug={slug} campaignId={campaignId}>
           {/* How far it has got and what came of it stand open; what explains them is folded. */}
           <CampaignRun progress={data} campaignId={campaignId} />
@@ -539,7 +548,12 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
         </AfterCutShort>
       </FoldGroup>
     ),
-    leads: () => <CampaignLeads id={campaignId} name={data.name} results={results.data} />,
+    leads: () => (
+      <PeopleOfGroup slug={slug} campaignId={campaignId} group="interested">
+        <CampaignLeads id={campaignId} name={data.name} results={results.data} />
+      </PeopleOfGroup>
+    ),
+    undecided: () => <PeopleOfGroup slug={slug} campaignId={campaignId} group="undecided" />,
     // The calls and their recordings; who was called, person by person, is on People.
     calls: () => (
       <FoldGroup rows>
@@ -579,6 +593,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const counts: Partial<Record<CampaignTab, number | null>> = {
     checks: launched ? null : checksLeft,
     leads: results.data?.interested_leads,
+    undecided: sorted.data?.groups.undecided?.count,
     improve: questions.data?.length,
   };
   const items: TabItem[] = shownTabs.map((tab) => ({

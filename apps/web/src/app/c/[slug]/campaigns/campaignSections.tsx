@@ -17,16 +17,16 @@ import { lookup } from "@/lib/lookup";
 
 import { openFold } from "./FoldSection";
 
-export type CampaignTab = "script" | "people" | "settings" | "checks" | "progress" | "leads" | "calls" | "improve";
+export type CampaignTab = "script" | "people" | "settings" | "checks" | "progress" | "leads" | "undecided" | "calls" | "improve";
 
 /** A draft or scheduled campaign: get it ready. Checks is last because Start follows it. */
 export const DRAFT_TABS: readonly CampaignTab[] = ["script", "people", "settings", "checks"];
 /** A launched campaign: how it is going first, the set-up after it. */
-export const LAUNCHED_TABS: readonly CampaignTab[] = ["progress", "leads", "calls", "script", "people", "settings", "improve"];
+export const LAUNCHED_TABS: readonly CampaignTab[] = ["progress", "leads", "undecided", "calls", "script", "people", "settings", "improve"];
 
 /** The tabs of a campaign that plays a message: nothing to improve, and nobody new to be interested. */
 export function messageTabs(tabs: readonly CampaignTab[], interested: number): readonly CampaignTab[] {
-  return tabs.filter((tab) => tab !== "improve" && (tab !== "leads" || interested > 0));
+  return tabs.filter((tab) => tab !== "improve" && tab !== "undecided" && (tab !== "leads" || interested > 0));
 }
 
 /**
@@ -60,6 +60,8 @@ export function complianceCardId(campaignId: string): string {
 export function agentSectionId(campaignId: string): string {
   return `agent-${campaignId}`;
 }
+/** One of the groups its people were sorted into, among the rows of People. */
+export const groupSection = (group: string) => `people-group-${group}`;
 export const MAIN_TASK_SECTION = "campaign-main-task";
 export const MATERIALS_SECTION = "campaign-materials";
 export const SCRIPT_SECTION = "campaign-script";

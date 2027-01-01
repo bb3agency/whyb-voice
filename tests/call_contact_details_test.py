@@ -69,7 +69,7 @@ def test_the_details_line_keeps_whole_items_within_the_vendors_cut() -> None:
 
 
 def test_the_reason_is_one_line_cut_on_a_word() -> None:
-    note = "They asked to be called back " + "about the subsidy form " * 40
+    note = "They asked to be called back " + "about the subsidy form " * 80
     value = call_reason_value(note)
     assert len(value) <= CALL_REASON_MAX and not value.endswith(" ")
     assert note.startswith(value)
