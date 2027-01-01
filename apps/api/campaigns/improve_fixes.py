@@ -563,22 +563,21 @@ def _undone(script: CallScript, lines: Sequence[_Changed]) -> CallScript | None:
     return undone if all(says.get(path) == said for path, said in parts.items()) else None
 
 
-async def _read_holder(session: AsyncSession, repair: Repair, *, lock: bool = False) -> Any:
-    table = script_heal.table_of(script_heal.holder_kind(repair.place))
-    return (
-        await session.execute(
-            text(f"SELECT script FROM {table} WHERE id = :h{' FOR UPDATE' if lock else ''}"),
-            {"h": repair.place_id},
-        )
-    ).one()
-
-
 async def _script_detail(
     session: AsyncSession, repair: Repair, others: Sequence[Repair], *, lock: bool = False
 ) -> tuple[RepairDetail, CallScript | None]:
     """The repair's own lines, and the script putting it back would save."""
     nothing = RepairDetail(repair, (), None)
-    row = await _read_holder(session, repair, lock=lock)
+    holder = script_heal.holder_kind(repair.place)
+    row = (
+        await session.execute(
+            text(
+                f"SELECT script FROM {script_heal.table_of(holder)} WHERE id = :h"
+                + (" FOR UPDATE" if lock else "")
+            ),
+            {"h": repair.place_id},
+        )
+    ).one()
     versions = (await _versions_of(session, [repair.place_id]))[repair.place_id]
     write = next((v for v in versions if v.id == repair.version_id), None)
     if write is None or write.over_id is None or not row.script:
@@ -586,9 +585,7 @@ async def _script_detail(
     scripts = await _scripts(session, [write.id, write.over_id])
     before, after = scripts[write.over_id], scripts[write.id]
     script = CallScript.model_validate(row.script)
-    lint = await script_heal.holder_lint_context(
-        session, script_heal.holder_kind(repair.place), repair.place_id, repair.agent_id
-    )
+    lint = await script_heal.holder_lint_context(session, holder, repair.place_id, repair.agent_id)
     changes = _standing(script, _changed(before, after))
     mine = _lines_of(repair.kind, before, changes, lint)
     lines = tuple(c.line for c in mine)

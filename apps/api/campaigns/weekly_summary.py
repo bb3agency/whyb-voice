@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.campaigns import account_improve, diagnose, improve_fixes
+from apps.api.campaigns.account_improve import STEPS_SQL, still_to_come_sql
 from apps.api.campaigns.models import WEEKLY_SUMMARY_MAX
 from apps.api.core.shares import percent_words, whole_percent
 from apps.api.crm.cut_short import cut_short_sql
@@ -117,10 +118,10 @@ async def _worst_step(
                 "(array_agg(s->>'name' ORDER BY c.started_at DESC NULLS LAST))[1] AS name, "
                 "count(*) FILTER (WHERE s->>'state' = 'reached') AS reached, "
                 # A step the call went past lost nobody: the person was still there.
-                f"count(*) FILTER (WHERE {account_improve.still_to_come_sql('s')}) "
+                f"count(*) FILTER (WHERE {still_to_come_sql('s')}) "
                 "AS not_reached, "
                 "count(*) FILTER (WHERE s->>'state' = 'unclear') AS unclear, count(*) AS judged "
-                f"FROM calls c CROSS JOIN LATERAL {account_improve.STEPS_SQL} s "
+                f"FROM calls c CROSS JOIN LATERAL {STEPS_SQL} s "
                 f"WHERE {_REAL} AND (c.campaign_id IS NOT NULL OR c.inbound_line_id IS NOT NULL) "
                 "AND (s->>'step') ~ '^[0-9]{1,3}$' "
                 # Where a call we cut short had got to is no step's fault.
