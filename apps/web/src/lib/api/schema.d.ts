@@ -31879,6 +31879,8 @@ export interface components {
             bin_edges_s: number[];
             /** Bin S */
             bin_s: number;
+            /** Calls */
+            calls: number;
             /**
              * Group By
              * @enum {string}
@@ -31886,8 +31888,12 @@ export interface components {
             group_by: "agent" | "outcome" | "business_outcome";
             /** Groups */
             groups: components["schemas"]["DurationGroupOut"][];
+            /** Median S */
+            median_s: number | null;
             /** Other Calls */
             other_calls: number;
+            /** P90 S */
+            p90_s: number | null;
             window: components["schemas"]["RangeOut"];
         };
         /** EarlyHangUpsOut */
@@ -37398,6 +37404,8 @@ export interface components {
             live: boolean;
             /** Name */
             name: string;
+            /** Plays Message */
+            plays_message: boolean;
             /** Status */
             status: string;
             /** Untouched */
@@ -41530,6 +41538,22 @@ export interface components {
             stayed: number;
         };
         /**
+         * PerformanceEndingOut
+         * @description The calls that ended one way. Every call is in exactly one of these: they add up to
+         *     `funnel.calls`, and the `answered` ones to `funnel.connected`.
+         */
+        PerformanceEndingOut: {
+            /** Calls */
+            calls: number;
+            /** Key */
+            key: string;
+            /**
+             * Pickup
+             * @enum {string}
+             */
+            pickup: "answered" | "not_answered" | "running";
+        };
+        /**
          * PerformanceFunnelOut
          * @description Calls → connected conversations → LEADS that moved past `new` (crm/performance.py
          *     states each definition; `qualified` is lead-level on purpose).
@@ -41554,6 +41578,8 @@ export interface components {
             connect_rate_pct: number | null;
             /** Days */
             days: number;
+            /** Endings */
+            endings: components["schemas"]["PerformanceEndingOut"][];
             funnel: components["schemas"]["PerformanceFunnelOut"];
             /** Inbound */
             inbound: number;
@@ -44306,6 +44332,8 @@ export interface components {
         QualityWeeksOut: {
             /** Gap Agents */
             gap_agents: components["schemas"]["QualityGapAgentOut"][];
+            /** Goal Set */
+            goal_set: boolean;
             /** Weeks */
             weeks: components["schemas"]["QualityWeekOut"][];
         };

@@ -148,7 +148,9 @@ _QUALITY_SQL: Final = (
     "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM knowledge_gap_occurrences g "
     "WHERE g.call_id = c.id)) AS not_known, "
     "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM call_mistakes m "
-    "WHERE m.call_id = c.id)) AS mistakes "
+    "WHERE m.call_id = c.id)) AS mistakes, "
+    "bool_or(EXISTS (SELECT 1 FROM campaigns g WHERE g.id = c.campaign_id "
+    "AND g.goal IS NOT NULL)) AS goal_set "
     "FROM calls c WHERE c.started_at >= :start AND c.started_at < :end "
     f"AND c.summary_state = 'ready' AND {REAL_CALL_SQL} GROUP BY 1"
 )
@@ -194,6 +196,7 @@ async def quality_weeks(
     gaps = (await session.execute(text(_GAP_AGENTS_SQL), {"limit": MAX_GAP_AGENTS})).all()
     return QualityWeeksOut(
         weeks=out,
+        goal_set=any(bool(r.goal_set) for r in rows),
         gap_agents=[
             QualityGapAgentOut(agent_id=r.agent_id, name=str(r.name), open_questions=int(r.n))
             for r in gaps

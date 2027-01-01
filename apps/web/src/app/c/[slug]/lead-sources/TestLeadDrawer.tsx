@@ -17,7 +17,7 @@ import {
 } from "@/components/ui";
 import type { LeadSource, LeadSourceDryRun, useTestWebhook } from "@/lib/api/leadSources";
 
-import { rowName } from "./SourcesList";
+import { rowName } from "./SourceCards";
 
 /** The sample as fields, or null while the text under "The whole sample" does not read as one. */
 function asObject(text: string): Record<string, unknown> | null {

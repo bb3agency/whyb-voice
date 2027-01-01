@@ -534,79 +534,92 @@ describe("the activity figures come from the server or are absent", () => {
 });
 
 describe("how changes take effect", () => {
-  it("reads the call-cap bounds off the API instead of hardcoding ten minutes", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        "/v1/agents/lanes": {
-          ...LANES,
-          call_cap_default_s: 900,
-          call_cap_min_s: 120,
-          call_cap_max_s: 1800,
-        },
-      }),
-    );
+  const lane = (field: string, speed: string, why = `Why ${field}.`) => ({ field, lane: speed, precedence: 2, why });
+  const TODAY = [
+    lane("script", "staged"),
+    lane("max_call_duration_s", "live"),
+    lane("training", "live"),
+    lane("voice", "live"),
+  ];
+  const HEARD = "Save it, and the next caller hears it";
 
-    // WAIT FOR THE BODY, NOT THE SUMMARY. "When changes reach callers" is now the title of a
-    // `<Disclosure>` (UX-DOCTRINE §3 — platform reference material, read once), and a
-    // disclosure's summary paints immediately while `GET /v1/agents/lanes` is still in
-    // flight. Awaiting the summary would let every assertion below run against an empty
-    // body and pass vacuously, which is worse than failing.
-    await screen.findByText(/Call limit: 15 minutes by default/);
-    expect(container.textContent).toContain(
-      "Call limit: 15 minutes by default",
-    );
-    expect(container.textContent).toContain("Set 2 minutes to 30 minutes");
+  async function guide(lanes: ReturnType<typeof lane>[], over: Partial<typeof LANES> = {}) {
+    const view = await renderClientPage(page, routes({ "/v1/agents/lanes": { ...LANES, ...over, lanes } }));
+    // Wait for the body: the row's name paints while the lanes are still being read.
+    await screen.findByText(/A call already on keeps/);
+    return view;
+  }
+  const card = (name: string) => screen.getByRole("region", { name, hidden: true }).textContent;
+
+  it("draws a card for each lane the server sends, and claims the next call", async () => {
+    const { container } = await guide(TODAY);
+
+    expect(container.textContent).toContain(HEARD);
+    expect(container.textContent).toContain("From the next call");
+    expect(card("Voice")).toContain("How it sounds, not what it says");
+    expect(card("What it knows")).toContain("even during a call");
+    expect(card("Script")).toContain("Once its line or campaign is live");
+    expect(card("Call length")).toContain("10 minutes by default. Set 1 to 60");
+    // Knowledge can be looked up mid-call, so the whole call is not said to be unchanged.
+    expect(container.textContent).not.toContain("goes on as it was");
+  });
+
+  it("draws no card for a lane the server does not send", async () => {
+    await guide([lane("voice", "live")]);
+
+    expect(screen.getByRole("region", { name: "Voice", hidden: true })).toBeTruthy();
+    for (const name of ["What it knows", "Script", "Call length"]) {
+      expect(screen.queryByRole("region", { name, hidden: true })).toBeNull();
+    }
+  });
+
+  it("claims nothing when the server sends no lane", async () => {
+    const { container } = await guide([]);
+
+    expect(container.textContent).toContain("We cannot tell when changes apply");
+    expect(container.textContent).not.toContain(HEARD);
+    expect(container.textContent).not.toContain("From the next call");
+  });
+
+  it("reads the call limits off the server, in words when they are not whole minutes", async () => {
+    const { container } = await guide(TODAY, {
+      call_cap_default_s: 900,
+      call_cap_min_s: 90,
+      call_cap_max_s: 1800,
+    });
+
+    expect(card("Call length")).toContain("15 minutes by default. Set 1 min 30 s to 30 minutes");
     expect(container.textContent).not.toContain("10 minutes");
   });
 
-  it("puts an unrecognised lane where it claims nothing, not under 'applies straight away'", async () => {
-    // `lane` is a bare `string` on `LaneOut`. A split of staged-versus-everything would
-    // announce a lane this build has never seen as immediate — a promise about a live
-    // phone line, made from a value we do not understand.
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        "/v1/agents/lanes": {
-          ...LANES,
-          lanes: [
-            ...LANES.lanes,
-            {
-              field: "webhook",
-              lane: "scheduled",
-              precedence: 2,
-              why: "Applied at the next maintenance window.",
-            },
-          ],
-        },
-      }),
-    );
+  it("says a lane that waits waits, in the server's words", async () => {
+    const { container } = await guide([lane("voice", "staged", "It waits for Apply."), lane("training", "live")]);
 
-    // The disclosure's BODY, for the reason given on the test above.
-    const immediate = (await screen.findByText("Applies straight away"))
-      .parentElement;
-    expect(immediate?.textContent).toContain("Its voice");
-    expect(immediate?.textContent).not.toContain("Webhook");
-    expect(container.textContent).toContain("Ask us");
-    // The unnamed field still appears — a lane the client cannot see is worse than an ugly
-    // label (FIELD_LABELS falls through to the field's name as words).
-    expect(container.textContent).toContain("Webhook");
+    expect(card("Voice")).toContain("Waits to be applied");
+    expect(card("Voice")).toContain("It waits for Apply.");
+    expect(card("Voice")).not.toContain("How it sounds");
+    expect(container.textContent).not.toContain(HEARD);
+    expect(container.textContent).not.toContain("From the next call");
+  });
+
+  it("claims nothing for a lane or a field this build does not know", async () => {
+    // `lane` is a bare `string` on `LaneOut`.
+    const { container } = await guide([...TODAY, lane("webhook", "scheduled", "At the next maintenance window.")]);
+
+    expect(card("Webhook")).toContain("We cannot tell when these apply. Ask us.");
+    expect(card("Webhook")).toContain("At the next maintenance window.");
+    expect(container.textContent).not.toContain(HEARD);
+    expect(container.textContent).not.toContain("From the next call");
+  });
+
+  it("shows the server's own sentence for a new field that is live", async () => {
+    await guide([lane("webhook", "live", "Used at once.")]);
+
+    expect(card("Webhook")).toContain("Used at once.");
   });
 });
 
 describe("an agent has no script of its own (D-997)", () => {
-  it("lists no script lane, and says scripts are on lines and campaigns", async () => {
-    const { container } = await renderClientPage(page, routes());
-
-    const immediate = (await screen.findByText("Applies straight away")).parentElement;
-    expect(immediate?.textContent).toContain("Its voice");
-    expect(container.textContent).not.toContain("What the agent says");
-    expect(container.textContent).not.toContain("It waits for Apply");
-    expect(container.textContent).not.toContain("Waits to be applied");
-    expect(container.textContent).not.toContain("Script changes: only once you put them live");
-    expect(container.textContent).toContain("So do scripts, on a line or campaign that is live.");
-  });
-
   it("does not say switching on needs a script", async () => {
     const { MOVE_COPY } = await import("@/app/c/[slug]/agents/AgentLifecycle");
     expect(MOVE_COPY.activate.hint).not.toMatch(/script/i);

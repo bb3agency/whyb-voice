@@ -25,8 +25,8 @@
   ],
   "notes": [
     "To go back to your usual hours, press [[Use business hours]], then [[Save]].",
-    "Your usual hours are in [[{People}]], then [[Sources and hours]], under [[How new {people} are called]].",
-    "Holidays are set there too, in [[Holidays (no calls)]]. No campaign calls anybody on a holiday."
+    "Your usual hours are in [[{People}]], then [[Sources and hours]], under [[When we call them]].",
+    "Holidays are set there too, in [[Holidays]]. No campaign calls anybody on a holiday."
   ],
   "screen": "/c/{slug}/campaigns",
   "permission": "leads:dispatch",
@@ -41,6 +41,7 @@
   "sources": [
     "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
     "apps/web/src/app/c/[slug]/campaigns/OtherCallSettings.tsx",
+    "apps/web/src/app/c/[slug]/lead-sources/CallingHours.tsx",
     "apps/web/src/app/c/[slug]/lead-sources/CallingPlan.tsx",
     "packages/shared/src/whyb_shared/calling_window.py",
     "apps/api/campaigns/service.py",
