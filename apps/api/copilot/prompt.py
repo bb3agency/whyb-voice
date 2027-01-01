@@ -190,9 +190,8 @@ MAX_SCREEN_CHARS: Final = 200_000
 #: `model_spec.md` @ main, read 2 Sep 2026). So the model family is withheld DELIBERATELY,
 #: against that default, by a developer-level instruction the spec explicitly provides for —
 #: and the withholding is stated out loud, with the place the answer is actually published,
-#: rather than dodged. A pointer beats a refusal: the register at `/legal/subprocessors`
-#: names Microsoft/Azure OpenAI, OpenAI and Google — checked, `apps/web/src/lib/legal/
-#: subprocessors.ts` — so this sends the person somewhere true. The path is RELATIVE because
+#: rather than dodged. A pointer beats a refusal: `/legal/subprocessors` is where we publish
+#: who processes what, so this sends the person somewhere true. The path is RELATIVE because
 #: the same Next.js app serves both the dashboard and `/legal/[slug]`, and a host spelled
 #: into a prompt is a host that goes stale.
 #:
