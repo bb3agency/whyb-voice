@@ -23,10 +23,9 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture
 def standby_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No Azure, no Gemini: the standby answers first."""
+    """No Gemini: the standby answers first."""
     settings = get_settings()
     gemini_is_off(monkeypatch)
-    monkeypatch.setattr(settings, "gemini_api_key", None, raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
 
 

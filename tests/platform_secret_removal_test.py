@@ -36,7 +36,7 @@ from apps.api.ops.model_pricing import (
     PROVIDER_CREDENTIAL,
     attest_price,
     installed_llm_legs,
-    offerable_models,
+    model_offerability,
 )
 from apps.api.ops.pricing_snapshot import (
     install_pricing_readers,
@@ -52,12 +52,11 @@ from apps.api.ops.secret_service import (
     set_secret,
 )
 from apps.workers import chat
-from apps.workers.extraction import AZURE_PROVIDER, GOOGLE_PROVIDER
+from apps.workers.extraction import GOOGLE_PROVIDER, SARVAM_PROVIDER
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.admin_security_test import _make_admin
-from tests.gemini_serving import gemini_serves
 from tests.platform_secrets_test import (
     KEY,
     SECRET,
@@ -68,7 +67,6 @@ from tests.platform_secrets_test import (
     _request,
 )
 from whyb_shared.config import Settings
-from whyb_shared.engine import LLM_MODELS
 
 GOOGLE_KEY = PROVIDER_CREDENTIAL["google"]
 GOOGLE_MODEL = "gemini-2.5-flash-lite"
@@ -357,23 +355,21 @@ async def test_removing_the_google_key_takes_every_gemini_model_off_the_offer() 
     await _install_google(admin, now)
     async with untenanted_session() as session:
         assert "google" in await installed_llm_legs(session)
-        assert GOOGLE_MODEL in await offerable_models(session, at=now)
+        assert (await model_offerability(session, at=now))[GOOGLE_MODEL].offerable
 
     async with untenanted_session() as session:
         await remove_secret(session, key=GOOGLE_KEY, actor_id=admin)
     async with untenanted_session() as session:
         assert "google" not in await installed_llm_legs(session)
-        assert not {m for m in await offerable_models(session, at=now) if m in _gemini_models()}
+        offers = await model_offerability(session, at=now)
+        assert not [model for model, offer in offers.items() if offer.offerable]
 
     # And through the seam every picker and the copilot read.
     install_pricing_readers()
     await refresh_pricing_snapshot()
     assert "google" not in llm_models.installed_llm_providers()
-    assert not llm_models.offerable_models() & _gemini_models()
-
-
-def _gemini_models() -> frozenset[str]:
-    return frozenset(m for m, spec in LLM_MODELS.items() if spec.provider == "google")
+    assert not llm_models.off_call_offerable_models()
+    assert not llm_models.own_model_offerable_models()
 
 
 async def test_the_copilot_sends_nothing_to_google_after_the_key_is_removed(
@@ -382,7 +378,7 @@ async def test_the_copilot_sends_nothing_to_google_after_the_key_is_removed(
     """The founder's case: the key was replaced with junk, the assistant still called
     Gemini, got an HTTP error and fell back. After a removal the tier's Gemini model is not
     offerable, so the selector never chooses Google — even on a process whose `Settings`
-    still holds the stale key — and the answer comes from the platform's Azure leg."""
+    still holds the stale key — and the answer comes from the standby."""
     admin, now = await _admin_id(), datetime.now(UTC)
     await _install_google(admin, now)
     async with untenanted_session() as session:
@@ -393,8 +389,7 @@ async def test_the_copilot_sends_nothing_to_google_after_the_key_is_removed(
     settings = get_settings()
     monkeypatch.setattr(settings, "copilot_fast_model", GOOGLE_MODEL, raising=False)
     monkeypatch.setattr(settings, "gemini_api_key", "..", raising=False)
-    gemini_serves(monkeypatch)
-    monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
+    monkeypatch.setattr(settings, "sarvam_api_key", "s-test", raising=False)
     assert tier_model("fast") == GOOGLE_MODEL
     leg = tier_leg("fast")
     assert leg.provider == GOOGLE_PROVIDER and not leg.serves_dashboard
@@ -408,10 +403,17 @@ async def test_the_copilot_sends_nothing_to_google_after_the_key_is_removed(
         yield chat.StreamEvent(text="Nine.")
         yield chat.StreamEvent(outcome=chat.ChatOutcome(content="Nine.", finish_reason="stop"))
 
+    async def _complete(
+        chat_leg: chat.ChatLeg, messages: Sequence[Any], **kwargs: Any
+    ) -> chat.ChatOutcome:
+        sent.append(chat_leg)
+        return chat.ChatOutcome(content="Nine.", finish_reason="stop")
+
     monkeypatch.setattr(chat, "stream", _stream)
+    monkeypatch.setattr(chat, "complete", _complete)
     events = [e async for e in copilot_service.run_copilot(PAYLOAD, tenant_leg=leg)]
 
     assert sent, "the copilot answered without any leg"
     assert all(chat_leg.dialect != "google" for chat_leg in sent)
     spend = events[-1].spend
-    assert spend is not None and spend.capability.provider == AZURE_PROVIDER
+    assert spend is not None and spend.capability.provider == SARVAM_PROVIDER

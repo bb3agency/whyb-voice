@@ -21,11 +21,11 @@ GOOGLE = chat.ChatLeg(
     wire_model="gemini-3.1-flash-lite",
     dialect="google",
 )
-AZURE = chat.ChatLeg(
-    url="https://res.test/openai/v1/chat/completions",
-    api_key="az-test",
-    wire_model="dep",
-    dialect="google",
+SARVAM = chat.ChatLeg(
+    url="https://sarvam.test/v1/chat/completions",
+    api_key="s-test",
+    wire_model="sarvam-105b",
+    dialect="sarvam",
 )
 ANSWER = {
     "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
@@ -131,7 +131,7 @@ async def test_only_the_standard_attempts_failure_is_raised() -> None:
 
 async def test_a_leg_with_no_flex_tier_ignores_the_request() -> None:
     provider = _Provider(200)
-    outcome = await _complete(provider, AZURE, chat.FlexRequest(wait_s=45))
+    outcome = await _complete(provider, SARVAM, chat.FlexRequest(wait_s=45))
     assert len(provider.bodies) == 1 and "service_tier" not in provider.bodies[0]
     assert outcome.service_tier == "standard"
 
@@ -181,8 +181,10 @@ async def test_the_background_leg_reports_the_tier_that_served(
     monkeypatch.setattr(chat, "complete", _served)
     gemini = BackgroundLeg(GOOGLE, "gemini-3.1-flash-lite", model_tiers.FlexAllowance("kb_gloss"))
     assert (await gemini.complete([], task="kb_gloss", timeout_s=30, max_tokens=10))[1] == "flex"
-    azure = BackgroundLeg(AZURE, "gpt-4o-mini")
-    assert (await azure.complete([], task="kb_gloss", timeout_s=30, max_tokens=10))[1] == "standard"
+    standby = BackgroundLeg(SARVAM, "sarvam-105b")
+    assert (await standby.complete([], task="kb_gloss", timeout_s=30, max_tokens=10))[
+        1
+    ] == "standard"
     assert sent[0] is not None and sent[1] is None
 
 
@@ -193,8 +195,6 @@ async def test_the_background_leg_reports_the_tier_that_served(
 def keyed(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "gemini_api_key", "g-test", raising=False)
-    for field in ("azure_openai_resource", "azure_openai_api_key", "azure_openai_deployment"):
-        monkeypatch.setattr(settings, field, None, raising=False)
 
     async def _quiet(*args: Any, **kwargs: Any) -> None:
         return None

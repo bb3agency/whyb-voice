@@ -21,7 +21,7 @@ What this file protects, in the order it costs money:
   is REFUSED, under target is merely WARNED, whichever cells happen to be which.
 - **One conversion**: every frozen dollar leg is struck at `PLANNING_USD_INR` (D-768), so
   the two floors cannot disagree about a leg they share.
-- **`BASE_RATE_LLM_MODEL` is the model the floor's LLM leg is priced at**, so the floor and
+- **`PLAN_RATE_MODEL_REFERENCE` is the model the floor's LLM leg is priced at**, so the floor and
   the frozen plan rate cannot come to be struck against two different models.
 """
 
@@ -32,8 +32,6 @@ from decimal import Decimal
 import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE, card_refusals, pack_rate_margin
 from apps.api.billing.rates import (
-    AZURE_OPENAI_DEFAULT_MODEL,
-    BASE_RATE_LLM_MODEL,
     CARTESIA_BEST_MARGINAL_COST_INR_PER_MIN,
     CARTESIA_COST_FLOOR_INR_PER_MIN,
     CARTESIA_MARGINAL_TTS_INR_PER_10K_CHARS,
@@ -67,6 +65,7 @@ from apps.api.billing.rates import (
     stt_rate_inr_per_minute,
     tts_inr_per_call_minute,
 )
+from whyb_shared.past_llm_models import PAST_LLM_MODELS, PLAN_RATE_MODEL_REFERENCE
 
 #: The published TELEPHONY estimate (TRD §10.1, ₹0.35-0.50/min) that neither floor carries.
 #: Written here as a literal on purpose: the point of the assertion is that no constant in
@@ -84,7 +83,7 @@ def test_the_clear_floor_is_the_sum_of_its_four_named_legs() -> None:
     legs = (
         ENGINE_PLATFORM_FEE_INR_PER_MIN,
         stt_rate_inr_per_minute(),
-        llm_cost_inr_per_minute(COST_FLOOR_REFERENCE_CALL_MINUTES, model=BASE_RATE_LLM_MODEL),
+        llm_cost_inr_per_minute(COST_FLOOR_REFERENCE_CALL_MINUTES, model=PLAN_RATE_MODEL_REFERENCE),
         tts_inr_per_call_minute(TTS_ASSUMED_CHARS_PER_CALL_MINUTE[1]),
     )
     assert (
@@ -134,18 +133,20 @@ def test_a_warm_instance_costs_the_same_whether_or_not_a_call_is_on_it() -> None
 def test_the_llm_leg_is_priced_at_the_base_rate_model_and_the_longest_published_call() -> None:
     """The floor's LLM leg is the BASE-RATE model at TRD §10.1's longest published point.
 
-    Two properties, each load-bearing. The MODEL: `BASE_RATE_LLM_MODEL` is the model the
-    plan rate is frozen against, and a floor struck at a different one would drift from the
-    rate it is defending the moment the platform default moved (it already has — the
-    platform default is `gemini-2.5-flash-lite`, this is not). The LENGTH: the in-call LLM
-    curve is quadratic in call duration, so ten minutes is the worst of the three points the
-    doc publishes and a floor takes the worst case.
+    Two properties, each load-bearing. The MODEL is the one every plan rate was struck against
+    ($0.15 in, $0.60 out per million tokens), which no call runs any more: a floor struck at the
+    model in service would drift from the rate it defends each time ours changes. The LENGTH: the
+    curve is quadratic in call duration, so a floor takes the longest of the three published.
     """
-    assert BASE_RATE_LLM_MODEL == AZURE_OPENAI_DEFAULT_MODEL
+    reference = PAST_LLM_MODELS[PLAN_RATE_MODEL_REFERENCE]
+    assert (reference.input_usd_per_mtok, reference.output_usd_per_mtok) == (
+        Decimal("0.15"),
+        Decimal("0.60"),
+    )
     assert COST_FLOOR_REFERENCE_CALL_MINUTES == 10
-    ten = llm_cost_inr_per_minute(10, model=BASE_RATE_LLM_MODEL)
+    ten = llm_cost_inr_per_minute(10, model=PLAN_RATE_MODEL_REFERENCE)
     for shorter in (1, 5):
-        assert llm_cost_inr_per_minute(shorter, model=BASE_RATE_LLM_MODEL) < ten
+        assert llm_cost_inr_per_minute(shorter, model=PLAN_RATE_MODEL_REFERENCE) < ten
 
 
 def test_neither_floor_carries_a_telephony_leg() -> None:

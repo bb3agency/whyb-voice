@@ -21,8 +21,9 @@ GEMINI_LEG = TenantModelLeg(
 )
 
 
-def gemini_serves(monkeypatch: pytest.MonkeyPatch, *, key: str = "gm-test") -> TenantModelLeg:
-    """Our Gemini serves every dashboard job. The prices are the catalogue's, recorded."""
+def record_gemini_prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every Gemini model has a recorded price: the catalogue's own. No Gemini list price is
+    billable by itself (hard rule 7), so a test that meters one needs this."""
     priced = MappingProxyType(
         {
             model: rates.LlmPriceAttestation(
@@ -36,10 +37,15 @@ def gemini_serves(monkeypatch: pytest.MonkeyPatch, *, key: str = "gm-test") -> T
             for model, spec in LLM_MODELS.items()
         }
     )
+    monkeypatch.setattr(rates, "_attestation_reader", lambda: priced)
+
+
+def gemini_serves(monkeypatch: pytest.MonkeyPatch, *, key: str = "gm-test") -> TenantModelLeg:
+    """Our Gemini serves every dashboard job. The prices are the catalogue's, recorded."""
+    record_gemini_prices(monkeypatch)
     monkeypatch.setattr(get_settings(), "gemini_api_key", key, raising=False)
     monkeypatch.setattr(llm_models, "_credential_reader", lambda: frozenset({"google"}))
     monkeypatch.setattr(llm_models, "_data_use_reader", lambda: frozenset({"google"}))
-    monkeypatch.setattr(rates, "_attestation_reader", lambda: priced)
     return GEMINI_LEG
 
 

@@ -1,8 +1,8 @@
 """A console setting that still names a model its maker has shut down.
 
-Production saved `gemini-2.5-flash` for the Plus tier in October 2026 and Google turned it off on
-1 December. The row must cost nothing: every process starts, other settings save, agents and Pip
-run on a default that works, and the operator is asked to choose another.
+Production saved `gemini-2.5-flash` in October 2026 and Google turned it off on 1 December. The row
+must cost nothing: every process starts, other settings save, agents and Pip run on a default that
+works, and the operator is asked to choose another.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from uuid import uuid4
 
 import pytest
 from apps.api.agents.assist_leg import google_assist_leg
-from apps.api.agents.llm_models import resolve_llm_model
 from apps.api.agents.own_model import own_model_for
 from apps.api.core import platform_config as pc
 from apps.api.core.settings import get_settings
@@ -26,16 +25,15 @@ from tests.admin_security_test import _make_admin
 from tests.own_call_loop_test import config
 from tests.platform_config_routes_test import _auth, _client, _etag
 from whyb_shared.config import Settings
-from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT, PLATFORM_DEFAULT_LLM_MODEL
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 from whyb_shared.model_lifecycle import is_shut_down
 
 GONE = "gemini-2.5-flash"
 #: Every setting that names a language model of ours and could hold it.
 MODEL_KEYS = (
-    "llm_tier_plus_model",
-    "platform_llm_model",
     "in_call_model_default",
     "copilot_fast_model",
+    "copilot_planning_model",
 )
 OTHER_KEY = "pip_notes_hot_lead_hours"
 
@@ -79,7 +77,7 @@ async def alarms(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[list[str]]:
 
 def test_only_a_model_past_its_last_day_is_shut_down() -> None:
     assert is_shut_down(GONE)
-    assert not is_shut_down(PLATFORM_DEFAULT_LLM_MODEL)
+    assert not is_shut_down(COPILOT_FAST_MODEL_DEFAULT)
     assert not is_shut_down("no model of ours")
 
 
@@ -90,16 +88,13 @@ async def test_the_process_runs_on_the_defaults_and_says_which_to_choose_again(
         assert getattr(get_settings(), key) == Settings.model_fields[key].default, key
         assert f"platform_config_row_invalid:{key}" in alarms
     async with untenanted_session() as session:
-        assert await pc.committed_value(session, "platform_llm_model") != GONE
+        assert await pc.committed_value(session, "copilot_fast_model") != GONE
 
 
 async def test_an_agent_and_pip_fall_to_the_platforms_own_model(alarms: list[str]) -> None:
     default = get_settings().in_call_model_default
     assert own_model_for(f"byok:{GONE}") == default
     assert in_call_model(config(uuid4(), uuid4(), engine_own_model=GONE)) == default
-    assert resolve_llm_model(agent_model=None, organization_model=None).model == (
-        PLATFORM_DEFAULT_LLM_MODEL
-    )
     assert google_assist_leg().model == COPILOT_FAST_MODEL_DEFAULT
 
 
@@ -110,9 +105,9 @@ async def test_the_console_opens_saves_the_rest_and_refuses_that_model(
     async with _client() as http:
         listed = await http.get("/v1/ops/config", headers=_auth(token))
         assert listed.status_code == 200, listed.text
-        plus = next(f for f in listed.json()["fields"] if f["key"] == "llm_tier_plus_model")
-        assert (plus["value"], plus["source"]) == (plus["default"], "default")
-        offered = {o["value"]: o["unavailable_reason"] for o in plus["options"]}
+        fast = next(f for f in listed.json()["fields"] if f["key"] == "copilot_fast_model")
+        assert (fast["value"], fast["source"]) == (fast["default"], "default")
+        offered = {o["value"]: o["unavailable_reason"] for o in fast["options"]}
         assert "shut it down" in offered[GONE]
 
         saved = await http.put(
@@ -122,7 +117,7 @@ async def test_the_console_opens_saves_the_rest_and_refuses_that_model(
         )
         assert saved.status_code == 200, saved.text
 
-        key = "llm_tier_plus_model"
+        key = "copilot_fast_model"
         again = await http.put(
             f"/v1/ops/config/{key}",
             headers=_auth(token, config_confirmation(key), await _etag(key)),
@@ -133,6 +128,6 @@ async def test_the_console_opens_saves_the_rest_and_refuses_that_model(
         other = await http.put(
             f"/v1/ops/config/{key}",
             headers=_auth(token, config_confirmation(key), await _etag(key)),
-            json={"value": PLATFORM_DEFAULT_LLM_MODEL, "reason": "a model that runs"},
+            json={"value": COPILOT_FAST_MODEL_DEFAULT, "reason": "a model that runs"},
         )
         assert other.status_code == 200, other.text

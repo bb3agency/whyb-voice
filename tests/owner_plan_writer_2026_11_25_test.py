@@ -442,8 +442,6 @@ def gemini(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "gemini_api_key", "g-test", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)
-    for name in ("azure_openai_resource", "azure_openai_api_key", "azure_openai_deployment"):
-        monkeypatch.setattr(settings, name, None, raising=False)
 
     async def _quiet(*args: Any, **kwargs: Any) -> None:
         return None
