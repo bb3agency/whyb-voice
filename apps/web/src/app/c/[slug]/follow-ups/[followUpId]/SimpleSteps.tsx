@@ -22,7 +22,7 @@ import { stepLines } from "../followUpCopy";
 import { timesMore } from "../situationCopy";
 import { HereTag } from "./StepsTab";
 import { useNewMessage } from "./useNewMessage";
-import { firstCall, firstWait, heldByDraft, messagesOf, waitMinutes, type PlannedMessage } from "./simpleSteps";
+import { firstCall, firstWait, heldByDraft, messagesOf, waitMinutes, type PlannedMessage } from "./situationSteps";
 
 /** The most messages a card takes (`follow_ups/deciding.MAX_MESSAGES`). */
 export const MAX_MESSAGES = 5;

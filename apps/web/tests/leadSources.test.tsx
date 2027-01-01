@@ -226,7 +226,7 @@ describe("the delivery log", () => {
 
     await screen.findByText(/Nothing to show yet/);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getAllByText("None this week")).toHaveLength(2);
+    expect(screen.getAllByText("This week").map((under) => under.previousElementSibling?.textContent)).toEqual(["0", "0"]);
   });
 
   it("shows a rejection with its reason, and absorbed retries as a count", async () => {
@@ -899,7 +899,8 @@ describe("provisioning a lead source", () => {
 
   it("shows a fingerprint in the list and never a secret", async () => {
     const { container } = await renderPage();
-    expect((await screen.findAllByText("a1b2c3d4")).length).toBeGreaterThan(0);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Address of/ }))[0]!);
+    expect((await screen.findByRole("dialog", { name: /^Address of/ })).textContent).toContain("a1b2c3d4");
     // The list response has no secret field at all; this pins the screen to that.
     expect(container.textContent).not.toContain("Copy this secret now");
   });
@@ -1121,7 +1122,7 @@ describe("provisioning a lead source", () => {
       follow_up_name: "Call new leads",
     };
     await renderPage({ [SOURCES_PATH]: sourceList(leadSource({ caller })) });
-    expect(screen.getAllByText("Saved, not called: no consent question").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Saved, not called").length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByRole("button", { name: /^Name the consent question/ })[0]!);
     expect(await screen.findByLabelText("Permission to call")).toBeTruthy();
   });
@@ -1201,14 +1202,14 @@ describe("who calls a source's new leads", () => {
       ),
     });
     // A receiving source that nobody calls says so in words (L3-13).
-    await screen.findAllByText("Leads arrive but nobody calls them");
+    await screen.findAllByText("Nobody calls them");
     const links = screen.getAllByRole("link", { name: /^Switch on calling: who calls leads from/ });
     expect(links[0]?.getAttribute("href")).toContain(`/follow-ups/${FOLLOW_UP_ID}`);
   });
 
   it("asks for an agent when nobody can call", async () => {
     await renderPage({ [SOURCES_PATH]: sourceList(leadSource()) });
-    await screen.findAllByText("Leads arrive but nobody calls them");
+    await screen.findAllByText("Nobody calls them");
     const links = screen.getAllByRole("link", { name: /^Choose an agent: who calls leads from/ });
     expect(links[0]?.getAttribute("href")).toMatch(/\/follow-ups$/);
   });
@@ -1553,9 +1554,9 @@ describe("what the page says in one look", () => {
         ],
       },
     });
-    await screen.findByText("2 today, 2 this week");
-    expect(await card("Website form")).toContain("Asha calls them");
-    expect(await card("Meta Lead Ads (Facebook / Instagram)")).toContain("None this week");
+    expect(await card("Website form")).toContain("2This week2 today");
+    expect(await card("Website form")).toContain("AshaCalls them");
+    expect(await card("Meta Lead Ads (Facebook / Instagram)")).toContain("0This week");
   });
 
   it("gives the last arrival and no count when the read does not reach back a week", async () => {
@@ -1565,16 +1566,16 @@ describe("what the page says in one look", () => {
         items: Array.from({ length: 50 }, (_, at) => delivery({ event_key: `k${at}`, first_at: today, last_at: today })),
       },
     });
-    expect(await card("Website form")).toMatch(/Last one /);
-    expect(await card("Website form")).not.toContain("this week");
-    expect(await card("Meta Lead Ads (Facebook / Instagram)")).not.toContain("this week");
+    expect(await card("Website form")).toMatch(/Last\d+ /);
+    expect(await card("Website form")).not.toContain("This week");
+    expect(await card("Meta Lead Ads (Facebook / Instagram)")).toContain("Not counted yet");
   });
 
   it("names the campaign a form is linked to, and opens its people", async () => {
     const campaign_id = "018f3c00-0000-7000-8000-0000000000c1";
     const caller = { ...CALLER, chosen_by: "campaign" as const, follow_up_id: null, follow_up_name: null };
     await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, caller, campaign_id, campaign_name: "January health camp" }) });
-    expect(await card("Website form")).toContain("Asha calls themJanuary health camp");
+    expect(await card("Website form")).toContain("January health campAsha calls them");
     const open = screen.getByRole("link", { name: /^Open the campaign/ });
     expect(open.getAttribute("href")).toBe(`/c/acme/campaigns/${campaign_id}?tab=people`);
   });
@@ -1582,8 +1583,9 @@ describe("what the page says in one look", () => {
   it("offers a form read from its sheet no address and no secret, and a website's one a new address", async () => {
     const google = { ...FORM, source: "google_form", entry_kind: "sheet" as const, name: "Farm visit sign-up" };
     await renderPage({ [SOURCES_PATH]: sourceList(google) });
-    expect(await card("Farm visit sign-up")).not.toContain("Address");
-    fireEvent.click(screen.getByRole("button", { name: /^(?!Send).*Farm visit sign-up/ }));
+    await card("Farm visit sign-up");
+    expect(screen.queryByRole("button", { name: /^Address of/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^More actions for Farm visit sign-up/ }));
     expect(await screen.findByRole("menuitem", { name: "Change field names" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /Issue a new/ })).toBeNull();
   });
@@ -1624,17 +1626,21 @@ describe("what the page says in one look", () => {
 
   it("says a website form's secret is its address", async () => {
     await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, entry_kind: "address" as const, name: "Contact page" }) });
-    expect(await card("Contact page")).not.toContain("Address");
-    fireEvent.click(screen.getByRole("button", { name: /^(?!Send).*Contact page/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Address of Contact page/ }));
+    const address = await screen.findByRole("dialog", { name: "Address of Contact page" });
+    expect(address.textContent).toContain("shown once");
+    expect(address.textContent).not.toContain("/hooks/");
+    fireEvent.click(within(address).getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: /^More actions for Contact page/ }));
     expect(await screen.findByRole("menuitem", { name: "Issue a new address" })).toBeTruthy();
   });
 
   it("does not say an agent calls people a switched-off source turns away", async () => {
     await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, active: false }) });
     expect(await card("Website form")).toContain("turned away");
-    expect(await card("Website form")).not.toContain("calls them");
+    expect(await card("Website form")).toContain("Calls them when it is on");
     expect(screen.getByText("1 source")).toBeTruthy();
-    expect(screen.getByText("Off")).toBeTruthy();
+    expect(screen.getAllByText("Off").length).toBeGreaterThan(0);
   });
 
   it("says how many are on, and that nobody calls from some", async () => {

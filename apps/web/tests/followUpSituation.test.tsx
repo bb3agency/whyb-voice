@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest";
 
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
-import { heldByDraft, messagesOf } from "@/app/c/[slug]/follow-ups/[followUpId]/simpleSteps";
+import { heldByDraft, messagesOf } from "@/app/c/[slug]/follow-ups/[followUpId]/situationSteps";
 import { ToastProvider } from "@/components/arc/toast";
 import type { Me } from "@/lib/api/client";
 import type { WhatsAppTemplate } from "@/lib/api/whatsapp";

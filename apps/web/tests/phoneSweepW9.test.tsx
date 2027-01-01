@@ -52,11 +52,11 @@ describe("client screens on a phone", () => {
   });
 
   /**
-   * A bare `<summary>` is one line of small text: the lead source's "Details" and Pip's
+   * A bare `<summary>` is one line of small text: an arrival's "Reference" and Pip's
    * folded "Done" / "Filled N fields" lines measured 20px tall at 320.
    */
   it.each([
-    ["app/c/[slug]/lead-sources/SourceCards.tsx", /touch:(?:py-3|min-h-11)/],
+    ["app/c/[slug]/lead-sources/DeliveryLog.tsx", /touch:(?:py-3|min-h-11)/],
     ["components/copilot/CopilotPanel.tsx", /touch:min-h-11/],
     ["components/copilot/ActionReceipt.tsx", /touch:min-h-11/],
   ])("every disclosure line in %s is a 44px target to a finger", (file, sized) => {
