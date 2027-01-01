@@ -44,8 +44,6 @@ from tests.plain_language_guard_test import (
 #: replacement above. Each count is what the file holds today and may only fall.
 _OPERATOR_AUDIENCE: dict[str, int] = {
     # The admin console and its own settings screens.
-    "apps/api/ops/config_controls.py": 2,
-    "apps/api/ops/config_service.py": 3,
     "apps/api/ops/voice_comparison_routes.py": 2,
     # Our call loop's hosting account, driven only from the admin engine panel and its secret
     # sync job; `engine/loop_health` catches these before a dial can surface them. Two are

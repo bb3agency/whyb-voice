@@ -657,7 +657,7 @@ async def test_the_worker_stores_a_grounded_draft_and_the_list_offers_it(
         seen["prompt"] = description
         assert kwargs["gemini_only"] is True
         value = kwargs["parse"]({"answer": "Open every day, near MG Road.", "source": 1})
-        return JsonAnswer(value=value, capability=cast(Any, _Capability()))
+        return JsonAnswer(value=value, capability=cast(Any, _Capability()), model="fake")
 
     class _Capability:
         available = True

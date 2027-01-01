@@ -145,7 +145,7 @@ def _model(monkeypatch: pytest.MonkeyPatch, answer: dict[str, Any] | None) -> di
             raise ProblemError.conflict("assistant_unavailable", "No model.")
         value = kwargs["parse"](answer)
         assert value is not None
-        return JsonAnswer(value=value, capability=cast(Any, _Capability()))
+        return JsonAnswer(value=value, capability=cast(Any, _Capability()), model="fake")
 
     async def nothing(*args: Any, **kwargs: Any) -> None:
         return None

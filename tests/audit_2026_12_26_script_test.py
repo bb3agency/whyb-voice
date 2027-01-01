@@ -29,10 +29,16 @@ from tests.ai_rails_w3_c1_test import (
     _labels,
 )
 from tests.first_run_test import _client, _owner
+from tests.gemini_serving import record_gemini_prices
 from whyb_shared.call_script import END_OF_CALL, CallScript, stage_steps
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
-#: A model with an attested price, whichever vendor serves it: metering needs no other.
-PRICED = "gpt-4o-mini"
+PRICED = COPILOT_FAST_MODEL_DEFAULT
+
+
+@pytest.fixture(autouse=True)
+def _our_models_are_priced(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_gemini_prices(monkeypatch)
 
 
 def _leg() -> TenantModelLeg:

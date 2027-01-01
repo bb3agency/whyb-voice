@@ -47,6 +47,7 @@ from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 from tests.conftest import create_org_with_receptionist, store_pip_exchange
 from tests.conftest import make_tenant_with_pip as _make_tenant
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 BODY: dict[str, Any] = {
     "screen": {"route": "/c/x/leads", "title": "Leads", "realm": "client"},
@@ -255,6 +256,7 @@ async def test_an_operators_question_is_stored_first_on_the_admin_table(
             spend=service.CopilotSpend(
                 usage=chat.TokenUsage(prompt_tokens=10, output_tokens=10),
                 capability=assist_capability(),
+                model=COPILOT_FAST_MODEL_DEFAULT,
             )
         )
 

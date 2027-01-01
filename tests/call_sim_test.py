@@ -588,7 +588,7 @@ def test_a_grade_without_evidence_is_no_score() -> None:
         return _outcome('{"evidence": [], "score": 5}')
 
     grades = asyncio.run(
-        judging.grade(_rec("cooperative", *OPEN), judging.Judge(ask, "m", True), Spend())
+        judging.grade(_rec("cooperative", *OPEN), judging.Judge(ask, "m"), Spend())
     )
     assert grades == {"register": None, "naturalness": None}
 

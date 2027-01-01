@@ -161,6 +161,10 @@ _D1124_REASON = (
 UNWIRED_BASELINE: dict[str, str] = {
     # A superseded column, kept one release after its last writer (hard rule 8).
     "Campaign.script_live_version": "a campaign's script is its own engine agent's (D-1003)",
+    "Organization.default_llm_model": (
+        "D-1411: a client chooses no model. Kept with what it holds under hard rule 8's "
+        "two-step; closes with the migration that drops it"
+    ),
     "AgentSpeechHeal.previous_id": (
         "D-1156: each rule against a mistake is its own row, so none follows another. Kept with "
         "its rows under hard rule 8's two-step; closes with the migration that drops it"
