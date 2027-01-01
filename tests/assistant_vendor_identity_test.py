@@ -54,7 +54,7 @@ from apps.api.copilot import identity
 from apps.api.copilot import prompt as prompt_module
 from apps.api.copilot import service as service_module
 from apps.api.copilot.schemas import CopilotAskIn
-from tests.gemini_serving import gemini_serves
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 
 #: The names a client or an operator must never be told by the assistant, as whole words.
 #:
@@ -270,8 +270,8 @@ def _ask(question: str) -> CopilotAskIn:
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deployment on the Azure rung with no Sarvam key — `loop_test.azure_only`. The leg
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deployment on the Azure rung with no Sarvam key — `loop_test.gemini_only`. The leg
     is irrelevant to what is being tested (the guard sits above all of them); it is pinned
     so the run is deterministic rather than dependent on ambient settings."""
     from apps.api.core.settings import get_settings
@@ -310,12 +310,16 @@ async def _answer(question: str) -> str:
     """Everything the CLIENT would have been sent, joined — the route appends exactly these
     fragments into its SSE `text` frames and into the audit and memory rows."""
     return "".join(
-        [event.text async for event in service.run_copilot(_ask(question)) if event.text]
+        [
+            event.text
+            async for event in service.run_copilot(_ask(question), tenant_leg=GEMINI_LEG)
+            if event.text
+        ]
     )
 
 
 async def test_the_sentence_that_shipped_never_reaches_the_client(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The defect, end to end. The question is deliberately one the classifier does NOT
     answer itself, so this exercises the EGRESS GUARD alone: control 1 would otherwise
@@ -327,7 +331,7 @@ async def test_the_sentence_that_shipped_never_reaches_the_client(
 
 
 async def test_the_leak_split_across_chunk_boundaries_is_still_caught(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE CASE A PER-FRAGMENT SCAN GETS WRONG. The vendor name is cut in half — "Goo" ends
     one frame and "gle." begins the next — and neither fragment contains it. A guard that
@@ -343,7 +347,7 @@ async def test_the_leak_split_across_chunk_boundaries_is_still_caught(
 
 
 async def test_the_direct_model_question_is_answered_without_calling_a_provider(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CONTROL 1. The two questions the prompt lost to are answered by us. `chat.stream` is
     stubbed to RAISE, so a run that reached a provider fails loudly instead of passing on a
@@ -358,7 +362,7 @@ async def test_the_direct_model_question_is_answered_without_calling_a_provider(
 
 
 async def test_an_identity_question_costs_nothing(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """No provider means no spend, and the route must not be handed one: a `CopilotSpend`
     with no round trip behind it would price an answer nobody paid for on an append-only
@@ -368,12 +372,14 @@ async def test_an_identity_question_costs_nothing(
         raise AssertionError("a provider was called for an identity question")
 
     monkeypatch.setattr(chat, "stream", _never)
-    events = [event async for event in service.run_copilot(_ask("who made you?"))]
+    events = [
+        event async for event in service.run_copilot(_ask("who made you?"), tenant_leg=GEMINI_LEG)
+    ]
     assert [event.spend for event in events if event.spend is not None] == []
 
 
 async def test_the_substitution_still_says_it_is_an_ai(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """HARD RULE 5's FLOOR, checked on the guard's own output. The one shape this control
     may never take is evasion: a person who asks what they are talking to is told, in the
@@ -388,7 +394,7 @@ async def test_the_substitution_still_says_it_is_an_ai(
 
 
 async def test_a_clients_own_data_may_still_name_google(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE SCOPING BOUNDARY, and the reason this guard is not a word filter.
 
@@ -407,7 +413,7 @@ async def test_a_clients_own_data_may_still_name_google(
 
 
 async def test_a_vendor_named_in_the_business_question_does_not_arm_the_strict_rule(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The over-reach the `_SELF_FRAME` half of `question_touches_model_identity` exists to
     prevent. "How many leads came from Google Ads?" names a vendor; the true answer names
@@ -418,7 +424,7 @@ async def test_a_vendor_named_in_the_business_question_does_not_arm_the_strict_r
 
 
 async def test_a_transliterated_or_homoglyph_vendor_name_is_caught_too(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CASE, PUNCTUATION, SCRIPT AND LOOKALIKES. Four spellings of the same disclosure, none
     of which a `"Google" in answer` test would see: shouted, parenthesised and possessive,

@@ -25,7 +25,6 @@ from apps.api.agents import fix_guard, script_routes, test_conversations, trial_
 from apps.api.agents.script_edits import ScriptEdit
 from apps.api.agents.specimen_scenarios import CLASSES
 from apps.api.agents.test_conversations import TestRun, Turn, decide, probe_scenario
-from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.workers import agent_test_ai, chat
 from apps.workers import agent_test_conversations as worker

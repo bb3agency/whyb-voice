@@ -28,9 +28,7 @@ from apps.workers.extraction import GOOGLE_PROVIDER, TenantModelLeg, assist_capa
 
 USUAL = COPILOT_FAST_MODEL_DEFAULT
 HARD = COPILOT_HARD_MODEL_DEFAULT
-LEG = TenantModelLeg(
-    model=USUAL, provider=GOOGLE_PROVIDER, serves_dashboard=True
-)
+LEG = TenantModelLeg(model=USUAL, provider=GOOGLE_PROVIDER, serves_dashboard=True)
 
 
 @pytest.fixture
@@ -292,8 +290,10 @@ def test_a_handover_is_not_counted_as_a_fallback() -> None:
     capability = assist_capability(tenant_leg=LEG)
     capture = quality.AnswerCapture()
     for spend in (
-        service.CopilotSpend(usage=None, capability=capability, unused=True, handed_up=True),
-        service.CopilotSpend(usage=None, capability=capability),
+        service.CopilotSpend(
+            usage=None, capability=capability, model=USUAL, unused=True, handed_up=True
+        ),
+        service.CopilotSpend(usage=None, capability=capability, model=USUAL),
     ):
         capture.observe(service.CopilotEvent(spend=spend))
     assert not capture.fell_back

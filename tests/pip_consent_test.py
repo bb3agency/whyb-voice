@@ -34,7 +34,6 @@ from tests.conftest import _owner_of, make_tenant_with_pip, turn_pip_on_for_test
 from tests.gemini_serving import gemini_serves
 from tests.impersonation_grant_test import _headers as _view_as_headers
 from tests.impersonation_grant_test import _make_admin, _make_org, _mint_over_http
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
 ASK = "/v1/copilot/ask"
 CONSENT = "/v1/copilot/consent"
@@ -67,13 +66,11 @@ def _the_platform_brake_is_not_this_suites_business(monkeypatch: pytest.MonkeyPa
 
 
 @pytest.fixture
-def azure_leg(monkeypatch: pytest.MonkeyPatch) -> None:
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """Azure as the only tool-capable leg, so the fake `chat.stream` is what answers."""
     settings = get_settings()
     gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "platform_llm_model", AZURE_OPENAI_DEFAULT_MODEL, raising=False)
-    monkeypatch.setattr(settings, "copilot_azure_fallback", True, raising=False)
 
 
 def _model(monkeypatch: pytest.MonkeyPatch) -> list[list[Any]]:
@@ -164,7 +161,7 @@ async def _state(tenant_id: UUID) -> consent.ConsentState:
 
 
 async def test_pip_is_locked_until_the_agreements_let_it_read_the_account(
-    azure_leg: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _tenant_id, slug, token = await _make_tenant()
     sent = _model(monkeypatch)
@@ -222,7 +219,7 @@ def test_the_agreements_that_turn_pip_on_are_accepted_ones() -> None:
 
 
 async def test_an_account_on_older_terms_is_told_and_accepting_the_new_ones_turns_pip_on(
-    azure_leg: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: an account that accepted before the instruction has Pip on, is not told what is
     missing, has it on after only some of the agreements, or stays off after the last."""
@@ -413,7 +410,7 @@ def test_the_words_an_owner_ticked_are_kept_as_they_were() -> None:
 
 
 async def test_a_number_in_the_question_reaches_the_model_as_typed(
-    azure_leg: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     _tenant_id, slug, token = await make_tenant_with_pip()
     sent = _model(monkeypatch)
@@ -545,7 +542,7 @@ async def test_call_detail_reads_the_raw_transcript_and_audits_it() -> None:
 
 
 async def test_the_admin_consoles_pip_sends_the_number_as_typed(
-    azure_leg: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     admin_id = uuid.uuid4()
     async with untenanted_session() as session:
@@ -644,7 +641,7 @@ WITHDRAW = "/v1/copilot/consent/withdraw"
 
 
 async def test_the_owner_turns_pip_off_and_every_ask_and_task_is_refused_until_on_again(
-    azure_leg: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: the owner cannot turn Pip off, a withdrawal leaves Pip answering or a
     queued task running, or turning it on again does not undo it."""
@@ -708,7 +705,7 @@ async def test_the_owner_turns_pip_off_and_every_ask_and_task_is_refused_until_o
 
 @pytest.mark.parametrize("change", ["withdrawn", "demoted", "removed"])
 async def test_an_answer_under_way_stops_when_what_it_was_admitted_on_changes(
-    change: str, azure_leg: None, monkeypatch: pytest.MonkeyPatch
+    change: str, gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF an answer already running keeps reading the account, sending it to a model and
     acting after the owner turned Pip off, or after the person lost their role."""

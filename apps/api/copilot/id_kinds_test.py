@@ -18,7 +18,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
-from tests.gemini_serving import gemini_serves
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 
 from apps.api.copilot import id_kinds, script_actions, service, write_tools
 from apps.api.copilot import tools as tools_module
@@ -39,10 +39,12 @@ ASKED = (
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    settings = get_settings()
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our Gemini serves and there is no Sarvam key, so anything that falls off it has to say so.
+    Nothing is handed to the stronger model here: `brain_test.py` is about that."""
     gemini_serves(monkeypatch)
-    monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
+    monkeypatch.setattr(service, "exact_google_leg", lambda model: None)
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", None, raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -93,7 +95,7 @@ def _turn(*, content: str = "", calls: tuple[chat.ToolCall, ...] = ()) -> list[A
 
 
 async def test_a_refusal_the_same_tool_then_got_past_is_not_the_closing_reason(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: Pip closes with why the first try was refused, after the second one worked."""
     tenant_id, _slug, token = await _make_tenant()
@@ -170,7 +172,10 @@ def _ask() -> CopilotAskIn:
 
 async def _run(tenant_id: UUID, token: str) -> list[service.CopilotEvent]:
     principal = _principal(tenant_id, _user_of(token))
-    return [event async for event in service.run_copilot(_ask(), principal=principal)]
+    return [
+        event
+        async for event in service.run_copilot(_ask(), tenant_leg=GEMINI_LEG, principal=principal)
+    ]
 
 
 def _said(events: list[service.CopilotEvent]) -> str:
@@ -186,7 +191,7 @@ def _shown(events: list[service.CopilotEvent]) -> list[str]:
 
 
 async def test_the_campaign_id_passed_as_agent_id_drafts_on_the_cancelled_campaign(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a campaign's id in `agent_id` is refused as "Agent not found", or a
     cancelled campaign cannot take a draft."""
@@ -204,7 +209,7 @@ async def test_the_campaign_id_passed_as_agent_id_drafts_on_the_cancelled_campai
 
 
 async def test_a_not_found_the_model_caused_is_corrected_and_the_retry_proposes(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The generic half, for every action: a service's not-found for an id that names
     another kind of object goes back as what that id is, and the model's retry lands.
@@ -246,7 +251,7 @@ async def test_a_not_found_the_model_caused_is_corrected_and_the_retry_proposes(
 
 
 async def test_a_not_found_that_never_gets_fixed_ends_in_plain_words(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: running out of turns shows "(Agent not found)", "one thing at a time", or
     says "Nothing was changed" twice (prod 0.5.32, 24 Nov 2026)."""
@@ -465,7 +470,7 @@ _WRITTEN = (
 
 
 async def test_an_action_written_as_markup_is_never_shown_and_is_called_on_the_retry(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Production, 25 Nov 2026: the model wrote `<agent_action>…script_draft…` as its
     answer. FAILS IF: the person reads the markup, or the model is not asked to call it."""
@@ -484,7 +489,7 @@ async def test_an_action_written_as_markup_is_never_shown_and_is_called_on_the_r
 
 
 async def test_markup_written_twice_ends_in_a_plain_sentence(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, _slug, token = await _make_tenant()
     _scripted(monkeypatch, [_turn(content=_WRITTEN), _turn(content=_WRITTEN)])

@@ -94,7 +94,7 @@ def test_the_streamed_request_carries_the_level(monkeypatch: pytest.MonkeyPatch)
         ({"prompt_tokens": 100, "completion_tokens": 40, "total_tokens": 940}, 840),
         # A completion count that already holds it is not counted twice.
         ({"prompt_tokens": 100, "completion_tokens": 840, "total_tokens": 940}, 840),
-        # Azure and Sarvam: the total is the plain sum.
+        # Sarvam: the total is the plain sum.
         ({"prompt_tokens": 100, "completion_tokens": 40, "total_tokens": 140}, 40),
         ({"prompt_tokens": 100, "completion_tokens": 40}, 40),
     ],

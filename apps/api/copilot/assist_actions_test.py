@@ -261,7 +261,7 @@ async def test_the_activity_log_keeps_a_sentence_not_the_summary(
             summary="Ravi wants a Tuesday slot.",
             disclosure=None,
             metered=True,
-            provider="azure",
+            provider="google",
             fallback_reason=None,
             ref="assist:x",
         )

@@ -1,6 +1,6 @@
 """A question with a PDF (D-781): Gemini reads the PDF natively; if that fails, Gemini on
 Pip's usual leg reads the browser-extracted text and the answer says so; if that fails too, or
-the PDF had no text, the question is refused. Never Azure, never Sarvam.
+the PDF had no text, the question is refused. Never the standby.
 
 Both transports are faked at their module seams (`gemini_native.stream`, `chat.stream`) and
 every leg they are handed is recorded, which is what proves which companies a PDF turn
@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 import pytest
 from whyb_shared.engine import (
-    PLATFORM_DEFAULT_LLM_MODEL,
+    COPILOT_FAST_MODEL_DEFAULT,
     google_native_base_url,
     google_openai_compat_base_url,
 )
@@ -29,7 +29,7 @@ from apps.api.core.settings import get_settings
 from apps.workers import chat, gemini_native
 from apps.workers.extraction import AssistCapability, TenantModelLeg
 
-MODEL = PLATFORM_DEFAULT_LLM_MODEL
+MODEL = COPILOT_FAST_MODEL_DEFAULT
 PDF_B64 = "JVBERi0xLjcKJeLjz9M="  # "%PDF-1.7\n%..."
 
 
@@ -95,10 +95,7 @@ class Legs:
 
 async def _run(attached: attachments.Attached) -> list[service.CopilotEvent]:
     return [
-        event
-        async for event in service.run_copilot(
-            _payload(), tenant_leg=LEG, attached=attached, allow_azure=True
-        )
+        event async for event in service.run_copilot(_payload(), tenant_leg=LEG, attached=attached)
     ]
 
 
@@ -161,7 +158,7 @@ async def test_a_scanned_pdf_with_gemini_unable_to_read_it_is_refused_not_guesse
     assert [kind for kind, _, _ in legs.calls] == ["native"]
 
 
-@pytest.mark.parametrize("provider", ["azure", "sarvam"])
+@pytest.mark.parametrize("provider", ["a-third-model", "sarvam"])
 async def test_a_pdf_turn_whose_leg_is_not_google_is_refused_without_a_call(
     monkeypatch: pytest.MonkeyPatch, provider: str
 ) -> None:
@@ -370,9 +367,7 @@ async def test_a_pdf_question_stopped_midway_still_owes_what_it_cost(
     for native, expected in (("ok", "native"), ("fail", "usual")):
         legs = Legs(monkeypatch, native=native, usual="ok")
         paid = service.PaidTurns()
-        run = service.run_copilot(
-            _payload(), tenant_leg=LEG, attached=_attached(), allow_azure=True, paid=paid
-        )
+        run = service.run_copilot(_payload(), tenant_leg=LEG, attached=_attached(), paid=paid)
         async for event in run:
             if event.text and expected in event.text:
                 break

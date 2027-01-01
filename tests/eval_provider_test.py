@@ -29,7 +29,7 @@ from typing import Any
 import pytest
 from apps.api.core.settings import get_settings
 from apps.workers import extraction
-from apps.workers.extraction import AZURE_PROVIDER, SARVAM_PROVIDER, OfflineExtractor
+from apps.workers.extraction import GOOGLE_PROVIDER, SARVAM_PROVIDER, OfflineExtractor
 from scripts.eval import (
     CANNOT_RUN,
     FIXTURES,
@@ -59,11 +59,11 @@ pytestmark = pytest.mark.anyio
 
 
 def test_a_provider_with_no_credential_is_refused_by_name() -> None:
-    scorable, refused = resolve_providers([SARVAM_PROVIDER, AZURE_PROVIDER, "offline"])
+    scorable, refused = resolve_providers([SARVAM_PROVIDER, GOOGLE_PROVIDER, "offline"])
 
     # The one that needs nothing still resolves; the other two are named, not scored.
     assert [name for name, _ in scorable] == ["offline"]
-    assert {miss.provider for miss in refused} == {SARVAM_PROVIDER, AZURE_PROVIDER}
+    assert {miss.provider for miss in refused} == {SARVAM_PROVIDER, GOOGLE_PROVIDER}
     # The refusal names the variable to set. "No credential" would send an operator into
     # Settings to work out which one — and for Azure there are THREE of them, which is the
     # whole reason `requires` is carried as prose rather than derived from a field name.
@@ -101,9 +101,9 @@ def test_the_wrong_kind_of_key_cannot_produce_an_azure_column(monkeypatch: Any) 
     `azure` column comes from `azure_extractor()` or from nothing.
     """
     _with_settings(monkeypatch, gemini_api_key="k")
-    scorable, refused = resolve_providers([AZURE_PROVIDER])
+    scorable, refused = resolve_providers([GOOGLE_PROVIDER])
     assert scorable == []
-    assert [miss.provider for miss in refused] == [AZURE_PROVIDER]
+    assert [miss.provider for miss in refused] == [GOOGLE_PROVIDER]
 
 
 def test_a_half_configured_azure_credential_refuses_rather_than_scoring(
@@ -128,9 +128,9 @@ def test_a_half_configured_azure_credential_refuses_rather_than_scoring(
         azure_openai_api_key="k",
         azure_openai_deployment=None,
     )
-    scorable, refused = resolve_providers([AZURE_PROVIDER])
+    scorable, refused = resolve_providers([GOOGLE_PROVIDER])
     assert scorable == []
-    assert [miss.provider for miss in refused] == [AZURE_PROVIDER]
+    assert [miss.provider for miss in refused] == [GOOGLE_PROVIDER]
 
 
 def test_a_fully_configured_azure_credential_scores_as_the_model_it_names(
@@ -150,9 +150,9 @@ def test_a_fully_configured_azure_credential_scores_as_the_model_it_names(
         azure_openai_api_key="k",
         azure_openai_deployment="whyb-4o-mini-eastus2",
     )
-    scorable, refused = resolve_providers([AZURE_PROVIDER])
+    scorable, refused = resolve_providers([GOOGLE_PROVIDER])
     assert refused == []
-    assert [name for name, _ in scorable] == [AZURE_PROVIDER]
+    assert [name for name, _ in scorable] == [GOOGLE_PROVIDER]
     assert scorable[0][1].model_name in AZURE_OPENAI_MODELS, (
         "the column is headed with the DEPLOYMENT id — a string only this operator's "
         "subscription understands — in a document whose purpose is comparing models"

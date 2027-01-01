@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.gemini_serving import gemini_serves
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 
 from apps.api.copilot import live_turn, run_control, service, step_results
 from apps.api.copilot import tools as tools_module
@@ -31,8 +31,8 @@ SENTINEL = "Checking the zebra-quartz campaigns"
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`loop_test.azure_only`: the top rung of the ladder and no standby."""
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`loop_test.gemini_only`: the top rung of the ladder and no standby."""
     settings = get_settings()
     gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
@@ -100,7 +100,7 @@ def test_the_prompt_asks_for_the_tags_the_splitter_reads() -> None:
 
 
 async def test_a_lookup_answer_streams_thought_then_steps_then_text_then_spend(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     sent = _scripted(
         monkeypatch,
@@ -127,7 +127,12 @@ async def test_a_lookup_answer_streams_thought_then_steps_then_text_then_spend(
     monkeypatch.setattr(tools_module, "run_read_tool", _run)
     caplog.set_level(logging.DEBUG)
 
-    events = [e async for e in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT)]
+    events = [
+        e
+        async for e in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+        )
+    ]
 
     kinds = [_kind(e) for e in events]
     assert kinds == ["thought", "step", "step", "text", "spend"]
@@ -152,7 +157,7 @@ async def test_a_lookup_answer_streams_thought_then_steps_then_text_then_spend(
 
 
 async def test_the_admin_realm_gets_the_rows_without_client_links(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _scripted(monkeypatch, [_tool_turn(("agents_list", "{}")), _turn(content="Two.")])
 
@@ -164,7 +169,10 @@ async def test_the_admin_realm_gets_the_rows_without_client_links(
 
     monkeypatch.setattr(tools_module, "run_read_tool", _run)
     events = [
-        e async for e in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT, realm="admin")
+        e
+        async for e in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT, realm="admin"
+        )
     ]
     done = [e.step for e in events if e.step is not None and e.step.status == "done"]
     assert done and done[0].results is not None
@@ -172,7 +180,7 @@ async def test_the_admin_realm_gets_the_rows_without_client_links(
 
 
 async def test_a_plan_that_names_a_vendor_never_reaches_the_thinking_line(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _scripted(
         monkeypatch,
@@ -186,12 +194,17 @@ async def test_a_plan_that_names_a_vendor_never_reaches_the_thinking_line(
         return "No leads."
 
     monkeypatch.setattr(tools_module, "run_read_tool", _run)
-    events = [e async for e in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT)]
+    events = [
+        e
+        async for e in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+        )
+    ]
     assert all(e.thought is None for e in events)
 
 
 async def test_a_draft_the_run_started_is_announced_after_the_event_that_started_it(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     holder, proposal = uuid.uuid4(), uuid.uuid4()
     _scripted(monkeypatch, [_tool_turn(("campaigns_list", "{}")), _turn(content="Writing.")])
@@ -206,7 +219,10 @@ async def test_a_draft_the_run_started_is_announced_after_the_event_that_started
     monkeypatch.setattr(tools_module, "run_read_tool", _run)
     control = _control()
     events = [
-        e async for e in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT, control=control)
+        e
+        async for e in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT, control=control
+        )
     ]
     kinds = [_kind(e) for e in events]
     assert kinds == ["step", "step", "draft", "text", "spend"]
@@ -227,7 +243,7 @@ async def test_a_draft_the_run_started_is_announced_after_the_event_that_started
 
 
 async def test_stop_during_a_lookup_halts_the_loop_and_nothing_after_it_runs(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     control = _control()
     sent = _scripted(
@@ -248,7 +264,9 @@ async def test_stop_during_a_lookup_halts_the_loop_and_nothing_after_it_runs(
     monkeypatch.setattr(tools_module, "run_read_tool", _run)
     events: list[service.CopilotEvent] = []
     with pytest.raises(service.RunStoppedError):
-        async for event in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT, control=control):
+        async for event in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT, control=control
+        ):
             events.append(event)
 
     assert ran == ["calls_recent"]
@@ -258,7 +276,7 @@ async def test_stop_during_a_lookup_halts_the_loop_and_nothing_after_it_runs(
 
 
 async def test_stop_cuts_off_a_model_that_is_still_thinking(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     control = _control()
     closed = asyncio.Event()
@@ -278,7 +296,7 @@ async def test_stop_cuts_off_a_model_that_is_still_thinking(
     events: list[service.CopilotEvent] = []
 
     async def _consume() -> None:
-        async for event in service.run_copilot(PAYLOAD, control=control):
+        async for event in service.run_copilot(PAYLOAD, tenant_leg=GEMINI_LEG, control=control):
             events.append(event)
             control.stop()
 
@@ -291,10 +309,10 @@ async def test_stop_cuts_off_a_model_that_is_still_thinking(
 
 
 async def test_a_run_without_a_control_cannot_be_stopped_and_is_unchanged(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _scripted(monkeypatch, [_turn(content="Nine.")])
-    events = [e async for e in service.run_copilot(PAYLOAD)]
+    events = [e async for e in service.run_copilot(PAYLOAD, tenant_leg=GEMINI_LEG)]
     assert [_kind(e) for e in events] == ["text", "spend"]
     assert run_control.current() is None
 

@@ -26,8 +26,7 @@ from tests.agent_lifecycle_test import _fresh_engine
 from tests.call_handling_test import _runs
 from tests.call_notices_holders_test import _line
 from tests.inbound_lines_test import _call, _live_agent
-from tests.live_apply_support import drain_live_apply
-from tests.live_apply_test import _published, _tenant
+from tests.live_apply_support import client_with_owner, drain_live_apply, published_agent
 from tests.numbers_support import admin_headers, http
 from tests.refused_script_stays_off_calls_test import CORRECTED, SOUND, _save
 from whyb_shared.call_script import CallScript
@@ -174,8 +173,8 @@ async def _line_given_back(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
 
 
 async def _agent_with_line(monkeypatch: pytest.MonkeyPatch, *, refuse: bool) -> Any:
-    tenant_id, agent_id, _bearer = await _tenant()
-    await _published(tenant_id, agent_id)
+    tenant_id, agent_id, _bearer = await client_with_owner()
+    await published_agent(tenant_id, agent_id)
     line_id = await _line(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(

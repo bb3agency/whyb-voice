@@ -37,8 +37,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
-from tests.gemini_serving import gemini_serves
-from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 
 from apps.api.billing import ai_quota, rates
 from apps.api.copilot import fair_use as copilot_fair_use
@@ -82,22 +81,11 @@ def _the_platform_brake_is_not_this_suites_business(monkeypatch: pytest.MonkeyPa
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deployment whose ONLY assistant leg is Azure.
-
-    ⚠ `platform_llm_model` is pinned here and that is new (D-530). An Azure credential no
-    longer decides the leg: the platform default is `gemini-2.5-flash-lite`, so an account
-    that chose no model resolves to GOOGLE, holds no Google credential, and the assistant
-    correctly substitutes with a disclosure. Right behaviour, wrong test — these assert
-    Azure's own token count reaching the ledger, which needs the answer to come from Azure.
-    """
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our Gemini serves and there is no standby."""
     settings = get_settings()
     gemini_serves(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
-    monkeypatch.setattr(settings, "platform_llm_model", AZURE_OPENAI_DEFAULT_MODEL, raising=False)
-    # D-694: the assistant runs on console Gemini tiers and Azure is an opt-in fallback.
-    # These tests assert Azure's own ledger rows, so they switch the fallback on.
-    monkeypatch.setattr(settings, "copilot_azure_fallback", True, raising=False)
 
 
 def _fake_provider(
@@ -200,7 +188,7 @@ async def _audit(tenant_id: UUID) -> list[tuple[str, str, str]]:
 
 
 async def test_a_fill_reaches_the_browser_and_is_metered_at_the_published_price(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The whole seam. The price is READ from `rates.llm_inr_per_ktok` rather than written
     here: a literal would still pass after somebody changed the rate card, which is the
@@ -222,11 +210,10 @@ async def test_a_fill_reaches_the_browser_and_is_metered_at_the_published_price(
     assert events[1][1] == {"delta": "Nine in the morning."}
     assert events[2][1]["status"] == "done" and events[2][1]["args"] == ""
     assert events[3][1] == {"items": [{"field_id": "open", "value": "09:00"}]}
-    # Azure answers here as the opt-in BACKUP (D-694): the usual Gemini tier model is not
-    # offerable in this deployment, so the person is told a backup answered (G-6).
-    assert events[4][1] == {"disclosure": service.BACKUP_MODEL_DISCLOSURE, "metered": True}
+    # Nothing was substituted, so nothing is disclosed.
+    assert events[4][1] == {"disclosure": None, "metered": True}
 
-    model = get_settings().azure_openai_model
+    model = get_settings().copilot_fast_model
     price = rates.llm_inr_per_ktok(model)
     rows = await _usage_rows(tenant_id)
     assert [(unit, qty, cost) for unit, qty, cost, _ in rows] == [
@@ -238,7 +225,7 @@ async def test_a_fill_reaches_the_browser_and_is_metered_at_the_published_price(
 
 
 async def test_an_answer_that_only_filled_says_what_it_changed(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A model that fills and says nothing (founder, 3 Nov 2026): the reply is written from
     what happened, so the chat and the stored conversation both show one."""
@@ -260,7 +247,7 @@ async def test_an_answer_that_only_filled_says_what_it_changed(
 
 
 async def test_an_answer_whose_every_change_was_refused_says_nothing_changed(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Pip told the founder "I have updated the script" while every fill was refused
     (Varsha, 3 Nov 2026). The refusal's reason now closes any such answer."""
@@ -296,7 +283,7 @@ def test_a_silent_answer_names_each_field_once_and_each_receipt() -> None:
 
 
 async def test_the_audit_row_records_the_act_and_the_log_line_carries_no_content(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A record of a processing act: ids, names and counts, and nothing a person typed.
 
@@ -328,7 +315,7 @@ async def test_the_audit_row_records_the_act_and_the_log_line_carries_no_content
         for key, value in vars(entries[-1]).items()
         if key in {"provider", "metered", "filled_field_count", "realm", "ref"}
     }
-    assert extras["provider"] == "azure"
+    assert extras["provider"] == "google"
     assert extras["metered"] is True
     assert extras["filled_field_count"] == 1
     blob = json.dumps({k: str(v) for k, v in vars(entries[-1]).items()})
@@ -338,7 +325,7 @@ async def test_the_audit_row_records_the_act_and_the_log_line_carries_no_content
 
 
 async def test_a_number_reaches_the_browser_as_an_integer_and_a_bool_as_a_bool(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`CopilotValue`'s union order, asserted on the WIRE.
 
@@ -382,7 +369,7 @@ async def test_a_number_reaches_the_browser_as_an_integer_and_a_bool_as_a_bool(
 
 @pytest.mark.rls
 async def test_one_tenants_copilot_spend_is_invisible_to_another(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Hard rule 1: the ledger row is tenant-scoped and RLS is what isolates it, not a
     WHERE clause somebody might forget."""
@@ -405,7 +392,7 @@ async def test_the_route_is_refused_without_a_session() -> None:
 
 
 async def test_staff_may_open_the_assistant(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """**THIS TEST USED TO ASSERT THE OPPOSITE, AND THE FOUNDER REVERSED IT:** staff must
     be able to use the assistant.
@@ -430,7 +417,7 @@ async def test_staff_may_open_the_assistant(
 
 
 async def test_the_assistant_still_costs_a_mutating_permission(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE PROPERTY THAT HAD TO SURVIVE WIDENING THE POPULATION.
 
@@ -457,10 +444,10 @@ async def test_the_assistant_still_costs_a_mutating_permission(
     reached = _fake_provider(monkeypatch)
     async with _client() as http:
         blocked = await http.put(
-            "/v1/organization/llm-defaults",
+            "/v1/organization/app-language",
             headers=_headers(token, slug),
             # A well-formed body this surface would accept — the assertion is the 403.
-            json={"default_llm_tier": "standard"},
+            json={"language": "en"},
         )
     assert blocked.status_code == 403, (
         "an `org:manage` surface must still refuse the staff member who can now chat"
@@ -482,7 +469,7 @@ async def _at_the_ceiling(tenant_id: UUID, monkeypatch: pytest.MonkeyPatch) -> N
 
 
 async def test_a_tenant_at_its_ceiling_is_refused_before_the_provider_is_reached(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """G-4: a refused request costs nothing, which is the only reading under which a
     ceiling is a ceiling.
@@ -511,7 +498,7 @@ async def test_a_tenant_at_its_ceiling_is_refused_before_the_provider_is_reached
 
 
 async def test_a_tool_call_naming_a_non_writable_field_reaches_the_browser_as_no_fill(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """End to end, over the wire: the refusal is not a `fill` event with the value in it.
 
@@ -544,7 +531,7 @@ async def test_a_tool_call_naming_a_non_writable_field_reaches_the_browser_as_no
 
 
 async def test_a_select_value_outside_its_options_never_reaches_the_browser(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, slug, token = await _make_tenant()
     body = {
@@ -579,7 +566,7 @@ async def test_a_select_value_outside_its_options_never_reaches_the_browser(
 
 
 async def test_an_answer_the_provider_did_not_count_is_unmetered_and_never_zero(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ "We do not know what this cost" and "it was free" must not meter the same. No row is
     written, `metered` is False on the wire, and `meter_assist` fires
@@ -604,7 +591,7 @@ async def test_an_answer_the_provider_did_not_count_is_unmetered_and_never_zero(
 
 
 async def test_the_conversation_lands_in_copilot_memories_and_nowhere_else(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """**THIS TEST USED TO ASSERT THAT NOTHING WAS PERSISTED AT ALL, AND THAT INVARIANT IS
     GONE ON PURPOSE (migration d4a9c17e6b02).** Its ground was `crm/assist.py:10-31` —
@@ -699,7 +686,7 @@ async def test_the_conversation_lands_in_copilot_memories_and_nowhere_else(
 
 
 async def test_no_invisible_character_survives_into_the_bytes_that_leave(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """OWASP GenAI LLM Top 10 2026 LLM01 #5, egress half, on the wire.
 
@@ -741,7 +728,7 @@ async def test_no_invisible_character_survives_into_the_bytes_that_leave(
 
 
 async def test_a_provider_dying_mid_answer_ends_with_a_problem_body(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A stream that simply stops is indistinguishable from a dropped connection, and a
     person cannot act on either. The authored refusal says nothing on their screen was
@@ -766,7 +753,7 @@ async def test_a_provider_dying_mid_answer_ends_with_a_problem_body(
 
 
 async def test_a_provider_read_timeout_says_pip_took_too_long(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Production, 27 Oct 2026: a read timeout ended in "stopped part-way", which told the
     person nothing they could act on. FAILS IF a timeout is reported as anything else."""
@@ -790,7 +777,7 @@ async def test_a_provider_read_timeout_says_pip_took_too_long(
 
 
 async def test_a_body_the_contract_does_not_admit_is_a_422_and_not_a_stream(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Request validation happens BEFORE the generator, so it keeps a real status line. A
     caller who is not allowed in never reaches the stream at all."""
@@ -809,7 +796,7 @@ async def test_a_body_the_contract_does_not_admit_is_a_422_and_not_a_stream(
 
 
 async def test_an_operator_is_refused_at_the_door_before_any_of_this_runs(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """WHERE THE ADMIN REALM IS ACTUALLY STOPPED — checked over HTTP because the route's own
     docstring made a claim about it and a claim is not a check (D-501).
@@ -860,11 +847,11 @@ async def test_an_operator_is_refused_at_the_door_before_any_of_this_runs(
 
 
 async def test_a_provider_that_dies_after_spending_is_still_metered(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """HARD RULE 7, ON THE PATH THAT USED TO DROP IT.
 
-    A run that really did send tokens to Azure and then failed part-way is money paid to a
+    A run that really did send tokens to Gemini and then failed part-way is money paid to a
     provider. The route's `except` arm returned BEFORE the metering block, so that spend
     reached no `usage_events` row, moved no `ai_assist` quantity, and was invisible to both
     the account's rupee ceiling and the platform brake — a metering outage with no alert,
@@ -885,7 +872,8 @@ async def test_a_provider_that_dies_after_spending_is_still_metered(
         yield service.CopilotEvent(
             spend=service.CopilotSpend(
                 usage=chat.TokenUsage(prompt_tokens=1_000, output_tokens=500),
-                capability=assist_capability(),
+                capability=assist_capability(tenant_leg=GEMINI_LEG),
+                model=GEMINI_LEG.model,
             )
         )
         raise RuntimeError("the provider hung up")
@@ -905,7 +893,7 @@ async def test_a_provider_that_dies_after_spending_is_still_metered(
 
 
 async def test_two_legs_in_one_run_are_two_ledger_entries_and_not_one(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A RUN CAN SPEND TWICE, AND THE ROUTE KEPT ONLY THE SECOND.
 
@@ -926,14 +914,16 @@ async def test_two_legs_in_one_run_are_two_ledger_entries_and_not_one(
         yield service.CopilotEvent(
             spend=service.CopilotSpend(
                 usage=chat.TokenUsage(prompt_tokens=1_000, output_tokens=500),
-                capability=assist_capability(),
+                capability=assist_capability(tenant_leg=GEMINI_LEG),
+                model=GEMINI_LEG.model,
             )
         )
         yield service.CopilotEvent(text="Here is the answer.")
         yield service.CopilotEvent(
             spend=service.CopilotSpend(
                 usage=chat.TokenUsage(prompt_tokens=2_000, output_tokens=100),
-                capability=assist_capability(),
+                capability=assist_capability(tenant_leg=GEMINI_LEG),
+                model=GEMINI_LEG.model,
             )
         )
 
@@ -1010,7 +1000,7 @@ async def _ask_then_disconnect(token: str, slug: str) -> list[MutableMapping[str
 
 
 async def test_an_abandoned_stream_meters_what_it_spent_and_raises_nothing(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """**THE TAB CLOSED MID-ANSWER.** `route_test` had no disconnect case at all, which is
     how the whole abandoned-turn path — the `finally` that shields `_record` — came to be
@@ -1066,7 +1056,7 @@ async def test_an_abandoned_stream_meters_what_it_spent_and_raises_nothing(
 
 
 async def test_an_answer_that_cost_nothing_is_still_in_the_conversation(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """**THE LEDGER GUARD WAS ALSO SKIPPING THE PERSON'S OWN CONVERSATION.**
 

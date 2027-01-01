@@ -1,9 +1,8 @@
 """The artefact CI can gate without a credential: what the model is sent.
 
 `tests/extraction_prompt_test.py` makes the same argument for the extraction prompt — there
-is no Azure resource in this environment and the endpoint `azure_openai_base_url()` builds
-is unreachable from it, so what is provable here is the PROMPT and the TOOL, and those are
-where every property in this design actually lives.
+is no model key in this environment, so what is provable here is the PROMPT and the TOOL, and
+those are where every property in this design actually lives.
 
 THE HOST IS NAMED BY ITS BUILDER AND NOT BY ITS SPELLING, and that is not prose style:
 `scripts/check_model_residency.py` counts every literal in this tree that mentions a
@@ -74,7 +73,7 @@ PAYLOAD = CopilotAskIn.model_validate(
 
 
 def test_the_static_prefix_carries_nothing_request_specific() -> None:
-    """Azure's prompt caching keys on a leading run of BYTE-IDENTICAL tokens with a floor
+    """Gemini's implicit caching keys on a leading run of BYTE-IDENTICAL tokens with a floor
     around 1024. A prefix that varied by screen, tenant or clock would give this feature a
     cache hit rate of zero on every request.
 
@@ -478,8 +477,7 @@ def test_an_undeclared_screens_fact_survives_into_the_rendered_block() -> None:
 # --- who the assistant says it is, and what counts as a request ------------------------
 #
 # BOTH SECTIONS BELOW ASSERT ON THE PROMPT AND NOT ON A MODEL'S ANSWER, and that is a
-# limit rather than a preference: this environment holds no Azure credential and the
-# endpoint `azure_openai_base_url()` builds is unreachable from it (module docstring). A
+# limit rather than a preference: this environment holds no model key. A
 # test that mocked the model and then asserted on the mock's scripted reply would prove
 # only that the fixture was typed correctly. What is provable here is what the model is
 # TOLD, which is where both of these defects actually lived — the identity answer came
@@ -509,10 +507,7 @@ def test_the_identity_answer_names_the_product_affirms_the_ai_and_declines_the_v
     the one thing no surface of this product may be taught), decline the VENDOR (the leak),
     and say WHERE that is published (without it the refusal is a dead end).
 
-    THE VENDOR HALF IS NOT A HARD-CODED "powered by X" AND MUST NOT BECOME ONE: the product
-    runs three declared legs and which one serves an account depends on its configured
-    model, so a named provider would be false for some tenants as well as disclosed to all
-    of them."""
+    The vendor half is not a hard-coded "powered by X" and must not become one."""
     identity = prompt_module.ASSISTANT_IDENTITY
     # 1. the product.
     assert "You are Pip, the WHYB Voice assistant." in identity
@@ -523,10 +518,7 @@ def test_the_identity_answer_names_the_product_affirms_the_ai_and_declines_the_v
     assert "does not discuss which AI providers it buys from" in identity
     assert "Name no company, no laboratory, no model and no model family" in identity
     assert "do not confirm or deny a guess at one" in identity
-    # 4. and the decline points at the document that does answer it. VERIFIED THIS SESSION:
-    # `apps/web/src/lib/legal/subprocessors.ts` is served at that path (`slug:
-    # "subprocessors"`, `apps/web/src/app/legal/[slug]/page.tsx`) and its rows name
-    # Microsoft — Azure OpenAI, OpenAI and Google — Gemini API (read 2 Sep 2026).
+    # 4. and the decline points at the document that does answer it.
     assert "/legal/subprocessors" in identity
     # And the name question, which got "I do not have a name." The answer is Pip (D-772),
     # said together with being an AI.

@@ -30,6 +30,7 @@
   ],
   "sources": [
     "apps/api/agents/own_model.py",
-    "apps/api/agents/llm_routes.py"
+    "apps/api/agents/llm_routes.py",
+    "apps/web/src/lib/clientNav.ts"
   ]
 }

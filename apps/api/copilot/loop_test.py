@@ -17,7 +17,7 @@ from typing import Any, cast
 
 import httpx
 import pytest
-from tests.gemini_serving import gemini_is_off, gemini_serves
+from tests.gemini_serving import GEMINI_LEG, gemini_is_off, gemini_serves
 from whyb_shared.engine import GOOGLE_DIRECT_MODELS, google_openai_compat_base_url
 from whyb_shared.spoken_style import style_for
 
@@ -54,14 +54,12 @@ READ_ONLY_PAYLOAD = PAYLOAD.model_copy(update={"fields": [PAYLOAD.fields[1]]})
 
 
 @pytest.fixture
-def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deployment holding an Azure credential and NO Sarvam key: the top rung of the
-    ladder, so anything that falls off it has to say so. All three Azure fields together —
-    `azure_credentials()` requires all three and a half-set deployment is a different
-    state with its own test."""
-    settings = get_settings()
+def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our Gemini serves and there is no Sarvam key, so anything that falls off it has to say so.
+    Nothing is handed to the stronger model here: `brain_test.py` is about that."""
     gemini_serves(monkeypatch)
-    monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
+    monkeypatch.setattr(service, "exact_google_leg", lambda model: None)
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", None, raising=False)
 
 
 def _turn(
@@ -131,14 +129,14 @@ def _failing_stream(
 
 
 async def _drain(payload: CopilotAskIn = PAYLOAD) -> list[service.CopilotEvent]:
-    return [event async for event in service.run_copilot(payload)]
+    return [event async for event in service.run_copilot(payload, tenant_leg=GEMINI_LEG)]
 
 
 # --- when the loop stops ---------------------------------------------------------------
 
 
 async def test_a_prose_answer_ends_the_loop_in_one_turn(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sent = _scripted(monkeypatch, [_turn(content="Nine in the morning.")])
     events = await _drain()
@@ -148,7 +146,7 @@ async def test_a_prose_answer_ends_the_loop_in_one_turn(
 
 
 async def test_a_valid_set_fields_stops_the_loop_immediately(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ "Stop as soon as `set_fields` is called." A second turn after a successful fill
     would be a second chance to change what a person has already been shown."""
@@ -174,7 +172,7 @@ async def test_a_valid_set_fields_stops_the_loop_immediately(
 
 
 async def test_only_the_first_set_fields_call_of_a_turn_is_honoured(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """OpenAI documents rare incorrectness in PARALLEL tool calls. Honouring two would
     apply as two changes what the person asked for as one, and give them an Undo that
@@ -214,7 +212,7 @@ async def test_only_the_first_set_fields_call_of_a_turn_is_honoured(
 
 
 async def test_a_refused_fill_goes_back_to_the_model_and_the_correction_is_applied(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """That is what the turn budget is FOR. Surfacing the first refusal would make the
     copilot fail at the thing it exists to do whenever it guesses one field id wrong."""
@@ -282,7 +280,7 @@ def _fill(because: str, value: str) -> str:
 
 
 async def test_the_repair_of_a_grounded_fill_is_not_refused_for_its_because(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: the repaired call, which answers our refusal rather than the person, is
     refused for not quoting them although the first call of the run did."""
@@ -309,7 +307,7 @@ async def test_the_repair_of_a_grounded_fill_is_not_refused_for_its_because(
 
 
 async def test_a_fill_never_grounded_in_the_run_stays_refused(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     payload, _textbook, clean = _script_rewrite()
     _scripted(monkeypatch, [_turn(arguments=_fill("make it warmer", clean)) for _ in range(6)])
@@ -318,7 +316,7 @@ async def test_a_fill_never_grounded_in_the_run_stays_refused(
 
 
 async def test_a_refused_fill_is_shown_to_the_owner_by_label_without_ids(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     payload, textbook, _clean = _script_rewrite()
     _scripted(monkeypatch, [_turn(arguments=_fill("Rewrite Varsha's whole script", textbook))])
@@ -330,7 +328,7 @@ async def test_a_refused_fill_is_shown_to_the_owner_by_label_without_ids(
 
 
 async def test_the_loop_is_capped_and_says_so_rather_than_spinning(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A tool-calling loop that cannot end is a spinner that never stops, which is the
     failure a person cannot act on.
@@ -364,10 +362,10 @@ async def test_the_loop_is_capped_and_says_so_rather_than_spinning(
     assert events[-1].spend is not None
 
 
-async def test_the_azure_turn_requests_the_output_ceiling(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+async def test_the_gemini_turn_requests_the_output_ceiling(
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every streamed turn carries `MAX_ANSWER_TOKENS` — the spend valve.
+    """Every streamed turn carries `answer_ceiling` — the spend valve.
 
     FAILS IF: the cap stops reaching `chat.stream`. Without it the only brake on a model
     that keeps talking is `TOTAL_BUDGET_S` — 90 seconds of PAID output tokens, per turn.
@@ -387,11 +385,13 @@ async def test_the_azure_turn_requests_the_output_ceiling(
 
     monkeypatch.setattr(chat, "stream", _stream)
     await _drain()
-    assert kwargs_seen and kwargs_seen[0]["max_tokens"] == service.MAX_ANSWER_TOKENS
+    assert kwargs_seen and kwargs_seen[0]["max_tokens"] == service.answer_ceiling(
+        kwargs_seen[0]["reasoning_effort"]
+    )
 
 
 async def test_a_turn_cut_off_at_the_ceiling_is_logged_and_the_answer_still_lands(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """`finish_reason == "length"` is the valve FIRING — a runaway generation, cut off.
 
@@ -423,7 +423,7 @@ async def test_a_turn_cut_off_at_the_ceiling_is_logged_and_the_answer_still_land
 
 
 async def test_a_multi_turn_answer_is_metered_as_one_summed_quantity(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ONE `usage_events` row pair per user action, not per model turn: `requests_used` is
     a `COUNT(DISTINCT ref)`, so N rows for one question would make the request count and
@@ -457,7 +457,7 @@ async def test_a_multi_turn_answer_is_metered_as_one_summed_quantity(
 
 
 async def test_a_consumer_that_stops_early_can_still_meter_the_completed_turns(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a browser that closes the panel (or a job cancelled) after a paid turn but
     before the run's closing `spend` leaves that turn on no ledger (hard rule 7), or a run
@@ -474,7 +474,10 @@ async def test_a_consumer_that_stops_early_can_still_meter_the_completed_turns(
     )
     paid = service.PaidTurns()
     # The consumer goes away at the first turn's refused step, before the second turn ends.
-    run = cast(AsyncGenerator[Any, None], service.run_copilot(READ_ONLY_PAYLOAD, paid=paid))
+    run = cast(
+        AsyncGenerator[Any, None],
+        service.run_copilot(READ_ONLY_PAYLOAD, tenant_leg=GEMINI_LEG, paid=paid),
+    )
     async for event in run:
         if event.step is not None:
             break
@@ -489,13 +492,15 @@ async def test_a_consumer_that_stops_early_can_still_meter_the_completed_turns(
         [_turn(content="Nine.", usage=chat.TokenUsage(prompt_tokens=5, output_tokens=1))],
     )
     finished = service.PaidTurns()
-    events = [event async for event in service.run_copilot(PAYLOAD, paid=finished)]
+    events = [
+        event async for event in service.run_copilot(PAYLOAD, tenant_leg=GEMINI_LEG, paid=finished)
+    ]
     assert events[-1].spend is not None
     assert finished.outstanding() is None
 
 
 async def test_one_unreported_turn_records_the_reported_part_marked_incomplete(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """D-819 (founder, 18 Oct 2026): the run is recorded as what the turns that reported
     cost, marked incomplete so the meter raises `ai_usage_incomplete`; it is neither
@@ -544,15 +549,15 @@ async def test_nothing_configured_is_a_refusal_with_a_remediation(
     assert raised.value.remediation
 
 
-async def test_azure_failing_before_a_single_fragment_falls_back_and_discloses(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+async def test_gemini_failing_before_a_single_fragment_falls_back_and_discloses(
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The disclosed fallback (D-127 G-6), plus what the substitution costs on THIS
     surface: the fallback answers in prose and cannot fill fields, and the person is told
     that rather than left to discover it."""
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
 
-    _stream = _failing_stream(httpx.ConnectError("azure is down"))
+    _stream = _failing_stream(httpx.ConnectError("gemini is down"))
 
     sent_messages: list[list[dict[str, Any]]] = []
     sent_kwargs: list[dict[str, Any]] = []
@@ -589,7 +594,7 @@ async def test_azure_failing_before_a_single_fragment_falls_back_and_discloses(
 
 
 async def test_the_fallback_leg_is_told_it_cannot_open_a_screen(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """D-524 GAVE THE PROMPT A CAPABILITY THE FALLBACK LEG DOES NOT HAVE.
 
@@ -610,7 +615,7 @@ async def test_the_fallback_leg_is_told_it_cannot_open_a_screen(
         sent_messages.append([dict(message) for message in messages])
         return chat.ChatOutcome(content="Billing is in the left sidebar.")
 
-    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("azure is down")))
+    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("gemini is down")))
     monkeypatch.setattr(chat, "complete", _complete)
 
     events = await _drain()
@@ -628,8 +633,8 @@ async def test_the_fallback_leg_is_told_it_cannot_open_a_screen(
     assert "open another screen" in disclosure
 
 
-async def test_azure_failing_after_a_fragment_does_not_restart_on_the_fallback(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+async def test_gemini_failing_after_a_fragment_does_not_restart_on_the_fallback(
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE ONE PLACE THIS DEPARTS FROM `run_assist`. Its answer is one object returned at
     the end, so it can retry on the second leg; ours has already been partly rendered into
@@ -654,7 +659,7 @@ async def test_azure_failing_after_a_fragment_does_not_restart_on_the_fallback(
 
 
 async def test_a_provider_failure_names_the_model_in_the_log_and_the_alarm(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """D-786: a 404 on Pip's main leg was alarmed three times naming only the provider, so
     nobody could tell which model id the vendor refused. The id travels now; no key and no
@@ -699,8 +704,7 @@ GOOGLE_TENANT = extraction_module.TenantModelLeg(
 
 @pytest.fixture
 def google_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deployment holding ONLY a Gemini key: no Azure leg, no Sarvam. So the account's own
-    Gemini leg is the only thing that can answer, and it does so on rung 1."""
+    """A deployment holding ONLY a Gemini key, so that leg is the only thing that can answer."""
     settings = get_settings()
     gemini_is_off(monkeypatch)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
@@ -742,9 +746,9 @@ async def test_the_gemini_leg_fills_a_field_non_streamed_on_the_accounts_own_mod
     google_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """RUNG 1, END TO END. The account's own Gemini model answers with a `tool_calls` array
-    from a single blocking completion, the field reaches the browser exactly as on the Azure
-    leg, and the leg is addressed at the Gemini OpenAI-compat host with the account's model as
-    the wire model. Nothing is disclosed — this is the account's own provider."""
+    and the field reaches the browser, and the leg is addressed at the Gemini OpenAI-compat host
+    with the account's model as the wire model. Nothing is disclosed — this is the account's own
+    provider."""
     calls = _scripted_complete(
         monkeypatch,
         [
@@ -797,7 +801,7 @@ async def test_the_gemini_leg_fills_a_field_non_streamed_on_the_accounts_own_mod
     spend = events[-1].spend
     assert spend is not None
     assert spend.capability.provider == extraction_module.GOOGLE_PROVIDER
-    # Metered under the ACCOUNT'S OWN model, not the Azure setting (hard rule 7).
+    # Metered under the model that answered (hard rule 7).
     assert spend.model == _GOOGLE_MODEL
     assert spend.usage == chat.TokenUsage(prompt_tokens=120, output_tokens=15)
     # Nothing was substituted, so nothing is disclosed.
@@ -862,7 +866,7 @@ async def test_every_gemini_turn_carries_the_output_ceiling(
 
 
 async def test_the_total_budget_does_not_buy_a_second_leg_after_it_is_spent(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """**`TOTAL_BUDGET_S` IS THE WHOLE QUESTION'S WALL CLOCK, NOT THE FIRST LEG'S.**
 
@@ -907,14 +911,14 @@ async def test_the_total_budget_does_not_buy_a_second_leg_after_it_is_spent(
 
 
 async def test_the_fallback_still_runs_when_the_budget_has_room_for_it(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """D-127 G-7 IS NOT WEAKENED BY THE BUDGET FIX. The reserve refuses a fallback that
     cannot FIT, and an ordinary provider failure fails in milliseconds — so the disclosed
     leg is available exactly when it was before. The pair with the test above is the point:
     same failure, same credentials, different amount of budget left."""
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
-    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("azure is down")))
+    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("gemini is down")))
 
     async def _complete(*args: Any, **kwargs: Any) -> chat.ChatOutcome:
         return chat.ChatOutcome(content="Nine in the morning.", finish_reason="stop")
@@ -927,7 +931,7 @@ async def test_the_fallback_still_runs_when_the_budget_has_room_for_it(
 
 
 async def test_a_leg_that_dies_after_a_paid_turn_is_still_metered(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """**MONEY PAID TO A PROVIDER OWES A `usage_event` WHATEVER HAPPENED NEXT (hard rule 7).**
 
@@ -955,7 +959,7 @@ async def test_a_leg_that_dies_after_a_paid_turn_is_still_metered(
             nonlocal turns_served
             turns_served += 1
             if turns_served > 1:
-                raise httpx.ReadError("azure went away mid-run")
+                raise httpx.ReadError("gemini went away mid-run")
             for event in first_turn:
                 yield event
 
@@ -969,7 +973,7 @@ async def test_a_leg_that_dies_after_a_paid_turn_is_still_metered(
 
     spends = [e.spend for e in await _drain() if e.spend is not None]
     assert len(spends) == 2
-    assert spends[0].capability.provider == extraction_module.AZURE_PROVIDER
+    assert spends[0].capability.provider == extraction_module.GOOGLE_PROVIDER
     assert spends[0].usage == paid
     assert spends[1].capability.provider == extraction_module.SARVAM_PROVIDER
     # The dead leg's turns bought no answer the person got: our cost (D-819).
@@ -977,7 +981,7 @@ async def test_a_leg_that_dies_after_a_paid_turn_is_still_metered(
 
 
 async def test_a_leg_that_dies_after_text_was_shown_still_meters_its_paid_turns(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a leg that already showed the person some words and then died re-raises
     before handing over the turns it completed, so a paid turn reaches no ledger row."""
@@ -1002,7 +1006,7 @@ async def test_a_leg_that_dies_after_text_was_shown_still_meters_its_paid_turns(
             nonlocal turns_served
             turns_served += 1
             if turns_served > 1:
-                raise httpx.ReadError("azure went away mid-run")
+                raise httpx.ReadError("gemini went away mid-run")
             for event in first_turn:
                 yield event
 
@@ -1011,23 +1015,23 @@ async def test_a_leg_that_dies_after_text_was_shown_still_meters_its_paid_turns(
     monkeypatch.setattr(chat, "stream", _stream)
     events: list[service.CopilotEvent] = []
     with pytest.raises(httpx.ReadError):
-        async for event in service.run_copilot(READ_ONLY_PAYLOAD):
+        async for event in service.run_copilot(READ_ONLY_PAYLOAD, tenant_leg=GEMINI_LEG):
             events.append(event)
     spends = [e.spend for e in events if e.spend is not None]
     assert len(spends) == 1
     assert spends[0].usage == paid
-    assert spends[0].capability.provider == extraction_module.AZURE_PROVIDER
+    assert spends[0].capability.provider == extraction_module.GOOGLE_PROVIDER
     assert spends[0].unused is True
 
 
 async def test_a_leg_that_dies_before_completing_a_turn_invents_no_spend(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The other half of the rule above. A first request that never landed was never paid
     for, and a `CopilotSpend(usage=None)` for it would fire `ai_assist_unmeterable` — an
     operator sent to look at a metering outage that is really a provider outage."""
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
-    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("azure is down")))
+    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("gemini is down")))
 
     async def _complete(*args: Any, **kwargs: Any) -> chat.ChatOutcome:
         return chat.ChatOutcome(content="Nine in the morning.", finish_reason="stop")
@@ -1039,12 +1043,12 @@ async def test_a_leg_that_dies_before_completing_a_turn_invents_no_spend(
 
 
 async def test_a_standby_answer_cut_at_the_ceiling_is_logged_for_an_operator(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """FAILS IF: the standby's answer hit `max_tokens` and nothing says so, while the same
     event on the tool-capable legs logs `copilot_answer_truncated`."""
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
-    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("azure is down")))
+    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("gemini is down")))
 
     async def _complete(*args: Any, **kwargs: Any) -> chat.ChatOutcome:
         return chat.ChatOutcome(content="Nine in the", finish_reason="length")
@@ -1168,11 +1172,16 @@ def _fake_tools(monkeypatch: pytest.MonkeyPatch, answers: dict[str, str]) -> lis
 
 
 async def _drain_with_tools(payload: CopilotAskIn = PAYLOAD) -> list[service.CopilotEvent]:
-    return [event async for event in service.run_copilot(payload, tool_context=TOOL_CONTEXT)]
+    return [
+        event
+        async for event in service.run_copilot(
+            payload, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+        )
+    ]
 
 
 async def test_every_request_offers_the_write_tool_and_every_read_tool(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The array is composed once and does not vary — not by screen, not by tenant, not by
     role (`service.tool_array`, and `tools_test` pins the byte-identity). Here we only prove
@@ -1206,7 +1215,7 @@ async def test_every_request_offers_the_write_tool_and_every_read_tool(
 
 
 async def test_a_read_tool_result_is_fed_back_and_the_model_then_answers_in_prose(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE BEHAVIOURAL CHANGE OF PHASE 1. Before this, a turn that produced no `set_fields`
     call ENDED the loop — so a lookup would have been a tool call nobody answered and an
@@ -1237,7 +1246,7 @@ async def test_a_read_tool_result_is_fed_back_and_the_model_then_answers_in_pros
 
 
 async def test_two_read_tools_chain_inside_one_answer(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """SEARCH → READ → ANSWER, which is the shape `MAX_TURNS` was raised for. The second
     lookup is chosen AFTER the first result is in the message list, which a single round of
@@ -1302,7 +1311,7 @@ def test_only_an_earlier_questions_results_are_cleared_and_may_be_asked_again() 
 
 
 async def test_independent_calls_in_one_turn_are_all_run_and_all_answered(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Two lookups with no ordering between them are one turn, not two. Each gets its own
     `role: "tool"` message keyed by the id the model issued — a provider rejects the next
@@ -1323,7 +1332,7 @@ async def test_independent_calls_in_one_turn_are_all_run_and_all_answered(
 
 
 async def test_more_lookups_than_the_per_turn_cap_are_refused_with_a_sentence(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A turn asking for a dozen lookups has stopped answering a question, and each one is a
     database round trip against a shared pool. The extras are REFUSED rather than dropped:
@@ -1349,7 +1358,7 @@ async def test_more_lookups_than_the_per_turn_cap_are_refused_with_a_sentence(
 
 
 async def test_the_tool_context_the_route_built_is_what_the_tool_is_run_under(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """WHO IS ASKING reaches the tool, because that is what scopes the RLS session and what
     the permission check judges. A loop that dropped it would run every lookup unscoped —
@@ -1364,7 +1373,7 @@ async def test_the_tool_context_the_route_built_is_what_the_tool_is_run_under(
 
 
 async def test_a_turn_that_asks_for_a_write_and_a_lookup_is_still_the_write(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`set_fields` KEEPS ITS SEMANTICS EXACTLY: one call honoured, one fill, one Undo, loop
     over. It is checked first, so a mixed turn resolves the way it did before the read tools
@@ -1400,7 +1409,7 @@ async def test_a_turn_that_asks_for_a_write_and_a_lookup_is_still_the_write(
 
 
 async def test_a_model_that_only_ever_looks_things_up_still_ends_with_a_sentence(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The cap is what stops a lookup loop being a spinner that never stops. FAILS IF:
     `MAX_TURNS` stops bounding the read path — the script here looks things up forever, so
@@ -1423,7 +1432,7 @@ async def test_a_model_that_only_ever_looks_things_up_still_ends_with_a_sentence
 
 
 async def test_the_exhaustion_message_is_stripped_and_the_model_cannot_pad_it(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The one text event this module ASSEMBLES rather than forwards.
 
@@ -1462,7 +1471,7 @@ async def test_the_exhaustion_message_is_stripped_and_the_model_cannot_pad_it(
 
 def _contentless(finish_reason: str | None = "stop") -> list[chat.StreamEvent]:
     """A turn that says NOTHING and asks for nothing — the shape Gemini's own docs warn
-    about (a candidate with no content) and the one Azure returns on a content filter."""
+    about (a candidate with no content) and the one a content filter returns."""
     return [
         chat.StreamEvent(
             outcome=chat.ChatOutcome(
@@ -1476,7 +1485,7 @@ def _contentless(finish_reason: str | None = "stop") -> list[chat.StreamEvent]:
 
 
 async def test_a_lookup_followed_by_a_contentless_turn_still_answers(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE OBSERVED DEFECT. `business_snapshot` ran, its card rendered, and the turn ended
     with no assistant text at all — the person asked a question and got a debug card."""
@@ -1494,7 +1503,7 @@ async def test_a_lookup_followed_by_a_contentless_turn_still_answers(
 
 
 async def test_a_turn_stopped_by_a_content_filter_says_so(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _scripted(monkeypatch, [_contentless(finish_reason="content_filter")])
     events = await _drain()
@@ -1505,7 +1514,7 @@ async def test_a_turn_stopped_by_a_content_filter_says_so(
 
 
 async def test_a_turn_that_never_reported_an_outcome_ends_with_a_sentence(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A stream that ended without its terminal frame. It used to `break` into the
     out-of-turns message, which blames a turn limit the run never reached."""
@@ -1517,10 +1526,10 @@ async def test_a_turn_that_never_reported_an_outcome_ends_with_a_sentence(
 
 
 async def test_the_fallback_leg_answering_nothing_still_says_something(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
-    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("azure is down")))
+    monkeypatch.setattr(chat, "stream", _failing_stream(httpx.ConnectError("gemini is down")))
 
     async def _complete(*args: Any, **kwargs: Any) -> chat.ChatOutcome:
         return chat.ChatOutcome(content="", finish_reason="stop")
@@ -1535,7 +1544,7 @@ async def test_the_fallback_leg_answering_nothing_still_says_something(
 
 
 async def test_an_identical_repeated_lookup_is_refused_rather_than_run_again(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A model that asks for the same lookup with the same arguments turn after turn spends
     a paid round trip and a database read to learn nothing. It is told it already has the
@@ -1570,7 +1579,7 @@ async def test_an_identical_repeated_lookup_is_refused_rather_than_run_again(
 
 
 async def test_a_lookup_that_hangs_is_stopped_and_answered_with_a_sentence(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Nothing else bounds a read TOOL: `db/session.py`'s `statement_timeout` bounds one
     statement and a lookup may issue several, so a lookup against a lock could still eat
@@ -1601,7 +1610,7 @@ async def test_a_lookup_that_hangs_is_stopped_and_answered_with_a_sentence(
 
 
 async def test_each_lookup_of_a_batch_is_timed_on_its_own_clock(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The panel's elapsed number is what a person is trying to find out. Frames built after
     the batch finished reported every call as taking as long as the slowest."""
@@ -1629,7 +1638,7 @@ async def test_each_lookup_of_a_batch_is_timed_on_its_own_clock(
 
 
 async def test_a_lookup_that_answers_nothing_is_still_answered(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An empty `role: "tool"` message is silence one layer down — some providers reject
     one outright, and every model reads it as "nothing happened"."""
@@ -1663,7 +1672,7 @@ async def test_the_gemini_leg_returning_a_contentless_candidate_still_answers(
 
 
 async def test_a_turn_that_spent_the_whole_ceiling_saying_nothing_says_that(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """`finish_reason == "length"` with NO content is not the truncation the loop already
     logs: there, prose reached the screen and was cut off, which the person can see. Here
@@ -1683,7 +1692,7 @@ async def test_a_turn_that_spent_the_whole_ceiling_saying_nothing_says_that(
 
 
 async def test_asking_to_be_taken_to_billing_opens_calling_credit(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE TRANSCRIPT THIS FEATURE EXISTS FOR — "take me to billing page", answered with a
     screen change instead of "I cannot take you to the billing page".
@@ -1712,7 +1721,7 @@ async def test_asking_to_be_taken_to_billing_opens_calling_credit(
 
 
 async def test_an_answer_that_dies_after_opening_a_screen_is_not_answered_again(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The standby has no tools and no record of the run: asked again, it said the screen
     could not be opened beside a screen that had just opened."""
@@ -1743,7 +1752,7 @@ async def test_an_answer_that_dies_after_opening_a_screen_is_not_answered_again(
 
 
 async def test_a_screen_the_person_cannot_open_is_refused_and_the_model_is_told_why(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Navigating somebody into a refusal is worse than not navigating. The refusal goes
     BACK to the model, which is what lets the answer be "AI usage is the account owner's"
@@ -1762,7 +1771,10 @@ async def test_a_screen_the_person_cannot_open_is_refused_and_the_model_is_told_
             _turn(content="AI usage is your owner's screen."),
         ],
     )
-    events = [event async for event in service.run_copilot(PAYLOAD, tool_context=staff)]
+    events = [
+        event
+        async for event in service.run_copilot(PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=staff)
+    ]
 
     assert [event.navigate for event in events if event.navigate is not None] == []
     tool_messages = [message for message in sent[1] if message["role"] == "tool"]
@@ -1775,7 +1787,7 @@ async def test_a_screen_the_person_cannot_open_is_refused_and_the_model_is_told_
 
 
 async def test_one_answer_opens_at_most_one_screen(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A second destination in one answer is a flicker through a screen nobody read and a
     back button that no longer returns where the person expects."""
@@ -1796,7 +1808,7 @@ async def test_one_answer_opens_at_most_one_screen(
 
 
 async def test_a_lookup_the_role_may_not_read_shows_no_permission_code_on_the_step(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The refusal names a permission and tells the model what to say; the step list is the
     person's, so it carries no line, and the model still reads the whole refusal."""
@@ -1805,7 +1817,10 @@ async def test_a_lookup_the_role_may_not_read_shows_no_permission_code_on_the_st
         [_tool_turn(("billing_settings", "{}")), _turn(content="That is the owner's to see.")],
     )
     staff = tools_module.ToolContext(tenant_id=TOOL_CONTEXT.tenant_id, role="staff")
-    events = [event async for event in service.run_copilot(PAYLOAD, tool_context=staff)]
+    events = [
+        event
+        async for event in service.run_copilot(PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=staff)
+    ]
 
     done = [event.step for event in events if event.step and event.step.status == "done"]
     assert done and done[0].detail == ""
@@ -1835,7 +1850,7 @@ def test_a_platform_refusal_hands_the_model_each_setting_it_names() -> None:
 
 
 async def test_a_turn_that_fills_a_field_and_opens_a_screen_does_neither(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """THE HAZARD, AS A TEST. A fill writes into the form on the screen the person is
     standing on and nothing saves it; navigating away in the same breath would discard those
@@ -1868,7 +1883,7 @@ async def test_a_turn_that_fills_a_field_and_opens_a_screen_does_neither(
 
 
 async def test_the_admin_realm_opens_only_its_own_screens(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """D-694: the admin realm has its own `open_screen`, over the ADMIN sidebar. A client
     screen name is refused back to the model rather than navigated to."""
@@ -1882,7 +1897,9 @@ async def test_the_admin_realm_opens_only_its_own_screens(
     )
     events = [
         event
-        async for event in service.run_copilot(PAYLOAD, realm="admin", tool_context=TOOL_CONTEXT)
+        async for event in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, realm="admin", tool_context=TOOL_CONTEXT
+        )
     ]
 
     assert [event.navigate for event in events if event.navigate is not None] == []
@@ -1896,7 +1913,7 @@ _ASK_FIRST = "ask the person which failed tests they mean first"
 
 
 async def test_a_proposal_is_planned_against_the_persons_own_messages(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The loop hands the planner the person's messages (not Pip's), latest last, and a
     grounding refusal goes back to the model rather than to a card."""
@@ -1924,14 +1941,19 @@ async def test_a_proposal_is_planned_against_the_persons_own_messages(
             _turn(content="Which tests do you mean?"),
         ],
     )
-    events = [event async for event in service.run_copilot(payload, tool_context=TOOL_CONTEXT)]
+    events = [
+        event
+        async for event in service.run_copilot(
+            payload, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+        )
+    ]
     assert said == [("hello", "Fix the tests it failed")]
     assert _ASK_FIRST in json.dumps(sent[1][-1])
     assert not [event for event in events if event.proposal is not None]
 
 
 async def test_the_planner_is_told_which_line_or_campaign_is_on_screen(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: the page's own line or campaign never reaches the planner, so an id the model
     picked decides what is changed (19 Dec 2026)."""
@@ -1957,7 +1979,12 @@ async def test_the_planner_is_told_which_line_or_campaign_is_on_screen(
             }
         )
         _scripted(monkeypatch, [_tool_turn(("script_draft", "{}")), _turn(content="Why?")])
-        _ = [e async for e in service.run_copilot(payload, tool_context=TOOL_CONTEXT)]
+        _ = [
+            e
+            async for e in service.run_copilot(
+                payload, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+            )
+        ]
     assert seen == [
         actions_module.OnScreen("inbound_line", line_id),
         actions_module.OnScreen("campaign", line_id),
@@ -1970,7 +1997,7 @@ async def test_the_planner_is_told_which_line_or_campaign_is_on_screen(
 
 
 async def test_an_area_lookup_runs_the_read_tool_it_names_and_replays_the_area_call(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen = _fake_tools(monkeypatch, {"business_snapshot": "Last 7 days: 3 calls."})
     wire = json.dumps({"action": "business_snapshot", "args": {"days": 7}})
@@ -1994,7 +2021,7 @@ async def test_an_area_lookup_runs_the_read_tool_it_names_and_replays_the_area_c
 
 
 async def test_an_area_action_reaches_the_registry_tool_and_its_tier(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     planned: list[tuple[str, dict[str, Any]]] = []
 
@@ -2013,7 +2040,7 @@ async def test_an_area_action_reaches_the_registry_tool_and_its_tier(
 
 
 async def test_a_wrong_area_argument_goes_back_to_the_model_with_the_schema(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen = _fake_tools(monkeypatch, {})
     body = {"action": "leads_search", "args": {"x": 1}}
@@ -2074,7 +2101,7 @@ def _agents_do(action: str, args: dict[str, Any], *, because: str | None) -> str
 
 
 async def test_an_actions_claim_is_not_shown_when_the_action_is_refused(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: the words a model writes beside an action ("I've created the agent") reach
     the person before the action ran and stay when it is refused (PIP-01), or the refused
@@ -2103,7 +2130,7 @@ async def test_an_actions_claim_is_not_shown_when_the_action_is_refused(
 
 
 async def test_a_final_claim_after_every_change_was_refused_is_withheld(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: after its only change was refused, the model's closing "the script has been
     updated" reaches the person (founder, Varsha, 23 Nov 2026); a closing answer that claims
@@ -2130,7 +2157,7 @@ async def test_a_final_claim_after_every_change_was_refused_is_withheld(
 
 
 async def test_a_claim_after_a_refusal_that_showed_no_step_still_ends_in_the_truth(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a fill and an action asked for in one turn (refused with no step on screen)
     followed by "I've updated the opening line" leaves the answer empty: the claim is
@@ -2158,7 +2185,7 @@ async def test_a_claim_after_a_refusal_that_showed_no_step_still_ends_in_the_tru
 
 
 async def test_a_claim_beside_a_proposal_is_withheld_until_confirmed(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: "I've paused the campaign" written beside a confirm-tier proposal reaches
     the person, when nothing happens until they press Confirm; words that claim nothing
@@ -2174,13 +2201,18 @@ async def test_a_claim_beside_a_proposal_is_withheld_until_confirmed(
         ("I can pause it once you confirm. ", "I can pause it once you confirm. "),
     ):
         _scripted(monkeypatch, [_tool_turn(("agent_tests_fix", "{}"), content=words)])
-        events = [e async for e in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT)]
+        events = [
+            e
+            async for e in service.run_copilot(
+                PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+            )
+        ]
         assert [e.proposal for e in events if e.proposal is not None] == [card]
         assert "".join(e.text for e in events if e.text) == shown
 
 
 async def test_a_proposed_step_is_labelled_as_suggested(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: the step under a Confirm card reads as done ("Paused the campaign") while
     nothing has happened until the person presses Confirm."""
@@ -2191,13 +2223,18 @@ async def test_a_proposed_step_is_labelled_as_suggested(
 
     monkeypatch.setattr(write_tools, "plan_write", _plan)
     _scripted(monkeypatch, [_tool_turn(("campaign_pause", "{}"))])
-    events = [e async for e in service.run_copilot(PAYLOAD, tool_context=TOOL_CONTEXT)]
+    events = [
+        e
+        async for e in service.run_copilot(
+            PAYLOAD, tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+        )
+    ]
     done = [e.step for e in events if e.step is not None and e.step.status == "done"]
     assert [step.label for step in done] == ["Suggested pausing the campaign"]
 
 
 async def test_a_lookups_words_are_shown_when_the_turn_ends(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The other half of the held-text rule: a turn that changes nothing has nothing to wait
     for, so its words are shown, before the next turn's."""
@@ -2215,7 +2252,7 @@ async def test_a_lookups_words_are_shown_when_the_turn_ends(
 
 
 async def test_a_misnamed_area_call_puts_no_schema_in_the_answer(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: running out of turns on a misnamed area call appends the area's schema
     (backticks, argument names) to the owner's answer (PIP-04), or the run is charged to
@@ -2231,7 +2268,7 @@ async def test_a_misnamed_area_call_puts_no_schema_in_the_answer(
 
 
 async def test_a_run_whose_writes_our_guards_refused_is_not_charged(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a run whose only fill our own guard refused, ending in an explanation, is
     counted against the client's AI allowance like a good answer (PIP-16)."""
@@ -2247,7 +2284,7 @@ async def test_a_run_whose_writes_our_guards_refused_is_not_charged(
 
 
 async def test_a_repaired_fill_is_charged_and_its_refusal_reads_as_tried_again(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: an accepted fill emits no step, so the panel shows the refused attempt
     before it as a failure the repair never undid (founder, F-1); or a run that did land a
@@ -2290,7 +2327,7 @@ def test_claims_a_change_reads_a_past_tense_change(answer: str, claims: bool) ->
 
 
 async def test_a_claimed_change_with_no_tool_call_is_corrected(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: an answer that says it changed something, from a run that changed nothing
     and tried nothing, reaches the person unchallenged (PIP-05)."""
@@ -2308,7 +2345,7 @@ async def test_a_claimed_change_with_no_tool_call_is_corrected(
 
 
 async def test_an_untraced_figure_is_sent_back_once_and_only_the_correction_is_shown(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: an answer giving a figure no lookup returned reaches the person, or the
     model is not told which figure it could not trace."""
@@ -2330,7 +2367,7 @@ async def test_an_untraced_figure_is_sent_back_once_and_only_the_correction_is_s
 
 
 async def test_a_second_untraced_figure_is_shown_with_a_line_saying_it_was_not_checked(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One repair only: a figure the check cannot trace twice may be a reformatting it does
     not know, so the answer is shown and the person is told plainly."""
@@ -2351,7 +2388,7 @@ async def test_a_second_untraced_figure_is_shown_with_a_line_saying_it_was_not_c
 
 
 async def test_an_answer_sent_back_for_a_figure_still_has_the_lookup_to_copy_it_from(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: our own note counts as a new question and clears the lookup it points at. The
     model then had to look the same thing up again, one more whole request, or say it did not
@@ -2376,7 +2413,7 @@ async def test_an_answer_sent_back_for_a_figure_still_has_the_lookup_to_copy_it_
 
 
 async def test_the_other_calls_of_a_turn_that_did_one_act_are_answered_not_dropped(
-    azure_only: None, monkeypatch: pytest.MonkeyPatch
+    gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """FAILS IF: a turn with two calls replays only the one that ran. The model is then never
     told the other did not happen, and Gemini's native endpoint refuses the next request for a

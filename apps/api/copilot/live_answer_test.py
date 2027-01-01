@@ -6,14 +6,15 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import pytest
+from tests.gemini_serving import GEMINI_LEG
 
 from apps.api.copilot import change_words, service, write_tools
 from apps.api.copilot.live_answer import AnswerGate, next_piece
-from apps.api.copilot.loop_test import (  # noqa: F401  (`azure_only` is a fixture)
+from apps.api.copilot.loop_test import (  # noqa: F401  (`gemini_only` is a fixture)
     TOOL_CONTEXT,
     _fake_tools,
     _tool_turn,
-    azure_only,
+    gemini_only,
 )
 from apps.api.copilot.schemas import CopilotAskIn
 from apps.workers import chat
@@ -184,7 +185,9 @@ def _record(monkeypatch: pytest.MonkeyPatch, turns: Sequence[_Turn], log: list[s
 
 async def _run(question: str, log: list[str]) -> list[service.CopilotEvent]:
     events = []
-    async for event in service.run_copilot(_ask(question), tool_context=TOOL_CONTEXT):
+    async for event in service.run_copilot(
+        _ask(question), tenant_leg=GEMINI_LEG, tool_context=TOOL_CONTEXT
+    ):
         if event.text:
             log.append(f"shown {event.text!r}")
         events.append(event)
@@ -192,7 +195,7 @@ async def _run(question: str, log: list[str]) -> list[service.CopilotEvent]:
 
 
 async def test_an_answer_is_on_the_screen_before_the_model_has_finished_it(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """THE POINT OF IT ALL. FAILS IF: text waits for the end of the turn, as it did."""
@@ -205,7 +208,7 @@ async def test_an_answer_is_on_the_screen_before_the_model_has_finished_it(
 
 
 async def test_a_request_for_a_change_waits_for_what_the_server_says(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     log: list[str] = []
@@ -215,7 +218,7 @@ async def test_a_request_for_a_change_waits_for_what_the_server_says(
 
 
 async def test_words_beside_a_plan_line_wait_for_the_call(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     log: list[str] = []
@@ -229,7 +232,7 @@ async def test_words_beside_a_plan_line_wait_for_the_call(
 
 
 async def test_a_wrong_figure_sends_the_model_on_from_what_was_read(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The good sentence stays, the bad one is never seen, and the good one is not said twice.
@@ -275,7 +278,7 @@ async def test_a_wrong_figure_sends_the_model_on_from_what_was_read(
 
 
 async def test_after_an_act_was_tried_the_rest_of_the_run_waits(
-    azure_only: None,  # noqa: F811
+    gemini_only: None,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A model may act on a question that did not ask for it; from then on its words wait."""
