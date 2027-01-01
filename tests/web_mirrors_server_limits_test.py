@@ -193,7 +193,7 @@ MIRRORS: list[tuple[str, str, Any]] = [
         business_outcomes.CONDITION_MAX,
     ),
     (
-        "components/leadFields/LeadDetailsView.tsx",
+        "components/leadFields/CoreDetails.tsx",
         "CORE_LABEL_MAX",
         lead_fields.CORE_LABEL_MAX_CHARS,
     ),

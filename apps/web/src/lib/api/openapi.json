@@ -50327,6 +50327,10 @@
             "title": "Name",
             "type": "string"
           },
+          "plays_message": {
+            "title": "Plays Message",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -50346,7 +50350,8 @@
           "agent_name",
           "fields",
           "digest",
-          "untouched"
+          "untouched",
+          "plays_message"
         ],
         "title": "LeadFieldsJobOut",
         "type": "object"

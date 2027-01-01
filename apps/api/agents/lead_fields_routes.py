@@ -122,6 +122,8 @@ class LeadFieldsJobOut(_Out):
     #: Nobody chose this list (empty, or exactly a set the platform offered): an apply of a
     #: new starting set ticks it by default.
     untouched: bool
+    #: Its calls play a message and nobody talks, so they ask and note nothing.
+    plays_message: bool
 
 
 class LeadFieldsOut(_Out):
@@ -229,6 +231,7 @@ async def _render(session: AsyncSession, *, tenant_id: UUID) -> LeadFieldsOut:
                 fields=job.fields,
                 digest=job.digest,
                 untouched=job.untouched,
+                plays_message=job.plays_message,
             )
             for job in await service.jobs_with_fields(session, starting=starting)
         ],
