@@ -54,29 +54,46 @@ export function CardName({
   );
 }
 
-/** A card of its place's tint, under its own name. */
+/** A card of its place's tint, under its own name; `plain` is the white one, for a wide picture that
+ *  has colours of its own. */
 export function TintCard({
   icon,
   place,
   title,
   heading = "h3",
+  info,
   end,
+  endUnder = false,
+  plain = false,
+  className = "",
   children,
 }: {
   icon: LucideIcon;
   place: Place;
   title: string;
   heading?: "h3" | "h4";
-  /** At the end of its name's line. */
+  /** An (i) after its name. */
+  info?: ReactNode;
+  /** At the end of its name's line, or under it where the line has no room for both. */
   end?: ReactNode;
+  /** The name is never broken to make room: for a switch, which then stands under it on a phone. */
+  endUnder?: boolean;
+  plain?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} data-place={place} className="flex min-w-0 flex-col rounded-[1.125rem] bg-(--place-tint) p-4 sm:p-4.5">
-      <div className="flex items-center justify-between gap-3">
-        <CardName icon={icon} place={place} tinted heading={heading}>
-          {title}
-        </CardName>
+    <section
+      aria-label={title}
+      data-place={place}
+      className={`flex min-w-0 flex-col rounded-[1.125rem] p-4 sm:p-4.5 ${plain ? "border border-line bg-surface" : "bg-(--place-tint)"} ${className}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+        <div className={`min-w-0 ${endUnder ? "flex-auto" : "flex-1 basis-28"}`}>
+          <CardName icon={icon} place={place} tinted={!plain} heading={heading} info={info}>
+            {title}
+          </CardName>
+        </div>
         {end}
       </div>
       {children}
