@@ -140,7 +140,7 @@ export function SpeedToLead({
       tone="results"
       icon={Timer}
       info={SPEED_COPY.info}
-      value={data ? <WholeFigures>{speedWords(data.total, dates.words)}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
+      value={data ? <WholeFigures>{speedWords(data.total, dates.picked ? "these dates" : `${USUAL_DAYS} days`)}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
     >
       <div className="mb-4 flex">
         <DatePick choice={dates} />

@@ -133,7 +133,7 @@ export function PipQualityScreen() {
       <CampaignTop list />
       {access.refused ? null : (
         // Level with the tabs where the page is wide enough for both.
-        <div className="flex gap-2 max-sm:[&>*]:min-w-0 max-sm:[&>*]:flex-auto xl:absolute xl:-top-13 xl:right-0">
+        <div className="flex gap-2 max-sm:flex-col xl:absolute xl:-top-13 xl:right-0">
           <SegmentedControl
             fill
             label="Which Pip"

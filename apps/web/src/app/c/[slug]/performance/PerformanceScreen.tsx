@@ -20,6 +20,7 @@ import { StatsBand } from "@/components/arc/stats-band";
 import { useAgentColour } from "@/components/console/agentMark";
 import { InfoTip } from "@/components/console/infoTip";
 import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
+import { longPresets } from "@/components/console/dateChoice";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -260,6 +261,7 @@ export function PerformanceScreen() {
               onChange={(next) =>
                 setChosen(next && (next.start !== standard.start || next.end !== standard.end) ? clampRange(next) : null)
               }
+              presets={longPresets(today)}
               clearable={chosen !== null}
               clearLabel="Show the last 30 days"
               max={today}

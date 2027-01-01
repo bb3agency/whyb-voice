@@ -427,7 +427,7 @@ function Past({ session, settled }: { session: Realm["session"]; settled: (item:
       end={<RowOpener label="Show" about={count} open={open} onPress={() => setOpen(!open)} />}
     >
       <b className="font-semibold">{count}</b>{" "}
-      <span className="text-ink-muted">{dates.picked ? dates.words : `in the last ${USUAL_DAYS} days`}</span>
+      <span className="text-ink-muted">{dates.picked ? "in these dates" : `in the last ${USUAL_DAYS} days`}</span>
       <OpenUnder open={open}>
         <div className="mb-4 flex">
           <DatePick choice={dates} />
