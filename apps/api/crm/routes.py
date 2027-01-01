@@ -63,7 +63,7 @@ from apps.api.crm.captured import (
 )
 from apps.api.crm.customer_list import CustomersIn, CustomersOut, add_customers
 from apps.api.crm.lead_dial import call_back_check, place_call_back
-from apps.api.crm.lens import LEAD_ROW_FILTER_FIELDS, LeadRowFilters
+from apps.api.crm.lens import LEAD_ROW_FILTER_FIELDS, lead_filters
 from apps.api.crm.live_calls import MAX_LIVE_IDS, CallLiveOut, read_live_calls
 from apps.api.crm.one_call import OneCallIn, OneCallOut, place_one_call
 from apps.api.crm.performance import performance
@@ -851,7 +851,7 @@ async def _leads_page(session: AsyncSession, lens: LeadSearchIn, *, tenant_id: U
             agent_id=lens.agent_id,
             assigned_to=lens.assigned_to,
             field_filters=field_filters,
-            more=LeadRowFilters.of(lens),
+            more=await lead_filters(session, lens),
         )
         return LeadListOut(
             items=list(found.leads),
@@ -878,7 +878,7 @@ async def _leads_page(session: AsyncSession, lens: LeadSearchIn, *, tenant_id: U
         agent_id=lens.agent_id,
         assigned_to=lens.assigned_to,
         field_filters=field_filters,
-        more=LeadRowFilters.of(lens),
+        more=await lead_filters(session, lens),
     )
     return LeadListOut(
         items=page.items,
@@ -936,7 +936,7 @@ async def _lead_facets(session: AsyncSession, lens: LeadLensIn) -> LeadFacetsOut
         search=lens.search,
         assigned_to=lens.assigned_to,
         field_filters=field_filters,
-        more=LeadRowFilters.of(lens),
+        more=await lead_filters(session, lens),
     )
     return LeadFacetsOut(
         facets=[
@@ -1100,7 +1100,7 @@ async def _export_and_summary(
         search=lens.search,
         assigned_to=lens.assigned_to,
         field_filters=field_filters,
-        more=LeadRowFilters.of(lens),
+        more=await lead_filters(session, lens),
         columns=chosen,
     )
     summary: dict[str, Any] = {

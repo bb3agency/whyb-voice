@@ -43,7 +43,11 @@ from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.compliance.pacing import said_now
 from apps.api.core.errors import ProblemError
 from apps.api.crm.cut_short import cut_short_sql
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, LEAD_BAND, ONLY_THE_DESK_SQL
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    LEAD_BAND,
+    ONLY_THE_DESK_SQL,
+)
 from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.db.like import contains_pattern, phone_suffix_pattern
@@ -431,6 +435,8 @@ async def summary(
     Calls, talk time and spend are totals over every call, call-backs included; what the
     conversations came to counts people (D-913, the module docstring).
     """
+    from apps.api.campaigns import sorted_people
+
     await _campaign_status(session, campaign_id)
     counts = await _outcome_counts(session, campaign_id)
     # Somebody switched off or left out before a first try is on the list the people page shows,
@@ -504,20 +510,30 @@ async def summary(
             {"cid": campaign_id},
         )
     ).all()
-    # Every person called gets a lead record, so `leads` is everyone reached by the list;
-    # `interested_leads` is the people who became a lead (`crm/lead_definition`), which is
-    # what an owner means by "leads" on a campaign's results.
+    # Every person called gets a lead record, so `leads` is everyone reached by the list.
+    # `interested_leads` is whom its calls left interested, as the campaign's own page sorts and
+    # lists them; a campaign that plays a message sorts nobody, and counts who became a lead.
+    interested = await sorted_people.interested_leads(session, campaign_id)
+    theirs = (
+        f"l.id IN (SELECT bl.id FROM {BECAME_LEADS_SQL} AS bl)"
+        if interested is None
+        else "l.id = ANY(CAST(:interested AS uuid[]))"
+    )
+    of_campaign = {
+        "cid": campaign_id,
+        **({} if interested is None else {"interested": [i for i in interested if i is not None]}),
+    }
     leads = (
         await session.execute(
             text(
                 "SELECT count(DISTINCT l.id), "
-                "count(DISTINCT bl.id) FILTER (WHERE bl.reached_goal), "
-                "count(DISTINCT bl.id) "
+                f"count(DISTINCT l.id) FILTER (WHERE {theirs} AND l.id IN "
+                f"  (SELECT g.id FROM {BECAME_LEADS_SQL} AS g WHERE g.reached_goal)), "
+                f"count(DISTINCT l.id) FILTER (WHERE {theirs}) "
                 "FROM calls k JOIN leads l ON l.id = k.lead_id "
-                f"LEFT JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
                 "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL"
             ),
-            {"cid": campaign_id},
+            of_campaign,
         )
     ).one()
     recent = (
@@ -525,13 +541,11 @@ async def summary(
             text(
                 "SELECT l.id, l.name, l.status, max(l.updated_at) AS updated_at "
                 "FROM calls k JOIN leads l ON l.id = k.lead_id "
-                # The people `interested_leads` counts, as the campaign's own tab of them lists.
-                f"JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
-                "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL "
+                f"WHERE k.campaign_id = :cid AND l.deleted_at IS NULL AND {theirs} "
                 "GROUP BY l.id, l.name, l.status "
                 "ORDER BY (l.status = 'hot') DESC, updated_at DESC, l.id DESC LIMIT :limit"
             ),
-            {"cid": campaign_id, "limit": RECENT_LEADS},
+            {**of_campaign, "limit": RECENT_LEADS},
         )
     ).all()
     optouts = int(
@@ -583,7 +597,7 @@ async def summary(
         "sentiment": {str(s): int(c) for s, c in sentiment_rows},
         "leads": int(leads[0]),
         "hot_leads": int(leads[1]),
-        "interested_leads": int(leads[2]),
+        "interested_leads": int(leads[2]) if interested is None else len(interested),
         "recent_leads": [
             {"id": r[0], "name": r[1], "status": r[2], "updated_at": r[3]} for r in recent
         ],

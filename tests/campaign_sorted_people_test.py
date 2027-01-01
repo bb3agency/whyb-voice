@@ -1305,3 +1305,51 @@ async def test_pip_reads_them_and_does_what_the_page_does() -> None:
     assert done.audit_summary == {"people": 1, "left_out": 0}
     await act("campaign_person_move", contact_id=str(call_one.id), to="not_interested")
     assert await call_one.where() == ("not_interested", False)
+
+
+async def test_every_count_of_the_interested_is_the_list_of_them() -> None:
+    """The tab, the tile, the list, its file and its stages all hold whom the campaign's calls left
+    interested, and not somebody whose record was marked so before their last answer."""
+    made = await _sorted()
+    keen = await made.person("interested", name="Lakshmi")
+    goal = await made.person("interested", name="Ramesh")
+    earlier = await made.person("undecided", name="Sunitha")
+    for who, stage in ((goal, "hot"), (earlier, "interested"), (keen, "interested")):
+        await made.run("UPDATE leads SET status = :s WHERE id = :i", s=stage, i=who.lead)
+    body = {"campaign_id": str(made.campaign), "leads_only": True}
+    slug = (await made.run("SELECT slug FROM organizations")).scalar_one()
+    async with _client() as http:
+        results = (
+            await http.get(f"/v1/campaigns/{made.campaign}/results", headers=made.headers)
+        ).json()
+        listed = (await http.post("/v1/leads/search", headers=made.headers, json=body)).json()
+        confirm = {"X-Org-Slug": slug, "X-Confirm-Action": f"export_leads:{slug}"}
+        file = await http.post(
+            "/v1/leads/export.csv", headers={**made.headers, **confirm}, json=body
+        )
+        account = await http.post(
+            "/v1/leads/search", headers=made.headers, json={"leads_only": True}
+        )
+    assert results["interested_leads"] == listed["total"] == 2
+    assert (await made.seen()).groups["interested"].count == 2
+    assert (results["hot_leads"], results["leads"]) == (1, 3)
+    assert {lead["id"] for lead in results["recent_leads"]} == {str(keen.lead), str(goal.lead)}
+    assert {item["id"] for item in listed["items"]} == {str(keen.lead), str(goal.lead)}
+    assert file.status_code == 200, file.text
+    assert "Ramesh" in file.text and "Sunitha" not in file.text
+    # The account's own list keeps everybody whose record shows interest.
+    assert {item["id"] for item in account.json()["items"]} >= {str(earlier.lead)}
+
+
+async def test_another_tenants_campaign_gives_nobody_as_interested() -> None:
+    made, other = await _sorted(), await _sorted()
+    await other.person("interested")
+    async with tenant_session(made.tenant) as session:
+        assert await sorted_people.interested_leads(session, other.campaign) is None
+    async with _client() as http:
+        found = await http.post(
+            "/v1/leads/search",
+            headers=made.headers,
+            json={"campaign_id": str(other.campaign), "leads_only": True},
+        )
+    assert found.status_code == 200 and found.json()["total"] == 0

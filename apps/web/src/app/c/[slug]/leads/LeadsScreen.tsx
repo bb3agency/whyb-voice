@@ -663,7 +663,8 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   const itsCount = (n: number | undefined) => (n === undefined || narrowedBeyondStage ? undefined : formatCount(n));
   const itsChoices = campaign
     ? [
-        { value: ITS_LEADS, label: say("All"), count: itsCount(campaign.leads) },
+        // The list's own total while it stands, so the number is the rows under it.
+        { value: ITS_LEADS, label: say("All"), count: itsCount(f.leadsOnly && !f.status ? (total ?? campaign.leads) : campaign.leads) },
         ...LEAD_STAGES.map((s) => ({ value: s, label: stageLabel(s), count: leads.data ? formatCount(stageCount(s)) : undefined })),
         { value: EVERYONE, label: "Everyone called", count: itsCount(campaign.called) },
       ]

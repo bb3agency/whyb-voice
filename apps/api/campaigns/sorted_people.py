@@ -476,6 +476,21 @@ _PERSON_COLUMNS: Final = (
 )
 
 
+async def interested_leads(session: AsyncSession, campaign_id: UUID) -> list[UUID | None] | None:
+    """Everybody the campaign's calls left interested, one each, by their lead; None in place of a
+    lead since deleted. None for the whole when there is nothing to sort: the campaign plays a
+    message, or is not in reach."""
+    try:
+        campaign = await campaign_of(session, campaign_id)
+    except ProblemError:
+        return None
+    rows = await session.execute(
+        text(f"{PEOPLE_SQL} SELECT p.lead_id FROM people p WHERE p.grp = 'interested'"),
+        campaign.params,
+    )
+    return list(rows.scalars())
+
+
 async def page(
     session: AsyncSession,
     campaign: Campaign,
@@ -655,6 +670,7 @@ __all__ = [
     "Said",
     "campaign_of",
     "chosen",
+    "interested_leads",
     "overview",
     "page",
     "people_of",

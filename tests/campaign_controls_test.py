@@ -13,6 +13,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 import pytest
 from apps.api.billing.service import current_billing_month, record_entry
@@ -21,6 +22,7 @@ from apps.api.campaigns import service as campaigns
 from apps.api.campaigns.routes import router as campaigns_router
 from apps.api.compliance.optout import DETECTED_IN_CALL, OptOutSignal, record_call_optout
 from apps.api.core.errors import install_error_handlers
+from apps.api.crm.lead_definition import GOAL_BAND
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
@@ -37,6 +39,7 @@ from tests.conftest import (
     create_org_with_receptionist,
     fund_wallet,
 )
+from whyb_shared.business_outcomes import STARTING_OUTCOMES
 
 
 def _client() -> AsyncClient:
@@ -941,6 +944,35 @@ async def test_results_count_outcomes_from_the_calls_and_spend_in_rupees() -> No
     assert Decimal(summary["credits_spent_inr"]) == Decimal("7.50")
 
 
+async def _came_to(
+    account: Any, campaign_id: UUID, call_id: UUID, lead_id: UUID, *, phone: str, stage: str
+) -> None:
+    """The campaign's call to somebody on its list, whose end moves them to `stage`."""
+    outcome = next((o for o in STARTING_OUTCOMES if o.lead_status == stage), None)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET lead_id = :l, business_outcome = :o, "
+                "business_outcome_label = :w, goal_reached = :g WHERE id = :c"
+            ),
+            {
+                "l": lead_id,
+                "c": call_id,
+                "o": outcome.key if outcome else None,
+                "w": outcome.label if outcome else None,
+                "g": "yes" if stage in GOAL_BAND else None,
+            },
+        )
+        await session.execute(
+            text(
+                "UPDATE campaign_contacts SET phone_e164 = :p, status = 'connected', attempts = 1, "
+                "last_call_id = :c WHERE id = (SELECT id FROM campaign_contacts "
+                "WHERE campaign_id = :cid AND attempts = 0 ORDER BY id LIMIT 1)"
+            ),
+            {"p": phone, "c": call_id, "cid": campaign_id},
+        )
+
+
 async def test_results_count_interested_people_apart_from_everyone_called() -> None:
     account = await _account()
     campaign_id = await _campaign(account, contacts=4, status="running")
@@ -948,10 +980,7 @@ async def test_results_count_interested_people_apart_from_everyone_called() -> N
         phone = f"+91987650010{n}"
         lead_id = await _lead(account, phone=phone, status=status)
         call_id = await _call(account, campaign_id, status="completed", to=phone, duration=30)
-        async with tenant_session(account.tenant_id) as session:
-            await session.execute(
-                text("UPDATE calls SET lead_id = :l WHERE id = :c"), {"l": lead_id, "c": call_id}
-            )
+        await _came_to(account, campaign_id, call_id, lead_id, phone=phone, stage=status)
     async with _client() as client:
         summary = (
             await client.get(f"/v1/campaigns/{campaign_id}/results", headers=account.headers)
@@ -979,10 +1008,7 @@ async def test_a_campaigns_leads_are_its_own_and_so_is_their_file() -> None:
         phone = f"+91987650020{n}"
         lead_id = await _lead(account, phone=phone, status=status)
         call_id = await _call(account, called_by, status="completed", to=phone, duration=30)
-        async with tenant_session(account.tenant_id) as session:
-            await session.execute(
-                text("UPDATE calls SET lead_id = :l WHERE id = :c"), {"l": lead_id, "c": call_id}
-            )
+        await _came_to(account, called_by, call_id, lead_id, phone=phone, stage=status)
     async with tenant_session(account.tenant_id) as session:
         slug = await session.scalar(text("SELECT slug FROM organizations"))
     confirmed = {

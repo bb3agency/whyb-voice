@@ -17,7 +17,7 @@ Calls screen already uses for `since`/`until`.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -235,6 +235,8 @@ class LeadRowFilters:
     campaign_id: UUID | None = None
     inbound_line_id: UUID | None = None
     leads_only: bool = False
+    #: With `leads_only` on one campaign: whom its calls left interested (`lead_filters`).
+    campaign_interested: tuple[UUID, ...] | None = None
     waiting: bool = False
 
     @classmethod
@@ -257,6 +259,20 @@ class LeadRowFilters:
             leads_only=lens.leads_only,
             waiting=lens.waiting,
         )
+
+
+async def lead_filters(session: AsyncSession, lens: LeadLensIn) -> LeadRowFilters:
+    """The lens's row filters. Who showed interest in one campaign is what its own calls came to,
+    as its page counts them (`sorted_people`), and not the stage a person reached since."""
+    from apps.api.campaigns import sorted_people
+
+    filters = LeadRowFilters.of(lens)
+    if not lens.leads_only or lens.campaign_id is None:
+        return filters
+    people = await sorted_people.interested_leads(session, lens.campaign_id)
+    if people is None:
+        return filters
+    return replace(filters, campaign_interested=tuple(p for p in people if p is not None))
 
 
 def lead_row_clauses(filters: LeadRowFilters, params: dict[str, Any]) -> list[str]:
@@ -315,7 +331,10 @@ def lead_row_clauses(filters: LeadRowFilters, params: dict[str, Any]) -> list[st
             "AND c.inbound_line_id = :lens_inbound_line_id)"
         )
         params["lens_inbound_line_id"] = filters.inbound_line_id
-    if filters.leads_only:
+    if filters.campaign_interested is not None:
+        out.append("l.id = ANY(CAST(:lens_interested AS uuid[]))")
+        params["lens_interested"] = list(filters.campaign_interested)
+    elif filters.leads_only:
         out.append(f"l.id IN (SELECT bl.id FROM {BECAME_LEADS_SQL} AS bl)")
     if filters.waiting:
         out.append(f"l.id IN {WAITING_FOR_US_SQL}")
@@ -404,7 +423,7 @@ async def resolve_lead_scope(session: AsyncSession, lens: LeadLensIn) -> LeadSco
         agent_id=lens.agent_id,
         assigned_to=lens.assigned_to,
         field_filters=parse_field_filters(lens.f, facets),
-        more=LeadRowFilters.of(lens),
+        more=await lead_filters(session, lens),
     )
 
 
@@ -490,6 +509,7 @@ __all__ = [
     "day_after",
     "day_start",
     "describe_lead_lens",
+    "lead_filters",
     "lead_ids",
     "lead_row_clauses",
     "parse_field_filters",
