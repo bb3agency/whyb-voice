@@ -33,7 +33,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.errors import ProblemError
-from apps.api.core.owner_text import counted
+from apps.api.core.owner_text import counted, ist_day
 from apps.api.core.rbac import holds
 
 #: The people one read names.
@@ -216,7 +216,7 @@ async def _execute_again(
     return Executed(
         applied=True,
         detail=f"{counted(booked.people, 'call', 'calls')} set up, from "
-        f"{booked.first_day.isoformat()} to {booked.last_day.isoformat()}.",
+        f"{ist_day(booked.first_day)} to {ist_day(booked.last_day)}.",
         audit_summary={"people": booked.people, "left_out": booked.left_out},
     )
 
@@ -445,7 +445,7 @@ async def _plan_result(session: AsyncSession, actor: ToolActor, args: Mapping[st
             "that result is not on the list; `campaign_people` has it",
             plain="That result is not on this campaign's list.",
         )
-    day = f" Call again on {parsed.call_on.isoformat()}." if parsed.call_on else ""
+    day = f" Call again on {ist_day(parsed.call_on)}." if parsed.call_on else ""
     does = people_moves.does_with(result, parsed.call_on)
     return Plan(
         object_id=str(parsed.campaign_id),

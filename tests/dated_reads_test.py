@@ -18,7 +18,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.follow_ups.service import counts
 from apps.api.main import app
-from apps.api.ops import copilot_quality
+from apps.api.ops import copilot_quality, reply_times
 from apps.api.ops.alerts_service import alert_report
 from apps.api.ops.reply_times import reply_time_report
 from apps.workers import copilot_quality as pip_worker
@@ -328,7 +328,10 @@ async def test_the_calendar_starts_where_the_sweeps_leave_the_records_whole() ->
         assert report["kept_from"] == _day(keep.days - 1).isoformat(), realm
 
 
-async def test_response_times_are_of_the_dates_asked_for() -> None:
+async def test_response_times_are_of_the_dates_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The report keeps the newest calls of every client up to a limit, and a long run of the
+    # suite leaves more than that.
+    monkeypatch.setattr(reply_times, "MAX_CALLS", 10_000_000)
     seeded = await _account()
 
     async def calls(days: int, to: date | None) -> int:

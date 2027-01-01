@@ -870,10 +870,19 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
             ),
             {"i": row_id, "t": tenant_id, "l": list_id},
         )
+        mark_id = uuid.uuid4()
+        await s.execute(
+            text(
+                "INSERT INTO campaign_people_marks (id, tenant_id, campaign_id, contact_id, kind, "
+                "group_key) VALUES (:i, :t, :c, :p, 'move', 'interested')"
+            ),
+            {**params, "i": mark_id, "p": person_id},
+        )
         ids |= {
             "contact_id": str(person_id),
             "list_id": str(list_id),
             "row_id": str(row_id),
+            "mark_id": str(mark_id),
         }
     return ids
 
@@ -1673,6 +1682,38 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {"contact_ids": ["{left_out_contact_id}"]},
         {},
     ),
+    # D-1413: what a neighbour's people answered, read, moved, shared out or rung again, and the
+    # result of a call written down or taken back.
+    ("GET", "/v1/campaigns/{campaign_id}/sorted", {}, {}),
+    ("GET", "/v1/campaigns/{campaign_id}/sorted/{group}", {}, {}),
+    ("GET", "/v1/campaigns/{campaign_id}/my-calls", {}, {}),
+    ("POST", "/v1/campaigns/{campaign_id}/sorted/aim", {"group": "undecided"}, {}),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/sorted/again",
+        {"contact_ids": ["{contact_id}"], "aim": "Offer one slot", "when": "asked"},
+        {},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/sorted/share",
+        {"contact_ids": ["{contact_id}"], "user_ids": ["{user_id}"]},
+        {},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/sorted/people/{contact_id}/move",
+        {"to": "interested"},
+        {},
+    ),
+    (
+        "POST",
+        "/v1/campaigns/{campaign_id}/sorted/people/{contact_id}/result",
+        {"key": "no_answer"},
+        {},
+    ),
+    ("POST", "/v1/campaigns/{campaign_id}/sorted/marks/{mark_id}/undo", {}, {}),
+    ("PUT", "/v1/leads/{lead_id}/with", {"user_id": "{user_id}"}, {}),
     # W9.4: what a neighbour's list will cost reads their calls and their rate.
     ("GET", "/v1/campaigns/{campaign_id}/cost-estimate", {}, {}),
     # W6.4: a neighbour's campaign listed as a copy target, or offered a script as a draft.
@@ -1725,7 +1766,7 @@ async def test_a_neighbours_object_id_is_not_found_and_never_forbidden(
     user_a, _token_a = await _make_member(tenant_a)
     _user_b, token_b = await _make_member(uuid.UUID(str(org_b["id"])))
     ids = await _seed_one_of_everything(tenant_a, user_a)
-    ids["kind"] = next(iter(LESSONS))
+    ids["kind"], ids["group"] = next(iter(LESSONS)), "undecided"
     # Google's own id for a file: the connection in front of it is what a neighbour owns.
     ids["spreadsheet_id"] = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg"
 
