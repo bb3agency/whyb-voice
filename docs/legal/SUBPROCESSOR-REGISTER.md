@@ -33,20 +33,17 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 | Identity | Role | Categories | Named publicly | Aliases |
 |---|---|---|---|---|
 | ThinnestAI | FORMER (D-1124): ran the whole call from 7 Oct 2026 until calls moved to our own program in December 2026; may still hold the recordings, transcripts, numbers, agent instructions and admin-cloned voices of the calls it ran until it deletes them. Stays until its deletion is recorded (`runbooks/processor-erasure.md` §6) | former-voice-platform | no | ThinnestAI, Thinnest |
-| Bolna | Backup hosted voice platform (D-1125): runs the call on our own speech, model and voice keys only while calls are switched to it (`ENGINE=bolna`); configured, not enabled | telephony, voice-platform | no | Bolna |
 | Daily.co | Pipecat Cloud, region `ap-south` (Mumbai): runs our own call program (`ENGINE=pipecat`) now, and stands in once it runs on our own server | voice-platform | no | Daily.co, Pipecat |
-| Plivo | Phone carrier of our own call program (D-1125), and of Bolna when our account is connected there; rents the numbers in the client business's name and streams each call's sound to our program | telephony | no | Plivo |
+| Plivo | Phone carrier of our own call program (D-1125); rents the numbers in the client business's name and streams each call's sound to our program | telephony | no | Plivo |
 | Plivo | Mayna and Koyal, its speech services: hears callers on every call our own program runs, both voice qualities, and speaks some Clear voices, on a sub-account used only for speech (D-1151, D-1173) | voice-platform, text-to-speech | no | Mayna, Koyal |
-| Exotel | The second phone carrier our own call program or Bolna can use (D-1097); configured, not enabled | telephony | no | Exotel |
-| Sarvam | Speaks most Clear voices, hears a caller when Plivo cannot (D-1173), and does both on Bolna while switched to it (D-1097, D-1125) | voice-platform, text-to-speech | no | Sarvam, Saaras, Bulbul |
+| Sarvam | Speaks most Clear voices, hears a caller when Plivo cannot (D-1173) | voice-platform, text-to-speech | no | Sarvam, Saaras, Bulbul |
 | Google | Gemini API: answers the caller on every call, on our own model key (D-764, D-1097) | voice-platform, language-models | no | Gemini, Vertex |
 | Sarvam | First post-call extraction pass over the raw transcript | post-call-extraction | no | Sarvam, Saaras |
 | Sarvam | Standby for the in-app assistant, prose only, no look-up tools | language-models | no | Sarvam |
-| Cartesia | Voice synthesis for the Studio voice quality, on our own account, called by our call program (or by Bolna while switched to it) | text-to-speech | no | Cartesia, Sonic |
-| Gnani | Voice synthesis for some voices of the Clear quality, on our own account, called by our call program only (D-1141); configured, not enabled until clients have been told | text-to-speech | no | Gnani, Vachana, Inya |
+| Cartesia | Voice synthesis for the Studio voice quality, on our own account, called by our call program | text-to-speech | no | Cartesia, Sonic |
 | Microsoft | Azure OpenAI, East US 2: the in-app assistant's default language model | language-models | no | Microsoft, Azure |
 | OpenAI | Language model a key can be installed for; serves neither the call nor the in-app assistant | language-models | no | OpenAI |
-| Google | Gemini API: the in-app assistant under conditions | language-models | no | Gemini, Vertex |
+| Google | Gemini API: the in-app assistant, agents' training and scripts, and the numbers our own search compares | language-models, knowledge-search | no | Gemini, Vertex |
 | Hostinger | Application server and PostgreSQL, and our own call program while it runs there (D-180; the production VPS, deployed 7 Oct 2026) | hosting | no | Hostinger |
 | Cloudflare | R2 object storage: recordings, exports, archived call documents, CRM bodies, backup segments | object-storage | no | Cloudflare, R2 |
 | Cloudflare | Edge in front of the site: TLS, caching, attack protection | edge-network | no | Cloudflare |
@@ -54,10 +51,8 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 | Sentry | Error and performance monitoring | monitoring | no | Sentry |
 | Razorpay | Card, UPI and netbanking payments | payments | yes | Razorpay |
 | Cashfree | DigiLocker verification of a client business owner's Aadhaar or PAN (D-692); configured, not enabled until its keys are set | identity-verification | no | Cashfree |
-| Supermemory | Knowledge store and search outside the call (configured, not selected) | knowledge-search | no | Supermemory |
-| Cohere | Text embeddings (contingency) | knowledge-search | no | Cohere |
-| Brave | Web search for a public fact a caller asks an agent for (D-1164); configured, not enabled until clients have been told | knowledge-search | no | Brave |
-| Open-Meteo | The weather for a place a caller asks about (D-1164); configured, not enabled until clients have been told | knowledge-search | no | Open-Meteo, OpenMeteo |
+| Brave | Web search for a public fact a caller asks an agent for (D-1164); configured, not enabled until clients have been told | live-information | no | Brave |
+| Open-Meteo | The weather for a place a caller asks about (D-1164); configured, not enabled until clients have been told | live-information | no | Open-Meteo, OpenMeteo |
 | Meta | WhatsApp Business messages | messaging | yes | Meta |
 | AiSensy | WhatsApp Business Solution Provider, client-enabled | messaging | yes | AiSensy |
 | Interakt | WhatsApp Business Solution Provider, client-enabled | messaging | yes | Interakt |
@@ -81,9 +76,7 @@ described in the public `monitoring` category; choosing a company for it adds a 
 and is a clause 5 notice.
 
 Since December 2026 (D-1124, D-1125) our own call program runs every call on Plivo, with Sarvam,
-our Gemini and Cartesia on our own keys; Bolna is the backup, configured and not enabled until
-calls are switched to it, and that switch is a change under DPA clause 5 (an emergency
-like-for-like replacement is notified within 72 hours). ThinnestAI ran calls before and is a
+our Gemini and Cartesia on our own keys. ThinnestAI ran calls before and is a
 FORMER row: it stays until its deletion of what it holds is recorded, because removing it
 earlier would tell a client its copy is gone before anyone knows it is. Public pages:
 privacy 29, DPA 19, sub-processors 26 (all MATERIAL), terms 20. Plivo hearing callers and speaking
@@ -122,28 +115,6 @@ category rows say the same facts without the names. Evidence classes follow hard
   `scripts/check_subprocessor_coverage.py` together, once its written confirmation that it holds
   nothing of ours is filed.
 
-### Bolna (telephony, voice platform)
-
-- Does: runs the whole call when `ENGINE=bolna` (D-1097), the backup engine since D-1125, on our
-  own keys: Sarvam hears, our Gemini answers, Sarvam speaks Clear and Cartesia speaks Studio. It
-  holds those keys, encrypted (its security page, below). It can rent numbers itself, or use our
-  own Plivo or Exotel account.
-- Receives: live audio both ways, the transcript, a recording (we copy it and keep ours 90 days),
-  caller and called numbers, the agent's instructions, and what a dial fills into them. Not the
-  client's knowledge base: an agent asks our own store during the call.
-- Location: its security page says it processes calls in the US (AWS us-east-1) by default, and
-  its Indian-server page says a call that uses ANY key of ours runs on US servers "regardless of
-  other configuration settings". Ours use all three, so every call is processed in the United
-  States. Recordings are in an AWS us-east-1 bucket. VERIFIED-VENDOR-DOCS, 2 Dec 2026:
-  `bolna-findings/snapshots/2026-12-02/pages/docs/concepts/security.md`,
-  `enterprise/indian-server-configuration.md`.
-- Retention and deletion: recordings, transcripts and extracted data stay in the call's record;
-  for how long, the page says to ask their support. Its published API has no way to delete one
-  call's record, so a caller's erasure has to be asked of their support in writing until they say
-  otherwise (OPERATIONS gate E-4).
-- Terms: no data processing agreement read or signed; no position on training read.
-- Status: configured, not enabled.
-
 ### Daily, as Pipecat Cloud (voice platform)
 
 - Does: runs our own call program (`apps/voice-worker`) when `ENGINE=pipecat` and the program is
@@ -176,15 +147,10 @@ category rows say the same facts without the names. Evidence classes follow hard
   counts "Speech Recognition and Synthesis" as one. Retention: nothing stated for speech.
   VENDOR-PUBLISHED, read 27 Dec 2026.
 
-### Exotel (telephony)
-
-- The same work and the same data as Plivo, on an Exotel account. An Indian company; where it
-  keeps data is NOT VERIFIED. Terms not read. Status: configured, not enabled.
-
 ### Sarvam (in-call hearing and the Clear voice)
 
-- Does, on Bolna and on our own call program: turns the caller's speech into text as they talk,
-  and speaks every Clear agent's words.
+- Does, on our own call program: turns the caller's speech into text when Plivo cannot, and speaks
+  most Clear agents' words.
 - Receives: the caller's live audio, and the agent's words as text. On these calls it is a much
   larger recipient than the extraction pass below.
 - Location, terms (training permitted unless a signed order form says otherwise) and retention:
@@ -238,8 +204,7 @@ category rows say the same facts without the names. Evidence classes follow hard
   §A5); cartesia.ai is egress-blocked here. Certification claims recorded there are
   marketing lines, not certificates, and are not repeated publicly.
 - Path: our own call program sends a Studio agent's words to Cartesia on OUR Cartesia key, and
-  Cartesia bills our account directly. Bolna, while switched to, does the same with the key it
-  holds for us.
+  Cartesia bills our account directly.
 - Status: ENABLED since 11 Oct 2026. Production usage that day records a Studio call on a
   trial account (a `tts_kchars` usage row, 0.806 kchars): the agent's spoken text, which can
   include personal data a caller gave (a name, order details), reached Cartesia. Studio is
@@ -251,19 +216,6 @@ category rows say the same facts without the names. Evidence classes follow hard
   caller's or a client's voice; no client data goes into it (founder, 11 Oct 2026; disclosed
   on the public page from sub-processors revision 20).
 
-### Gnani (text-to-speech, some Clear voices)
-
-- Receives the words the agent is about to speak, as text a sentence at a time (can include a detail
-  the caller just gave, repeated back). Not caller audio, not the transcript, not the recording,
-  nothing from the dashboard.
-- Training on what it receives, retention, processing location and a data agreement: UNKNOWN. Its
-  documentation page "Data Retention & Privacy" was empty on 19 Dec 2026
-  (docs.gnani.ai/data-retention-and-privacy) and its terms have not been read.
-- Status: configured, not enabled. The console switch needs an operator to record that clients have
-  been told (`gnani_disclosed`), because the DPA promises 30 days' notice.
-  Accounts of ours, or ones that agreed, may be named to test it before that (`gnani_test_tenant_ids`). The public page does not
-  mention it yet.
-
 ### Brave and Open-Meteo (public facts on a call, D-1164)
 
 - Brave receives one question in plain English and a town or district, written by the agent. Open-Meteo
@@ -273,8 +225,8 @@ category rows say the same facts without the names. Evidence classes follow hard
 - Brave is in the U.S. and keeps queries up to 90 days; zero retention is for its Enterprise plan
   (api-dashboard.search.brave.com/documentation/resources/privacy-notice, updated 3 Nov 2026, read 20 Dec 2026).
   Open-Meteo's retention and location: NOT READ.
-- Status: configured, not enabled. The switch needs `public_lookup_disclosed`. The public page's
-  knowledge-search row does not describe this use yet; it must before the switch goes on.
+- Status: configured, not enabled. The switch needs `public_lookup_disclosed`. Its public row is
+  "Live information on calls" (D-1410); clients have 30 days' notice of it first.
 
 ### Microsoft — Azure OpenAI (language models)
 
@@ -347,23 +299,6 @@ category rows say the same facts without the names. Evidence classes follow hard
 
 - Payer contact details and payment metadata; card numbers never reach us. India.
   Configured, not enabled; no merchant account confirmed.
-
-### Supermemory (knowledge search)
-
-- Knowledge store and search outside the call (assistant and dashboard search); the live
-  call's knowledge look-ups search the configured store too, so selecting it would also send it
-  callers' questions. Would receive every published
-  knowledge passage and the questions asked of it. Intended to be self-hosted on our server,
-  but its address is an operator setting that takes effect with no release. Its terms and
-  delete surface are unread (supermemory.ai egress-blocked, 14 Sep 2026); erasure rests on
-  our reading of the software and is refused rather than reported done if the store will
-  not accept it. It buys query embeddings from a model vendor on our account. Configured,
-  not selected.
-
-### Cohere (knowledge search)
-
-- Embeddings, only if the retrieval service adopted does not bundle its own. Outside India.
-  Contingency; appears nowhere in the code.
 
 ### Meta, AiSensy, Interakt (messaging); Google, Meta (client integrations)
 

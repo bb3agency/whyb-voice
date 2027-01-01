@@ -68,75 +68,58 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "answer, and speaks some voices of the cheaper of our two voice qualities (the " +
       "text-to-speech row).",
     receives:
-      "The caller's and the called number, when each call happened and how long it " +
-      "lasted, and the sound of the call as it carries it. To rent a number in a " +
-      "business's own name: the business's legal name, its GST number and its " +
-      "registration or GST certificate; where the backup voice platform in the next row " +
-      "rents a number, also the owner's name. For its speech work: the sound of the " +
-      "caller's side of the call and the words it recognises in it, and the words an " +
-      "agent on one of its voices speaks, as text. We do not ask the carrier to record.",
+      "The caller's and the called number, when each call happened and how long it lasted, " +
+      "and the sound of the call as it carries it. To rent a number in a business's own name: " +
+      "the business's legal name, its GST number and its registration or GST certificate. For " +
+      "its speech work: the sound of the caller's side of the call and the words it " +
+      "recognises in it, and the words an agent on one of its voices speaks, as text. We do " +
+      "not ask the carrier to record.",
     location:
-      "The carrier we use says in its published documentation that it offers Indian " +
-      "numbers only on accounts kept in its India data region, so an account that rents " +
-      "them, as ours does, is kept there. Where it keeps its own call records beyond " +
-      "that has not been verified. Its documentation says its speech-to-text runs in " +
-      "India and in the United States, and does not say where it turns text into " +
-      "speech. The second carrier is an Indian company whose storage location has not " +
-      "been verified.",
+      "The carrier we use says in its published documentation that it offers Indian numbers " +
+      "only on accounts kept in its India data region, so an account that rents them, as ours " +
+      "does, is kept there. Where it keeps its own call records beyond that has not been " +
+      "verified. Its documentation says its speech-to-text runs in India and in the United " +
+      "States, and does not say where it turns text into speech.",
     status:
-      "Core: every call is carried by the carrier we have chosen. It also hears callers and " +
-      "speaks for agents; section 3.4 says what " +
-      "its terms permit. The second carrier is " +
-      "configured, not enabled. While the backup voice platform runs calls, it may rent " +
-      "numbers itself.",
+      "Core: every call is carried by this carrier. It also hears callers and speaks for " +
+      "agents; section 3.4 says what its terms permit.",
   },
   {
     key: "voice-platform",
     category: "Voice platform",
     named: [],
     does:
-      "Runs the call. Calls are run by our own call program, which " +
-      "answers, listens, thinks, speaks and records with services on our own accounts: " +
-      "the phone carrier (the row above) turns what the caller says into text, a speech " +
-      "company does so when the carrier cannot and speaks the cheaper of our two voice " +
-      "qualities except for the carrier's own voices, a language-model provider's model " +
-      "answers (the language-model row), and a separate voice-synthesis company speaks " +
-      "the dearer quality (the text-to-speech row). The program runs on our own " +
-      "application server (the hosting row) or on a cloud service built for such " +
-      "programs, in that service's Mumbai region. A hosted voice platform is kept ready " +
-      "as a backup: it runs calls only while we have switched them to it, and conducts " +
-      "them with the same speech, model and voice services on our own accounts.",
+      "Runs the call. Calls are run by our own call program, which answers, listens, thinks, " +
+      "speaks and records with services on our own accounts: the phone carrier (the row " +
+      "above) turns what the caller says into text, a speech company does so when the carrier " +
+      "cannot and speaks the cheaper of our two voice qualities except for the carrier's own " +
+      "voices, a language-model provider's model answers (the language-model row), and a " +
+      "separate voice-synthesis company speaks the dearer quality (the text-to-speech row). " +
+      "The program runs on our own application server (the hosting row) or on a cloud service " +
+      "built for such programs, in that service's Mumbai region.",
     receives:
-      "The phone carrier receives the caller's live audio to turn it into text, and " +
-      "the speech company receives it when the carrier cannot. The language-model provider " +
-      "receives the words of the conversation, the agent's instructions, the passages of " +
-      "your knowledge the agent looks up during the call and, where the account has " +
-      "switched caller continuity on, a short note of what a returning caller said " +
-      "before. Our program holds the call in memory while it lasts and writes nothing said " +
-      "on a call to its logs; where it runs on the cloud service, that service holds the " +
-      "call in memory too. The program records the call straight into our own storage, " +
-      "where we keep the recording for 90 days. While the backup platform runs calls, it " +
-      "receives the caller's live audio both ways, the transcript, the caller's and called " +
-      "numbers, the agent's instructions, the details a campaign holds about the person " +
-      "called, and a recording, which we copy into our own storage and keep for 90 days.",
+      "The phone carrier receives the caller's live audio to turn it into text, and the " +
+      "speech company receives it when the carrier cannot. The language-model provider " +
+      "receives the words of the conversation, the agent's instructions, the passages of your " +
+      "knowledge the agent looks up during the call and, where the account has switched " +
+      "caller continuity on, a short note of what a returning caller said before. Our program " +
+      "holds the call in memory while it lasts and writes nothing said on a call to its logs; " +
+      "where it runs on the cloud service, that service holds the call in memory too. The " +
+      "program records the call straight into our own storage, where we keep the recording " +
+      "for 90 days.",
     location:
       "Our program: our own application server (the hosting row), or the cloud service's " +
-      "Mumbai region. The phone carrier's speech-to-text runs in India and in the " +
-      "United States, by its own documentation. The speech company is an Indian " +
-      "company whose published policy allows processing outside India (section 3.4), " +
-      "and the language-model provider " +
-      "lets us choose no region, so the sound and the words of a call should be assumed to " +
-      "leave India while the call lasts. Where the cloud service keeps its own logs has not " +
-      "been established. The backup platform: the United States; its published " +
-      "documentation says calls that use our own speech and language accounts are " +
-      "processed on its United States servers whatever else is set, and ours always are.",
+      "Mumbai region. The phone carrier's speech-to-text runs in India and in the United " +
+      "States, by its own documentation. The speech company is an Indian company whose " +
+      "published policy allows processing outside India (section 3.4), and the language-model " +
+      "provider lets us choose no region, so the sound and the words of a call should be " +
+      "assumed to leave India while the call lasts. Where the cloud service keeps its own " +
+      "logs has not been established.",
     status:
-      "Core: every call runs on our program. The cloud service runs our call program now, " +
-      "in its Mumbai region. If we move the program to our own server, it stands in when " +
-      "that server cannot run it. The backup platform is configured, not " +
-      "enabled: it carries calls only while we have switched them to it, and that switch " +
-      "is a change under section 5. No data processing agreement is in place with the " +
-      "carrier, the cloud service or the backup platform (section 3.7).",
+      "Core: every call runs on our program. The cloud service runs our call program now, in " +
+      "its Mumbai region. If we move the program to our own server, it stands in when that " +
+      "server cannot run it. No data processing agreement is in place with the carrier or the " +
+      "cloud service (section 3.7).",
   },
   {
     key: "former-voice-platform",
@@ -244,63 +227,43 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Language models",
     named: [],
     does:
-      "The model that answers callers runs on our own account with the third provider in " +
-      "this row, which the voice-platform row describes for the call. The providers in " +
-      "this row also serve the in-app assistant a client's own people open from their " +
-      "dashboard. Three providers, and a client's choice of model is also a choice of " +
-      "provider and place (section 3.3). The default is a hyperscale cloud provider's " +
-      "service, which is the assistant's fallback for a client whose own model cannot " +
-      "serve it, and runs the hourly job that distils durable business facts out of past " +
-      "assistant conversations. A second provider can be configured but does not serve " +
-      "the in-app assistant: nobody here has read that provider's published position on " +
-      "what it may do with what an API sends it, and an unread position is not a " +
-      "permission. A third serves the assistant only while we hold a recorded " +
-      "confirmation that our own account with it is on a plan under which it does not " +
-      "train on what is submitted. That third provider answers the " +
-      "in-app assistant first, while that confirmation holds, and the default provider " +
-      "answers it when the third cannot. The post-call extraction company is the " +
-      "assistant's standby if no other provider can answer; there it answers in prose " +
-      "only, is given none of the assistant's look-up tools, cannot read a client's " +
-      "leads, calls or campaigns, and cannot fill in a form or propose a change.",
+      "The model that answers callers, which the voice-platform row describes for the call, " +
+      "and the in-app assistant a client's own people open from their dashboard both run on " +
+      "our own account with one provider. The same provider also writes agents' training and " +
+      "scripts, and runs the hourly job that distils durable business facts out of past " +
+      "assistant conversations. It serves the assistant only while we hold a recorded " +
+      "confirmation that our account is on a plan under which it does not train on what is " +
+      "submitted. The post-call extraction company is the assistant's standby if the provider " +
+      "cannot answer; there it answers in prose only, is given none of the assistant's " +
+      "look-up tools, cannot read a client's leads, calls or campaigns, and cannot fill in a " +
+      "form or propose a change.",
     receives:
-      "On a call, the third provider receives what the voice-platform row describes. If you " +
-      "add a photo or a scanned page of a list of people to a campaign, it also reads the " +
-      "names, numbers and other details on it. It also reads what you tell us about your " +
-      "business, and the files, web pages and websites you add, to say them in short and to " +
-      "write your agents' training and scripts. Phone numbers and email addresses in that text " +
-      "are masked first, except in what you type for the assistant to learn and in the " +
-      "instructions you give for a campaign or an agent; a photo or scanned page is read as it is. From " +
-      "the in-app assistant, nothing from a client's account while its account owner has " +
-      "the assistant turned off. While it is on, unmasked: what the client's users type; the files they " +
-      "attach to a question (pictures, PDFs and the text found in them, and the text of " +
-      "text, CSV, Word, Excel and PowerPoint files); and what the assistant reads in that " +
-      "client's own account to answer them — leads and contacts with their phone " +
-      "numbers and contact details, calls with their full transcripts and summaries, " +
-      "campaign and agent names, counts, and the client's own knowledge content " +
-      "(section 3.5). The third provider and the default provider receive all of it; " +
-      "the standby receives only masked conversation text (the post-call extraction " +
-      "row). The second provider is not used. Nothing from the in-app assistant " +
-      "reaches it. None of them receives the recording.",
+      "On a call, the provider receives what the voice-platform row describes. If you add a " +
+      "photo or a scanned page of a list of people to a campaign, it also reads the names, " +
+      "numbers and other details on it. It also reads what you tell us about your business, " +
+      "and the files, web pages and websites you add, to say them in short and to write your " +
+      "agents' training and scripts. Phone numbers and email addresses in that text are " +
+      "masked first, except in what you type for the assistant to learn and in the " +
+      "instructions you give for a campaign or an agent; a photo or scanned page is read as " +
+      "it is. From the in-app assistant, nothing from a client's account while its account " +
+      "owner has the assistant turned off. While it is on, unmasked: what the client's users " +
+      "type; the files they attach to a question (pictures, PDFs and the text found in them, " +
+      "and the text of text, CSV, Word, Excel and PowerPoint files); and what the assistant " +
+      "reads in that client's own account to answer them — leads and contacts with their " +
+      "phone numbers and contact details, calls with their full transcripts and summaries, " +
+      "campaign and agent names, counts, and the client's own knowledge content (section " +
+      "3.5). The provider receives all of it; the standby receives only masked conversation " +
+      "text (the post-call extraction row). Neither receives the recording.",
     location:
-      "Outside India for all three. The default provider: United States — its East US 2 region, " +
-      "by configuration. Its endpoint does not " +
-      "name its own region, so this is a setting we make and check by hand rather than " +
-      "one a build can prove (section 3.2). The second provider: United States, with no " +
-      "Indian region to request. The third: global — its developer service names no " +
-      "region we can request, so we cannot pin where it processes and do not claim to. " +
-      "Because the third answers every caller, the words of every call are processed in " +
-      "that unpinned place; and because it answers the in-app assistant first, so is what " +
-      "a client's user types into the assistant and what it looks up to answer, while the " +
-      "condition above holds.",
+      "Outside India. The provider's developer service names no region we can request, so we " +
+      "cannot pin where it processes and do not claim to. Because it answers every caller and " +
+      "the in-app assistant, the words of every call, what a client's user types into the " +
+      "assistant and what it looks up to answer are processed in that unpinned place.",
     status:
-      "Core for the third provider, whose model answers every caller and the in-app " +
-      "assistant while the condition above holds; for the assistant, the default " +
-      "provider is Core when the condition does not hold or the third cannot answer. Our " +
-      "account with the third " +
-      "provider is a paid one, and its published terms for its paid service say it does " +
-      "not use prompts, files or responses to improve its products, and keeps them for a " +
-      "limited time only to detect misuse of its service. The second provider receives " +
-      "nothing.",
+      "Core: its model answers every caller and the in-app assistant. Our account with it is " +
+      "a paid one, and its published terms for its paid service say it does not use prompts, " +
+      "files or responses to improve its products, and keeps them for a limited time only to " +
+      "detect misuse of its service.",
   },
   {
     key: "hosting",
@@ -420,37 +383,36 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Knowledge search",
     named: [],
     does:
-      "Stores and searches the knowledge content a client publishes for their agents, for " +
-      "the in-app assistant and the search over your own records in the dashboard. If it were " +
-      "selected, the look-ups an " +
-      "agent makes during a call would search it too; today they search our own database " +
-      "(the hosting row). A second company is a contingency for " +
-      "text embeddings, needed only if the store adopted does not bundle its own.",
+      "Finds the passage that answers a question, in the knowledge a client publishes and in " +
+      "the client's own calls and leads, for agents on calls, the in-app assistant and the " +
+      "dashboard search. The search runs in our own database (the hosting row). The " +
+      "language-model provider turns each passage and each question into numbers that the " +
+      "search compares.",
     receives:
-      "Every passage of the knowledge a client has published — the text of the FAQs, " +
-      "price lists, staff names and contact numbers they uploaded — and the questions " +
-      "asked of it: what a client's user types into the in-app assistant, what they " +
-      "search their own records for, and what an agent looks up for a caller. Never the call " +
-      "audio, never a transcript, and never " +
-      "a recording.",
+      "The language-model provider receives the text of those passages and questions. Never " +
+      "the call audio and never a recording.",
+    location: "As the language-model row.",
+    status: "Core. No separate search company stores any of it.",
+  },
+  {
+    key: "live-information",
+    category: "Live information on calls",
+    named: [],
+    does:
+      "When a caller asks for a public fact, such as a market rate, a festival date or the " +
+      "weather, and the business has switched this on for that agent, it is looked up while " +
+      "the caller waits. One company searches the web; another gives the weather.",
+    receives:
+      "One question in plain English and a town or district, written by the agent. A question " +
+      "holding a phone number, an email address, the name we have for the caller or the " +
+      "business's name is not sent. A name the caller says for the first time on that call is " +
+      "not recognised, so it could be. Never audio, a transcript or a recording.",
     location:
-      "Not verified for the store. It is software we intend to run on our own server, in " +
-      "which case nothing reaches the company that writes it; its address is a setting, " +
-      "so an operator could point it at a service that company runs instead. Nobody here " +
-      "has read that company's own terms or retention position: its site cannot be " +
-      "reached from our build environment. Either way, the store buys the embedding for " +
-      "each question from a model vendor on our account, described in the " +
-      "language-model row. The contingency embedding company is outside India.",
+      "The search company is in the United States and says it keeps questions for up to 90 " +
+      "days. For the weather company this has not been verified.",
     status:
-      "Configured, not selected: the product ships set to a different store and nothing " +
-      "of anybody's has reached this one. Two cautions belong with it: switching it on is " +
-      "an operator setting that takes effect on the next request with no release, so this " +
-      "row can become live without a code change; and when an account is closed, removing " +
-      "its knowledge from this store rests on our own reading of how that software " +
-      "deletes, which nobody has been able to check against the company's documentation. " +
-      "Our own record of exactly what was sent drives the removal, and the erasure is " +
-      "refused outright rather than reported as done if the store will not accept it. The " +
-      "embedding company is a contingency and is not selected.",
+      "Configured, not enabled. It is switched on only after clients have had their 30 days' " +
+      "notice, and then only for agents whose owner switches it on.",
   },
   {
     key: "messaging",
@@ -670,144 +632,67 @@ export const SUBPROCESSORS: LegalDocument = {
               tone: "warning",
               title: "Assume the call itself may be handled outside India",
               text:
-                "Our program runs on our own application server or in the cloud service's Mumbai " +
-                "region. The phone carrier and the speech company that hear callers, and the " +
-                "provider whose model answers, may process outside India, and on the dearer voice " +
-                "quality the agent's words also go to a voice-synthesis company whose location we " +
-                "have not verified (section 3.6). So a client should not assume that the live " +
-                "audio of their calls, or the words of the conversation, stay in India while the " +
-                "call is happening. The recording goes from our program to our own storage. If " +
-                "the backup platform runs calls, they are processed in the United States: its " +
-                "published documentation says calls that use our own speech and language accounts " +
-                "run on its servers there, and all of ours do.",
+                "Our program runs on our own application server or in the cloud service's " +
+                "Mumbai region. The phone carrier and the speech company that hear callers, " +
+                "and the provider whose model answers, may process outside India, and on the " +
+                "dearer voice quality the agent's words also go to a voice-synthesis company " +
+                "whose location we have not verified (section 3.6). So a client should not " +
+                "assume that the live audio of their calls, or the words of the conversation, " +
+                "stay in India while the call is happening. The recording goes from our " +
+                "program to our own storage.",
             },
             {
               kind: "para",
               text:
                 "The first-extraction work after every call, most voices of the cheaper " +
                 "quality and the hearing the phone carrier cannot do are with an Indian " +
-                "company. It does not follow that they stay in India. " +
-                "That company's own published privacy policy permits it to " +
-                "transfer personal data to and process it in countries outside India, " +
-                "including on United States cloud infrastructure and with European Union " +
-                "model and security vendors; section 3.4 sets that out with what its " +
-                "terms allow it to do with the data. The language model is not in India either: " +
-                "the in-app assistant's default model is in the United States, and " +
-                "the model that answers callers is with a provider that names no region. " +
-                "Section 3.2 says what " +
-                "moved and what we still promise about it. Our own copy of the recording " +
-                "and transcript — the system of record, the one the product reads " +
-                "and the one our retention periods govern — is in the storage " +
-                "described in the table above.",
+                "company. It does not follow that they stay in India. That company's own " +
+                "published privacy policy permits it to transfer personal data to and process " +
+                "it in countries outside India, including on United States cloud " +
+                "infrastructure and with European Union model and security vendors; section " +
+                "3.4 sets that out with what its terms allow it to do with the data. The " +
+                "language model is not in India either: the model that answers callers and " +
+                "the in-app assistant is with a provider that names no region. Section 3.2 " +
+                "says what we still promise about it. Our own copy of the recording and " +
+                "transcript — the system of record, the one the product reads and the one our " +
+                "retention periods govern — is in the storage described in the table above.",
             },
           ],
         },
         {
           id: "llm-residency",
-          heading: "3.2 The language model is no longer in India or with one vendor, and what we still promise",
+          heading: "3.2 The language model does not run in India, and what we still promise",
           blocks: [
             {
-              kind: "callout",
-              tone: "warning",
-              title: "Two things we do not claim",
+              kind: "para",
               text:
-                "The language model does not run in an Indian region, and the models we offer do " +
-                "not all run with one vendor from one account resource. The default model's " +
-                "region is East US 2, in the United States, and the product offers models from " +
-                "three providers, so a client's choice of model is also a choice of provider and " +
-                "place. What we do promise is set out below, and it is a promise about our code " +
-                "rather than about a " +
-                "country or a single vendor.",
+                "The language model does not run in an Indian region, and its provider lets " +
+                "us choose no region. What we do promise is about our code, not about a " +
+                "country.",
             },
             {
               kind: "para",
               text:
-                "The provider we run by default now uses an address that " +
-                "contains no region at all: the region is a property of the account " +
-                "resource the address points at, not of the address. That is a weaker guarantee " +
-                "than an address that names its region, and we would rather you read it here " +
-                "than infer it later.",
-            },
-            {
-              kind: "para",
-              text:
-                "What the build still proves, in a shape that survived the move to more " +
-                "than one provider: the set of providers our code may reach for the " +
-                "language leg is fixed in the source, written down once, and no " +
-                "configuration field is allowed to carry a region, an endpoint or a " +
-                "provider it does not name. So no change to our software can send the " +
-                "language leg to a provider or a place the source does not declare; " +
-                "only a reviewed change to that declaration can, and the build refuses " +
-                "that change until every other file in the tree agrees with it.",
-            },
-            {
-              kind: "para",
-              text:
-                "One thing that sentence does not cover, and we would rather write it " +
-                "than let you assume it away. For the leg served from the hyperscale " +
-                "provider, the address our code builds names an account resource, and " +
-                "which resource it names is an operational setting of ours, not a line " +
-                "of code — so an operator pointing the service at a resource created in " +
-                "another region would move that leg's processing without any check " +
-                "above failing. Nothing else about that region is machine-readable " +
-                "either, which is why the reading below is done by a person against that " +
-                "specific resource. We treat a move like that as a change of processing " +
-                "location, notified under clause 5 of the Data Processing Addendum " +
-                "before it takes effect, and not as a settings change that happens to " +
-                "have a consequence.",
-            },
-            {
-              kind: "callout",
-              tone: "warning",
-              title: "Facts a person confirms, not the build",
-              text:
-                "For the leg served from the hyperscale provider: first, that the " +
-                "provider account itself was created in the East US 2 region — the same " +
-                "attestation as before, aimed at the current region. Second, that the " +
-                "model deployment inside it is the regional kind rather than the " +
-                "provider's global default, which would process requests wherever there " +
-                "is capacity in the world; that one is unchanged by the move and still " +
-                "matters, because a global deployment would put your callers' words in a " +
-                "country neither of us has named. Both are read from the provider's " +
-                "console by a person, dated and filed as evidence, and neither can be " +
-                "seen from the endpoint, from the response, or from any check we could " +
-                "write. The other providers a client can choose place their processing " +
-                "on their own terms, stated in the language-model row above — one of " +
-                "them names no region we could pin at all. We say all of this because a " +
-                "document that called it machine-enforced would be overstating it.",
+                "The one provider our code may reach for the language model is fixed in the " +
+                "source and written down once. No setting may carry a region, an address or a " +
+                "provider it does not name. So no change to our software can send the words " +
+                "of a call to a provider the source does not declare; only a reviewed change " +
+                "to that declaration can. Moving to another provider would be a change under " +
+                "clause 5 of the Data Processing Addendum, notified before it takes effect.",
             },
           ],
         },
         {
           id: "byok",
-          heading: "3.3 You can choose the model, across providers, and what that means",
+          heading: "3.3 The AI model is ours to choose, and it is included",
           blocks: [
             {
               kind: "para",
               text:
-                "The model that answers a caller runs on our own account with the third " +
-                "provider in the language-model row. What follows describes the models " +
-                "we run for the in-app assistant. All of them run under our own accounts " +
-                "with each provider, against endpoints our code pins.",
-            },
-            {
-              kind: "para",
-              text:
-                "You can choose which of the models we run your account uses. This " +
-                "section used to say that choosing a model moved " +
-                "which model answered and moved nothing about who processed your " +
-                "callers' data or where — that every model on the list was served by " +
-                "the same vendor, from the same account resource, in the region named " +
-                "on this page. That was written when only one provider was on the " +
-                "list, and it is no longer true. The models on offer now run with three " +
-                "providers in more than one place, so your choice is a choice of which " +
-                "provider handles the language leg and where. The single-vendor, " +
-                "single-region promise this section used to make is withdrawn, not " +
-                "narrowed. What has not changed: the set of providers our code may reach " +
-                "at all is fixed in code and moves only by a reviewed change to it, " +
-                "never by a control on a screen — ours or yours — and the one operator " +
-                "setting that can still reach where a given provider processes is the " +
-                "account resource named in section 3.2.",
+                "The models behind your agents and the in-app assistant run under our own " +
+                "account. There is no model for you to pick, so nothing you set in the " +
+                "product changes which company handles the words of a call or where. No model " +
+                "adds a charge.",
             },
           ],
         },
@@ -903,25 +788,20 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "para",
               text:
-                "While it is on, what the language-model providers on " +
-                "the assistant leg receive is unmasked, and the language-model row above " +
-                "says it: what a person types, the files they attach, and what the " +
-                "assistant reads in the account to answer — leads and contacts with " +
-                "their phone numbers and contact details, and calls with their full " +
-                "transcripts and summaries. Every read of a full transcript writes an " +
-                "audit entry. The one exception is the standby, the post-call extraction " +
-                "company: it is sent only " +
-                "the conversation's text with phone numbers, email addresses and " +
-                "identity numbers replaced by markers, never a file and never anything " +
-                "the assistant read — a property of the code rather than an " +
-                "instruction in a prompt, which matters because a prompt is not an " +
-                "access control. As for the assistant, a provider serves it only where somebody " +
-                "here has read " +
-                "that provider's " +
-                "own published position on training with what it receives, and, where " +
-                "the answer depends on which plan our account is on, recorded that " +
-                "answer against the account. One offered provider fails that test today " +
-                "and the language-model row says so.",
+                "While it is on, what the language-model providers on the assistant leg " +
+                "receive is unmasked, and the language-model row above says it: what a person " +
+                "types, the files they attach, and what the assistant reads in the account to " +
+                "answer — leads and contacts with their phone numbers and contact details, " +
+                "and calls with their full transcripts and summaries. Every read of a full " +
+                "transcript writes an audit entry. The one exception is the standby, the " +
+                "post-call extraction company: it is sent only the conversation's text with " +
+                "phone numbers, email addresses and identity numbers replaced by markers, " +
+                "never a file and never anything the assistant read — a property of the code " +
+                "rather than an instruction in a prompt, which matters because a prompt is " +
+                "not an access control. As for the assistant, a provider serves it only where " +
+                "somebody here has read that provider's own published position on training " +
+                "with what it receives, and, where the answer depends on which plan our " +
+                "account is on, recorded that answer against the account.",
             },
             {
               kind: "para",
@@ -1025,7 +905,7 @@ export const SUBPROCESSORS: LegalDocument = {
         },
         {
           id: "call-runtime",
-          heading: "3.7 Our own call program, the backup platform, and the platform we used before",
+          heading: "3.7 Our own call program, and the platform we used before",
           blocks: [
             {
               kind: "callout",
@@ -1042,21 +922,6 @@ export const SUBPROCESSORS: LegalDocument = {
                 "set by their own terms (section 3.4 and the language-model row). No data " +
                 "processing agreement is in place yet with the carrier or the cloud service, and " +
                 "clause 5 of the Data Processing Addendum says so.",
-            },
-            {
-              kind: "para",
-              text:
-                "The backup platform. A hosted voice platform is kept ready to run calls " +
-                "if our program cannot, and runs none until we switch calls to it. While " +
-                "it does, it runs each call on our own speech, model and voice accounts, " +
-                "on its United States servers (section 3.1). Its published documentation " +
-                "says it keeps the recording, the transcript and the collected details in " +
-                "each call's record. It does not say for how long, it publishes no " +
-                "position on training that we have found, and its interface gives us no " +
-                "way to delete one call, so a request to erase a person is sent to its " +
-                "support in writing and recorded as done only when it confirms it. No data " +
-                "processing agreement is in place with it, and we represent nothing beyond " +
-                "what it publishes.",
             },
             {
               kind: "para",
@@ -1112,21 +977,6 @@ export const SUBPROCESSORS: LegalDocument = {
             "Processing Addendum, and if we cannot find a workaround they may terminate " +
             "the affected part of the service without penalty for the remainder of the " +
             "term.",
-        },
-        {
-          kind: "para",
-          text:
-            "The move of the language model from South India to East US 2 is exactly the event " +
-            "that sentence describes: an existing " +
-            "sub-processor moving to a materially different location. It cost nothing, " +
-            "and the only reason it cost nothing is that no client account was live, so " +
-            "there was nobody owed 30 days' notice and nobody with a right to object. " +
-            "We would rather write that than let the change look free. With a client " +
-            "live, the same move would have to be notified by email 30 days " +
-            "before it took effect, a client could object on data-protection grounds, " +
-            "and if we could not offer them a workaround they could terminate the " +
-            "affected part of the service without penalty — which is the cost this " +
-            "clause is for, and the reason a region is not a thing we change casually.",
         },
         {
           kind: "para",

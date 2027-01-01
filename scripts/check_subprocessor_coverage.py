@@ -199,16 +199,6 @@ NOT_A_SUBPROCESSOR: dict[str, str] = {
 #: registered. The other direction of the same rule: a vendor that left the code and stayed
 #: on the list is the Clerk/Vertex drift that once kept departed vendors in client copy.
 REGISTER_ONLY: dict[str, str] = {
-    "Cohere": (
-        "A contingency embedding vendor that appears nowhere in the code at all, which is "
-        "what a contingency nobody has selected should look like. Kept as a declared "
-        "alternative under the DPA's change clause."
-    ),
-    "Supermemory": (
-        "A second knowledge store the code no longer reaches (D-1406). The public page still "
-        "describes it, so its row stays until those words change, then the row and this entry "
-        "go together."
-    ),
     "Hostinger": (
         "The application host chosen by D-180 and not yet provisioned. A server is reached "
         "by deploying to it rather than through a credential in Settings, so no code signal "
@@ -224,21 +214,6 @@ REGISTER_ONLY: dict[str, str] = {
         "The voice engine D-1124 retired; no code reaches it. It held the recordings, "
         "transcripts and numbers of the calls it ran, so it stays on the register until its "
         "deletion of them is recorded, then the row and this entry go together."
-    ),
-    "Bolna": (
-        "The backup voice engine D-1408 removed; no code reaches it. The register and the public "
-        "page are legal text, changed only with the founder's words, so the row stays until that "
-        "change is made, then the row and this entry go together."
-    ),
-    "Exotel": (
-        "The second phone carrier, never switched on, which D-1409 removed; no code reaches it. "
-        "The register is legal text, changed only with the founder's words, so the row stays until "
-        "that change is made, then the row and this entry go together."
-    ),
-    "Gnani": (
-        "An extra company for Clear voices, never switched on, which D-1409 removed; no code "
-        "reaches it. The register is legal text, changed only with the founder's words, so the row "
-        "stays until that change is made, then the row and this entry go together."
     ),
     "Interakt": (
         "The alternative Solution Provider beside AiSensy, on the same client-supplied "

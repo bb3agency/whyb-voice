@@ -1034,59 +1034,39 @@ export const PRIVACY_POLICY: LegalDocument = {
               "models are outside India, and where depends on the model",
               detail:
                 "Calls are run by our own program; the entry on the call itself, below, says " +
-                "where. The phone carrier turns what you say into text while you speak and speaks " +
-                "for some agents on the cheaper voice quality. An Indian provider does both for " +
-                "the other calls, and after every call makes the first pass that reads your " +
-                "transcript and pulls the fields out of it. The dearer voice quality is spoken by " +
-                "a separate company with an entry of its own below, because we cannot tell you " +
-                "where it processes. Calling the provider Indian names the company, not the " +
-                "country the processing happens in. That provider's published privacy policy " +
-                "says personal data may " +
-                "be transferred to and processed in countries outside India, and names United " +
-                "States cloud infrastructure and European Union model and security vendors, under " +
-                "Standard Contractual Clauses, adequacy decisions and data-processing agreements; " +
-                "the India-storage commitments it does make cover voice biometric data in its " +
+                "where. The phone carrier turns what you say into text while you speak and " +
+                "speaks for some agents on the cheaper voice quality. An Indian provider does " +
+                "both for the other calls, and after every call makes the first pass that " +
+                "reads your transcript and pulls the fields out of it. The dearer voice " +
+                "quality is spoken by a separate company with an entry of its own below, " +
+                "because we cannot tell you where it processes. Calling the provider Indian " +
+                "names the company, not the country the processing happens in. That " +
+                "provider's published privacy policy says personal data may be transferred to " +
+                "and processed in countries outside India, and names United States cloud " +
+                "infrastructure and European Union model and security vendors, under Standard " +
+                "Contractual Clauses, adequacy decisions and data-processing agreements; the " +
+                "India-storage commitments it does make cover voice biometric data in its " +
                 "content-studio product and payment data, not the ordinary API traffic our " +
-                "service generates. So your transcript may leave India after every call, and we " +
-                "have withdrawn the sentence that implied otherwise rather than qualifying it. " +
-                "Section 3.4 of the sub-processor page sets out what that vendor's terms permit. " +
-                "The language model we run ourselves — the in-app assistant a client opens from " +
-                "their own dashboard — runs on one of three providers: a hyperscale cloud " +
-                "provider's service (configured for its East US 2 region, in the United States, " +
-                "and the one we run by default), a second provider in the United States, or a " +
-                "third whose developer service names no region we can request. The assistant runs " +
-                "only on a provider whose published position on training with what it receives " +
-                "someone here has actually read and, where the answer turns on which plan our own " +
-                "account is on, recorded against that account. The second of those is not one of " +
-                "them today, so it receives nothing. The in-app assistant runs first on the " +
-                "third provider — so what you type into the assistant, what you " +
-                "attach, and what it looks up in your account to answer, unmasked, may be " +
-                "processed anywhere that provider operates — and only while we hold a recorded " +
-                "confirmation that our own account with it is on a plan under which it does not " +
-                "train on what is submitted. Our account with it is a paid one, and that " +
-                "provider's published terms for its paid service say it does not use prompts, " +
-                "files or responses to improve its products; it keeps them for a limited time " +
-                "only to detect misuse of its service. When it cannot answer, the hyperscale " +
-                "provider in East US 2 answers instead, unless we switch that fallback off, and " +
-                "it receives the same unmasked content. If neither can answer, the post-call " +
-                "extraction company described above stands in, and it is sent only the " +
-                "conversation's text, with phone numbers, email addresses and identity numbers " +
-                "replaced by markers: never a file and never anything the assistant looked up. " +
-                "We do not claim that the language model runs in India. What the build " +
-                "enforces: the set of providers our " +
-                "code may reach for the language model is fixed in the source, it appears there " +
-                "once, no setting anyone can edit may carry a region, an endpoint or a provider, " +
-                "and the release fails if any of that stops being true — so no code we ship can " +
-                "send the model request to a provider or a place the source does not declare, and " +
-                "that set moves only by a reviewed code change. What it cannot enforce, stated " +
-                "plainly because the distinction is real: for the hyperscale provider, the " +
-                "endpoint address does not name its own region, and the region belongs to the " +
-                "account resource that address points at — which resource that is, is an " +
-                "operational setting of ours. So that the account we are configured to use, and " +
-                "its model deployment, are genuinely in East US 2 is confirmed by a person " +
-                "against the provider's console and filed as dated evidence, not proved by a " +
-                "build check. The other providers place their processing on their own terms. See " +
-                "the sub-processor page, section 3.2.",
+                "service generates. So your transcript may leave India after every call, and " +
+                "we have withdrawn the sentence that implied otherwise rather than qualifying " +
+                "it. Section 3.4 of the sub-processor page sets out what that vendor's terms " +
+                "permit. The language model we run ourselves — the in-app assistant a client " +
+                "opens from their own dashboard — runs on our own account with one provider, " +
+                "whose developer service names no region we can request. So what you type " +
+                "into the assistant, what you attach, and what it looks up in your account to " +
+                "answer, unmasked, may be processed anywhere that provider operates. It runs " +
+                "only while we hold a recorded confirmation that our account is on a plan " +
+                "under which the provider does not train on what is submitted. Our account is " +
+                "a paid one, and the provider's published terms for its paid service say it " +
+                "does not use prompts, files or responses to improve its products; it keeps " +
+                "them for a limited time only to detect misuse of its service. If it cannot " +
+                "answer, the post-call extraction company described above stands in, and it " +
+                "is sent only the conversation's text, with phone numbers, email addresses " +
+                "and identity numbers replaced by markers: never a file and never anything " +
+                "the assistant looked up. We do not claim that the language model runs in " +
+                "India. The one provider our code may reach for it is fixed in the source, " +
+                "and moves only by a reviewed change. See the sub-processor page, section " +
+                "3.2.",
             },
             {
               // The one entry in this section that names NO country, deliberately. §A5 of
@@ -1124,22 +1104,20 @@ export const PRIVACY_POLICY: LegalDocument = {
               term:
                 "What the in-app assistant sends to a language model, while it is on",
               detail:
-                "Nothing while the account owner has it turned off (section 3.2). " +
-                "While it is on, the assistant looks things up in the account to answer: the " +
-                "client's leads and contacts, their calls, their campaigns, their " +
-                "agents, a count-based summary of how the business is doing, and their " +
-                "own knowledge content. What it reads goes to the model as it is, with " +
-                "nothing masked: phone numbers and contact details as digits and words, " +
-                "and a call's full transcript and its summary in full. What a person " +
-                "types into the assistant goes too, unmasked, and so does a file a " +
-                "person attaches to a question (section 3.2). On the hourly job " +
-                "described in section 3.2, a run of earlier questions and answers is " +
-                "read back to the model to distil durable notes. All of it runs on the " +
-                "language-model providers described above and in the same places, with " +
-                "the one limit stated there: the standby that stands in when neither " +
-                "of the others can answer is sent only the conversation's text with " +
-                "identifiers replaced by markers, and never a file or anything the " +
-                "assistant looked up.",
+                "Nothing while the account owner has it turned off (section 3.2). While it is " +
+                "on, the assistant looks things up in the account to answer: the client's " +
+                "leads and contacts, their calls, their campaigns, their agents, a " +
+                "count-based summary of how the business is doing, and their own knowledge " +
+                "content. What it reads goes to the model as it is, with nothing masked: " +
+                "phone numbers and contact details as digits and words, and a call's full " +
+                "transcript and its summary in full. What a person types into the assistant " +
+                "goes too, unmasked, and so does a file a person attaches to a question " +
+                "(section 3.2). On the hourly job described in section 3.2, a run of earlier " +
+                "questions and answers is read back to the model to distil durable notes. All " +
+                "of it runs on the language-model provider described above and in the same " +
+                "place, with the one limit stated there: the standby that stands in when it " +
+                "cannot answer is sent only the conversation's text with identifiers replaced " +
+                "by markers, and never a file or anything the assistant looked up.",
             },
             {
               term: "The application and the database",
@@ -1165,21 +1143,19 @@ export const PRIVACY_POLICY: LegalDocument = {
               term: "The call itself",
               detail:
                 "Our own program runs the call, on our own application server or in a cloud " +
-                "service's Mumbai region, on numbers a phone carrier rents to us. Your voice goes " +
-                "to the phone carrier's speech service, which its documentation says runs in " +
-                "India and in the United States, or, when that cannot hear you, to an Indian " +
-                "speech company whose policy allows processing outside India. The words go to a " +
-                "language-model provider that lets us choose no region, so neither should be " +
-                "assumed to stay in India while the call is happening. On the dearer voice " +
-                "quality the agent's words also go to the separate company described above. We " +
-                "record the call into our own storage, and our own copies are the system of " +
-                "record, held as described above. If a backup voice platform runs calls, they are " +
-                "processed in the United States: it documents that calls using our own speech and " +
-                "language accounts run on its servers there. Before that, calls ran on a " +
-                "different hosted voice platform, which may still hold " +
-                "records of those calls until it deletes them; it told us in writing that it " +
-                "processes and stores in India, which we report as its statement and not as a " +
-                "term we hold. The sub-processor page carries the detail.",
+                "service's Mumbai region, on numbers a phone carrier rents to us. Your voice " +
+                "goes to the phone carrier's speech service, which its documentation says " +
+                "runs in India and in the United States, or, when that cannot hear you, to an " +
+                "Indian speech company whose policy allows processing outside India. The " +
+                "words go to a language-model provider that lets us choose no region, so " +
+                "neither should be assumed to stay in India while the call is happening. On " +
+                "the dearer voice quality the agent's words also go to the separate company " +
+                "described above. We record the call into our own storage, and our own copies " +
+                "are the system of record, held as described above. Before that, calls ran on " +
+                "a different hosted voice platform, which may still hold records of those " +
+                "calls until it deletes them; it told us in writing that it processes and " +
+                "stores in India, which we report as its statement and not as a term we hold. " +
+                "The sub-processor page carries the detail.",
             },
             {
               term: "Transactional email and error monitoring",
@@ -1240,15 +1216,12 @@ export const PRIVACY_POLICY: LegalDocument = {
             "refuses to act on one if it somehow existed. Our own program leaves no recording " +
             "or transcript with anyone else; the phone carrier, the speech company and the " +
             "language-model provider keep what they receive on their own terms (section 8, " +
-            "and the sub-processor page). A backup voice platform, while it runs calls, keeps " +
-            "the recording and transcript in its own record of each call; it publishes no " +
-            "period for this and gives us no way to delete one call ourselves, so a deletion " +
-            "is asked of it in writing. The voice platform we used before was set to keep both " +
-            "for no longer than the shorter of the client's recording " +
-            "and transcript periods, capped by its plan, and may hold them until it deletes " +
-            "them. Clients in regulated sectors — banking, insurance, securities — may be " +
-            "subject to longer minimums set by their own regulator, and are responsible for " +
-            "configuring accordingly.",
+            "and the sub-processor page). The voice platform we used before was set to keep " +
+            "both for no longer than the shorter of the client's recording and transcript " +
+            "periods, capped by its plan, and may hold them until it deletes them. Clients in " +
+            "regulated sectors — banking, insurance, securities — may be subject to longer " +
+            "minimums set by their own regulator, and are responsible for configuring " +
+            "accordingly.",
         },
         {
           kind: "callout",
@@ -1555,15 +1528,13 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "it, and never more than 90 days after it was made. The business has to prove " +
                   "that you agreed to the call, and the proof has to name you. The number is " +
                   "then deleted without a second request, and the certificate states the last day.",
-                "Copies of the calls held by a voice platform the calls ran on: the backup " +
-                  "platform, for calls it ran, and the platform we used before. " +
-                  "We ask it in writing to delete what it holds of your calls, and we report its " +
-                  "copy as deleted only once it confirms the deletion in writing. A person's " +
-                  "erasure is not passed to the phone carrier, the speech company or the " +
-                  "language-model provider our own program uses, which keep what they receive on " +
-                  "their own terms: the speech company by default for 30 days after it was last " +
-                  "accessed (the sub-processor page, section 3.4); for the phone carrier's speech " +
-                  "work we have not established the period.",
+                "Copies of the calls held by the voice platform we used before. We ask it in writing to delete what it holds of your calls, " +
+                  "and we report its copy as deleted only once it confirms the deletion in " +
+                  "writing. A person's erasure is not passed to the phone carrier, the speech " +
+                  "company or the language-model provider our own program uses, which keep what " +
+                  "they receive on their own terms: the speech company by default for 30 days " +
+                  "after it was last accessed (the sub-processor page, section 3.4); for the " +
+                  "phone carrier's speech work we have not established the period.",
                 "Knowledge content a client uploaded is searched for the number, and the " +
                   "number of matching documents is reported on the erasure certificate — " +
                   "but nothing in it is edited or deleted. This list said the content was " +

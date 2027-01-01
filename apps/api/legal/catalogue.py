@@ -251,6 +251,13 @@ _STAFF_AND_ERASURE: Final = (
     "erased too. A complaint a person made to their phone company keeps their number until it is "
     "closed, and never more than 90 days."
 )
+_FEWER_COMPANIES: Final = (
+    "We use fewer companies now. These pages no longer name a backup call platform, a second phone "
+    "company or a choice of AI models. The AI model is included in your price, and one company "
+    "provides it. The search on your dashboard also reads the words of your own calls and leads. "
+    "Two new companies are listed that can look up news, rates and the weather during a call. "
+    "They are off for now, and only an agent you switch this on for would use them."
+)
 _MESSAGE_CALL_PRICE: Final = (
     "A call that plays a recorded message is charged for each started 30 seconds, at the price on "
     "our pricing page."
@@ -756,8 +763,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 31),
                 summary=_STAFF_AND_ERASURE,
             ),
+            Revision(
+                "48",
+                False,
+                "D-1410: section 8 says that one provider runs the in-app assistant's model, with "
+                "the post-call extraction company as its standby, and describes no backup voice "
+                "platform. NOT MATERIAL: fewer companies receive the same data for the same use.",
+            ),
         ),
-        effective_date="2026-12-31",
+        effective_date="2027-01-01",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -1046,8 +1060,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 31),
                 summary=_STAFF_AND_ERASURE,
             ),
+            Revision(
+                "34",
+                True,
+                "D-1410: clause 6.1 says that the AI model is ours to choose and is included, and the "
+                "definition of the engine no longer names a backup platform. MATERIAL: the clause "
+                "said that a client could choose a model and what that could cost.",
+                notified_on=date(2027, 1, 1),
+                summary=_FEWER_COMPANIES,
+            ),
         ),
-        effective_date="2026-12-31",
+        effective_date="2027-01-01",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -1441,8 +1464,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 31),
                 summary=_STAFF_AND_ERASURE,
             ),
+            Revision(
+                "31",
+                True,
+                "D-1410: clause 2 no longer lists the choice of a model among the client's "
+                "instructions; the warranty about the language model is about one provider our code "
+                "declares; nothing is said of a backup voice platform. MATERIAL: what is warranted "
+                "is worded differently.",
+                notified_on=date(2027, 1, 1),
+                summary=_FEWER_COMPANIES,
+            ),
         ),
-        effective_date="2026-12-31",
+        effective_date="2027-01-01",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
@@ -1839,8 +1872,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 31),
                 summary=_WHAT_IS_TRUE_TODAY,
             ),
+            Revision(
+                "42",
+                True,
+                "D-1410: one language-model provider, one phone carrier, no backup platform and no "
+                "separate knowledge store; the search on a client's calls and leads is described; "
+                "two companies for live information on calls are listed, not enabled. MATERIAL: new "
+                "companies are named for the first time.",
+                notified_on=date(2027, 1, 1),
+                summary=_FEWER_COMPANIES,
+            ),
         ),
-        effective_date="2026-12-31",
+        effective_date="2027-01-01",
     ),
     LegalDocumentSpec(
         slug="refunds",

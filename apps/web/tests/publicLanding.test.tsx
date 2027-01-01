@@ -260,8 +260,7 @@ describe("the landing page's claims", () => {
     expect(text).toContain(
       "the voice your caller hears is a different vendor again",
     );
-    // The backup platform is in the United States, and says so here as on the sub-processor page.
-    expect(text).toContain("A hosted voice platform in the United States is kept ready as a backup");
+    expect(text).not.toMatch(/kept ready as a backup/);
     // Pip runs on a paid AI service (D-788): the page says it does not train and may
     // process abroad, and names no provider.
     expect(text).toContain("does not train on what it is sent and may process or");
