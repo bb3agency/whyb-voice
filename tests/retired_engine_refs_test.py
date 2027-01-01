@@ -297,6 +297,26 @@ async def test_an_agent_and_its_line_put_live_again_are_made_here_and_answer(
     assert engines["pipecat"].inbound_agent_for(number) == now["line"]
 
 
+async def test_a_running_campaign_left_on_another_engine_is_made_again_here_and_the_old_retired(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+) -> None:
+    old = _retired_ref("campaign")
+    await _exec(
+        account.tenant_id,
+        "UPDATE campaigns SET engine_agent_ref = :r WHERE id = :c",
+        r=old,
+        c=account.campaign_id,
+    )
+    async with tenant_session(account.tenant_id) as session:
+        new = await agents_service.publish_campaign_agent(
+            session, tenant_id=account.tenant_id, campaign_id=account.campaign_id
+        )
+    assert new == (await account.refs())["campaign"] and new in engines["pipecat"]._agents
+    assert old not in engines["pipecat"].deleted, "deleted before this transaction committed"
+    assert await _owed(account.tenant_id, old) == 1
+
+
 # --- experiment arms -----------------------------------------------------------------------
 
 

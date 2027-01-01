@@ -10,12 +10,15 @@ from uuid import UUID
 
 import pytest
 from apps.api.appointments import service as bookings
+from apps.api.callbacks import service as callbacks
+from apps.api.compliance.consent import record_call_consent
 from apps.api.compliance.models import INQUIRY_CONSENT_WINDOW_DAYS
-from apps.api.compliance.service import add_to_dnc
+from apps.api.compliance.service import add_to_dnc, latest_call_consent
 from apps.api.core.settings import get_settings
 from apps.api.crm import handing
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine import carriers
 from apps.api.follow_ups import people, runner
 from apps.api.whatsapp.webhooks import WabaEvent, message_ref
 from apps.workers.whatsapp_meta import _apply
@@ -448,6 +451,96 @@ async def test_a_try_past_the_days_most_calls_waits_for_the_next_day() -> None:
             text("SELECT requested_at FROM scheduled_callbacks WHERE status = 'scheduled'")
         )
     assert at > datetime.now(UTC) + timedelta(hours=20)
+
+
+async def _asked_and_rung(*, by_tap: bool = False) -> tuple[UUID, str]:
+    """Somebody asked to be rung, by a tap or on a call, and their phone is ringing."""
+    tenant_id, agent_id = await _dialable_tenant()
+    lead_id, number = await s.person(tenant_id, agent_id)
+    at = datetime.now(UTC) + timedelta(hours=1)
+    if by_tap:
+        async with tenant_session(tenant_id) as session:
+            await callbacks.book(
+                session,
+                callback_id=uuid7(),
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                source_call_id=None,
+                source_execution_id=f"{callbacks.TAPPED_PREFIX}{uuid7().hex}",
+                lead_id=lead_id,
+                phone_e164=number,
+                requested_at=at,
+                booked_at=datetime.now(UTC),
+                note=None,
+                language=None,
+            )
+    else:
+        call_id = await s.talk(tenant_id, agent_id, lead_id, number)
+        await s.asks_for(tenant_id, agent_id, lead_id, number, call_id, at)
+    await s.passes(tenant_id, hours=1, minutes=1)
+    assert (await s.dial_due(tenant_id))["dialled"] == 1
+    return tenant_id, number
+
+
+async def test_a_missed_call_to_a_number_no_phone_has_is_not_tried_again() -> None:
+    """FAILS IF: a number the phone company says nobody has is rung a second time."""
+    tenant_id, number = await _asked_and_rung()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO voice_calls (id, tenant_id, engine_agent_ref, direction, carrier, "
+                "status, cause, time_limit_s) SELECT id, tenant_id, 'pipecat:a', 'outbound', "
+                "'plivo', 'no_answer', :cause, 600 FROM calls WHERE to_e164 = :p "
+                "ORDER BY created_at DESC LIMIT 1"
+            ),
+            {"p": number, "cause": sorted(carriers._PLIVO_NO_SUCH_NUMBER_CAUSES)[0]},
+        )
+    await s.ended(tenant_id, number, status="no_answer")
+    await s.dial_due(tenant_id)
+    assert await s.waiting_calls(tenant_id, number) == []
+
+
+async def test_a_missed_call_is_not_booked_again_for_an_account_that_never_opens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a try is booked at an hour the account does not call in."""
+    tenant_id, number = await _asked_and_rung()
+    await s.ended(tenant_id, number, status="no_answer")
+    monkeypatch.setattr("apps.api.ingest.lead_policy.is_open", lambda _plan, _at: False)
+    monkeypatch.setattr("apps.api.ingest.lead_policy.open_day", lambda _plan, _day: False)
+    await s.dial_due(tenant_id)
+    assert await s.waiting_calls(tenant_id, number) == []
+
+
+@pytest.mark.parametrize("by_tap", [False, True])
+async def test_the_yes_they_gave_by_asking_covers_the_next_try_as_well(by_tap: bool) -> None:
+    """FAILS IF: their own request lapses between the call they missed and its next try."""
+    tenant_id, number = await _asked_and_rung(by_tap=by_tap)
+    async with tenant_session(tenant_id) as session:
+        await record_call_consent(
+            session,
+            tenant_id=tenant_id,
+            raw_phone=number,
+            status="granted",
+            source="web_form_optin",
+            evidence={"form": "test"},
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        )
+    await s.ended(tenant_id, number, status="no_answer")
+    await s.dial_due(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        due = await session.scalar(
+            text("SELECT requested_at FROM scheduled_callbacks WHERE status = 'scheduled'")
+        )
+        consent = await latest_call_consent(session, tenant_id=tenant_id, phone_e164=number)
+        source = await session.scalar(
+            text(
+                "SELECT consent_source FROM consent_ledger "
+                "ORDER BY created_at DESC, id DESC LIMIT 1"
+            )
+        )
+    assert consent is not None and tuple(consent) == ("granted", due + callbacks.GRACE)
+    assert source == ("whatsapp_inbound_message" if by_tap else "inbound_call_verbal")
 
 
 # --- buttons -------------------------------------------------------------------------

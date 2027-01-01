@@ -321,6 +321,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             ):
                 blocked += 1
                 continue
+            # A Follow-up's call was asked this by `callback_still_wanted`, and is no campaign's.
             by_hand = (
                 await people_moves.why_not_ring(
                     session,
@@ -328,13 +329,11 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     phone_e164=callback.phone_e164,
                     since=callback.booked_at,
                 )
-                if booking is None
+                if booking is None and step_call is None
                 else None
             )
             if by_hand is not None:
                 await callbacks.settle(session, callback.id, status="cancelled", reason=by_hand)
-                if step_call is not None:
-                    await follow_up_runner.call_answered_elsewhere(session, step_call)
                 continue
             if await _asked_too_long_ago(session, callback):
                 await callbacks.settle(
