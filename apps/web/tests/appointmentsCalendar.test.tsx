@@ -164,7 +164,7 @@ describe("a week", () => {
     expect(await screen.findByRole("button", { name: /^Ravi Kumar\. Tomorrow, 5:00.pm\. Dr Rao\. Coming$/ })).toBeTruthy();
     expect(screen.getByText("2 site visits")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "3 Jan 2027" })).getByText("Closed")).toBeTruthy();
-    await expectNoA11yViolations(container);
+    await expectNoA11yViolations(container, "the week");
   });
 
   it("opens next time as it was left, but on the list for an alert about one day", async () => {
@@ -185,7 +185,7 @@ describe("a week", () => {
   });
 
   it("says when it did not load, and asks again", async () => {
-    await show({ [`GET ${ROOT}/span?from=${MONDAY}&days=7`]: problem(503, "unavailable") });
+    await show({ [`GET ${ROOT}/span?from=${MONDAY}&days=7`]: problem(503) });
     await look("Week");
     expect(await screen.findByText("Site visits did not load.")).toBeTruthy();
   });
