@@ -1983,7 +1983,8 @@ def line_speakers(transcript: str) -> dict[int, str]:
 
 def answered_lines(transcript: str) -> frozenset[int]:
     """The agent's lines that ask something and have the caller's answer right after them. A reply
-    that is itself a question, or that never came, is no answer."""
+    that is itself a question, or that never came, is no answer; one that answers and then asks is:
+    "to live in, and which area is it in?" was lost for its question (2 Jan 2027)."""
     lines, speakers = numbered_lines(transcript), line_speakers(transcript)
     words = {n: line.split(":", 1)[-1].strip() for n, line in enumerate(lines, 1)}
     return frozenset(
@@ -1993,12 +1994,26 @@ def answered_lines(transcript: str) -> frozenset[int]:
         and speakers.get(n + 1) == "caller"
         and _ASKS.search(words[n])
         and any(ch.isalnum() for ch in words[n + 1])
-        and not _ASKS.search(words[n + 1])
+        and (not _ASKS.search(words[n + 1]) or _answers_first(words[n + 1]))
+    )
+
+
+def _answers_first(said: str) -> bool:
+    """`said` opens with something told, before what it asks."""
+    # Imported here: `turn_checks` reads scripts, whose module reads this one.
+    from whyb_shared.turn_checks import asks_question, asks_to_repeat, only_reaction
+
+    first = _CLAUSE_END.split(said, maxsplit=1)[0]
+    return (
+        first != said
+        and any(ch.isalnum() for ch in first)
+        and not (asks_question(first) or asks_to_repeat(said) or only_reaction(first))
     )
 
 
 #: A question mark of any script at the end of a sentence.
 _ASKS: Final = re.compile(r"[?\uff1f]")
+_CLAUSE_END: Final = re.compile(r"[,.!?\u0964]\s+")
 
 
 def grounded(

@@ -110,6 +110,24 @@ def test_a_question_with_no_answer_under_it_still_proves_nothing() -> None:
     assert answered_lines("agent: Is it for you?\n") == frozenset()
 
 
+@pytest.mark.parametrize(
+    ("reply", "answers"),
+    [
+        ("ఉండడానికి, ఇది correct గా ఏ area లో వస్తుందండి, ఎక్కడ ఉంటుంది?", True),
+        ("To live in. Where is it?", True),
+        ("रहने के लिए, ये कहाँ है?", True),
+        ("ఎక్కడ ఉంటుంది, ఏ area?", False),
+        ("Okay, where is it?", False),
+        ("Sorry, what did you say?", False),
+        ("What is the price?", False),
+    ],
+)
+def test_an_answer_with_a_question_behind_it_is_an_answer(reply: str, answers: bool) -> None:
+    """FAILS IF: what a caller told us is lost because they asked something in the same breath."""
+    call = f"agent: Is it to live in, or to invest?\ncaller: {reply}\n"
+    assert answered_lines(call) == ({1} if answers else frozenset())
+
+
 async def test_details_the_first_reading_left_out_are_asked_for_alone() -> None:
     """FAILS IF: a call with a right summary and no detail keeps none (three calls of 2 Jan 2027),
     the second request carries the first one's judgements, or the first summary is lost."""
