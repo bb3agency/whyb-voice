@@ -28,6 +28,7 @@ from apps.api.agents.owner_plan import LAST_RESORT_TAIL, owner_plan
 from apps.api.agents.script_builder import JobDetails
 from apps.api.agents.script_lint import LintContext, unasked_problems
 from apps.api.agents.talk_checks import ending_claims_booked, noted_line_problems, true_outcome
+from apps.api.agents.turn_checks import sentences
 from apps.api.core.errors import ProblemError
 from apps.api.tenancy.business_copy import Capabilities
 from apps.workers import (
@@ -556,7 +557,9 @@ async def test_a_line_nobody_would_say_is_said_as_they_would(
     case = GOALS["clinic"]
     model = _Model(case, language)
     _fakes(monkeypatch, model)
-    worse, better = model.lines[-1], _lines("real_estate", language)[-1]
+    worse = model.lines[-1]
+    # The question alone, as a line is kept once a reaction is taken off it.
+    better = sentences(_lines("real_estate", language)[-1])[-1]
     seen: list[str] = []
 
     async def heard(description: str, instruction: str, **kw: Any) -> JsonAnswer[Any]:

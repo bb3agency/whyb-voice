@@ -1866,6 +1866,13 @@
        "was": "Assistant: repairs on a campaign script"
       },
       {
+       "key": "script_draft_shown_after_try",
+       "label": "Show a script only after Pip has tried it",
+       "description": "Pip first plays its callers through a new script and mends it, then shows it.",
+       "details": "This takes up to four more minutes. Off, the client sees the script at once, and it may change after.",
+       "was": "Assistant: show a script draft after its try"
+      },
+      {
        "key": "weekly_summary_repairs",
        "label": "Rewrites of the weekly note",
        "description": "How many times it is written again when it gives a number the week's figures do not have.",

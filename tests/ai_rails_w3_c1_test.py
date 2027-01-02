@@ -377,10 +377,6 @@ def test_a_finding_is_traced_to_the_step_whose_words_the_agent_said() -> None:
     assert [(f.kind, f.turn, f.stage_id) for f in findings] == [("several_actions", 10, "install")]
     notes = gate.step_notes(findings)
     assert set(notes) == {"install"} and "one thing to do" in notes["install"]
-    warned = gate.finding_warnings(script, findings, tries=3, rewritten=frozenset({"install"}))
-    assert warned[0].part == "stages.install" and warned[0].unfixed
-    assert warned[0].rule.startswith("Tried it 3 ways: 1 problem. With a caller who follows along")
-    assert "Pip wrote this step again" in warned[0].rule
 
 
 def test_three_callers_per_direction() -> None:
@@ -478,7 +474,7 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
     async def fake_rewritten(_t: Any, _k: Any, _h: Any, base: CallScript, notes: dict[str, str]):  # type: ignore[no-untyped-def]
         rewrites.append(notes)
         stage = base.stages[0].model_copy(update={"sounds_like": "Open the browser."})
-        return base.model_copy(update={"stages": [stage, *base.stages[1:]]}), ["spent"], []
+        return base.model_copy(update={"stages": [stage, *base.stages[1:]]}), ["spent"]
 
     async def fake_meter(_s: Any, _t: Any, spend: Any, writes: Any, _c: Any) -> None:
         metered.append((dict(spend.by_model), list(writes)))
@@ -524,14 +520,17 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
             )
         ).scalar_one()
     tried_state = draft["tried"]
-    assert tried_state["state"] == "done" and tried_state["tries"] == 3
+    assert tried_state["state"] == "done" and tried_state["tries"] == 6
     assert tried_state["rewritten"] == ["install"]
     assert {f["kind"] for f in tried_state["found"]} >= {"several_actions", "asks_when_done"}
     assert all(set(f) == {"persona", "turn", "kind", "step"} for f in tried_state["found"])
     assert draft["script"]["stages"][0]["sounds_like"] == "Open the browser."
-    assert draft["left_out"][0]["rule"].startswith("Tried it 3 ways:")
+    assert draft["left_out"] == [], "what a try shows is Pip's to mend, and told to nobody"
+    # Mended, then tried again; the words the fault was traced by are gone, so it is not sent back.
     assert len(rewrites) == 1 and set(rewrites[0]) == {"install"}
-    assert len(metered) == 1 and metered[0][0]["gemini-test"][0] > 0 and metered[0][1] == ["spent"]
+    assert (
+        len(metered) == 1 and metered[0][0]["gemini-test"][0] > 0 and metered[0][1] == ["spent"] * 2
+    )
 
 
 @pytest.mark.parametrize("ended", ["too_slow", "deploy"])

@@ -2217,23 +2217,33 @@ def _unread_cleared(script: CallScript) -> CallScript:
 _SAME_ASKED: Final = 0.6
 
 
+def _same_question(one: str, other: str) -> bool:
+    a, b = content_words(one), content_words(other)
+    return bool(a) and bool(b) and len(a & b) >= _SAME_ASKED * min(len(a), len(b))
+
+
 def with_goal_answers(script: CallScript, answers: Sequence[tuple[str, str]]) -> CallScript:
     """`script` with what its goal has the agent say only when asked as quick facts, in the
-    owner's words, unless a quick fact or a push-back answer already takes the question."""
+    owner's words and there alone: the price was also a push-back answer and an answer in three
+    steps, each leading back to a visit, and a person who asked it heard the visit every time
+    (2 Jan 2027)."""
+    if not answers:
+        return script
 
-    taken = [
-        content_words(text)
-        for text in (*(f.question for f in script.faqs), *(o.objection for o in script.objections))
-    ]
+    def other(question: str) -> bool:
+        return not any(_same_question(question, asked) for asked, _said in answers)
 
-    def new(question: str) -> bool:
-        asked = content_words(question)
-        return not any(
-            held and len(held & asked) >= _SAME_ASKED * min(len(held), len(asked)) for held in taken
-        )
-
-    new_facts = [FaqEntry(question=q, answer=a) for q, a in answers if new(q)]
-    return with_owner_facts(script, new_facts)
+    once = script.model_copy(
+        update={
+            "faqs": [f for f in script.faqs if other(f.question)],
+            "objections": [o for o in script.objections if other(o.objection)],
+            "stages": [
+                s.model_copy(update={"qa": [q for q in s.qa if other(q.question)]})
+                for s in script.stages
+            ],
+        }
+    )
+    return with_owner_facts(once, [FaqEntry(question=q, answer=a) for q, a in answers])
 
 
 def without_screen_help(context: ScriptContext, plan: ScriptPlan, script: CallScript) -> CallScript:
@@ -2475,25 +2485,21 @@ def _judged_lines(
     return without_lines(script, out)
 
 
-_TURN_PATH: Final = re.compile(
-    r"^stages\.(\d+)\.examples\.([^.]+)\.(turns\.(\d+)|confused|stuck|busy)$"
-)
-
-
 def without_lines(script: CallScript, paths: Sequence[str]) -> CallScript:
     """`script` without the example lines at `paths`, one turn left in each step. Any other line, an
     opening or an answer, stays: a call needs it, and its fault is the owner's to read."""
     data = script.model_dump(mode="json")
     turns: dict[tuple[int, str], set[int]] = {}
     for path in paths:
-        found = _TURN_PATH.match(path)
-        if found is None:
+        # stages.<n>.examples.<language>.<field>, and the turn's place after `turns`.
+        at = path.split(".")
+        if len(at) < 5 or at[0] != "stages" or at[2] != "examples":
             continue
-        stage, tag = int(found[1]), found[2]
-        if found[4] is None:
-            data["stages"][stage]["examples"][tag][found[3]] = ""
+        stage, tag = int(at[1]), at[3]
+        if len(at) == 5:
+            data["stages"][stage]["examples"][tag][at[4]] = ""
         else:
-            turns.setdefault((stage, tag), set()).add(int(found[4]))
+            turns.setdefault((stage, tag), set()).add(int(at[5]))
     for (stage, tag), gone in turns.items():
         said = data["stages"][stage]["examples"][tag]
         kept = [t for n, t in enumerate(said["turns"]) if n not in gone]
@@ -2528,7 +2534,11 @@ async def _whole(request: WriteRequest) -> WriteResult:
                 tenant_leg=context.tenant_leg,
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=request_timeout(started) or MIN_REQUEST_S,
-                answers=(*owner_answers(context.owners_words), *plan.answers),
+                answers=[
+                    (asked, said)
+                    for asked, said in owner_answers(context.owners_words)
+                    if not any(_same_question(asked, q) for q, _a in plan.answers)
+                ],
                 allowed=context.owners_words,
             )
         )

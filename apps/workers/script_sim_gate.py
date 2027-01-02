@@ -14,19 +14,16 @@ is stored for review. The job:
    in another language than English it also asks the model to COUNT, per agent turn, the
    things it asked the person to do and whether it asked them to report back (`count_turns`),
    because the word lists that read English miss Telugu joins ("X చేసి, Y");
-4. attaches each finding to the draft as a warning the review shows, with the caller and
-   the turn ("Tried it 3 ways: 1 problem. ..."), and sends the steps a finding traces to
-   back to the step writer once (`write_script(mode="steps")`); the result is never tried
-   again, so a draft is written at most twice. A draft whose steps changed gets a new id,
-   because the review shows a draft the moment it is ready and Keep names it by its id: Keep
-   on the words from before the try is refused and shows the new ones;
-5. meters every token to the client's AI allowance under the script feature, in the same
-   transaction that stores the result (hard rule 7), as the draft itself is.
+4. where the goal of the draft was read (`goal_tries`), tries it on the people that goal describes
+   and holds their calls to it first: each thing asked and said, nothing claimed or added;
+5. mends what it can, the steps a finding traces to and a part of the goal no step does, and TRIES
+   THE MENDED DRAFT AGAIN, at most `TRY_MENDS` times. Until 2 Jan 2027 a mended draft was never
+   tried, so nobody knew whether the mending had worked. The version with the fewest findings is
+   kept, and a draft whose steps changed gets a new id, so a screen that holds the old one is
+   refused rather than keeping steps its reader never saw.
 
-WHY THE SIMULATION AND NOT THE TEST CHAT. The test chat runs an agent as the engine holds it,
-so trying a draft there means publishing it first: a hidden twin of an unsaved script, which
-the founder ruled out on 10 Oct 2026. The simulation sends our composed prompt to the in-call
-model on our key, which is what the release gate measures.
+Nothing of a try is put to the owner: "with a caller who gets stuck, at turn 14: spoken number" is
+ours to mend and told them nothing. What is left is kept with the draft by kind and turn.
 
 What the model sees is the owner's script and facts as composed for the call and lines a
 model wrote as a caller; no real caller's words. Nothing is logged but ids and counts.
@@ -36,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Final
@@ -46,10 +44,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript, ConversationStage
 
 from apps.api.agents import script_proposals
+from apps.api.agents.asked_details import GOAL_KEY, goal_digest, table_of
 from apps.api.agents.assist_leg import google_leg_for
 from apps.api.agents.business_fit import business_fit
+from apps.api.agents.capability_manifest import manifest_for
+from apps.api.agents.script_plan import plan_from_script
 from apps.api.agents.turn_checks import content_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
+from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.people_read import fit_for_campaign
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
@@ -61,11 +63,28 @@ from apps.api.reliability.service import enqueue_outbox
 from apps.workers.call_language import is_english
 from apps.workers.chat import ChatMessage, TokenUsage
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, assist_capability
+from apps.workers.goal_tries import (
+    CALLS_INSTRUCTION,
+    INSISTS,
+    MAX_TOKENS,
+    Goal,
+    GoalFinding,
+    caller_turns,
+    calls_request,
+    goal_of,
+    insisted,
+    judged_calls,
+    note_for,
+    stage_of,
+)
+from apps.workers.goal_tries import callers as goal_callers
+from apps.workers.judged_steps import rebuilt, with_parts
 from apps.workers.script_assist import LeftOut
 from apps.workers.script_context import HolderKind
 
 if TYPE_CHECKING:
     from apps.workers.call_sim.agent import AgentUnderTest
+    from apps.workers.call_sim.personas import Persona
     from apps.workers.call_sim.scorecard import Recording
     from apps.workers.call_sim.simulate import Ask, Spend
 
@@ -81,17 +100,13 @@ TRIES: Final[dict[str, tuple[str, ...]]] = {
 }
 #: The inbound third caller for a business whose callers may be in danger (W3.8).
 URGENT_TRY: Final = "urgent"
-#: Each caller as the owner reads it in a warning.
-TRY_WORDS: Final[dict[str, str]] = {
-    "cooperative": "a caller who follows along",
-    "stuck": "a caller who gets stuck",
-    "stops_early": "a caller who stops early",
-    "business_question": "a caller who asks about the business",
-    URGENT_TRY: "a caller with an emergency",
-}
 #: Caller turns per try: enough for the first steps and an early stop (`stops_after` 3),
 #: fewer than the release gate's 12 because three tries run on every draft.
 TRY_TURNS: Final = 8
+#: How often a draft is mended for what its tries show; it is tried once more than that.
+TRY_MENDS: Final = 2
+#: Seconds a mend and another round of tries need; a round that cannot end is not begun.
+_ROUND_S: Final = 75.0
 #: The kinds a try reports: the release gate's, the faults of the founder's calls.
 REPORTED: Final = frozenset(
     {
@@ -140,14 +155,20 @@ _TRACE_MIN: Final = 2
 # --------------------------------------------------------------------------- queue
 
 
+#: A draft that is written: waiting for its owner, or kept from them until it has been tried
+#: (`Settings.script_draft_shown_after_try`), when it holds its script while it still says drafting.
+_WRITTEN_SQL: Final = (
+    "(script_proposal->>'status' = 'ready' OR (script_proposal->>'status' = 'drafting' "
+    "AND script_proposal->'script' IS NOT NULL))"
+)
 _WAITING_SQL: Final[dict[HolderKind, str]] = {
     "campaign": (
         "SELECT 1 FROM campaigns WHERE id = :hid AND script_proposal->>'id' = :pid "
-        "AND script_proposal->>'status' = 'ready'"
+        f"AND {_WRITTEN_SQL}"
     ),
     "line": (
         "SELECT 1 FROM inbound_lines WHERE id = :hid AND script_proposal->>'id' = :pid "
-        "AND script_proposal->>'status' = 'ready'"
+        f"AND {_WRITTEN_SQL}"
     ),
 }
 
@@ -300,10 +321,11 @@ class Finding:
     step it traces to (None when no step's words match the turn)."""
 
     persona: str
-    title: str
     turn: int
     kind: str
     stage_id: str | None
+    #: For a part of the goal no turn did: its place among the goal's steps.
+    part: int | None = None
 
 
 def _stage_words(stage: ConversationStage) -> set[str]:
@@ -339,7 +361,6 @@ def findings_of(
             out.append(
                 Finding(
                     persona=rec.persona,
-                    title=TRY_WORDS.get(rec.persona, "a simulated caller"),
                     turn=turn,
                     kind=kind,
                     stage_id=traced_stage(script, reply) if reply else None,
@@ -348,48 +369,38 @@ def findings_of(
     return out
 
 
-def tried_summary(tries: int, findings: Sequence[Finding]) -> str:
-    count = len(findings)
-    return f"Tried it {tries} ways: {count} problem{'' if count == 1 else 's'}"
-
-
-def finding_warnings(
-    script: CallScript, findings: Sequence[Finding], *, tries: int, rewritten: frozenset[str]
-) -> list[LeftOut]:
-    """The findings as the review's warnings, in the owner's words, the first carrying the
-    count. A step written again after the try says so: its new words were not tried."""
-    from apps.workers.call_sim.scorecard import label
-
-    names = {stage.id: stage.name for stage in script.stages}
-    out: list[LeftOut] = []
-    for n, finding in enumerate(findings):
-        lead = f"{tried_summary(tries, findings)}. " if n == 0 else ""
-        again = (
-            " Pip wrote this step again after the try; try it yourself before you keep it"
-            if finding.stage_id in rewritten
-            else ""
-        )
-        out.append(
-            LeftOut(
-                part=f"stages.{finding.stage_id}" if finding.stage_id else "",
-                name=names.get(finding.stage_id or "", ""),
-                rule=(
-                    f"{lead}With {finding.title}, at turn {finding.turn}: "
-                    f"{label(finding.kind)}.{again}"
-                ),
-                unfixed=True,
-            )
-        )
+def goal_findings(
+    script: CallScript, goal: Goal, found: Sequence[GoalFinding], calls: Sequence[Recording]
+) -> list[Finding]:
+    """What the calls show against the goal, each traced to the step that does that part of it,
+    or whose words the agent was saying."""
+    by = {rec.persona: rec for rec in calls}
+    out = []
+    for one in found:
+        if one.part is not None:
+            stage = stage_of(script, goal.steps[one.part])
+            stage_id = stage.id if stage is not None else None
+        else:
+            stage_id = traced_stage(script, by[one.persona].turns[one.turn - 1].text)
+        out.append(Finding(one.persona, one.turn, one.kind, stage_id, one.part))
     return out
 
 
-def step_notes(findings: Sequence[Finding]) -> dict[str, str]:
+def step_notes(findings: Sequence[Finding], goal: Goal | None = None) -> dict[str, str]:
     """What each step a finding traces to must now do, for the step writer, once per kind."""
     notes: dict[str, list[str]] = {}
     for finding in findings:
-        if finding.stage_id is None or finding.kind not in STEP_KINDS:
+        if finding.stage_id is None:
             continue
-        note = _STEP_NOTES[finding.kind]
+        if finding.kind in STEP_KINDS:
+            note = _STEP_NOTES[finding.kind]
+        elif goal is not None:
+            one = GoalFinding(finding.persona, finding.turn, finding.kind, finding.part)
+            note = note_for(one, goal)
+        else:
+            note = ""
+        if not note:
+            continue
         kept = notes.setdefault(finding.stage_id, [])
         if note not in kept:
             kept.append(note)
@@ -411,7 +422,7 @@ _TRIED_SQL: Final[dict[HolderKind, str]] = {
         "UPDATE campaigns SET script_proposal = script_proposal || "
         "jsonb_build_object('tried', jsonb_build_object('state', 'trying')) "
         "WHERE id = :hid AND script_proposal->>'id' = :pid "
-        "AND script_proposal->>'status' = 'ready' AND (script_proposal->'tried' IS NULL "
+        f"AND {_WRITTEN_SQL} AND (script_proposal->'tried' IS NULL "
         "OR (CAST(:retry AS boolean) AND script_proposal->'tried'->>'state' = 'trying')) "
         "RETURNING script_proposal->'script', script_proposal->'left_out'"
     ),
@@ -419,7 +430,7 @@ _TRIED_SQL: Final[dict[HolderKind, str]] = {
         "UPDATE inbound_lines SET script_proposal = script_proposal || "
         "jsonb_build_object('tried', jsonb_build_object('state', 'trying')) "
         "WHERE id = :hid AND script_proposal->>'id' = :pid "
-        "AND script_proposal->>'status' = 'ready' AND (script_proposal->'tried' IS NULL "
+        f"AND {_WRITTEN_SQL} AND (script_proposal->'tried' IS NULL "
         "OR (CAST(:retry AS boolean) AND script_proposal->'tried'->>'state' = 'trying')) "
         "RETURNING script_proposal->'script', script_proposal->'left_out'"
     ),
@@ -512,28 +523,38 @@ async def _agent(
     return agent, fit.sensitive
 
 
-async def _tried(
-    agent: AgentUnderTest, keys: Sequence[str], ask: Ask, spend: Spend, model: str
-) -> list[Recording]:
+def _callers(agent: AgentUnderTest, keys: Sequence[str]) -> list[Persona]:
     from apps.workers.call_sim.personas import BY_KEY, urgent_persona
-    from apps.workers.call_sim.simulate import simulate
 
     urgent = agent.urgent
-    callers = {**BY_KEY, URGENT_TRY: urgent_persona(urgent.signs)} if urgent else BY_KEY
+    known = {**BY_KEY, URGENT_TRY: urgent_persona(urgent.signs)} if urgent else BY_KEY
+    return [known[key] for key in keys]
+
+
+async def _tried(
+    agent: AgentUnderTest,
+    callers: Sequence[Persona],
+    ask: Ask,
+    spend: Spend,
+    model: str,
+    turns: int = TRY_TURNS,
+) -> list[Recording]:
+    from apps.workers.call_sim.simulate import simulate
+
     return list(
         await asyncio.gather(
             *(
                 simulate(
-                    callers[key],
+                    caller,
                     agent,
                     agent_ask=ask,
                     caller_ask=ask,
                     spend=spend,
                     model=model,
                     caller_model=model,
-                    max_turns=TRY_TURNS,
+                    max_turns=turns,
                 )
-                for key in keys
+                for caller in callers
             )
         )
     )
@@ -559,13 +580,77 @@ async def _kinds(
     return dict(score_recording(counted, known=agent.known).kinds)
 
 
+async def _held_to_goal(
+    goal: Goal, calls: Sequence[Recording], ask: Ask, spend: Spend, model: str, *, can: str
+) -> list[GoalFinding]:
+    """The goal's calls read beside it: in one request for what needs meaning, and in code for
+    the person who insists."""
+    messages: list[ChatMessage] = [
+        {"role": "system", "content": CALLS_INSTRUCTION},
+        {"role": "user", "content": calls_request(goal, calls, can=can)},
+    ]
+    outcome = await ask(messages, MAX_TOKENS, None)
+    spend.add(model, outcome.usage)
+    try:
+        raw = json.loads(outcome.content)
+    except json.JSONDecodeError:
+        raw = None
+    found = judged_calls(raw, goal, calls)
+    for rec in calls:
+        found += insisted(rec) if rec.persona == INSISTS else []
+    return list(dict.fromkeys(found))
+
+
+async def _goal(tenant_id: UUID, kind: HolderKind, holder_id: UUID) -> tuple[Goal, str] | None:
+    """The goal as the draft's writer read it, and what these calls can do; None where it has
+    changed since."""
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    f"SELECT main_task, script_heal_fixed->'{GOAL_KEY}', agent_id "
+                    f"FROM {table_of(kind)} WHERE id = :h"
+                ),
+                {"h": holder_id},
+            )
+        ).first()
+        if row is None or not isinstance(row[1], dict):
+            return None
+        goal = goal_of(row[1], str(row[0] or ""))
+        if goal is None or row[1].get("of") != goal_digest(goal.words):
+            return None
+        can = await manifest_for(
+            session, tenant_id=tenant_id, agent_id=UUID(str(row[2])), job=Job(kind, holder_id)
+        )
+    return goal, can.brief_lines()
+
+
+#: A part of the goal that was never done counts for more than anything said badly.
+_LOST_WEIGHT: Final = 10
+
+
+def _weight(findings: Sequence[Finding]) -> int:
+    return sum(_LOST_WEIGHT if f.part is not None else 1 for f in findings)
+
+
+def _with_lost_parts(
+    script: CallScript, goal: Goal, findings: Sequence[Finding]
+) -> tuple[CallScript, dict[str, str]]:
+    """`script` with a step for each part of the goal no step of it does, and what each new step
+    is written with."""
+    lost = [goal.steps[f.part] for f in findings if f.part is not None and f.stage_id is None]
+    if not lost:
+        return script, {}
+    plan, added = with_parts(plan_from_script(script), lost, goal.words)
+    out = rebuilt(script, plan, {})
+    return out, dict.fromkeys(added, "Write it for the first time, as its plan says.")
+
+
 async def _rewritten(
     tenant_id: UUID, kind: HolderKind, holder_id: UUID, script: CallScript, notes: dict[str, str]
-) -> tuple[CallScript, list[Any], list[LeftOut]]:
+) -> tuple[CallScript, list[Any]]:
     """The steps the findings trace to, written once more by the step writer; one that came
-    back with more faults than it had stays as it was, since nobody tries it again."""
-    import time
-
+    back with more faults than it had stays as it was."""
     from apps.workers.script_context import holder_context
     from apps.workers.script_writer import (
         WriteRefusedError,
@@ -584,10 +669,15 @@ async def _rewritten(
         async with metered_if_stopped(tenant_id):
             result = await write_script(request)
     except WriteRefusedError as refused:
-        return script, list(refused.spends), []
+        return script, list(refused.spends)
     kept = better_steps(context, script, result.script, tuple(notes), lambda s: checked(s, context))
-    names = {f"stages.{s.id}" for s in kept.stages if s in result.script.stages}
-    return kept, list(result.spends), [left for left in result.left_out if left.part in names]
+    return kept, list(result.spends)
+
+
+def _still_there(left: Sequence[LeftOut], script: CallScript) -> list[LeftOut]:
+    """What the writer asked its owner, without what it asked of a step that is gone."""
+    steps = {f"stages.{s.id}" for s in script.stages}
+    return [one for one in left if not one.part.startswith("stages.") or one.part in steps]
 
 
 async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -612,8 +702,13 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
     async def finish(state: str, update: dict[str, Any] | None = None) -> str:
         async with tenant_session(tenant_id) as session:
+            ended = {**(update or {}), "status": "ready", "tried": {"state": state}}
             await _store(
-                session, kind, holder_id, proposal_id, {**(update or {}), "tried": {"state": state}}
+                session,
+                kind,
+                holder_id,
+                proposal_id,
+                ended,
             )
         log.info("script_draft_tried", extra={**ids, "state": state})
         return state
@@ -634,22 +729,52 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
     model = leg.model
     ask = google_ask(settings.gemini_api_key, model)
+    judge_ask = google_ask(settings.gemini_api_key, model, json_mode=True)
     spend = Spend()
     writes: list[Any] = []
-    keys: tuple[str, ...] = ()
+    tries = 0
     findings: list[Finding] | None = None
-    written, more = script, list[LeftOut]()
+    written = script
+    started = time.monotonic()
     try:
         async with asyncio.timeout(TRY_BUDGET_S):
-            agent, sensitive = await _agent(tenant_id, kind, holder_id, script)
-            keys = personas_for_try(agent.direction, sensitive, connects=agent.urgent is not None)
-            recordings = await _tried(agent, keys, ask, spend, model)
-            tries = [(rec, await _kinds(rec, agent, ask, spend, model)) for rec in recordings]
-            findings = findings_of(script, tries)
-            notes = step_notes(findings)
-            if notes:
-                written, spent, more = await _rewritten(tenant_id, kind, holder_id, script, notes)
+            goal: Goal | None = None
+            can = ""
+            # A script that walks the person through something meets the release gate's callers.
+            if not any(s.procedure for s in script.stages):
+                goal, can = await _goal(tenant_id, kind, holder_id) or (None, "")
+            tried = script
+            for turn in range(TRY_MENDS + 1):
+                agent, sensitive = await _agent(tenant_id, kind, holder_id, tried)
+                keys = personas_for_try(
+                    agent.direction, sensitive, connects=agent.urgent is not None
+                )
+                callers = goal_callers(goal) if goal is not None else _callers(agent, keys)
+                turns = caller_turns(goal) if goal is not None else TRY_TURNS
+                calls = await _tried(agent, callers, ask, spend, model, turns)
+                tries += len(callers)
+                shown = findings_of(
+                    tried, [(rec, await _kinds(rec, agent, ask, spend, model)) for rec in calls]
+                )
+                if goal is not None:
+                    found = await _held_to_goal(goal, calls, judge_ask, spend, model, can=can)
+                    shown = [*goal_findings(tried, goal, found, calls), *shown]
+                if findings is None or _weight(shown) <= _weight(findings):
+                    findings, written = shown, tried
+                left = TRY_BUDGET_S - (time.monotonic() - started)
+                if not shown or turn == TRY_MENDS or left < _ROUND_S:
+                    break
+                mended, notes = (
+                    _with_lost_parts(tried, goal, shown) if goal is not None else (tried, {})
+                )
+                notes = {**step_notes(shown, goal), **notes}
+                if not notes:
+                    break
+                again, spent = await _rewritten(tenant_id, kind, holder_id, mended, notes)
                 writes += spent
+                if again == tried:
+                    break
+                tried = again
     except asyncio.CancelledError:
         # A deploy: the queue delivers the job again, and that try meters its own calls.
         if spend.by_model or writes:
@@ -662,18 +787,24 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         log.exception("script_draft_try_failed", extra=ids)
         if findings is None:
             async with tenant_session(tenant_id) as session:
-                await _store(session, kind, holder_id, proposal_id, {"tried": {"state": "failed"}})
+                await _store(
+                    session,
+                    kind,
+                    holder_id,
+                    proposal_id,
+                    {"status": "ready", "tried": {"state": "failed"}},
+                )
                 await _meter(session, tenant_id, spend, writes, capability)
             return "failed"
         # Only the rewrite was lost: the owner still reads what the calls showed.
     before = {stage.id: stage for stage in script.stages}
     rewritten = frozenset(s.id for s in written.stages if s != before.get(s.id))
-    warnings = finding_warnings(written, findings, tries=len(keys), rewritten=rewritten)
     update: dict[str, Any] = {
-        "left_out": script_proposals.left_out_record([*left_out, *more, *warnings]),
+        "status": "ready",
+        "left_out": script_proposals.left_out_record(_still_there(left_out, written)),
         "tried": {
             "state": "done",
-            "tries": len(keys),
+            "tries": tries,
             "problems": len(findings),
             "rewritten": sorted(rewritten),
             # Kinds and turns only, never a line from the calls (hard rule 6).
@@ -709,7 +840,6 @@ __all__ = [
     "TRIES",
     "TRY_JOB",
     "TRY_TURNS",
-    "TRY_WORDS",
     "Calibration",
     "Finding",
     "TurnCount",
@@ -717,14 +847,12 @@ __all__ = [
     "count_request",
     "count_turns",
     "counted_kinds",
-    "finding_warnings",
     "findings_of",
     "parsed_counts",
     "personas_for_try",
     "queue_try",
     "step_notes",
     "traced_stage",
-    "tried_summary",
     "try_script_draft",
     "with_counts",
 ]

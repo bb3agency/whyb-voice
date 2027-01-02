@@ -78,6 +78,7 @@ from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.api.agents.turn_checks import is_question, sentences, without_reaction
 from apps.api.agents.typed_names import names_note, typed_names
 from apps.workers.first_run import fenced_documents
+from apps.workers.owner_facts import as_typed
 from apps.workers.script_assist import (
     GOAL_ONLY_NOTE,
     JsonAnswer,
@@ -134,8 +135,8 @@ STEP_INSTRUCTION: Final = (
     "words, or, in a step that only talks, why it asks. stuck: one smaller hint for the same "
     "action when they cannot do it, never a call "
     "back, a later call or a hand over; empty in a step that only talks. busy: on the first "
-    "step only, asks when to call them back, never asking them to call; otherwise empty. "
-    "Turns are short, and no sentence is said in two parts of the step.\n"
+    "step only, an offer to go on another time, naming no time and never asking them to call; "
+    "otherwise empty. Turns are short, and no sentence is said in two parts of the step.\n"
     "Every line is THIS STEP's alone: it names no action, place or thing of another step, nor "
     "does its job. No word is said twice in a row.\n"
     "qa: up to 3 questions a person may ask at this step, each answered in plain English, "
@@ -281,9 +282,12 @@ OPENING_NOTE: Final = (
 )
 CLOSE_NOTE: Final = (
     "This is the last step: one short turn that says what this step tells, if anything, then "
-    "thanks them and ends. It asks nothing, offers nothing and asks nobody to call or contact "
-    "the business. confused and stuck stay empty."
+    "only thanks them and says goodbye. It asks nothing, offers nothing and asks nobody to call "
+    "or contact the business. confused and stuck stay empty."
 )
+#: For the first step where a call back can be kept (`CapabilityManifest.call_backs`): a Hindi
+#: draft told a busy person they could ring some time (2 Jan 2027).
+BUSY_NOTE: Final = "busy asks when we can call them back."
 #: For a step before the close that only tells: a turn of it that asked something asked "is that
 #: all right?", which nobody wanted to know (2 Jan 2027).
 TELL_NOTE: Final = (
@@ -679,6 +683,8 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"Asked in other steps, so never here: {'; '.join(dict.fromkeys(elsewhere))}")
     if first:
         lines.append(f"This is the first step. {OPENING_NOTE}")
+        if brief.capabilities is not None and brief.capabilities.call_backs:
+            lines.append(BUSY_NOTE)
         if brief.places_calls():
             lines.append(f"{PLACED_FIRST_STAGE_RULE}.")
     if brief.answers_calls():
@@ -942,7 +948,11 @@ FRAME_INSTRUCTION: Final = (
     "says goodbye, offering nothing and asking nobody to call. Never a discount or figure the "
     f"facts do not give. {OFFER_RULE} A place fact says only where the business is, never "
     "that a team there helps. Where the owner gives an answer, that answer is the response, "
-    "in its meaning. Return ONLY JSON."
+    "in its meaning. only_has: only where the facts or what the call is for make plain what "
+    "this business has for this person, has: those words, copied exactly; line: one short line "
+    "in the call language for somebody who asks for something else, saying at once that it does "
+    "not have that and what it does have; both empty where the facts leave it open. Return ONLY "
+    "JSON."
 )
 
 _FRAME_FORMAT: Final[dict[str, object]] = {
@@ -963,6 +973,7 @@ _FRAME_FORMAT: Final[dict[str, object]] = {
                         {"objection": {"type": "string"}, "response": {"type": "string"}}
                     ),
                 },
+                "only_has": _object({"has": {"type": "string"}, "line": {"type": "string"}}),
             }
         ),
     },
@@ -1037,8 +1048,14 @@ def frame_request(
 
 
 def parsed_frame(
-    raw: dict[str, Any], *, placed: bool, language: str | None = None, allowed: str = ""
+    raw: dict[str, Any],
+    *,
+    placed: bool,
+    language: str | None = None,
+    allowed: str = "",
+    known: str = "",
 ) -> Frame:
+    """`known`: the facts and the owner's words, which what the business has must be copied from."""
     texts = {
         key: _text(raw.get(key), 200 if key == "business_line" else 1000)
         for key in ("identity", "goal", "business_line", "outbound_purpose", "ending")
@@ -1054,6 +1071,8 @@ def parsed_frame(
         # Said to the caller as written, and no check of a script reads its words.
         and (r := everyday(_text(row.get("response"), 1000), language, allowed=allowed))
     )
+    if (other := _asks_for_another(raw.get("only_has"), language, allowed, known)) is not None:
+        objections = (*objections[:4], other)
     return Frame(
         identity=texts["identity"],
         goal=texts["goal"],
@@ -1062,6 +1081,22 @@ def parsed_frame(
         ending=texts["ending"],
         objections=objections[:5],
     )
+
+
+def _asks_for_another(raw: Any, language: str | None, allowed: str, known: str) -> Objection | None:
+    """What the agent says to a person who asks for something the business does not have: a
+    caller asked for a flat, the business sold only villas, and nothing told the agent it could say
+    so (2 Jan 2027). Kept only where what it has is in the facts word for word, and the line is in
+    the call's letters and asks nothing."""
+    if not isinstance(raw, dict):
+        return None
+    has = as_typed(str(raw.get("has") or ""), known)
+    line = told_only(everyday(_text(raw.get("line"), 300), language, allowed=allowed))
+    if not has or not line or is_question(line):
+        return None
+    if language and not in_own_letters(line, language):
+        return None
+    return Objection(objection=call_words.say("step_writer.ASKS_FOR_ANOTHER"), response=line)
 
 
 async def write_frame(
@@ -1082,7 +1117,11 @@ async def write_frame(
         frame_request(brief, plan, main_task, sources, answers, documents),
         FRAME_INSTRUCTION,
         parse=lambda raw: parsed_frame(
-            raw, placed=placed, language=brief.language, allowed=allowed
+            raw,
+            placed=placed,
+            language=brief.language,
+            allowed=allowed,
+            known="\n".join((*brief.facts, main_task, sources)),
         ),
         json_format=_FRAME_FORMAT,
         tenant_leg=tenant_leg,

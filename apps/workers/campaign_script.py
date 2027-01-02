@@ -41,7 +41,12 @@ from whyb_shared.call_script import (
 )
 
 from apps.api.agents import caller_help, script_proposals
-from apps.api.agents.asked_details import UNNEEDED_KEY, goal_digest, keep_reading
+from apps.api.agents.asked_details import (
+    GOAL_KEY,
+    UNNEEDED_KEY,
+    goal_digest,
+    keep_reading,
+)
 from apps.api.agents.business_fit_rails import without_unfitting_rails
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_lint import OPENING_FIELDS
@@ -50,10 +55,12 @@ from apps.api.campaigns import script_history, workspace
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.retrieval.query_terms import words
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import task_steps_note
+from apps.workers.goal_tries import kept_parts
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, LeftOut
 from apps.workers.script_context import HolderKind, ScriptContext, holder_context, measured
 from apps.workers.script_sim_gate import queue_try
@@ -790,8 +797,11 @@ async def _write_draft(
     left_out = [*result.left_out, *over_plan_left(context)]
     why = {"step_outcomes": task_steps_note(result.task_plan)} if result.task_plan else {}
     why.update(result.changed)
+    # Until it has been tried a draft may still change, so where that is asked for its owner goes
+    # on reading "checking" and the try says when it is ready (`script_sim_gate`).
+    waits = get_settings().script_draft_shown_after_try and bool(result.script.stages)
     update = {
-        "status": "ready",
+        "status": "drafting" if waits else "ready",
         "script": result.script.model_dump(mode="json"),
         "disclosure": _disclosure(result),
         "left_out": script_proposals.left_out_record(left_out),
@@ -803,18 +813,22 @@ async def _write_draft(
         stored = await _store(session, holder, update)
         if stored and result.plan is not None and result.plan.traced:
             await _notes_offered(session, holder, kind, context, result.plan.unneeded)
+            read = {"of": goal_digest(context.main_task), "parts": kept_parts(result.plan.parts)}
+            await keep_reading(session, kind, holder.holder_id, GOAL_KEY, read)
         if stored:
             await _save_if_asked(session, holder, result.script)
             await _save_if_rewrite(session, holder, result.script, clean=not left_out)
             # A draft left for the owner's review is tried on simulated callers first (W3.4);
             # one saved at once (the first run's, a rewrite's) has nobody waiting to review it.
-            await queue_try(
+            queued = await queue_try(
                 session,
                 kind=kind,
                 tenant_id=tenant_id,
                 holder_id=holder.holder_id,
                 proposal_id=holder.proposal_id,
             )
+            if waits and not queued:
+                await _store(session, holder, {"status": "ready"})
         await meter(session, tenant_id, result.spends)
     unmetered.clear()
     log.info(

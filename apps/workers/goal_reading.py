@@ -35,6 +35,7 @@ from apps.api.agents.owner_plan import name_key
 from apps.api.agents.owner_words import sentences
 from apps.api.agents.screen_steps import has_them_act
 from apps.api.agents.talk_checks import true_name, true_outcome
+from apps.api.agents.turn_checks import content_words
 from apps.workers.campaign_script_ask import step_name
 from apps.workers.owner_facts import as_typed, typed_words
 
@@ -117,6 +118,8 @@ _IS_A_LINE: Final = LivePattern(lambda: say("goal_reading._IS_A_LINE"), re.IGNOR
 _TELLS: Final = LivePattern(lambda: say("goal_reading._TELLS"), re.IGNORECASE)
 #: An outcome that says what the agent did, or only that they answered.
 _EMPTY_OUTCOME: Final = LivePattern(lambda: say("goal_reading._EMPTY_OUTCOME"), re.IGNORECASE)
+#: "They ask price", as a way out of a step.
+_ASKS_IT: Final = LivePattern(lambda: say("goal_reading._ASKS_IT"), re.IGNORECASE)
 #: "..., and go straight on once they answer": an order to hurry the person on.
 _HURRIES: Final = LivePattern(lambda: say("goal_reading._HURRIES"), re.IGNORECASE)
 
@@ -528,6 +531,33 @@ def _answers(parts: Sequence[Part]) -> tuple[tuple[str, str], ...]:
     return tuple(out)
 
 
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in content_words(text)}
+
+
+def _only_asks(when: str, parts: Sequence[Part]) -> bool:
+    """Whether a way out is somebody asking what the goal already answers ("they ask the price"):
+    the agent answers and the call stays where it is."""
+    if not _ASKS_IT.search(when):
+        return False
+    asked = _stems(when)
+    return any(p.kind == "answer" and asked & _stems(f"{p.asked} {p.plain}") for p in parts)
+
+
+def _without_questions(steps: list[dict[str, Any]], parts: Sequence[Part]) -> list[dict[str, Any]]:
+    return [
+        {
+            **s,
+            "ways_out": [
+                w
+                for w in s.get("ways_out") or []
+                if isinstance(w, dict) and not _only_asks(_flat(w.get("when")), parts)
+            ],
+        }
+        for s in steps
+    ]
+
+
 def _ended_by(steps: list[dict[str, Any]], parts: Sequence[Part]) -> list[dict[str, Any]]:
     """`steps` with each case the goal ends the call on as a way out of the first step."""
     cases = [p.plain or p.asked for p in parts if p.kind == "end" and (p.plain or p.asked)]
@@ -589,7 +619,7 @@ def settled_reading(
             steps = _told_first(_invited_once(steps, parts), parts)
         if settled and not keeps_steps:
             steps = _closed(steps, parts)
-        steps = _ended_by(steps, parts)
+        steps = _ended_by(_without_questions(steps, parts), parts)
     finds = {label for s in steps for label in s["notes"]}
     steps = [dict(s) for s in one_question_steps(steps, room=room)]
     for s in reversed(steps):

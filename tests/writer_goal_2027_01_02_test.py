@@ -25,7 +25,13 @@ from apps.workers.goal_reading import Part, settled_reading, step_of
 from apps.workers.opening_line import opening_request
 from apps.workers.script_assist import UnusableAnswerError
 from apps.workers.script_writer import WriteRequest, WriteResult, write_script
-from apps.workers.step_writer import everyday, only_tells, told_only, without_title
+from apps.workers.step_writer import (
+    everyday,
+    only_tells,
+    parsed_frame,
+    told_only,
+    without_title,
+)
 from tests.writer_standard_2027_01_02_test import (
     GOALS,
     LANGUAGES,
@@ -34,7 +40,14 @@ from tests.writer_standard_2027_01_02_test import (
     _Model,
     nothing_wrong,
 )
-from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
+from whyb_shared.call_script import (
+    CallScript,
+    ConversationStage,
+    FaqEntry,
+    Objection,
+    ScenarioQa,
+    StepExamples,
+)
 
 GOAL = (
     "Call people who asked about our Lakeside homes on our website. Ask if it is to live in or to "
@@ -93,6 +106,8 @@ def _parts(*steps: str) -> list[dict[str, Any]]:
 
 
 NAMES = [s["name"] for s in STEPS]
+LATER = {"when": "they have moved away", "to": "end"}
+HOURS = FaqEntry(question="When are you open?", answer="Every day.")
 #: The same plan with its parts on the step after their own, as a model that counted from nought
 #: put them, and with none named at all.
 PLANS = {
@@ -192,6 +207,65 @@ def test_what_is_told_before_a_question_is_said_with_it() -> None:
     ]
     assert {"when": "They had it already", "to": "end"} in read.steps[0]["ways_out"]
     assert read.answers == ()
+
+
+@every_language
+async def test_what_is_answered_when_asked_is_answered_in_one_place(
+    language: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    steps = [{**s, "ways_out": [{"when": "they ask the price", "to": "end"}, LATER]} for s in STEPS]
+    plan = {"parts": _parts(*NAMES), "steps": steps}
+    result, _model = await _write(monkeypatch, language, plan)
+    ways = [b.when for s in result.script.stages for b in s.branches]
+    assert not any("price" in when for when in ways) and any("moved away" in w for w in ways)
+    answers = [("What is the price?", "Our team will share it.")]
+    script = CallScript(
+        schema_version=2,
+        faqs=[FaqEntry(question="Price?", answer="At the visit."), HOURS],
+        objections=[
+            Objection(objection="They ask the price", response="Come and see."),
+            Objection(objection="It is too far", response="We are close by."),
+        ],
+        stages=[
+            ConversationStage(
+                id="a",
+                name="A",
+                instruction="Ask.",
+                qa=[ScenarioQa(question="What is the price?", answer="Visit us.")],
+            )
+        ],
+    )
+    once = script_writer.with_goal_answers(script, answers)
+    assert [f.question for f in once.faqs] == ["When are you open?", "What is the price?"]
+    assert [o.objection for o in once.objections] == ["It is too far"]
+    assert once.stages[0].qa == []
+    assert script_writer.with_goal_answers(script, []) is script
+
+
+#: What a business has, in its own facts, and the line that says so.
+HAS = {
+    "te-IN": ("మా దగ్గర ఇళ్ళు మాత్రమే ఉన్నాయి", "flats మా దగ్గర లేవండి, ఇళ్ళు మాత్రమే ఉన్నాయి."),
+    "hi-IN": ("हम सिर्फ दाँतों का इलाज करते हैं", "आँखों का इलाज हमारे यहाँ नहीं है जी, सिर्फ दाँतों का है।"),
+    "en-IN": ("We teach only maths and science", "We don't teach art, only maths and science."),
+}
+
+
+@every_language
+def test_a_person_who_asks_for_something_else_is_told_what_there_is(language: str) -> None:
+    fact, line = HAS[language]
+
+    def told(has: str, said: str, known: str = fact) -> list[str]:
+        raw = {"objections": [], "only_has": {"has": has, "line": said}}
+        frame = parsed_frame(raw, placed=True, language=language, known=f"Open daily\n{known}")
+        return [o.response for o in frame.objections]
+
+    assert told(fact, line) == [line]
+    # Only what a fact says word for word, in the call's letters, and with nothing asked after it.
+    assert told("we have only castles", line) == [] and told("", line) == []
+    assert told(fact, "") == [] and told(fact, line, known="Open daily") == []
+    if language != "en-IN":
+        assert told(fact, "We do not have that.") == []
+    assert parsed_frame({"only_has": "x"}, placed=True).objections == ()
 
 
 def test_a_call_that_only_tells_keeps_its_telling() -> None:

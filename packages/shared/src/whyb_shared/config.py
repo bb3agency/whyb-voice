@@ -1945,6 +1945,10 @@ class Settings(BaseSettings):
     # Repairs of a script's outline that drops or bundles the owner's tasks, asked before any
     # step's words are written (`workers/script_writer.OUTLINE_REPAIR_ROUNDS`, D-1086).
     script_outline_repair_rounds: int = Field(default=2, ge=1, le=5)
+    # A script draft reaches its owner only once it has been tried on the callers its goal
+    # describes and mended (`workers/script_sim_gate`); off, it is shown at once and may change a
+    # minute later, as before.
+    script_draft_shown_after_try: bool = False
     # Times Pip is sent back when its answer gives a figure nothing in the conversation
     # shows; past them the answer is shown with a line saying a number was not checked
     # (`copilot/service._run_tool_loop`, `copilot/grounding`, D-1075, D-1086). 0 shows it at once.

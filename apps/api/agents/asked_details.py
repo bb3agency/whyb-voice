@@ -35,6 +35,9 @@ JOB: Final = "read_asked_details"
 ASKED_KEY: Final = "asked_read"
 #: `{"of": digest of the goal, "labels": [...]}`.
 UNNEEDED_KEY: Final = "notes_unneeded"
+#: `{"of": digest of the goal, "parts": [...]}`: the goal as its draft's writer sorted it, for the
+#: draft's rehearsal (`workers/goal_tries`).
+GOAL_KEY: Final = "goal_read"
 
 
 def table_of(kind: HolderKind) -> str:
@@ -129,6 +132,7 @@ async def queue_reading(
 
 __all__ = [
     "ASKED_KEY",
+    "GOAL_KEY",
     "JOB",
     "UNNEEDED_KEY",
     "AskedRead",

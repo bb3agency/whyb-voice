@@ -337,6 +337,9 @@ Turn it off before launch.
 `campaign_script_repair_rounds` (2, 1 to 5, live) is how many times Pip may repair a campaign
 script it wrote before giving up; the standby is never asked, since its 4,096-token ceiling cuts a
 whole Telugu script off (`apps/workers/campaign_script.py`).
+`script_draft_shown_after_try` (off, live, D-1439) keeps a script draft from its owner until it has
+been tried on the callers its goal describes, mended and tried again (`apps/workers/script_sim_gate.py`):
+up to four minutes more on the page's "checking". Off, the draft is shown at once and may change after.
 `caller_memory_calls_recalled` (3, 1 to 10, live, D-1098) is how many of a person's last calls an
 agent that remembers callers is told about, on an engine that keeps no memory of its own.
 D-1119 (3 Dec 2026) moves numbers of our own call loop out of code, each default the old value and
