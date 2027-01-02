@@ -296,6 +296,20 @@ _ONLY_ANSWER: Final = (
     "They asked who you are, why, or what it is for: answer just that in one or two short "
     "sentences and stop. No question and nothing to do; the next move is theirs."
 )
+#: A caller who asks twice running has not been answered. On the call of 2 Jan 2027 (5:59 PM) "don't
+#: you know the rate?" was asked four times and met each time with the same line, or with "which day
+#: suits you?" alone.
+_ASKED_ON: Final = (
+    "They are still asking. Answer just what they ask now, in new words, never your last line "
+    "again. You do not have it? Say so first, plainly, then who will tell them. Then stop: no "
+    "question, no offer; the next move is theirs."
+)
+#: The same, when the answer written for it was one they have heard.
+_NOT_ANSWERED: Final = (
+    "says what you have told them already, and they are asking because it did not answer them. Say "
+    "first, plainly, that you do not have it, or the part you do have, in new words; then who will "
+    "tell them. Ask nothing."
+)
 #: Only on a call we placed, and only of the call: "what is that fee for?" is asked too, and its
 #: answer is among the facts.
 _WHY_WE_RANG: Final = (
@@ -425,6 +439,8 @@ NOTE_LINES: Final = (
     _LEAVE_IT,
     _CONFUSED_NOTE,
     _ONLY_ANSWER,
+    _ASKED_ON,
+    _NOT_ANSWERED,
     _WHY_WE_RANG,
     _ONLY_ANSWER_AGAIN,
     _HOLD_LANGUAGE,
@@ -888,6 +904,8 @@ class SpeechWatch:
         if self.only_answers(talk):
             why = f" {_WHY_WE_RANG}" if self._placed else ""
             return Note(f"{_NOTE_LEAD} {_ONLY_ANSWER}{why}{self._offered_line(talk)}", ())
+        if self.asked_on(talk):
+            return Note(f"{_NOTE_LEAD} {_ASKED_ON}", ())
         lines: list[tuple[str, str]] = []
         if self.rules.steps:
             lines += self._step_lines(talk)
@@ -1037,6 +1055,17 @@ class SpeechWatch:
         """This turn holds the answer and nothing behind it. Not while a step is being done, where
         "why?" is about the step and the next action is what they want."""
         return self.rules.steps and self.open_step(talk) is None and asks_who_or_why(talk.said)
+
+    def asked_on(self, talk: _Talk) -> bool:
+        """The caller asks for the second time running, so what they ask is all this turn is for.
+        Not while a step is being done, where a question is about the step, nor about the line."""
+        if not (self.rules.repeats and talk.exchanges and self.open_step(talk) is None):
+            return False
+        if self.moment(talk) is not None or talk.going is not None:
+            return False
+        said, _reply = talk.exchanges[-1]
+        before = talk.exchanges[-2][1] if len(talk.exchanges) > 1 else talk.opening
+        return checks.wants_to_know(talk.said, talk.previous) and checks.wants_to_know(said, before)
 
     def on_hold(self, spoken: Sequence[Spoken]) -> bool:
         """The caller asked for a minute and has not spoken since."""
@@ -1313,7 +1342,11 @@ class ReplyGate:
         self._time_told = False
         self._time_of_that = watch.time_of_that(talk, watch._speaks)
         self._asks = checks.asks_question(said) or checks.asks_yes_or_no(said)
-        self._only_answer = watch.only_answers(talk)
+        #: They ask for the second time running.
+        self._asked_on = watch.asked_on(talk)
+        self._only_answer = watch.only_answers(talk) or self._asked_on
+        #: They asked for something, so a question of ours is no answer to it.
+        self._asked_us = checks.wants_to_know(said, talk.previous or talk.opening)
         self._passed_over = watch.passed_over(talk)
         #: Nothing is stopped in an answer about being an AI or being recorded (hard rule 5).
         self._truthful = says_ai(said) or says_recorded(said)
@@ -1394,6 +1427,8 @@ class ReplyGate:
         why = _AGAIN.get(kind, _AGAIN["said_again"])
         if self._talk.going is not None:
             why = _LEAVING_WISH_AGAIN if self._talk.wish else _LEAVING_AGAIN
+        elif self._answer_held or (self._asked_on and held.verdict == "leave"):
+            why = _NOT_ANSWERED
         elif held.verdict == "leave":
             why = _ONLY_ANSWER_AGAIN if self._only_answer else _LEAVE_IT
         return (
@@ -1432,6 +1467,11 @@ class ReplyGate:
                 return []
             self._held.append(judged)
             return []
+        if self._answer_held and checks.is_question(judged.text):
+            # The answer before it was not said, so alone it is the agent going back to its own
+            # business with somebody who is asking.
+            self._held.append(_Judged("leave", judged.text, "asked_again"))
+            return []
         if judged.kind:
             self._watch.count(judged.kind, "dropped")
         if checks.only_reaction(judged.text):
@@ -1439,6 +1479,15 @@ class ReplyGate:
         asked = [held.text for held in self._held if held.verdict == "ask"]
         self._drop_held(but="ask")
         return self._release(*asked, judged.text)
+
+    @property
+    def _answer_held(self) -> bool:
+        """The caller asked, and what was written in answer is held as said already."""
+        return (
+            self._asked_us
+            and not self.substance
+            and any(h.verdict == "skip" and not checks.is_question(h.text) for h in self._held)
+        )
 
     def _release(self, *texts: str) -> list[str]:
         self._said += texts
@@ -1461,7 +1510,8 @@ class ReplyGate:
         left = [
             held
             for held in self._held
-            if held.verdict == "untrue" or (held.verdict == "leave" and self._nothing_owed)
+            if held.verdict == "untrue"
+            or (held.verdict == "leave" and (self._nothing_owed or self._answer_held))
         ]
         for held in left:
             self._watch.count(held.kind, "dropped")
@@ -1652,7 +1702,8 @@ class ReplyGate:
 
     def _told_enough(self, text: str) -> bool:
         """`text` explains what it explained in so many replies already, in the same words. A caller
-        who asks on wants to know something else."""
+        who asks on wants to know something else, so for them once was enough,
+        unless it holds a figure or a time, which a person may need to hear twice."""
         words = checks.content_words(_point(text))
         if (
             self._again
@@ -1673,7 +1724,8 @@ class ReplyGate:
                 and _figures(earlier) == _figures(text)
             )
 
-        return sum(any(map(same, _split(line))) for line in self._talk.replies) >= _MOST_TOLD
+        most = 1 if self._asked_on and not has_figure(text) else _MOST_TOLD
+        return sum(any(map(same, _split(line))) for line in self._talk.replies) >= most
 
     def _repeats_this_turn(self, text: str) -> _Judged | None:
         key = _key(text)
@@ -1836,7 +1888,7 @@ class ReplyGate:
             said=talk.said,
             # One they asked to be heard out on has been put often enough.
             agent_lines=[*(talk.dropped * MOST_ASKED), *talk.lines],
-            alone=not self.substance,
+            alone=not self.substance and not self._answer_held,
             found=talk.tool_answered,
             steps=self._watch.actions,
         )

@@ -9,7 +9,7 @@ cannot come without its line. `extraction.grounded` holds both readings to the s
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
@@ -50,7 +50,7 @@ def _asked(field: ExtractionField, languages: Sequence[str], outbound: bool) -> 
     elif field.key == NEED_KEY and outbound:
         reason = OUTBOUND_NEED_REASON
     kind = (
-        f"exactly one of: {', '.join(field.enum_values)}"
+        f"write the one of these that means what they said: {', '.join(field.enum_values)}"
         if field.type == "enum" and field.enum_values
         else _KINDS.get(field.type, "")
     )
@@ -85,10 +85,13 @@ def details_prompt(
         + '\n\nReturn ONLY JSON: {"details": [...]}, one entry for each detail the caller gave:\n'
         '  "key": its key from the list above.\n'
         '  "line": the [number] of the caller\'s line that says it.\n'
-        '  "value": what they said, in a few of their own words.\n'
+        '  "value": what they said, in a few of their own words, or the choice that means it.\n'
         f"{english}"
         "Go through the caller's lines one by one. A short answer answers the question the agent "
         "asked just before it. When they changed their mind, give the last answer.\n"
+        "Each thing they said goes under the one detail it answers, and a time belongs to what it "
+        "was said of: when they plan to buy is not when they can come or be called. Saying yes to "
+        "why the agent rang gives no detail.\n"
         "Leave out a detail they did not give. What only the agent said is not a detail, and a no "
         "to something is not a yes. Never guess.\n\n"
         f"{numbered_transcript(transcript)}\n\n"
@@ -122,6 +125,25 @@ def details_schema(spec: ExtractionSchemaSpec, *, in_english: bool = False) -> d
     }
 
 
+def once_each(found: ToldDetails, own: Collection[str]) -> ToldDetails:
+    """`found` without what stands under one of the business's own details (`own`) and again, from
+    the same line in the same words, under one every call may carry: "in three or four months" was
+    filed as when they will buy and as when to ring them (2 Jan 2027)."""
+    held = {
+        (str(found.evidence[key]), str(found.values[key])) for key in own if key in found.values
+    }
+    twice = {
+        key
+        for key in found.values
+        if key not in own and (str(found.evidence[key]), str(found.values[key])) in held
+    }
+    return ToldDetails(
+        {k: v for k, v in found.values.items() if k not in twice},
+        {k: v for k, v in found.evidence.items() if k not in twice},
+        {k: v for k, v in found.in_english.items() if k not in twice},
+    )
+
+
 def told(raw: Any) -> ToldDetails:
     """The entries that name a detail, a line and a value; the last of a key stands."""
     out = ToldDetails({}, {}, {})
@@ -140,4 +162,4 @@ def told(raw: Any) -> ToldDetails:
     return out
 
 
-__all__ = ["ToldDetails", "details_prompt", "details_schema", "told"]
+__all__ = ["ToldDetails", "details_prompt", "details_schema", "once_each", "told"]
