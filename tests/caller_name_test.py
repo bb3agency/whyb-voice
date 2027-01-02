@@ -350,3 +350,33 @@ async def test_a_call_outside_a_campaign_still_takes_the_name_it_heard(
     lead_id, _data = await _read_and_file(tenant_id, call_id, snapshot)
     assert lead_id is not None
     assert await _lead_name(tenant_id, lead_id) == "Umesh"
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "నేను enquiry చేశాను",
+        "నేను వెబ్‌సైట్‌లో చూశాను",
+        "I made an enquiry",
+        "The caller does not remember making an enquiry",
+        "मैंने enquiry की थी",
+        "நான் கேட்டேன்",
+        "nenu enquiry chesanu",
+    ],
+)
+def test_a_sentence_is_nobodys_name(said: str) -> None:
+    """FAILS IF: what a caller said about why we rang becomes the lead's name (2 Jan 2027)."""
+    data, dropped = without_self_names(
+        {"name": said, "need": said}, agent_names=(), business_names=(), turns=[]
+    )
+    assert dropped and data == {"need": said}
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Ravi", "రవి కుమార్", "S A Khan", "K. V. Rama Rao", "I Ravi", "मोहन जी", "భాను గారు", "Mi", "నేహా"],
+)
+def test_a_name_is_kept(name: str) -> None:
+    """FAILS IF: an initial, an honorific or a short name is taken for a sentence."""
+    data, dropped = without_self_names({"name": name}, agent_names=(), business_names=(), turns=[])
+    assert not dropped and data == {"name": name}
