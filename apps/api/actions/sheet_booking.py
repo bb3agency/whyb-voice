@@ -172,7 +172,9 @@ async def _look(
     look = await read_times(sheet, columns, token=token, ask=ask, now=now)
     if look is None:
         raise _RefusedError(execution._refused("sheet_times_too_many"))
-    return Look(look.grid, columns, Times(open_on(look.times.slots, closed), look.times.unread))
+    until = now + timedelta(days=get_settings().sheet_times_days_ahead)
+    offered = tuple(one for one in open_on(look.times.slots, closed) if one.at <= until)
+    return Look(look.grid, columns, Times(offered, look.times.unread))
 
 
 def open_on(slots: Sequence[Slot], closed: Collection[date]) -> tuple[Slot, ...]:
@@ -182,9 +184,8 @@ def open_on(slots: Sequence[Slot], closed: Collection[date]) -> tuple[Slot, ...]
 
 def nearest(slots: Sequence[Slot], to: datetime, *, but: datetime | None = None) -> list[datetime]:
     """The free times closest to the one asked for, in the order of the day."""
-    ahead = to.astimezone(IST) + timedelta(days=get_settings().sheet_times_days_ahead)
     free = sorted(
-        {one.at for one in slots if one.free and one.at != but and one.at <= ahead},
+        {one.at for one in slots if one.free and one.at != but},
         key=lambda at: (abs(at - to), at),
     )
     return sorted(free[: execution.FREE_SLOTS_OFFERED])
@@ -243,6 +244,14 @@ async def run(
         made = await booking.make()
         if made is not None:
             return made
+        # Counted again at the worker's next tick: this may have been one of the last.
+        await session.execute(
+            text(
+                "UPDATE booking_sheets SET next_look_at = now() "
+                "WHERE spreadsheet_id = :sheet AND worksheet = :tab"
+            ),
+            {"sheet": sheet.spreadsheet_id, "tab": sheet.worksheet},
+        )
         ends = start + timedelta(minutes=config.duration_min or await _lasts(session))
         return ExecutionResult(
             ok=True,
@@ -365,14 +374,16 @@ class _Booking:
             status=status,
         )
 
-    async def _row(self, row: int, ask: Ask) -> tuple[Grid, Columns] | None:
-        """The headings and this one row, as they are now; None when a heading is gone."""
+    async def _row(self, look: Look, row: int, ask: Ask) -> tuple[Grid, Columns] | None:
+        """The headings and this one row, as they are now, with the row that says the day where one
+        cell is merged over several; None when a heading is gone."""
         tab = gsheets.a1_sheet(self.sheet.worksheet)
+        said = {look.grid.anchor(row - 1, look.columns[part]) + 1 for part in ("day", "time")}
         grid = sheet_times.grid_of(
             await ask(
                 gsheets.read_cells(
                     spreadsheet_id=self.sheet.spreadsheet_id,
-                    ranges=[f"{tab}!1:1", f"{tab}!{row}:{row}"],
+                    ranges=[f"{tab}!{one}:{one}" for one in sorted({1, row, *said})],
                     token=self.token,
                 )
             )
@@ -393,7 +404,7 @@ class _Booking:
                 for part in ("day", "time")
             )
 
-        before = await self._row(row, ask)
+        before = await self._row(look, row, ask)
         if before is None or not says_the_time(before):
             return False
         grid, columns = before
@@ -404,7 +415,7 @@ class _Booking:
             ours["phone"] = self.call.caller_e164
         await self._write(row, columns, ours)
         try:
-            after = await self._row(row, ask)
+            after = await self._row(look, row, ask)
         except _RefusedError:
             # Google took the write; that it is too busy to be asked again undoes nothing.
             return True

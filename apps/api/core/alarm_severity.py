@@ -718,6 +718,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "people_given_undelivered": "attention",
     # Needs you and the bell still say the start did not happen.
     "campaign_not_started_undelivered": "attention",
+    "few_times_undelivered": "attention",
     # Tell my team (D-904): a caller the agent promised a person to, whose team was never
     # told, and a team address that never got its code.
     "team_alert_exhausted": "attention",

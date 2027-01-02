@@ -23,6 +23,7 @@ from apps.api.actions.in_call import TEAM_CONFIRMS_SAY, InCallAnswer, run_in_cal
 from apps.api.appointments import calendar_sync
 from apps.api.appointments import settings as own
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.crm.attention import broken_actions, stopped_actions
 from apps.api.db.session import tenant_session
 from apps.api.integrations import egress_guard
@@ -234,6 +235,25 @@ async def test_a_column_moved_is_found_by_its_heading(sheet: Google) -> None:
     assert sheet.rows[0][0] == "Visitor"
     assert (await desk.books(soon())).status == "booked"
     assert sheet.rows[4][0] == "Uma" and sheet.rows[4][3] == "Villa 4"
+
+
+async def test_a_day_merged_over_its_times_is_booked_into(sheet: Google) -> None:
+    for row in sheet.rows[2:]:
+        row[0] = None
+    sheet.merges = [
+        {"startRowIndex": 1, "endRowIndex": 5, "startColumnIndex": 0, "endColumnIndex": 1}
+    ]
+    desk = await _desk()
+    assert (await desk.books(soon())).status == "booked"
+    assert sheet.rows[4][3] == "Uma"
+
+
+async def test_a_time_far_ahead_is_not_offered_yet(sheet: Google) -> None:
+    """A date typed with the wrong year stands a year away."""
+    desk = await _desk()
+    far = soon(get_settings().sheet_times_days_ahead + 30)
+    sheet.rows.append([a_date(far.date()), a_time(far.time())])
+    assert (await desk.books(far)).status == "no_such_time"
 
 
 async def test_a_name_is_never_a_formula_and_a_number_stays_one(sheet: Google) -> None:

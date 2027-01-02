@@ -32,6 +32,7 @@ import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, FilterChip, ProblemNotice, 
 import { useMakeTimesSheet, useSheetTimes, type ActionToolInput } from "@/lib/api/actions";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import type { Session } from "@/lib/api/client";
+import { useActAccess } from "@/lib/api/hooks";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -164,6 +165,8 @@ export function BookingSetup({
     setDirty(true);
     setChosen(next);
   };
+  // A file is made with the client's own Google sign-in, which an operator viewing has no use of.
+  const files = useActAccess(session, "org:manage", "integrations.connect", "make a file in their Google Drive");
   const make = useMakeTimesSheet(session);
   useActionFeedback(make, { errorDisplay: "inline" });
   const inSheet = kept === "sheet";
@@ -259,7 +262,7 @@ export function BookingSetup({
         ? "Give the spreadsheet a name first."
         : "Choose a spreadsheet first."
       : toMake
-        ? noDays
+        ? (files.reason ?? noDays)
         : times.isPending
           ? "Reading your sheet…"
           : (columnsProblem(columns) ?? (filled ? noDays : null));
@@ -432,7 +435,7 @@ export function BookingSetup({
               value={sheet}
               onChange={setSheet}
               // Once a file is chosen the question is answered.
-              allowNew={sheet.spreadsheetId === ""}
+              allowNew={sheet.spreadsheetId === "" && files.allowed}
               onlyWhenChoice={onlyHere}
               valid={valid}
             />
@@ -440,7 +443,7 @@ export function BookingSetup({
               <div>
                 <SettingRows className="border-b border-line">{hoursRows}</SettingRows>
                 <p className={`${FIELD_HINT} mt-2`}>
-                  One row for each free time. We add new days every day, and never touch a row you changed or deleted.
+                  New days are added daily. Your changes and deletions stay.
                 </p>
               </div>
             ) : null}

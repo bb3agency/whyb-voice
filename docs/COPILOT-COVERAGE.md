@@ -318,6 +318,7 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | integrations | Disconnect a connected account | integrations_do:connection_disconnect | confirm | BUILT (D-938) |
 | integrations | Rotate a stored credential | (none) | confirm | MISSING |
 | integrations | Google Sheets endpoint (picker) | screen only | - | NEVER (Google OAuth picker) |
+| integrations | Free times in a Google Sheet: read, and a new sheet made (D-1427) | screen only; Pip reads where a booking keeps its times and fills the open form | `agent_settings`, the form | NEVER (the client's own Google sign-in) |
 | integrations | Connect Google Calendar / Zoho / HubSpot | screen only | - | NEVER (OAuth sign-in) |
 | integrations | Connect WhatsApp (Embedded Signup) | screen only | - | NEVER (OAuth sign-in) |
 | integrations | Disconnect / finish a WhatsApp account | (none) | confirm | MISSING |

@@ -7,6 +7,7 @@
     "How do I connect my Google Calendar?",
     "Can the agent book into my calendar?",
     "How do I let my agent take bookings?",
+    "Can the agent book into my Google Sheet?",
     "How do I connect my payment account?"
   ],
   "also": [
@@ -26,6 +27,7 @@
   ],
   "notes": [
     "New campaigns and lines start with it switched on.",
+    "Free times can be in a [[Google Calendar]] or a [[Google Sheet]]. In a sheet, one row is one time, and a row with no name is free.",
     "[[Not available yet]] means that app is not open for your account. Press [[Ask us]].",
     "If a box says [[Needs reconnecting]], press [[Manage]], then [[Reconnect]].",
     "Only an owner can connect an app."
@@ -43,6 +45,7 @@
     "apps/web/src/app/c/[slug]/integrations/SharedSetups.tsx",
     "apps/web/src/app/c/[slug]/integrations/SetupDrawer.tsx",
     "apps/web/src/app/c/[slug]/agents/actions/jobs.ts",
+    "apps/web/src/app/c/[slug]/agents/actions/BookingSetup.tsx",
     "apps/api/actions/routes.py",
     "apps/api/core/stepup.py",
     "apps/web/src/lib/clientNav.ts"

@@ -655,6 +655,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "sheet_times_days_ahead": AppliesRule(LIVE),
     "sheet_times_new_days": AppliesRule(LIVE),
     "sheet_times_look_minutes": AppliesRule(LIVE),
+    "sheet_times_low": AppliesRule(LIVE),
     # D-1163: the same, and on each after-call reading.
     "new_lead_retries": AppliesRule(LIVE),
     "new_lead_retry_minutes": AppliesRule(LIVE),

@@ -97,6 +97,13 @@ class Grid:
                 return self.cells.get((top, left), NOTHING)
         return self.cells.get((row, column), NOTHING)
 
+    def anchor(self, row: int, column: int) -> int:
+        """The row that holds what this cell shows."""
+        for top, bottom, left, right in self.merges:
+            if top <= row < bottom and left <= column < right:
+                return top
+        return row
+
     def shared(self, row: int, column: int) -> bool:
         """Part of a cell merged over other rows, or not the first of its own."""
         return any(

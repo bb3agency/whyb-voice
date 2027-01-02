@@ -23706,12 +23706,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged" | "whatsapp_stopped" | "papers_refused" | "booking_needs_you" | "booking_cancelled";
+            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged" | "whatsapp_stopped" | "papers_refused" | "booking_needs_you" | "booking_cancelled" | "few_times";
             /**
              * Occurred At
              * Format: date-time
              */
             occurred_at: string;
+            /** Opens */
+            opens?: string | null;
             /** Rule */
             rule: string | null;
             /** Title */

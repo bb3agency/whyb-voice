@@ -321,3 +321,13 @@ that holds anything is written; and the tab is held as a booking holds it. Holid
 are passed over. Left alone: a sheet the client brought, one whose headings are not all there, one no
 switched-on agent books into, and one Google does not let us write in. A day added and a holiday
 declared afterwards stays in the sheet and is not offered.
+
+**Few free times left** (`notifications/few_times`). Each look counts what an agent could still offer.
+As that comes down to `sheet_times_low` (a console setting, 5) the owner is told once: Needs attention
+with a button that opens the sheet, and the bell, the computer, the phone and an email, each where the
+owner has it on ("Few free times left to book" in their alert settings). It is over when there are
+enough again AND times were added since it was told, so a cancelled visit that frees one place, and the
+next caller who takes it, is no second warning. Only for a sheet that a running campaign or a live line
+books into. A sheet that cannot be read is not counted: that is the lost integration of §10's
+"cannot be read", told from the calls it fails. A sheet that is low is looked at on every tick, and one
+just booked into at the next, so the warning comes and goes soon.

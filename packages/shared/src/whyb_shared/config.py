@@ -1201,6 +1201,8 @@ class Settings(BaseSettings):
     #: days, and how often the sheets agents book into are looked at.
     sheet_times_new_days: int = Field(default=30, ge=7, le=90)
     sheet_times_look_minutes: int = Field(default=60, ge=5, le=1440)
+    #: The owner is told once as the free times of a sheet come down to this many.
+    sheet_times_low: int = Field(default=5, ge=0, le=100)
     #: A campaign that plays a message instead of its agent talking (D-1335). A played call is
     #: charged per started step, at the price fixed on it when it was dialled.
     played_message_step_inr: Decimal = Field(default=Decimal("0.75"), gt=0, le=100)

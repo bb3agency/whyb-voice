@@ -86,6 +86,7 @@ from apps.api.compliance.trial_access import (
     TRIAL_REFUSALS,
 )
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.crm import cut_short_people
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
@@ -266,6 +267,8 @@ class AttentionItem:
     rule: str | None
     occurred_at: Any
     href: str | None = None
+    #: An https address outside the console, where the row's own button goes instead.
+    opens: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1902,6 +1905,41 @@ async def bookings_cancelled(
     )
 
 
+async def few_times_left(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
+    """Sheets of free times a running campaign or live line books into that are nearly used up, as
+    the last look counted them (D-1427). It goes once times are added; one that runs low again after
+    that is another (`notifications/few_times`)."""
+    from apps.api.notifications import few_times
+
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, spreadsheet_id, name, free, low_since, count(*) OVER () AS matching "
+                "FROM booking_sheets WHERE low_since IS NOT NULL AND free <= :most "
+                "ORDER BY low_since DESC, id LIMIT :limit"
+            ),
+            {"most": get_settings().sheet_times_low, "limit": limit},
+        )
+    ).all()
+    return AttentionSource(
+        kind="few_times",
+        items=[
+            AttentionItem(
+                kind="few_times",
+                id=f"{row.id}:{int(row.low_since.timestamp())}",
+                title=few_times.title(row.free, row.name),
+                detail=few_times.DETAIL,
+                rule=None,
+                occurred_at=row.low_since,
+                href="/attention",
+                opens=few_times.sheet_address(row.spreadsheet_id),
+            )
+            for row in rows
+        ],
+        total=_matching(rows),
+    )
+
+
 async def save_number_message(session: AsyncSession) -> AttentionSource:
     """The "save our number" message of an account that has it on: that it is not going out, or
     that Meta charges the owner for it now (D-1159, `whatsapp/save_number_notice`)."""
@@ -2029,6 +2067,7 @@ STANDING_KINDS: Final[frozenset[AttentionKind]] = frozenset(
         "papers_refused",
         "rights_request_due",
         "booking_needs_you",
+        "few_times",
         "caller_memory_paused",
         "save_number_stopped",
         "save_number_charged",
@@ -2104,6 +2143,7 @@ async def attention_queue(
         await hot_leads(session, limit=limit),
         await bookings_waiting(session, limit=limit),
         await bookings_cancelled(session, limit=limit),
+        await few_times_left(session, limit=limit),
         await calls_needing_you(session, limit=limit),
         await calls_cut_short(session, limit=limit),
         await failed_calls(session, limit=limit),
@@ -2143,6 +2183,7 @@ async def attention_queue(
                 "rule": item.rule,
                 "occurred_at": item.occurred_at,
                 "href": item.href,
+                "opens": item.opens,
             }
             for item in items
         ],
@@ -2169,6 +2210,7 @@ __all__ = [
     "calls_needing_you",
     "failed_calls",
     "failed_deliveries",
+    "few_times_left",
     "goal_outcome_labels",
     "goal_title",
     "hot_leads",

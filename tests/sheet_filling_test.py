@@ -15,7 +15,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from apps.api.actions import execution, sheet_filling
+from apps.api.actions import execution, sheet_booking, sheet_filling
 from apps.api.actions import routes as action_routes
 from apps.api.actions.schema import BookingWindow
 from apps.api.actions.sheet_times import NEW_SHEET
@@ -223,6 +223,23 @@ async def test_a_sheet_that_is_not_ours_to_fill_is_left_alone(
         await session.execute(text("UPDATE action_tools SET enabled = false"))
     assert await _look(tenant) == "not_used"
     assert google.rows == before
+
+
+async def test_days_wait_for_a_booking_and_a_count_holds_nobody_up(
+    google: Google, desk: tuple[UUID, UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: rows are added while a caller is being written in, or a look that only counts
+    keeps a caller's booking waiting."""
+    tenant, _ = desk
+    monkeypatch.setattr(sheet_filling, "_TURN_WAIT_S", 0.0)
+    async with tenant_session(tenant) as booking:
+        [use] = await sheet_filling.sheets_in_use(booking)
+        assert await sheet_booking.turn(booking, use.sheet)
+        assert await _look(tenant) == "being_booked" and len(google.rows) == 1
+    assert (await _look(tenant)).startswith("added=")
+    async with tenant_session(tenant) as booking:
+        assert await sheet_booking.turn(booking, use.sheet)
+        assert await _look(tenant) == "added=0"
 
 
 async def test_google_away_changes_nothing(google: Google, desk: tuple[UUID, UUID]) -> None:

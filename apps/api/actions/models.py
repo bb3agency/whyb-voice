@@ -323,6 +323,14 @@ class BookingSheet(PKMixin, TimestampMixin, Base):
     #: The last day we wrote times for. It only moves forward.
     filled_to: Mapped[date | None] = mapped_column()
     next_look_at: Mapped[datetime] = mapped_column(server_default=text("now()"), nullable=False)
+    #: The file's name, as its owner chose it, for the warning that names it.
+    name: Mapped[str | None] = mapped_column(Text)
+    #: What the last look found free; NULL while no running campaign or live line uses it.
+    free: Mapped[int | None] = mapped_column(Integer)
+    #: Since when the owner has been told that few are left, and how many times there were then
+    #: (`notifications/few_times`).
+    low_since: Mapped[datetime | None] = mapped_column()
+    low_times: Mapped[int | None] = mapped_column(Integer)
 
 
 #: Where an invocation came from: a call, the background job that

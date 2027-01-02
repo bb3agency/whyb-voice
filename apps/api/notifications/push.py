@@ -62,6 +62,7 @@ from apps.api.db.base import uuid7
 PUSH_ATTENTION_KINDS: Final[dict[str, str]] = {
     "lead_hot": "hot_lead",
     "booking_cancelled": "hot_lead",
+    "few_times": "few_times",
     "credit_low": "credit_low",
     "inbound_stopped": "inbound_stopped",
     "call_failed": "call_failed",

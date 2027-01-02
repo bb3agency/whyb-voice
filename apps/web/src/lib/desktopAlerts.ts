@@ -30,13 +30,14 @@ const KEY = (slug: string) => `whyb.desktopAlerts.${slug}`;
 const EVENT = "whyb:desktop-alerts";
 
 /**
- * The kinds that pop up on the desktop (founder, 10 Oct 2026): hot leads, a booking cancelled on a call, failed calls and
- * low credit, plus agents that have stopped answering, which is low credit at its worst.
+ * The kinds that pop up on the desktop (founder, 10 Oct 2026): hot leads, a booking cancelled on a call, few free
+ * times left to book, failed calls and low credit, plus agents that have stopped answering, which is low credit at its worst.
  * Everything else stays on the bell only: a pop-up for a stalled campaign is noise.
  */
 export const ALERT_KINDS: ReadonlySet<AttentionKind> = new Set<AttentionKind>([
   "lead_hot",
   "booking_cancelled",
+  "few_times",
   "call_failed",
   "credit_low",
   "inbound_stopped",

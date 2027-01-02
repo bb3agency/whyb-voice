@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 
 import { ROW_LINK, useCallAgain } from "@/components/calls/callAgain";
 import { ActionRow, RowActionFace } from "@/components/console/actionRow";
@@ -43,6 +43,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   booking_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("See it"); }, rank: 2 },
   // D-1370: somebody cancelled on a call, and the time can still be given away.
   booking_cancelled: { get label() { return say("Cancelled"); }, tone: "warn", get action() { return say("See it"); }, rank: 3 },
+  // D-1427: few free times left in a sheet agents book into. The row's button opens the sheet.
+  few_times: { get label() { return say("Running low"); }, tone: "warn", get action() { return say("Open the sheet"); }, rank: 2 },
   // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
   call_cut_short: { get label() { return say("Cut short by us"); }, tone: "warn", get action() { return say("Call again"); }, rank: 3 },
   call_failed: { get label() { return say("Call failed"); }, tone: "stop", get action() { return say("Open the call"); }, rank: 4 },
@@ -193,10 +195,12 @@ export const Row = memo(function Row({ item, to }: { item: AttentionItem; to: st
   const copy = lookup(KIND_COPY, item.kind);
   if (item.kind === "call_cut_short") return <CutShortRow item={item} to={to} />;
   if (item.kind === "save_number_charged") return <ChargeRow item={item} to={to} />;
+  // Mended outside the console, in a tab of its own: the button is the link, and not the row.
+  const outside = item.opens && copy ? item.opens : null;
   return (
     <ActionRow
       wide
-      to={to ?? undefined}
+      to={outside ? undefined : (to ?? undefined)}
       lead={
         <StatusPill wrap tone={copy?.tone ?? "neutral"}>
           {copy ? kindLabel(item.kind, stageLabel, own) : plainWords(item.kind)}
@@ -206,7 +210,13 @@ export const Row = memo(function Row({ item, to }: { item: AttentionItem; to: st
       detail={sayGiven(item.detail)}
       when={formatIST(item.occurred_at)}
       action={
-        to && copy ? (
+        outside && copy ? (
+          <a href={outside} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON_SM}>
+            {copy.action}
+            <ExternalLink aria-hidden className="h-3.5 w-3.5" />
+            <span className="sr-only"> {say("(opens in a new tab)")}</span>
+          </a>
+        ) : to && copy ? (
           <RowActionFace>
             {lookup(RULE_ACTION, item.rule ?? "") ?? copy.action}
             <ChevronRight aria-hidden className="h-3.5 w-3.5" />

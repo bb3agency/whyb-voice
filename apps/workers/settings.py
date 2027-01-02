@@ -187,7 +187,11 @@ from apps.workers.booking_sheets import (
 from apps.workers.booking_sheets import (
     TICK_SECOND as BOOKING_SHEET_TICK_SECOND,
 )
-from apps.workers.booking_sheets import booking_sheet_tick, look_at_booking_sheet
+from apps.workers.booking_sheets import (
+    booking_sheet_tick,
+    look_at_booking_sheet,
+    notify_few_times_left,
+)
 from apps.workers.business_copy import (
     generate_business_copy,
     queue_upgrade_on_start,
@@ -874,6 +878,7 @@ FUNCTIONS: list[Any] = [
         # D-1416. New answers of a linked Google Form, and the people of a campaign that ended.
         read_form_sheet,
         look_at_booking_sheet,
+        notify_few_times_left,
         call_form_people,
         # D-23: the client's CRM hears about leads and calls through the same outbox as
         # every other side effect, so a delivery cannot outlive a rolled-back write.

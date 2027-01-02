@@ -18,7 +18,7 @@ books into, and one Google does not let us write in.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
@@ -213,11 +213,12 @@ async def look(
     """Read this sheet and, where we made it, add the days that have come. None while a booking
     holds it. Raises what `form_sheets.ask` does for a sheet that is away or refused.
 
-    The session's transaction holds the tab from before the reading until what was added is
-    written down, so no caller is booked into a row that moves."""
-    if not await sheet_booking.turn(session, use.sheet, wait_s=_TURN_WAIT_S):
-        return None
+    With days to add, which is once a day, the session's transaction holds the tab from before the
+    reading until they are written down. A look that only counts holds up no caller's booking."""
     now = datetime.now(UTC)
+    first = await _first_to_add(session, use, now=now)
+    if first is not None and not await sheet_booking.turn(session, use.sheet, wait_s=_TURN_WAIT_S):
+        return None
     token = await form_sheets.token_of(
         session, tenant_id=tenant_id, credential_id=use.tool.credential_id, client=client
     )
@@ -234,7 +235,7 @@ async def look(
     seen = await sheet_booking.read_times(use.sheet, columns, token=token, ask=ask, now=now)
     if seen is None:
         raise form_sheets.SheetAwayError
-    new = await _days_to_add(session, use, seen.times, now=now)
+    new = [] if first is None else await _days_to_add(session, use, seen.times, first, now=now)
     times = [at for _, made in new for at in made]
     if times and seen.grid.sheet_id is not None:
         await ask(
@@ -259,9 +260,9 @@ async def look(
     return Looked(len(times), Times((*seen.times.slots, *added), seen.times.unread))
 
 
-async def _days_to_add(
-    session: AsyncSession, use: Use, times: Times, *, now: datetime
-) -> Sequence[tuple[date, list[datetime]]]:
+async def _first_to_add(session: AsyncSession, use: Use, *, now: datetime) -> date | None:
+    """The first day within reach that we have not written; None where there is none, or the sheet
+    is not ours to fill."""
     filled_to = await session.scalar(
         text(
             "SELECT filled_to FROM booking_sheets "
@@ -270,15 +271,21 @@ async def _days_to_add(
         {"sheet": use.sheet.spreadsheet_id, "tab": use.sheet.worksheet},
     )
     if filled_to is None or use.config.hours is None or use.config.duration_min is None:
-        return []
-    config = execution.inside_the_sittings(use.config, await execution.opening_hours(session))
+        return None
     first = max(filled_to + timedelta(days=1), now.astimezone(IST).date())
-    if config.hours is None or first > _last_day():
+    return first if first <= _last_day() else None
+
+
+async def _days_to_add(
+    session: AsyncSession, use: Use, times: Times, first: date, *, now: datetime
+) -> list[tuple[date, list[datetime]]]:
+    config = execution.inside_the_sittings(use.config, await execution.opening_hours(session))
+    if config.hours is None or config.duration_min is None:
         return []
     latest = max((one.at for one in times.slots), default=now)
     days = times_between(
         cast("Week", config.hours),
-        use.config.duration_min,
+        config.duration_min,
         first,
         _last_day(),
         closed=await execution._closed_on(session),

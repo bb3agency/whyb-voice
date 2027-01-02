@@ -1,6 +1,7 @@
 {
   "said": {
     " or ": " లేదా ",
+    "(opens in a new tab)": "(కొత్త tab లో open అవుతుంది)",
     "(optional)": "(ఇవ్వకపోయినా పర్వాలేదు)",
     "(this page)": "(ఈ page)",
     "+1 more line": "ఇంకో 1 line",
@@ -1171,6 +1172,7 @@
     "Open the call": "Call open చెయ్యండి",
     "Open the campaign": "Campaign open చెయ్యండి",
     "Open the last call": "Last call open చెయ్యండి",
+    "Open the sheet": "Sheet open చెయ్యండి",
     "Open the statement for {month}": "{month} statement open చెయ్యండి",
     "Open the test call placed {placedAt}": "{placedAt} కి చేసిన test call open చెయ్యండి",
     "Open their page": "వాళ్ళ page open చెయ్యండి",
@@ -2807,6 +2809,10 @@
     "{n} {whom} are booked on a day you are closed": "మీకు సెలవు ఉన్న రోజున {n} మందికి bookings ఉన్నాయి",
     "{day}. No reminder goes out until you move, cancel or keep it.": "{day}. మీరు మార్చే వరకు, cancel చేసే వరకు, లేదా ఉంచే వరకు గుర్తు చేసే call వెళ్ళదు.",
     "{day}. No reminder goes out until you move, cancel or keep each one.": "{day}. మీరు మార్చే వరకు, cancel చేసే వరకు, లేదా ఉంచే వరకు గుర్తు చేసే call వెళ్ళదు.",
+    "{n} free times left in {where}": "{where} లో {n} ఖాళీ times మిగిలాయి",
+    "1 free time left in {where}": "{where} లో 1 ఖాళీ time మిగిలింది",
+    "No free times left in {where}": "{where} లో ఖాళీ times ఏమీ లేవు",
+    "Add more rows. With none left, your agent can only note the time a caller wants.": "ఇంకొన్ని rows add చెయ్యండి. ఖాళీ times లేకపోతే, caller అడిగిన time ని మీ agent రాసుకోవడం మాత్రమే చెయ్యగలదు.",
     "{who} cancelled their {booking}": "{who} వాళ్ళ {booking} cancel చేశారు",
     "{time} is free again.": "{time} మళ్ళీ ఖాళీ అయింది.",
     "This one is not waiting for you to keep it any more.": "దీని గురించి మీరు ఇక ఏమీ చెప్పక్కర్లేదు."

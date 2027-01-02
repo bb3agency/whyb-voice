@@ -354,7 +354,13 @@
       {
        "key": "sheet_times_look_minutes",
        "label": "Look at sheets of free times every",
-       "description": "How often a client's sheet is read for days to add."
+       "description": "How often a client's sheet is read for days to add and for how many times are free."
+      },
+      {
+       "key": "sheet_times_low",
+       "label": "Warn when this few times are free",
+       "description": "A client is told once when the free times in its sheet come down to this many.",
+       "details": "Only for a sheet that a running campaign or a live line books into. Told again only after times were added and ran low once more."
       },
       {
        "key": "appointment_least_notice_percent",

@@ -6841,7 +6841,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 90,
+            "maxItems": 95,
             "title": "Off",
             "type": "array"
           },
@@ -9786,7 +9786,8 @@
               "whatsapp_stopped",
               "papers_refused",
               "booking_needs_you",
-              "booking_cancelled"
+              "booking_cancelled",
+              "few_times"
             ],
             "title": "Kind",
             "type": "string"
@@ -9795,6 +9796,17 @@
             "format": "date-time",
             "title": "Occurred At",
             "type": "string"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens"
           },
           "rule": {
             "anyOf": [
