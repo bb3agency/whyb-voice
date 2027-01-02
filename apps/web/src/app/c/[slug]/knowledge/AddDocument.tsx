@@ -207,7 +207,7 @@ export function AddLink({
   const siteFeedback = useActionFeedback(site, {
     errorDisplay: "inline",
     successToast: (added) => `Reading ${added.host}`,
-    successDescription: "It shows below, under Files and website.",
+    successDescription: "It shows under Files and website.",
   });
   const urlInputId = useId();
   const [url, setUrl] = useState("");

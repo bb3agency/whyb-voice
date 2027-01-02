@@ -338,7 +338,7 @@ UPDATE kb_uploads u
        read_detail = CASE WHEN EXISTS (
            SELECT 1 FROM kb_documents d WHERE d.source_id = u.source_id
        ) THEN 'We could not read it again just now. Agents still use the earlier reading.'
-       ELSE 'We could not read it just now. Tap Read it again in a few minutes.' END,
+       ELSE 'We could not read it just now. Press Read again in a few minutes.' END,
        updated_at = now()
  WHERE u.source_id = :sid AND u.read_state = 'reading'
 """
@@ -363,7 +363,7 @@ UPDATE kb_uploads u
        read_detail = CASE WHEN EXISTS (
            SELECT 1 FROM kb_documents d WHERE d.source_id = u.source_id
        ) THEN 'We could not read it again just now. Agents still use the earlier reading.'
-       ELSE 'We could not read it just now. Tap Read it again in a few minutes.' END,
+       ELSE 'We could not read it just now. Press Read again in a few minutes.' END,
        updated_at = now()
  WHERE u.read_state = 'reading' AND u.updated_at < :cutoff
    AND NOT EXISTS (
@@ -437,7 +437,7 @@ def _paid_for(answer: ExtractedText | PaidOcrUnusableError) -> dict[str, Any]:
 #: Said when a PDF has scanned pages and the reader is off: the truth, no vendor named.
 OCR_OFF_DETAIL: Final = (
     "Some pages are pictures of text, and we cannot read pictures right now. Try "
-    '"Read it again" later, or send those pages typed.'
+    '"Read again" later, or send those pages typed.'
 )
 
 

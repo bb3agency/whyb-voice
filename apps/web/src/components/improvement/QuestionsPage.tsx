@@ -70,6 +70,9 @@ export function QuestionsPage({ focus = null }: { /** A question key to open fir
   }
 
   const { items } = questions.data;
+  // Two asked as often, or one asked once, are not the most asked.
+  const [top, next] = items;
+  const mostAsked = top?.why === "callers" && top.callers > (next?.why === "callers" ? next.callers : 1) ? top.key : null;
   const settled = (question: TeachQuestion) => (done: QuestionSettled) => removed.onRemoved(question, rows.findIndex((row) => row.question.key === question.key), done);
   const rest = rows.filter((row) => row.question.key !== firstKey);
   return (
@@ -94,7 +97,7 @@ export function QuestionsPage({ focus = null }: { /** A question key to open fir
         <LeadQuestion
           key={first.question.key}
           question={first.question}
-          most={first.question.why === "callers" && items[0]?.key === first.question.key}
+          most={first.question.key === mostAsked}
           // Brought back by an Undo, it takes the focus the Undo button had.
           named={first.question.key === focus || first.question.key === removed.returned}
           canWrite={write.allowed}

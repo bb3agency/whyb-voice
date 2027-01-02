@@ -800,7 +800,7 @@ def render_directory() -> str:
         "\n"
         "HOW TO USE THIS LIST:\n"
         '- Asked WHERE something is, name it and where it sits: "Call-backs, under Calls '
-        'in the left sidebar". Under Settings it is a row; elsewhere, a tab.\n'
+        'in the left sidebar". Under Settings it is a card; elsewhere, a tab.\n'
         '- THEY WILL NOT USE OUR NAME FOR IT. Match their words against "Also asked for '
         "as\" (to pay, top up or recharge, or for an invoice or this month's cost, means "
         "Billing), then say our name and theirs. Never invent a screen name, "

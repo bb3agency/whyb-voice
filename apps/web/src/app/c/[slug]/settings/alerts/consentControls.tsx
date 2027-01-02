@@ -37,7 +37,7 @@ export function GrantControl({
       {/* The accessible name stays "I agree…" through the write, so a screen reader never
           loses the control while it shows pending, then on or failed. */}
       <ActionButton type="button" variant="secondary" status={status} successLabel="On" disabled={!allowed} onClick={onGrant} className="max-sm:w-full max-[22.4375rem]:[&_span]:whitespace-normal">
-        <BellRing aria-hidden className="h-4 w-4 max-sm:hidden" />
+        <BellRing aria-hidden className="h-4 w-4 shrink-0 max-sm:hidden" />
         I agree, send me WhatsApp alerts
       </ActionButton>
       {!allowed && reason && (
@@ -80,7 +80,7 @@ export function WithdrawControl({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {beside}
         <ActionButton type="button" variant="secondary-sm" status={status} successLabel="Stopped" disabled={!allowed} onClick={onWithdraw}>
-          <BellOff aria-hidden className="h-4 w-4" />
+          <BellOff aria-hidden className="h-4 w-4 shrink-0" />
           Stop sending me WhatsApp alerts
         </ActionButton>
       </div>

@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SourceScreen } from "@/app/c/[slug]/knowledge/[sourceId]/SourceScreen";
@@ -844,6 +845,33 @@ describe("removing a document, and reading the original", () => {
     ).toBeNull();
     fireEvent.click(await screen.findByRole("menuitem", { name: /open the page/i }));
     expect(opened.mock.calls[0]?.[0]).toBe("https://clinic.example/prices");
+  });
+});
+
+describe("a file sent in place of another", () => {
+  it("opens on its own page before the list is read again, and is never called removed there", async () => {
+    const old = upload();
+    const next = upload({ id: "u-next", source_id: "s-next", version: 2, is_live: false, ingest_status: "received" });
+    xhrAnswer = { status: 201, body: next };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    let sent = false;
+    const routes: Routes = {
+      "/v1/me": ME,
+      // The list is still on its way when the new page opens.
+      "/v1/kb/uploads": () => (sent ? stillLoading() : [old]),
+      [`/v1/kb/uploads/${old.id}/text?page=1`]: problem(404),
+      "/v1/kb/uploads/u-next": next,
+      "/v1/kb/uploads/u-next/text?page=1": problem(404),
+    };
+    await renderClientPage(<SourceScreen sourceId={old.id} />, routes, "acme", client);
+    const box = await screen.findByLabelText(/The new file for/);
+    sent = true;
+    fireEvent.change(box, { target: { files: [new File(["x"], "Price list.docx")] } });
+    await waitFor(() => expect(client.getQueryData<KbUpload[]>(["kb-uploads", "acme"])?.map((row) => row.id)).toEqual(["u-next", old.id]));
+    cleanup();
+    await renderClientPage(<SourceScreen sourceId="u-next" />, routes, "acme", client);
+    expect(await screen.findByRole("heading", { level: 1, name: "Price list.docx" })).toBeTruthy();
+    expect(screen.queryByText(/It was removed/)).toBeNull();
   });
 });
 

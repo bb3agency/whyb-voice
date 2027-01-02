@@ -25,6 +25,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.billing.plans import IST
+from apps.api.copilot.help_library import by_id
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.inbound import today as inbound_today
@@ -43,6 +44,26 @@ def _client() -> httpx.AsyncClient:
 
 def _ist(day: date, hour: int, minute: int = 0) -> datetime:
     return datetime.combine(day, time(hour, minute), tzinfo=IST).astimezone(UTC)
+
+
+#: What the help article calls each alert that is always on.
+ALWAYS_ON_WORDS = {
+    "people_given": "people given to you to call",
+    "credit_low": "Low credit",
+    "inbound_stopped": "a line that stopped",
+    "put_through": "callers put through to you",
+    "call_failed": "a failed call",
+    "numbers": "your numbers",
+    "complaints": "complaints",
+    "kyc": "your business check",
+}
+
+
+def test_the_help_article_names_every_alert_that_cannot_be_switched_off() -> None:
+    article = by_id()["alerts"]
+    said = next(note for note in article.notes if "always on." in note)
+    assert set(ALWAYS_ON_WORDS) == {kind.key for kind in preferences.KINDS if kind.always}
+    assert [words for words in ALWAYS_ON_WORDS.values() if words not in said] == []
 
 
 class _Sent:
