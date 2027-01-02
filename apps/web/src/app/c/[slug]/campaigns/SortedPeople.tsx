@@ -100,7 +100,8 @@ type Sheet =
 
 const one = (person: SortedPerson): Taken => ({ chosen: { contact_ids: [person.id] }, count: 1 });
 
-/** What the reader may do with these people, and the panels it is done in. `onDone`: an action went through, so whom it was about is no longer picked. */
+/** What the reader may do with these people, and the panels it is done in. `onDone`: an action went
+ *  through, so whom it was about is no longer picked. */
 function useGroupActions(slug: string, campaignId: string, sorted: Sorted | undefined, group: PeopleGroup, reason: string | null, onDone?: () => void) {
   const { session, href } = useClientRealm();
   const [sheet, setSheet] = useState<Sheet>(null);
