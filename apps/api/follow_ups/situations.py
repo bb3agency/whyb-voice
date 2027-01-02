@@ -306,7 +306,9 @@ async def _of_bookings(session: AsyncSession, *, tenant_id: UUID) -> list[Card]:
         "provider_setup",
     )
 
-    def card(key: Situation, parts: bool, on: bool, steps: tuple[CardStep, ...]) -> Card:
+    def card(
+        key: Situation, parts: bool, on: bool, steps: tuple[CardStep, ...], *, turns_on: bool
+    ) -> Card:
         by = {step.by for step in steps}
         missing: list[NeedCode] = []
         if "call" in by and resolved.agent_id is None:
@@ -321,7 +323,8 @@ async def _of_bookings(session: AsyncSession, *, tenant_id: UUID) -> list[Card]:
             key=key,
             state=state,
             on=on and shown,
-            can_switch=shown,
+            # Off, it can be switched only where its switch has something to turn on.
+            can_switch=shown and (on or turns_on),
             managed_in="appointments",
             steps=steps,
             needs=tuple(missing) if on else (),
@@ -370,12 +373,14 @@ async def _of_bookings(session: AsyncSession, *, tenant_id: UUID) -> list[Card]:
             offered.booked or offered.reminder,
             resolved.booked_message_on or figures.reminder_on,
             tuple(booked),
+            turns_on=offered.reminder,
         ),
         card(
             "after",
             offered.late or offered.after,
             figures.late_on or figures.after_on,
             tuple(after),
+            turns_on=True,
         ),
     ]
 

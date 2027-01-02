@@ -12,6 +12,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.follow_ups import people, runner, service, situations
+from apps.api.ingest.service import create_lead_source
 from apps.api.main import app
 from sqlalchemy import text
 from tests import people_first_support as s
@@ -295,3 +296,81 @@ async def test_who_may_switch_which() -> None:
         if path.startswith("/v1/follow-ups/situations/")
     }
     assert declared == {"booked": "org:manage", "after": "org:manage", "{key}": "leads:dispatch"}
+
+
+async def test_a_booking_card_with_nothing_to_turn_on_has_no_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: with reminders off for every client, the card takes a press that does nothing."""
+    monkeypatch.setattr(get_settings(), "client_booking_reminder_on", False)
+    tenant_id, _agent, _ = await clinic()
+    card = await _card(tenant_id, "booked")
+    assert (card.state, card.on, card.can_switch) == ("off", False, False)
+
+
+async def test_a_follow_up_left_with_a_deleted_source_says_so_and_calls_nobody_else() -> None:
+    """FAILS IF: the card reads as on while its only source is gone, or somebody from another
+    source is taken into it (D-1420)."""
+    from apps.api.ingest.service import delete_source
+
+    tenant_id, agent_id = await _dialable_tenant()
+    await set_new_lead_call(tenant_id, agent_id=agent_id)
+    async with tenant_session(tenant_id) as session:
+        gone, kept = [
+            (
+                await create_lead_source(
+                    session,
+                    tenant_id=tenant_id,
+                    source="website_form",
+                    mapping={"phone": "mobile"},
+                    supplied_secret=None,
+                    name=name,
+                    entry_kind="signed",
+                )
+            )[0]
+            for name in ("Visits", "Prices")
+        ]
+    await _change(tenant_id, "new", on=False)
+    await publish(
+        tenant_id,
+        trigger={"kind": "new_lead", "source_ids": [str(gone)]},
+        steps=[{"id": "s1", "kind": "call", "agent_id": str(agent_id)}],
+    )
+    assert (await _card(tenant_id, "new")).state == "on"
+    async with tenant_session(tenant_id) as session:
+        await delete_source(session, webhook_id=gone)
+    card = await _card(tenant_id, "new")
+    assert (card.state, card.on, card.needs) == ("needs", True, ("fix",))
+    assert [problem.code for problem in card.problems] == ["source_unknown"]
+    async with tenant_session(tenant_id) as session:
+        assert await runner.new_lead_follow_up(session, source_id=kept) is None
+
+
+async def test_somebody_new_who_never_picks_up_is_tried_three_times_an_hour_apart() -> None:
+    """FAILS IF: the card says three tries and the person gets another number of them, or sooner."""
+    tenant_id, agent_id = await _dialable_tenant()
+    await set_new_lead_call(tenant_id, agent_id=agent_id, retries=2, retry_minutes=60)
+    lead_id, number = await s.person(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        live = await runner.new_lead_follow_up(session, source_id=None)
+        assert live is not None
+        await runner.start_run(
+            session,
+            tenant_id=tenant_id,
+            follow_up=live,
+            lead_id=lead_id,
+            phone_e164=number,
+            trigger_ref="delivery:x",
+        )
+    await s.drive_all(tenant_id)
+    for tried in range(3):
+        if tried:
+            await s.passes(tenant_id, minutes=55)
+            assert (await s.dial_due(tenant_id))["dialled"] == 0
+            await s.passes(tenant_id, minutes=6)
+        assert (await s.dial_due(tenant_id))["dialled"] == 1
+        await s.ended(tenant_id, number, status="no_answer")
+        await s.drive_all(tenant_id)
+    await s.passes(tenant_id, hours=3)
+    assert (await s.dial_due(tenant_id))["dialled"] == 0
+    assert await s.runs_of(tenant_id, number) == [("done", "finished")]

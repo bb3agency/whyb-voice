@@ -28,6 +28,9 @@ from apps.api.db.base import uuid7
 
 #: The `kind` a note's timeline row carries; `crm.service._project_event` reads it.
 OWNER_NOTE_KIND: Final = "owner_note"
+#: Somebody marked a person as done on Follow-ups where no call carries the mark
+#: (`follow_ups/plan.handled`).
+SEEN_TO_KIND: Final = "seen_to"
 
 #: The most notes one call page lists. A call is a few minutes; more than this is a thread,
 #: and the lead's own history holds every one.

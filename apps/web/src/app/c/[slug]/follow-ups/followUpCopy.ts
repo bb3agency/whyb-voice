@@ -81,6 +81,7 @@ const RESULT_WORDS: Record<string, string> = {
   quiet: "Waiting a while: they just heard from you",
   permission_over: "The days you may call are over",
   handled: "You dealt with it",
+  by_hand: "You chose another time",
   // Why a run stopped (`follow_up_runs.end_reason`, also the stop event's result).
   do_not_call: "On do-not-call",
   called_off_by_caller: "They said not to call back",

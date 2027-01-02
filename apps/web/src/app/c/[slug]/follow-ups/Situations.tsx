@@ -88,7 +88,10 @@ function OneCard({
         ) : null
       }
     >
-      <p className="mt-2.5 text-body text-ink">{situationLine(situation.key, steps, own)}</p>
+      <p className="mt-2.5 text-body text-ink">
+        {/* With reminders off for every client, only the message as they book is left, and it has its own switch. */}
+        {situation.key === "booked" && !situation.can_switch && steps.length === 0 ? "The message at once is turned on with the bookings." : situationLine(situation.key, steps, own)}
+      </p>
       <StepTrack steps={steps} />
       {fixes.map((fix) => (
         <div key={fix.label} className="mt-3">

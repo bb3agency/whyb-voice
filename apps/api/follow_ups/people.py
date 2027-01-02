@@ -41,6 +41,7 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.attention import WINDOW_DAYS
 from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.crm.note_language import shown_note
+from apps.api.crm.notes import SEEN_TO_KIND
 from apps.api.crm.outcomes import normalise, unserved_sql
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner, standing, upcoming
@@ -111,10 +112,13 @@ class Thing:
     #: The person asked for it or a booking needs it, so nothing comes before it.
     first: bool = False
     moved: upcoming.Moved | None = None
+    #: It is due, so `at` is the moment of the read and no part of what names it.
+    due: bool = False
 
     @property
     def token(self) -> str:
-        return hashlib.sha256(f"{self.key}|{self.at.isoformat()}".encode()).hexdigest()[:24]
+        at = "due" if self.due else self.at.isoformat()
+        return hashlib.sha256(f"{self.key}|{at}".encode()).hexdigest()[:24]
 
 
 @dataclass(frozen=True, slots=True)
@@ -354,6 +358,9 @@ _NOT_REACHED_SQL: Final = text(
     "  AND m.follow_up_state = 'resolved') "
     "AND NOT EXISTS (SELECT 1 FROM follow_up_run_events h JOIN follow_up_runs r ON r.id = h.run_id "
     "  WHERE r.phone_e164 = s.phone_e164 AND h.kind = 'handled' AND h.at > s.settled_at) "
+    "AND NOT EXISTS (SELECT 1 FROM lead_events t JOIN leads l ON l.id = t.lead_id "
+    "  WHERE l.phone_e164 = s.phone_e164 AND t.type = 'note' "
+    f"  AND t.payload ->> 'kind' = '{SEEN_TO_KIND}' AND t.created_at > s.settled_at) "
     "AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks w WHERE w.phone_e164 = s.phone_e164 "
     "  AND w.created_at >= s.settled_at) "
     "ORDER BY s.phone_e164, s.settled_at DESC, s.id"
@@ -442,7 +449,7 @@ async def read(
     _from_bookings(it, bookings, resolved)
     await _from_campaigns(it)
     for row in it.rows.values():
-        _settle(row)
+        _settle(row, now=moment)
     return People(it.world, [row for row in it.rows.values() if row.view is not None])
 
 
@@ -454,7 +461,7 @@ async def stranger(
     row = it.row(phone)
     await _who(it, tenant_id=tenant_id, backs=(), written_to=[phone])
     await _from_campaigns(it)
-    _settle(row)
+    _settle(row, now=now)
     assert row.facts is not None
     return row, row.facts
 
@@ -472,6 +479,13 @@ async def _needs(it: _Reading, bookings: Sequence[Any]) -> None:
             it.row(str(one.phone_e164)).need = Need(
                 "booking", one.updated_at, appointment_id=one.id
             )
+
+
+async def still_not_reached(session: AsyncSession, phone: str, *, now: datetime) -> bool:
+    """They asked for a call nobody picked up, and nothing says that somebody has seen to it."""
+    since = now - timedelta(days=WINDOW_DAYS)
+    found = await session.execute(_NOT_REACHED_SQL, {"phone": phone, "since": since})
+    return found.first() is not None
 
 
 async def _ended(it: _Reading) -> None:
@@ -840,7 +854,7 @@ def _from_campaign(it: _Reading, one: Any, hold: standing.Hold | None) -> None:
     )
 
 
-def _settle(row: Row) -> None:
+def _settle(row: Row, *, now: datetime) -> None:
     """Put what is planned in order, and take away what will not happen."""
     for thing in row.things:
         if thing.situation is not None:
@@ -850,6 +864,7 @@ def _settle(row: Row) -> None:
             row.waits = Waits("colleague", by_name=row.colleague or None)
         row.things, row.first_call_from = [], None
         return
+    row.things = [replace(thing, due=thing.at <= now) for thing in row.things]
     row.things.sort(key=lambda thing: (thing.at, not thing.first, thing.key))
 
 
@@ -1007,6 +1022,7 @@ __all__ = [
     "people_in",
     "read",
     "situation_of",
+    "still_not_reached",
     "stranger",
     "with_last_talk",
     "world_of",

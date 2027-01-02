@@ -105,7 +105,7 @@ from apps.api.crm.lens import (
 )
 from apps.api.crm.live_calls import LIVE_STATE_SQL, RUNNING_SQL, live_state_params
 from apps.api.crm.note_language import ENGLISH, local_notes_sql, moment_name, note_in, shown_note
-from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
+from apps.api.crm.notes import OWNER_NOTE_KIND, SEEN_TO_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.outcomes import said_no_sql
 from apps.api.crm.performance import (
@@ -3395,6 +3395,8 @@ def _project_event(
         if _code(payload, "kind") == OWNER_NOTE_KIND:
             # The words are in `lead_notes`, read by `lead_timeline` beside this row.
             return ("Note", None, _timeline_uuid(payload, "call_id"))
+        if _code(payload, "kind") == SEEN_TO_KIND:
+            return ("Marked done", None, None)
         if (kind := _code(payload, "kind")) in (CORRECTED_KIND, REPLACED_KIND):
             label = _detail_label(payload)
             if kind == CORRECTED_KIND:

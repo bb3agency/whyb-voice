@@ -25,14 +25,17 @@ from apps.api.callbacks import on_call
 from apps.api.callbacks import service as callbacks
 from apps.api.callbacks.service import ASKED_SQL, NOT_A_BOOKINGS_SQL
 from apps.api.campaigns import controls
+from apps.api.campaigns.forms import note_on_lead
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.crm import swipe
 from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.crm.note_language import shown_line, shown_note
+from apps.api.crm.notes import SEEN_TO_KIND
 from apps.api.crm.outcomes import unserved_sql
 from apps.api.crm.service import lead_phone
+from apps.api.db.session import session_tenant
 from apps.api.follow_ups import deciding, people, runner, service, upcoming
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import DECIDING_STARTER
@@ -412,7 +415,9 @@ async def change_next(
 
 
 async def _wake_then(session: AsyncSession, thing: Thing, at: datetime) -> None:
-    """A message of a Follow-up, sent at another time: its run wakes then, at the message itself."""
+    """A message of a Follow-up, sent at another time: its run wakes then, at the message itself or
+    at the wait that leads to it."""
+    step_id = await _wakes_at(session, thing)
     done = await session.execute(
         text(
             "UPDATE follow_up_runs SET step_id = :step, wake_at = :at, updated_at = now() "
@@ -421,10 +426,34 @@ async def _wake_then(session: AsyncSession, thing: Thing, at: datetime) -> None:
             "->> 'max_days')::int FROM follow_up_versions v WHERE v.id = version_id), 14)) "
             "RETURNING id"
         ),
-        {"rid": thing.run_id, "step": thing.step_id, "at": at},
+        {"rid": thing.run_id, "step": step_id, "at": at},
     )
     if done.first() is None:
         raise _fixed("The follow-up is over by then. Choose an earlier time.")
+    # Somebody chose this time, so a call-back called off later does not bring it forward
+    # (`standing.let_go`).
+    run = None if thing.run_id is None else await runner.load_run(session, thing.run_id)
+    if run is not None:
+        await runner.record(session, run, step_id=run.step_id, kind="timed", result="by_hand")
+
+
+async def _wakes_at(session: AsyncSession, thing: Thing) -> str | None:
+    """The message, but where the team is told, a colleague given them or a stage set on the way to
+    it: moved straight to the message, the run would leave those out without a word."""
+    run = None if thing.run_id is None else await runner.load_run(session, thing.run_id)
+    if run is None or run.step_id == thing.step_id:
+        return thing.step_id
+    steps = (await runner.version(session, run.version_id)).steps
+    step = d.step_by_id(steps, run.step_id)
+    if not isinstance(step, d.WaitStep) or step.until_field is not None:
+        return thing.step_id
+    on_the_way = step.next
+    while on_the_way is not None and on_the_way != thing.step_id:
+        following = d.step_by_id(steps, on_the_way)
+        if not isinstance(following, d.TellTeamStep | d.AssignStep | d.SetStatusStep):
+            return thing.step_id
+        on_the_way = following.next
+    return run.step_id
 
 
 async def _call_instead(
@@ -677,6 +706,12 @@ async def handled(
         run = await runner.load_run(session, run_id)
         if run is not None:
             await runner.record(session, run, step_id=run.step_id, kind="handled", result="handled")
+    if await people.still_not_reached(session, phone, now=moment):
+        # The call came from a tap on a message of the team's own, so no call and no Follow-up is
+        # there to carry the mark.
+        await note_on_lead(
+            session, tenant_id=await session_tenant(session), lead_id=lead_id, kind=SEEN_TO_KIND
+        )
 
 
 # --- try it --------------------------------------------------------------------------------------
