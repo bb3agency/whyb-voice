@@ -259,6 +259,16 @@ describe("the editor beside the flow", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Call steps" })).toBeNull());
   });
 
+  it("opens one Versions list from the full-screen flow", async () => {
+    windowIs(1440);
+    await render();
+    fireEvent.click(await box(/^Open full screen$/));
+    const full = await screen.findByRole("dialog", { name: "Call steps" });
+    fireEvent.click(within(full).getByRole("button", { name: "Versions" }));
+    await screen.findAllByRole("dialog", { name: "Versions" });
+    expect(screen.getAllByRole("dialog", { name: "Versions" })).toHaveLength(1);
+  });
+
   it("removes the reply, and Undo brings it back", async () => {
     windowIs(1440);
     await render();
