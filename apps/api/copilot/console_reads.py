@@ -888,7 +888,7 @@ async def _integrations_status(
         + (
             _clean(f" (its people are called only by the campaign {s.campaign_name})")
             + f" [campaign_id {s.campaign_id}]"
-            if s.campaign_id
+            if callers[s.id].caller.chosen_by == "campaign"
             else _source_caller_line(callers[s.id])
         )
         for s in sources
