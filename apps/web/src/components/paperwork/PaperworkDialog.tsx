@@ -36,7 +36,9 @@ function acceptUpdated(docs: readonly LegalDocumentState[], pipWaits: boolean): 
   const owed = docs.filter((doc) => doc.state !== "changed");
   const days = owed.flatMap((doc) => (doc.accept_by ? [doc.accept_by] : [])).sort();
   if (days.length !== owed.length || !days[0]) return "Please accept to go on calling. Running campaigns finish.";
-  return `Please accept by ${formatISTDate(days[0])}. Your calls are not stopped before then.${pipWaits ? " Pip starts once you accept." : ""}`;
+  const until = `Please accept by ${formatISTDate(days[0])}.`;
+  const calls = "Your calls are not stopped before then.";
+  return [until, calls, ...(pipWaits ? ["Pip starts once you accept."] : [])].join(" ");
 }
 
 /** The numbers a confirmation covers: those already confirmed, then the ones calls need. */
