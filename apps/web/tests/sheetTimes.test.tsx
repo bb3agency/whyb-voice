@@ -25,7 +25,7 @@ import { problem, renderClientPage } from "./harness";
 
 const FILE = "1AbcdefGhijklmnopQrstuvwxyz0123456789";
 const SHEETS = `/v1/integrations/google-sheets/cred-s/spreadsheets/${FILE}`;
-const asking = (name: string) => `${SHEETS}/times?worksheet=Site+visits&day=Date&time=Time&name=${name}&phone=Mobile`;
+const asking = (name: string) => `${SHEETS}/times?worksheet=Site+visits&day_heading=Date&time_heading=Time&name_heading=${name}&phone_heading=Mobile`;
 const BOOKING: SheetBooking = {
   credentialId: "cred-s",
   spreadsheetId: FILE,
@@ -188,7 +188,7 @@ describe("a new sheet", () => {
       "/v1/action-setups": [],
       "/v1/business-profile": { hours: [{ day: "mon", opens: "10:00", closes: "19:00", closed: false }] },
       [MAKE]: { spreadsheet_id: FILE, url: "https://x", worksheet: "Times", columns: { day: "Day", time: "Time", name: "Name", phone: "Phone" } },
-      [`${SHEETS}/times?worksheet=Times&day=Day&time=Time&name=Name&phone=Phone`]: { ...TIMES, made: true },
+      [`${SHEETS}/times?worksheet=Times&day_heading=Day&time_heading=Time&name_heading=Name&phone_heading=Phone`]: { ...TIMES, made: true },
       ...over,
     }) as Parameters<typeof renderClientPage>[1];
 
