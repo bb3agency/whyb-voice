@@ -423,6 +423,10 @@ class WrittenOpening:
         )
 
 
+#: What a call fills in: `{{lead_name}}`.
+_FILLED_IN: Final = re.compile(r"\{\{\w+\}\}")
+
+
 async def write_opening(
     brief: ScriptBrief,
     *,
@@ -464,6 +468,17 @@ async def write_opening(
         found = _writer_problems(
             written, brief, names, lint, said, placed=placed, placed_rules=placed_rules
         )
+        # A line being mended keeps what each call fills in: an owner's "{{lead_name}}" was written
+        # out of the line while a notice was put into it. Not on a call that is answered, where
+        # nobody's name is known yet and the line is mended to ask for none.
+        found = [
+            *found,
+            *(
+                f"{OPENING_PATH}: keep {filled} as the line has it"
+                for filled in dict.fromkeys(_FILLED_IN.findall(line))
+                if filled not in written and (placed or brief.direction != "inbound")
+            ),
+        ]
         if found:
             # The rules it broke without what they quote: the line is the business's words
             # (hard rule 6), and a count alone never said which rule kept refusing one.

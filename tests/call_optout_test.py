@@ -160,6 +160,17 @@ def test_an_opt_out_is_recognised_in_the_language_it_was_spoken_in(
 
 
 @pytest.mark.parametrize(
+    "utterance", ["నాకు కాల్స్ వద్దు", "మళ్ళీ కాల్ చేయకండి", "నా నంబర్ రిమూవ్ చేయండి", "కాల్స్ ఆపేయండి"]
+)
+def test_an_invisible_mark_does_not_hide_an_opt_out(utterance: str) -> None:
+    """FAILS IF: a request to stop is missed because the recogniser wrote Telugu's invisible join
+    mark inside one of its words."""
+    marked = utterance.replace(chr(0x0C4D), chr(0x0C4D) + chr(0x200C))
+    assert marked != utterance
+    assert detect_opt_out([_Turn("caller", marked)]) is not None
+
+
+@pytest.mark.parametrize(
     "utterance",
     [
         # The agent's own acknowledgement, which contains every keyword there is.

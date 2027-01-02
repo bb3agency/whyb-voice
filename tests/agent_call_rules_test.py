@@ -232,7 +232,7 @@ def test_the_prompt_carries_the_fabrication_rules() -> None:
     assert 'Never say "as I said".' in prompt
     assert "Say only what your facts or the caller said, never a guess: a place" in prompt
     assert (
-        "Read back a number, name, date or amount" in prompt
+        "Read back only a phone number or booked time" in prompt
         and "Read back what you note" not in prompt
     )
     assert "no recap, one goodbye" in prompt

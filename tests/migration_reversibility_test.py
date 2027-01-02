@@ -95,6 +95,10 @@ def _function(source: str, tree: ast.AST, name: str) -> tuple[ast.FunctionDef | 
 #: below re-derives whether it is really data-only rather than trusting the listing — an
 #: exemption that took the author's word for it would be a hole with a comment over it.
 DATA_ONLY_REPAIRS: dict[str, str] = {
+    "f1b7d3e9c5a2": (
+        "marks the AI notice as said on Telugu calls that said it; no DDL beyond the RLS bracket, "
+        "and the value it replaced was wrong"
+    ),
     "e7c3a9d5b1f8": (
         "writes days counted from the call as dates in old call notes; no DDL beyond the RLS "
         "bracket, and a date it wrote cannot be told from one the model wrote"

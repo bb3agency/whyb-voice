@@ -261,7 +261,7 @@ def test_how_to_speak_is_trimmed_only_for_an_example_led_script() -> None:
     old = dict(engine_prompt_layers(_cfg(compile_call_script(_legacy()))))
     assert EXAMPLE_LED_GUIDANCE.split("\n", 2)[1] in led["how_to_speak"]
     assert '"what?" or cannot hear you? Say it shorter.' in led["how_to_speak"]
-    assert "Read back a number" in led["how_to_speak"]
+    assert "Read back only a phone number" in led["how_to_speak"]
     assert "digit by digit" in led["how_to_speak"]
     assert "Speak only Telugu" in led["how_to_speak"]
     assert "never formal or written-style words" in led["how_to_speak"]

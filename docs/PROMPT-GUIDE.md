@@ -154,6 +154,10 @@ In HOW TO SPEAK:
   first. A whole number is read back a few digits at a time. An
   amount that could be a range or a decimal ("one two crores") is read back as the one meant
   ("one to two crores?") before going on: on 24 Oct 2026 an echo saved 120 for 200 (D-883).
+  Nothing else is said back, praised or noted: the next question follows a word or two at most
+  (D-1426). Our call loop leaves out what still comes ("very happy", "very good", "I have noted
+  it"; `turn_checks.adds_nothing`, lists by language in `call_words.json`) and keeps the question,
+  promise or booked time beside it. A caller who asked, thanked or said "note it" is answered so.
 - Amounts the English way, written in the call's own letters ("వన్ ట్వంటీ రూపీస్", "టూ
   క్రోర్స్"), never ₹ or digits (D-861; times are said as people say them). A time or amount
   the caller said goes back in their own words: "six" stays "six" (D-894; "number" became

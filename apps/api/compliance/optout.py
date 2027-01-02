@@ -159,6 +159,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import call_words
+from whyb_shared.invisible_text import plain_joins
 from whyb_shared.turn_checks import in_english
 
 from apps.api.compliance.audit import write_audit
@@ -258,8 +259,11 @@ def normalize_utterance(value: str) -> str:
     pattern covers both spellings. Everything else becomes a space, so punctuation,
     hyphens and the transcript's own formatting cannot hide a phrase ("do-not-call" and
     "do not call" are the same string here).
+
+    Telugu's invisible join mark goes first (`plain_joins`): the voice is sent text without it,
+    so a stored sentence that holds one was never found in what the agent had said.
     """
-    folded = value.translate(_APOSTROPHES).lower()
+    folded = plain_joins(value).translate(_APOSTROPHES).lower()
     return " ".join("".join(c if _is_kept(c) else " " for c in folded).split())
 
 

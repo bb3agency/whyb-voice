@@ -178,6 +178,25 @@ async def test_the_opening_writer_takes_a_greeting_and_sends_a_placed_opening_ba
         await write_opening(_brief(placed=False))
 
 
+async def test_a_mended_opening_keeps_the_name_each_call_fills_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: putting a notice into an owner's opening takes the person's name out of it."""
+    said = {"line": "Hello, this is Varsha from Rytu Khata. Can we talk now?"}
+
+    async def ask(_request: str, _instruction: str, **kw: Any) -> JsonAnswer[Any]:
+        raw = {"opening_line": said["line"], "ai_notice_words": "", "recording_notice_words": ""}
+        return JsonAnswer(value=kw["parse"](raw), capability=CAP, model="fake")
+
+    monkeypatch.setattr(opening_line, "ask_json", ask)
+    owners = "Hello {{lead_name}}, this is Varsha from Rytu Khata. Can we talk now?"
+    with pytest.raises(UnusableAnswerError, match=r"keep \{\{lead_name\}\}"):
+        await write_opening(_brief(placed=True), line=owners, placed=True)
+    said["line"] = owners
+    kept = await write_opening(_brief(placed=True), line=owners, placed=True)
+    assert "{{lead_name}}" in kept.value.line
+
+
 def _context(**changes: Any) -> ScriptContext:
     base = ScriptContext(
         tenant_id=uuid4(),
