@@ -25,6 +25,7 @@ from apps.api.copilot import tools as tools_module
 from apps.api.copilot.actions import WriteRefusedError
 from apps.api.copilot.schemas import CopilotAskIn
 from apps.api.copilot.write_tools_test import _principal, _user_of
+from apps.api.copilot.written_calls import writes_a_call
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -501,5 +502,5 @@ async def test_markup_written_every_time_ends_in_a_plain_sentence(
 
 
 def test_prose_about_actions_is_not_read_as_a_written_call() -> None:
-    assert not service.writes_a_call("I can draft the script for the campaign now.")
-    assert service.writes_a_call("<tool_call>{}</tool_call>")
+    assert not writes_a_call("I can draft the script for the campaign now.")
+    assert writes_a_call("<tool_call>{}</tool_call>")

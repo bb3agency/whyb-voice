@@ -17,6 +17,7 @@ from apps.api.copilot.loop_test import (  # noqa: F401  (`gemini_only` is a fixt
     gemini_only,
 )
 from apps.api.copilot.schemas import CopilotAskIn
+from apps.api.copilot.written_calls import writes_a_call
 from apps.workers import chat
 
 
@@ -33,7 +34,7 @@ def _gate(**changes: Any) -> AnswerGate:
     settings: dict[str, Any] = {
         "live": True,
         "figures": lambda: frozenset({"12", "40"}),
-        "refuse": service.writes_a_call,
+        "refuse": writes_a_call,
     }
     return AnswerGate(**{**settings, **changes})
 

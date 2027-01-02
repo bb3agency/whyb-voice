@@ -46,10 +46,10 @@ async def test_old_notes_are_put_right_and_nothing_else_is() -> None:
         ):
             await session.execute(
                 text(
-                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, started_at, "
-                    "summary, next_step, created_at, updated_at) VALUES (:id, :t, :a, :e, 'outbound', "
-                    "'completed', :at, 'They said \"call me tomorrow\".', :step, now(), "
-                    "'2026-12-21T00:00:00Z')"
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "status, started_at, summary, next_step, created_at, updated_at) "
+                    "VALUES (:id, :t, :a, :e, 'outbound', 'completed', :at, "
+                    "'They said \"call me tomorrow\".', :step, now(), '2026-12-21T00:00:00Z')"
                 ),
                 {
                     "id": call_id,
