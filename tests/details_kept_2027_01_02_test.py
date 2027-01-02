@@ -17,6 +17,7 @@ from whyb_shared.extraction import (
     several_numbers,
     validate_extraction,
 )
+from whyb_shared.lead_fields import with_core
 
 WHEN = ExtractionField(key="timeline", label="When they want it", type="text")
 WHY = ExtractionField(key="purpose", label="What it is for", type="text")
@@ -128,6 +129,28 @@ async def test_details_the_first_reading_left_out_are_asked_for_alone() -> None:
     assert read.summary == "They want a home." and read.valid
     asked = runner.asked[1]["prompt"]
     assert "[4] caller: In two or three months." in asked and "Agree a visit" not in asked
+
+
+async def test_one_thing_said_is_one_detail() -> None:
+    """FAILS IF: when they will buy is filed as when to ring them too."""
+    spec = ExtractionSchemaSpec(fields=with_core([WHEN, WHY]))
+    runner = _Answers(
+        _raw(None),
+        _told(("timeline", 4, "two or three months"), ("preferred_time", 4, "two or three months")),
+    )
+    read = await extract_call(spec, CALL, extractor=runner, moments=MomentsBrief())
+    assert read.data == {"timeline": "two or three months"}
+
+
+async def test_a_choice_is_asked_for_by_what_it_means() -> None:
+    choice = ExtractionField(
+        key="use", label="Use", type="enum", enum_values=["Self-use", "Investment"]
+    )
+    runner = _Answers(_raw(None), _told(("use", 2, "Self-use")))
+    spec = ExtractionSchemaSpec(fields=[choice, WHEN])
+    read = await extract_call(spec, CALL, extractor=runner, moments=MomentsBrief())
+    assert read.data == {"use": "Self-use"}
+    assert "means what they said: Self-use, Investment" in runner.asked[1]["prompt"]
 
 
 async def test_the_second_reading_adds_and_never_replaces() -> None:

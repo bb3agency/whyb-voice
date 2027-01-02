@@ -1551,11 +1551,28 @@ def asks_back(said: str, asked: str) -> bool:
     questions = [s for s in sentences(asked) if is_question(s)]
     if not questions:
         return _asks_or_requests(said)
-    words = _word_keys(said)
-    offered = _word_keys(" ".join(questions))
-    if words and not _asks_by_word(said) and all(_share({word}, offered) for word in words):
+    if _answers_with_our_words(said, questions):
         return False
     return _asks_or_requests(said.replace("?", " ").replace(_WIDE_QUESTION, " "))
+
+
+def _answers_with_our_words(said: str, questions: Sequence[str]) -> bool:
+    words, offered = _word_keys(said), _word_keys(" ".join(questions))
+    return (
+        bool(words) and not _asks_by_word(said) and all(_share({word}, offered) for word in words)
+    )
+
+
+def wants_to_know(said: str, asked: str) -> bool:
+    """`said`, right after the agent's `asked`, asks something of the agent. As `asks_back`, but a
+    "?" counts here unless the line is plainly an answer: in the words of our question, or only a
+    figure. "So you don't know it, to tell me now?" has nothing else to show that it asks."""
+    questions = [s for s in sentences(asked) if is_question(s)]
+    if not _asks_or_requests(said) or caller_signs_off(said):
+        return False
+    if not questions or asks_back(said, asked):
+        return True
+    return not (_answers_with_our_words(said, questions) or states_a_figure(said))
 
 
 def invites_a_note(said: str, asked: str = "") -> bool:
@@ -1584,9 +1601,13 @@ def asks_yes_or_no(said: str) -> bool:
     )
 
 
+#: "No problem", "it's all right": words with a no in them that grant.
+_IT_IS_FINE: Final = _LivePattern(lambda: _say("turn_checks._IT_IS_FINE"), re.IGNORECASE)
+
+
 def says_no(said: str) -> bool:
     """Whether a line turns something down or says that it is not so."""
-    said = in_english(said)
+    said = _IT_IS_FINE.sub(" ", in_english(said))
     return any(pattern.search(said) for pattern in (_NOT_THAT, _CALLER_NOT, _EN_NEGATION))
 
 

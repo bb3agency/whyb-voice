@@ -59,13 +59,26 @@ def _questions(line: str) -> tuple[tuple[str, bool], ...]:
     return tuple(found)
 
 
+_ASKS_DAY: Final = call_words.LivePattern(
+    lambda: call_words.say("asked_questions.asks_a_day"), re.IGNORECASE
+)
+
+
+@lru_cache(maxsize=4096)
+def _wants_when(question: str) -> frozenset[str]:
+    """The day, the time of day or both, when that is what `question` asks for. "Which day suits
+    you?" and "which day can you come and see it?" share two small words and are one question."""
+    day = {"day"} if _ASKS_DAY.search(question) else set()
+    return frozenset(day | ({"time"} if checks.asks_clock_time(question) else set()))
+
+
 def same_question(a: str, b: str, *, cut: bool = False) -> bool:
     """`a` and `b` ask one thing. `cut`: one is only the beginning of what was being asked."""
     first, second = _words(a), _words(b)
     if cut:
         both = min(len(first), len(second))
         return both >= _CUT_WORDS and first[:both] == second[:both]
-    if checks.same_reply(a, b):
+    if checks.same_reply(a, b) or _wants_when(a) & _wants_when(b):
         return True
     left, right = _meaning(a), _meaning(b)
     if min(len(left), len(right)) < 2:
@@ -157,7 +170,9 @@ def may_ask(
 
     Twice on a call. After that when the caller has come back to it or asks for something to be
     done, and once more when they ask something and the question is the whole reply (`alone`): then
-    their answer needs it. Behind an answer it is only the agent going back to its own business."""
+    their answer needs it. Behind an answer it is only the agent going back to its own business,
+    and so is one left alone because the answer before it was taken out: "don't you know the
+    rate?" was met with "which day suits you?" and nothing more (2 Jan 2027)."""
     if found or not counts(question, steps) or checks.gives_action(" ".join(agent_lines[-1:])):
         # Behind something they were given to do, "what do you see?" is how the step is checked.
         return True
