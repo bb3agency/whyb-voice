@@ -199,7 +199,8 @@ def _headline(
     by = catalogue.accept_by(spec, version, today=datetime.now(IST).date())
     if by is not None:
         return (
-            f"This document has changed. Accept it by {ist_day(by)}. Nothing stops before then.",
+            f"This document has changed. Accept it by {ist_day(by)}. Your calls are not stopped "
+            "before then.",
             "reacceptance_required",
         )
     if catalogue.reacceptance_required(spec, version):

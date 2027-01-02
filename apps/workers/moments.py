@@ -55,7 +55,7 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.languages import LANGUAGES
 from whyb_shared.spoken_guard import reads_as_romanised
-from whyb_shared.turn_checks import asks_yes_or_no, names_an_hour
+from whyb_shared.turn_checks import asks_yes_or_no, names_an_hour, states_a_figure
 
 from apps.api.crm.review_words import field_said
 from apps.api.insights.detection import Line, left_open
@@ -468,6 +468,9 @@ def model_moments(
             # offer or question read as the caller's answer.
             continue
         if contradicted(candidate.kind, place[turn.idx], whole):
+            continue
+        if candidate.kind == "price_quoted" and not states_a_figure(turn.text):
+            # "The team will tell you the price" tells none.
             continue
         if candidate.kind == "field_captured" and candidate.field:
             label = _field_label(candidate.field, field_labels)

@@ -82,6 +82,7 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         "teach_questions": _draft("drafts a question the owner can answer", 0.1),
         "again_aim": _draft("one aim for calling a campaign's undecided people again"),
         "campaign_people": _classify("whether a campaign rings the public or other businesses"),
+        "asked_details": _classify("which step of a script finds out each detail to note"),
         "answered_lines": _classify("which lines fit only a call the agent places"),
         "script_edit_map": _draft("places the owner's change on the script's steps", 0.1),
         "kb_gloss": _classify("an English gloss of a knowledge chunk, a retrieval key"),
@@ -129,6 +130,11 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         ),
         "profile_wording": _draft("words the business profile for the owner", 0.3),
         "starter_steps": _draft("a first set of script steps for the business", 0.3),
+        "draft_review": _judge(
+            "hears a draft's lines as a person who takes such calls; a wrong one makes an agent "
+            "sound like a book, or changes a line that was right",
+        ),
+        "owner_facts": _draft("finds the facts an owner typed, copied as they stand", 0.1),
         "step_frame": _draft("the frame around a script's steps", 0.3),
         "step_parts": _draft("fixes lines outside the steps one by one", 0.3),
         "urgent_judgement": _judge(

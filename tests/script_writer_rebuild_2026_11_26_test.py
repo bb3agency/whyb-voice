@@ -28,7 +28,7 @@ from apps.api.agents.script_plan import (
     with_base_ids,
 )
 from apps.api.agents.trade_playbooks import OPENING_STEP_TITLES
-from apps.workers import campaign_script, script_writer, step_writer
+from apps.workers import campaign_script, draft_review, script_writer, step_writer
 from apps.workers.extraction import AssistCapability
 from apps.workers.opening_line import WrittenOpening
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError
@@ -159,6 +159,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeModel:
     model = FakeModel()
     monkeypatch.setattr(step_writer, "ask_json", model)
     monkeypatch.setattr(script_writer, "ask_json", model)
+    monkeypatch.setattr(draft_review, "ask_json", model)
 
     async def opening(brief: ScriptBrief, **kw: Any) -> JsonAnswer[WrittenOpening]:
         line = "Hello {{lead_name}}, this is Asha from Acme Farms about the app; can we talk?"

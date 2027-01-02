@@ -24,7 +24,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
-from apps.api.agents import give_callers_time, script_gate
+from apps.api.agents import give_callers_time, script_gate, script_mended
 from apps.api.agents import service as agents_service
 from apps.api.agents.mistake_fixes import Holder
 from apps.api.agents.trial_calls import attest_own_number, place_trial_call
@@ -668,7 +668,9 @@ async def read_script_versions(
     line_id: UUID, session: Session, _: Reader
 ) -> script_history.ScriptVersionsOut:
     line = await lines.read_line(session, line_id)
-    return await script_history.versions_out(session, "line", line_id, line.script)
+    out = await script_history.versions_out(session, "line", line_id, line.script)
+    out.mended = await script_mended.mended(session, "line", line_id)
+    return out
 
 
 async def _restore(

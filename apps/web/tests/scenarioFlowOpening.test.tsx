@@ -151,7 +151,7 @@ describe("the opening's own editor", () => {
     expect(onChange).toHaveBeenCalledWith({ ...script, outbound_opening_line: "Calling again." });
   });
 
-  it("asks Pip to change the opening alone, by its part name", async () => {
+  it("asks Pip to change the opening alone, by its key", async () => {
     const rewrite = ask();
     await view({ selected: OPENING_KEY, rewriteOpening: rewrite });
     fireEvent.click(await screen.findByRole("button", { name: "Ask Pip to change First thing it says" }));
@@ -159,7 +159,7 @@ describe("the opening's own editor", () => {
       target: { value: "make it warmer" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Rewrite" }));
-    expect(rewrite.onGenerate).toHaveBeenCalledWith("Opening line", "te-IN", "make it warmer");
+    expect(rewrite.onGenerate).toHaveBeenCalledWith("opening_line", "te-IN", "make it warmer");
   });
 
   it("waits for unsaved changes before Pip rewrites it", async () => {

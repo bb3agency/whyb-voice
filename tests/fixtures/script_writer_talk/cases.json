@@ -1,0 +1,132 @@
+{
+  "about": "Calls that only talk, and two that walk a person through a screen (2 Jan 2027). Every business is made up. 'talks' calls name a website, a form, a link or an app and ask nobody to touch one; 'walks' calls do. 'says' names, per step, the agent line of the founder's spoken-style file that the fake writer answers with (trade, place in its list), so no new call wording is written here. 'lines' are faults as a writer or a call made them, for the checks to find, and lines they must leave alone; the Telugu and Hindi ones need native review and are never shown to a caller.",
+  "talks": [
+    {
+      "id": "property_enquiry",
+      "business_type": "real_estate",
+      "business_name": "Lakeside Homes",
+      "main_task": "Call people who asked about our three-bedroom homes on our website and book a site visit. Each home is 1,850 square feet. There is no app and no screen: never mention a button. Offer a visit at 11 AM or 4 PM, for example. After the call we send the location link on WhatsApp.",
+      "steps": [
+        {"key": "need", "name": "What they want", "intent": "Ask whether they want to live there or invest.", "collect": ["Purpose"]},
+        {"key": "budget", "name": "Budget", "intent": "Ask their budget.", "collect": ["Budget range"]},
+        {"key": "visit", "name": "Site visit", "intent": "Ask which day and time suit them for a site visit.", "collect": ["Visit day"]},
+        {"key": "close", "name": "Close", "intent": "Thank them and say goodbye."}
+      ],
+      "says": {"need": ["clinic", 0], "budget": ["real_estate", 1], "visit": ["real_estate", 2], "close": ["real_estate", 0]}
+    },
+    {
+      "id": "clinic_call_back",
+      "business_type": "clinic",
+      "business_name": "Maple Clinic",
+      "main_task": "Call patients who pressed Request a call on our website form. Ask what the visit is for and book an appointment with the doctor.",
+      "steps": [
+        {"key": "reason", "name": "Reason", "intent": "Ask what they want to see the doctor for.", "collect": ["Reason for visit"]},
+        {"key": "slot", "name": "Appointment", "intent": "Ask which day and time suit them for the appointment.", "collect": ["Appointment day"]},
+        {"key": "close", "name": "Close", "intent": "Thank them and say goodbye."}
+      ],
+      "says": {"reason": ["clinic", 0], "slot": ["clinic", 1], "close": ["real_estate", 0]}
+    },
+    {
+      "id": "coaching_demo",
+      "business_type": "education",
+      "business_name": "Bright Steps Coaching",
+      "main_task": "Call parents who filled the online form after they downloaded our brochure. Tell them about our learning app and book a free demo class.",
+      "steps": [
+        {"key": "class", "name": "Class", "intent": "Ask which class the student is in.", "collect": ["Student class"]},
+        {"key": "demo", "name": "Demo class", "intent": "Offer a demo class and ask which day suits them.", "collect": ["Demo day"]},
+        {"key": "close", "name": "Close", "intent": "Thank them and say goodbye."}
+      ],
+      "says": {"class": ["education", 0], "demo": ["education", 1], "close": ["real_estate", 0]}
+    },
+    {
+      "id": "shop_link",
+      "business_type": "retail",
+      "business_name": "Cornerstone Spices",
+      "main_task": "Call customers whose order is due. Ask how much they need this month and which area to deliver to, then our team will send the payment link on WhatsApp.",
+      "steps": [
+        {"key": "much", "name": "Quantity", "intent": "Ask how much they need this month.", "collect": ["Quantity"]},
+        {"key": "area", "name": "Area", "intent": "Ask which area to deliver to.", "collect": ["Delivery area"]},
+        {"key": "close", "name": "Close", "intent": "Thank them and say goodbye."}
+      ],
+      "says": {"much": ["retail", 0], "area": ["retail", 2], "close": ["real_estate", 0]}
+    }
+  ],
+  "walks": [
+    {
+      "id": "app_set_up",
+      "main_task": "Call shop owners who registered but never opened the Till Book app to install it, sign in and add their first sale.",
+      "steps": [
+        {"key": "install", "name": "Install", "intent": "Help them install the app from the Play Store."},
+        {"key": "sign_in", "name": "Sign in with mobile", "intent": "Help them sign in with their mobile number and the OTP."},
+        {"key": "language", "name": "Language", "intent": "Help them choose the language they want."}
+      ]
+    },
+    {
+      "id": "portal_sign_in",
+      "main_task": "Parents have a new fees portal. Walk them through signing in to the portal and downloading the receipt.",
+      "steps": [
+        {"key": "open", "name": "Open the portal", "intent": "Have them open the portal in their browser."},
+        {"key": "receipt", "name": "Receipt", "intent": "Help them download the receipt."}
+      ]
+    }
+  ],
+  "sentences": {
+    "acts": [
+      "Help them install the app and log in with the OTP",
+      "Walk them through the sign up form on our website",
+      "Ask them to open the link we send and tap Pay",
+      "If they have not installed it help them install it",
+      "Have them upload a photo in the app",
+      "1. Install the app",
+      "Tap Add Farm",
+      "Show them how to download the report",
+      "Help farmers who registered but never opened the app to add it to their home screen",
+      "vallaki app install cheyinchali"
+    ],
+    "asks_nothing": [
+      "Call people who asked about our villas on our website",
+      "There is no app and no screen: never mention a button",
+      "Call patients who pressed Request Callback on our website",
+      "Send the link on WhatsApp",
+      "Ask their need and send the download link",
+      "Tell them about our app and book a demo",
+      "Ask whether they have installed the app",
+      "Remind them to pay using the link we send",
+      "After they sign up on our website, call and ask their need",
+      "Do not ask them to download anything",
+      "Help them choose a plan from our website",
+      "Sign up interested people for the demo",
+      "website lo adigina vallaki call cheyali"
+    ]
+  },
+  "lines": {
+    "en-IN": {
+      "noted": ["I have noted that you want to buy in two months.", "Noted, thank you."],
+      "message_taken": "I have noted it, and our team will call you.",
+      "booked": ["I have fixed it.", "Your visit is confirmed."],
+      "team_confirms": "Our team will confirm the time.",
+      "order_confirmed": "Your order is confirmed.",
+      "refused": ["Sorry, 5 PM is not available.", "Visits are only at 11 and 4."]
+    },
+    "te-IN": {
+      "noted": ["మీరు రెండు నెలల్లో కొంటారని నోట్ చేసుకున్నాను.", "మీ ప్లాన్ రాసుకున్నాను."],
+      "message_taken": "నోట్ చేసుకున్నాను, మా టీమ్ మీకు call చేస్తారు.",
+      "booked": ["విజిట్ ఫిక్స్ చేశాను.", "మీ visit confirm అయింది."],
+      "team_confirms": "టైమ్ మా టీమ్ confirm చేస్తారు.",
+      "order_confirmed": "మీ ఆర్డర్ కన్ఫర్మ్ అయింది.",
+      "refused": ["ఐదు గంటలకు కుదరదు అండి.", "11, 4 గంటలకు మాత్రమే ఉంది."]
+    },
+    "hi-IN": {
+      "noted": ["मैंने नोट कर लिया है कि आप दो महीने में लेंगे।", "आपका प्लान लिख लिया है।"],
+      "message_taken": "मैंने नोट कर लिया है, हमारी टीम आपको कॉल करेगी।",
+      "booked": ["विज़िट फिक्स कर दी है।", "आपकी विज़िट कन्फर्म हो गई है।"],
+      "team_confirms": "टाइम हमारी टीम कन्फर्म करेगी।",
+      "order_confirmed": "आपका ऑर्डर कन्फर्म हो गया है।",
+      "refused": ["पाँच बजे संभव नहीं है।", "सिर्फ 11 और 4 बजे हो सकता है।"]
+    }
+  },
+  "twice": {
+    "first": {"name": "What they want", "instruction": "Ask whether they want to live there or invest, and ask when they plan to buy."},
+    "second": {"name": "Buying time", "instruction": "Ask when they plan to buy.", "collect": ["Buying time"]}
+  }
+}

@@ -104,8 +104,9 @@ function objectWords(value: Record<string, unknown>): string | null {
 }
 
 /**
- * What the caller asked for in a choice detail when none of its choices fitted (D-889), in
- * quotes because they are the caller's words, not a choice; `null` when there is none.
+ * What the caller asked for in a choice detail when none of its choices fitted (D-889), or a
+ * number detail told a range, in quotes because they are the caller's words; `null` when there
+ * is none.
  */
 export function unlistedWords(field: { value?: unknown; unlisted?: string | null }): string | null {
   if (capturedValue(field) !== null || !field.unlisted) return null;
@@ -123,5 +124,7 @@ export function expectedButUnsaid(field: { core: boolean; current: boolean }, sa
   return field.current && !field.core && said === null;
 }
 
-/** The note beside an unlisted answer. */
-export const UNLISTED_NOTE = () => say("Not one of the choices");
+/** The note beside an unlisted answer to a choice; a range beside a number needs none. */
+export function unlistedNote(field: { value?: unknown; type?: string; unlisted?: string | null }): string | null {
+  return field.type === "enum" && unlistedWords(field) ? say("Not one of the choices") : null;
+}

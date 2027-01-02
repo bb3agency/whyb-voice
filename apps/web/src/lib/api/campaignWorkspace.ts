@@ -89,12 +89,16 @@ function useWorkspaceMutation<TIn>(
 }
 
 export function useSaveMainTask(session: Session, campaignId: string) {
-  return useWorkspaceMutation(session, campaignId, (main_task: string) =>
-    apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/main-task`, {
+  const client = useQueryClient();
+  return useWorkspaceMutation(session, campaignId, async (main_task: string) => {
+    const saved = await apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/main-task`, {
       method: "PUT",
       body: { main_task },
-    }),
-  );
+    });
+    // The server looks at once for what the new goal changes in what its calls note.
+    void client.invalidateQueries({ queryKey: ["lead-suggestions", session.orgSlug] });
+    return saved;
+  });
 }
 
 /**

@@ -95,6 +95,56 @@ def test_a_waiting_draft_opens_the_page_and_drift_alone_offers_nothing_to_press(
     assert [f for f in drifted.fixes if f.component == "live"] == []
 
 
+def test_an_agent_that_cannot_go_live_is_not_ready_to() -> None:
+    """FAILS IF: the client reads "well set up" while the operator's page says the same account
+    is not ready for calls, or the score does not say what is missing."""
+    waiting = replace(FULL, published=False, live=False, knowledge_items=1)
+    assert readiness.score(waiting, now=NOW).score == 90
+    out = readiness.score(
+        replace(waiting, blockers=("business_hours_missing", "branch_missing")), now=NOW
+    )
+    assert out.score == 65
+    live = next(c for c in out.components if c.key == "live")
+    assert (live.points, live.state) == (0, "none")
+    assert live.detail == "Cannot go live yet. Add your opening hours. Add your address."
+    assert (out.fixes[0].action, out.fixes[0].href, out.fixes[0].points) == (
+        readiness.PROFILE_FIX,
+        "/settings/business?mode=steps&step=hours",
+        25,
+    )
+    one = readiness.score(replace(waiting, blockers=("service_missing",)), now=NOW)
+    assert one.fixes[0].action == "Add at least one thing you offer."
+
+
+def test_an_agent_already_live_loses_nothing_for_a_missing_business_detail() -> None:
+    """A publish of a live agent never asks for them, so callers do hear it."""
+    out = readiness.score(replace(FULL, blockers=("branch_missing",)), now=NOW)
+    assert out.score == 100
+
+
+async def test_the_score_and_the_business_details_page_name_the_same_missing_things() -> None:
+    """The operator's "Not ready for calls" is the profile's `blockers`; the score reads the
+    same rule for the agent it is about."""
+    tenant_id, slug, token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+        await session.execute(
+            text("UPDATE agents SET status = 'draft', direction = 'inbound' WHERE id = :a"),
+            {"a": agent_id},
+        )
+    headers = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
+    async with _client() as http:
+        profile = (await http.get("/v1/business-profile", headers=headers)).json()
+        one = (await http.get(f"/v1/agents/{agent_id}/readiness", headers=headers)).json()
+        every = (await http.get("/v1/readiness", headers=headers)).json()
+    assert profile["blockers"]
+    live = next(c for c in one["components"] if c["key"] == "live")
+    assert live["points"] == 0
+    for blocker in profile["blockers"]:
+        assert blocker["message"] in live["detail"]
+    assert every["score"] == one["score"]
+
+
 def test_fixes_come_biggest_first_with_ties_in_component_order() -> None:
     empty = readiness.ReadinessInputs(
         agent_id=AGENT,

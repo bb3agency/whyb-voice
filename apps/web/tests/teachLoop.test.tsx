@@ -10,6 +10,7 @@ import { TryChat } from "@/components/improvement/TryChat";
 import { STAYED_QUIET } from "@/components/rehearse/rehearseModel";
 import type { Me } from "@/lib/api/client";
 import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launcher";
+import { useCopilotSurfaceHolder } from "@/lib/copilot/registry";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { businessProfileFixture } from "./businessProfileFixture";
@@ -139,6 +140,27 @@ describe("the teach box", () => {
       READ_FILE_REQUEST,
     ]);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("does not offer Pip the box the words came from, until they are changed", async () => {
+    // Pip filled the box with the same words and said to save there, where the only button asks
+    // Pip again: the owner went round in a circle (2 Jan 2027).
+    const seen: { holder: ReturnType<typeof useCopilotSurfaceHolder> } = { holder: null };
+    function Probe() {
+      seen.holder = useCopilotSurfaceHolder();
+      return null;
+    }
+    render(<Probe />);
+    await renderKnowledge();
+    await chooseSomethingElse();
+    const box = await screen.findByLabelText("What should your agents know?");
+    const offered = () => seen.holder?.read().fields.map((field) => field.id) ?? [];
+    fireEvent.change(box, { target: { value: "Chilli powder is 120 rupees." } });
+    await waitFor(() => expect(offered()).toContain("kb-teach"));
+    fireEvent.click(screen.getByRole("button", { name: "Teach this" }));
+    await waitFor(() => expect(offered()).not.toContain("kb-teach"));
+    fireEvent.change(box, { target: { value: "Chilli powder is 130 rupees." } });
+    await waitFor(() => expect(offered()).toContain("kb-teach"));
   });
 
   /** A microphone that records one word, and an upload answered with a voice note being read. */

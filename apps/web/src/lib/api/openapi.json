@@ -45455,6 +45455,36 @@
         "title": "HeardAckOut",
         "type": "object"
       },
+      "HeardOpeningOut": {
+        "additionalProperties": false,
+        "description": "One opening with the notices switched on, where they make it other words than were typed.",
+        "properties": {
+          "ai": {
+            "title": "Ai",
+            "type": "boolean"
+          },
+          "opening": {
+            "title": "Opening",
+            "type": "string"
+          },
+          "recording": {
+            "title": "Recording",
+            "type": "boolean"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening",
+          "words",
+          "ai",
+          "recording"
+        ],
+        "title": "HeardOpeningOut",
+        "type": "object"
+      },
       "HeardOut": {
         "additionalProperties": false,
         "description": "On how many of the calls read agents used the words. For a swap, `calls` is the formal\nword and `instead` the spoken one that should replace it.",
@@ -57709,6 +57739,47 @@
           "expected_role"
         ],
         "title": "MemberRoleIn",
+        "type": "object"
+      },
+      "MendedLineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "now": {
+            "title": "Now",
+            "type": "string"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "was": {
+            "title": "Was",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "part",
+          "was",
+          "now",
+          "why"
+        ],
+        "title": "MendedLineOut",
         "type": "object"
       },
       "MessageButton": {
@@ -79123,6 +79194,14 @@
             "title": "Findings",
             "type": "array"
           },
+          "heard": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HeardOpeningOut"
+            },
+            "title": "Heard",
+            "type": "array"
+          },
           "size": {
             "anyOf": [
               {
@@ -79375,6 +79454,35 @@
           "special_targets"
         ],
         "title": "ScriptLimitsOut",
+        "type": "object"
+      },
+      "ScriptMendedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before_version_id": {
+            "format": "uuid",
+            "title": "Before Version Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/MendedLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "before_version_id",
+          "lines"
+        ],
+        "title": "ScriptMendedOut",
         "type": "object"
       },
       "ScriptOut": {
@@ -79696,6 +79804,16 @@
               }
             ],
             "title": "Current Version Id"
+          },
+          "mended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptMendedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "put_back": {
             "$ref": "#/components/schemas/ScriptPutBackOut"
@@ -82594,6 +82712,26 @@
         "title": "SiteReadIn",
         "type": "object"
       },
+      "SittingOut": {
+        "additionalProperties": false,
+        "description": "One opening of a day, in minutes after midnight, India time.",
+        "properties": {
+          "closes": {
+            "title": "Closes",
+            "type": "integer"
+          },
+          "opens": {
+            "title": "Opens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opens",
+          "closes"
+        ],
+        "title": "SittingOut",
+        "type": "object"
+      },
       "SituationChoicesOut": {
         "additionalProperties": false,
         "properties": {
@@ -83793,6 +83931,93 @@
           "earlier_versions"
         ],
         "title": "SourceOut",
+        "type": "object"
+      },
+      "SpanDayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "sittings": {
+            "items": {
+              "$ref": "#/components/schemas/SittingOut"
+            },
+            "title": "Sittings",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "total",
+          "needs_you",
+          "cancelled",
+          "closed",
+          "sittings"
+        ],
+        "title": "SpanDayOut",
+        "type": "object"
+      },
+      "SpanOut": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/SpanDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "hours_given": {
+            "title": "Hours Given",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "with_whom": {
+            "items": {
+              "type": "string"
+            },
+            "title": "With Whom",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "hours_given",
+          "days",
+          "with_whom",
+          "items"
+        ],
+        "title": "SpanOut",
         "type": "object"
       },
       "SpeakingRateByProviderOut": {
@@ -121568,6 +121793,75 @@
           "appointments"
         ],
         "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/appointments/span": {
+      "get": {
+        "operationId": "read_span_v1_appointments_span_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 42,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The bookings of some days in a row, for a calendar",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
       }
     },
     "/v1/appointments/{appointment_id}": {

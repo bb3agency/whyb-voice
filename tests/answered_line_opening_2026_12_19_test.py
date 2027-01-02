@@ -178,6 +178,25 @@ async def test_the_opening_writer_takes_a_greeting_and_sends_a_placed_opening_ba
         await write_opening(_brief(placed=False))
 
 
+async def test_a_mended_opening_keeps_the_name_each_call_fills_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: putting a notice into an owner's opening takes the person's name out of it."""
+    said = {"line": "Hello, this is Varsha from Rytu Khata. Can we talk now?"}
+
+    async def ask(_request: str, _instruction: str, **kw: Any) -> JsonAnswer[Any]:
+        raw = {"opening_line": said["line"], "ai_notice_words": "", "recording_notice_words": ""}
+        return JsonAnswer(value=kw["parse"](raw), capability=CAP, model="fake")
+
+    monkeypatch.setattr(opening_line, "ask_json", ask)
+    owners = "Hello {{lead_name}}, this is Varsha from Rytu Khata. Can we talk now?"
+    with pytest.raises(UnusableAnswerError, match=r"keep \{\{lead_name\}\}"):
+        await write_opening(_brief(placed=True), line=owners, placed=True)
+    said["line"] = owners
+    kept = await write_opening(_brief(placed=True), line=owners, placed=True)
+    assert "{{lead_name}}" in kept.value.line
+
+
 def _context(**changes: Any) -> ScriptContext:
     base = ScriptContext(
         tenant_id=uuid4(),
@@ -322,7 +341,8 @@ async def test_an_owners_own_opening_is_warned_about_and_kept(
     context = _context(asked_from=base, saved=base)
     result = await write_script(WriteRequest("whole", context, time.monotonic(), base=base))
     assert result.script.opening_line == REQUESTED and not seams.asked
-    assert any(p.part == "opening_line" and "call you place" in p.rule for p in result.left_out)
+    asked = [p.rule for p in result.left_out if p.part == "opening_line"]
+    assert any("People ring this line themselves" in q and q.endswith("?") for q in asked)
 
 
 async def test_a_one_part_ask_is_read_too(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -340,7 +360,7 @@ async def test_a_one_part_ask_is_read_too(monkeypatch: pytest.MonkeyPatch) -> No
 def _edit_seams(monkeypatch: pytest.MonkeyPatch, said: str) -> None:
     """An edit whose map names the opening, which the parts writer answers with `said`."""
 
-    async def edit_map(*_args: Any) -> JsonAnswer[Any]:
+    async def edit_map(*_args: Any, **_kw: Any) -> JsonAnswer[Any]:
         mapped = script_writer.EditMap(parts={"opening_line": "fix it"})
         return JsonAnswer(value=mapped, capability=CAP, model="fake")
 

@@ -1250,6 +1250,11 @@ PROCEDURE_LEAD: Final = (
 #: that waits for what the caller sees, which says so on its own line (`check_wait`): refused
 #: on every tap, the agent questioned a farmer after each one (founder, 29 Nov 2026).
 ACTIONS_LEAD: Final = "One a turn, never two, then stop:"
+#: Opens the list of a step that only talks (`talk_points`): what to ask or say there, none of it
+#: a thing the person does, so none of the walk-through rules. On a call of 2 Jan 2027 a list of
+#: questions compiled as actions had the agent say "let us plan a visit" as a turn of its own and
+#: ask for the day in the next one.
+TALK_POINTS_LEAD: Final = "To cover, as the talk goes, leaving out what they have answered:"
 #: Said once above every step's example turns, in an example-led script (any stage with
 #: `examples`, DESIGN §3.5). Under `PROCEDURE_HEADER` each step keeps only its name, the
 #: actions its engine step could not hold, and its turns: the step's intent, actions and
@@ -1267,7 +1272,11 @@ STEP_EXAMPLES_LEAD: Final = (
 )
 #: The objections section's lead, worded as the example turns are: an answer is what to say,
 #: not a line to recite.
-OBJECTIONS_LEAD: Final = "[OBJECTIONS] What to answer, not words to copy."
+#: "Once they say it": beside a step about the budget, "tell me the price now" and its answer were
+#: read out to callers who had only named their budget (three calls of 2 Jan 2027).
+OBJECTIONS_LEAD: Final = (
+    "[OBJECTIONS] What to answer once they say it, never before; not words to copy."
+)
 #: How each kind of example turn is labelled after the language's name.
 _MOMENT_LABELS: Final = (
     ("confused", "if confused"),
@@ -1421,6 +1430,44 @@ _AGENTS_OWN: Final = LivePattern(
     lambda: rf"\b(?:{say('call_script._AGENTS_OWN')})\b", re.IGNORECASE
 )
 _SENTENCE: Final = re.compile(r"[.!?;:\n]+")
+#: An entry of a step's list that is the agent's own talk ("Ask when they plan to buy"), not one
+#: that asks the person to do something ("Ask them to open the app").
+_TALKS: Final = LivePattern(lambda: rf"^(?:{say('call_script._TALKS')})\b", re.IGNORECASE)
+_LABEL_WORD: Final = re.compile(r"[^\W\d_]{3,}")
+
+
+def _label_words(text: str) -> set[str]:
+    return {word.casefold() for word in _LABEL_WORD.findall(text)}
+
+
+def talk_points(stage: ConversationStage) -> bool:
+    """Whether everything in `stage`'s step-by-step list is the agent's talk: a thing to ask or
+    say, or a detail the step collects by its name ("Budget range"). Such a list is no
+    walk-through: the person does nothing on it, and nothing in it waits for them."""
+    from whyb_shared.spoken_moves import english_steps, names_caller_action
+
+    details = [_label_words(label) for label in stage.collect]
+
+    def talked(step: ProcedureStep) -> bool:
+        action = step.action.strip()
+        if checked_for(step.wait_for) or names_caller_action(action):
+            return False
+        if _TALKS.match(action):
+            return True
+        words = _label_words(action)
+        return not english_steps(action) and any(words & detail for detail in details)
+
+    return bool(stage.procedure) and all(talked(step) for step in stage.procedure)
+
+
+def _walked(stage: ConversationStage) -> bool:
+    """A step with a list of things the person does."""
+    return bool(stage.procedure) and not talk_points(stage)
+
+
+def guides(text: str) -> bool:
+    """Whether `text` leads the person through doing something themselves."""
+    return _GUIDES.search(text) is not None
 
 
 def in_order(stage: ConversationStage, *, lists_actions: bool = False) -> bool:
@@ -1440,7 +1487,7 @@ def in_order(stage: ConversationStage, *, lists_actions: bool = False) -> bool:
     Read from structure and the English instruction, so it holds in every call language. Not a
     stored field: `ConversationStage` forbids unknown ones, so a release before it could not
     load a script saved with it."""
-    if stage.procedure or says_scenario_line(stage) or says_instruction(stage):
+    if _walked(stage) or says_scenario_line(stage) or says_instruction(stage):
         return True
     # Imported here: `spoken_moves` reads `spoken_guard`, which imports this module.
     from whyb_shared.spoken_moves import english_clauses, english_steps
@@ -1467,7 +1514,7 @@ def ordered_stages(script: CallScript) -> list[bool]:
     """`in_order` for each stage, in list order. A script its owner set to "strict" is all in
     order, and compiles as it did before there were two kinds."""
     strict = script.adherence == "strict"
-    lists = any(stage.procedure for stage in script.stages)
+    lists = any(_walked(stage) for stage in script.stages)
     return [strict or in_order(stage, lists_actions=lists) for stage in script.stages]
 
 
@@ -1550,8 +1597,15 @@ def _with_actions(stage: ConversationStage, detail: str) -> str:
     if not (stage.has_examples and stage.procedure):
         return detail
     pointer = examples_pointer(stage.name, actions=True)
-    lead = CHECKED_ACTIONS_LEAD if has_checkpoints(stage) else ACTIONS_LEAD
-    for waits in (True, False):
+    talk = talk_points(stage)
+    lead = (
+        TALK_POINTS_LEAD
+        if talk
+        else CHECKED_ACTIONS_LEAD
+        if has_checkpoints(stage)
+        else ACTIONS_LEAD
+    )
+    for waits in (False,) if talk else (True, False):
         actions = " ".join(
             _action_line(i, s, waits=waits) for i, s in enumerate(stage.procedure, 1)
         )
@@ -1687,8 +1741,12 @@ def walks_through(script: CallScript) -> bool:
     (`PROCEDURE_LEAD`, `STEPS_LEAD`); a receptionist's or a booking script's stages are things
     the agent says and asks, and a rule about waiting for a tap is noise to them."""
     return any(
-        stage.procedure
-        or depends_on_device(f"{stage.name} {stage.instruction} {stage.sounds_like}")
+        _walked(stage)
+        or (
+            depends_on_device(f"{stage.name} {stage.instruction} {stage.sounds_like}")
+            # "Ask what they saw on the website" names a screen and has nothing done on it.
+            and in_order(stage)
+        )
         for stage in script.stages
         if stage.instruction.strip()
     )
@@ -2279,6 +2337,23 @@ def _procedures(stages: Sequence[ConversationStage]) -> str:
 _COMPILED_ACTION: Final = re.compile(r"(?:^|(?<=\s))\d{1,2}\.\s")
 
 
+def compiled_answers(prompt: str) -> list[tuple[str, str]]:
+    """The script's objections inside `prompt`, each with its answer, read back as
+    `compiled_waits` is."""
+    _, found, rest = prompt.partition("[OBJECTIONS]")
+    answers: list[tuple[str, str]] = []
+    asked = ""
+    for line in rest.split("\n")[1:] if found else ():
+        if line.startswith("["):
+            break
+        if line.startswith("Q: "):
+            asked = line[3:].strip()
+        elif line.startswith("A: ") and asked:
+            answers.append((asked, line[3:].strip()))
+            asked = ""
+    return answers
+
+
 def compiled_waits(prompt: str) -> list[tuple[str, str]]:
     """Each small step of the script inside `prompt` that waits for something, as (action, what it
     waits for), in the order the script walks them. Read back from the compiled text because that
@@ -2599,6 +2674,7 @@ __all__ = [
     "STOPPED_EARLY_RULE",
     "STYLE_HEADER",
     "TALK_OUTCOMES_LEAD",
+    "TALK_POINTS_LEAD",
     "V1_FAQ_HEADER",
     "CallScript",
     "CanvasPosition",
@@ -2629,12 +2705,14 @@ __all__ = [
     "check_wait",
     "checked_for",
     "compile_call_script",
+    "compiled_answers",
     "compiled_waits",
     "done_when",
     "examples_pointer",
     "extract_variable_names",
     "fill_spoken_line",
     "fixed_ending",
+    "guides",
     "has_checkpoints",
     "in_order",
     "is_example_led",
@@ -2659,6 +2737,7 @@ __all__ = [
     "splice_quick_facts",
     "stage_steps",
     "substitute_variables",
+    "talk_points",
     "unplaced_lines",
     "upgrade_to_v2",
     "walks_through",

@@ -261,7 +261,7 @@ def test_how_to_speak_is_trimmed_only_for_an_example_led_script() -> None:
     old = dict(engine_prompt_layers(_cfg(compile_call_script(_legacy()))))
     assert EXAMPLE_LED_GUIDANCE.split("\n", 2)[1] in led["how_to_speak"]
     assert '"what?" or cannot hear you? Say it shorter.' in led["how_to_speak"]
-    assert "Read back a number" in led["how_to_speak"]
+    assert "Read back only a phone number" in led["how_to_speak"]
     assert "digit by digit" in led["how_to_speak"]
     assert "Speak only Telugu" in led["how_to_speak"]
     assert "never formal or written-style words" in led["how_to_speak"]
@@ -299,3 +299,11 @@ def test_the_example_led_rules_move_the_platform_revision(monkeypatch: pytest.Mo
         with monkeypatch.context() as patch:
             patch.setattr(module, name, getattr(module, name) + " x")
             assert platform_prompt_revision() != before, name
+
+
+def test_both_forms_of_how_to_speak_forbid_asking_what_was_said() -> None:
+    """FAILS IF: a script with example turns loses the rule the longer form has: told "tomorrow,
+    around three", the agent asked for the time (call of 2 Jan 2027)."""
+    rule = "Never re-ask what they said."
+    assert rule in VOICE_STYLE_GUIDANCE
+    assert rule in EXAMPLE_LED_GUIDANCE

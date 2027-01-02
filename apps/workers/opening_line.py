@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from whyb_shared.business_frame import BUSINESS_FRAME
+from whyb_shared.call_words import extend, say
 from whyb_shared.opening_notices import (
     WOVEN_AI_CHARS,
     WOVEN_RECORDING_CHARS,
@@ -59,6 +60,7 @@ from whyb_shared.spoken_guard import (
     textbook_problem,
     unintroduced_opening_problem,
 )
+from whyb_shared.spoken_style import style_for
 
 from apps.api.agents.call_rules import (
     ANSWERED_CALL_RULE,
@@ -75,6 +77,7 @@ from apps.api.core.logging import get_logger
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.extraction import TenantModelLeg
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
+from apps.workers.step_writer import letters_notes
 
 log = get_logger(__name__)
 
@@ -312,6 +315,18 @@ LINE_PLACED_TASK: Final = (
 )
 
 
+#: Where the words sit in a line written afresh (`WOVEN_AI_RULE` is what they say). "I am an AI
+#: assistant." after the introduction sounded like a warning beside it (2 Jan 2027).
+AI_IN_INTRODUCTION: Final = (
+    " Greet them first. Say that it is an AI assistant inside the introduction, with its name and "
+    "the business, never as a sentence of its own."
+)
+
+
+def _ai_in_introduction(brief: ScriptBrief) -> str:
+    return AI_IN_INTRODUCTION if brief.woven is not None and brief.woven.ai else ""
+
+
 def opening_request(
     brief: ScriptBrief,
     *,
@@ -331,7 +346,7 @@ def opening_request(
         f"Its problems: {'; '.join(problems)}. Write the opening_line again with every "
         "problem fixed, keeping what it says about this business."
         if line.strip() and problems
-        else "Write the opening_line for this agent."
+        else "Write the opening_line for this agent." + _ai_in_introduction(brief)
     )
     rules = opening_rules(
         brief.language,
@@ -342,7 +357,8 @@ def opening_request(
         agent_name=brief.agent_name,
         answered=brief.answers_calls() and not placed,
     )
-    return f"{brief.user_message()}\n\nRules for opening_line:\n{rules}\n\n{task}"
+    told = "\n".join((brief.user_message(), *letters_notes(brief.language, brief.description)))
+    return f"{told}\n\nRules for opening_line:\n{rules}\n\n{task}"
 
 
 _QUOTED: Final = re.compile(r"“[^”]*”")
@@ -362,6 +378,44 @@ def everyday_opening(line: str, language: str | None, said: SaidNotices) -> str:
     )
     # A notice may run over two sentences: its words are kept beside the line and must be in it.
     return out if all(words in out for words in notices) else line
+
+
+#: A line's first word, which in each language's own starter opening is its greeting.
+_FIRST_WORD: Final = re.compile(r"^[^\s,.!?\N{DEVANAGARI DANDA}]+")
+
+
+def _greetings(language: str | None) -> str:
+    """The greetings a line in `language` may open with: the founder's list, and the one the
+    language's own starter opening says, so a language with no list has its own."""
+    style = style_for(language)
+    own = _FIRST_WORD.match((style.openings or {}).get("inbound", "")) if style else None
+    listed = extend(
+        say("spoken_guard._GREETING_HEAD.greetings.english"),
+        "spoken_guard._GREETING_HEAD.greetings",
+    )
+    return f"{listed}|{re.escape(own.group(0))}" if own is not None else listed
+
+
+def greeting_first(line: str, language: str | None) -> str:
+    """`line` with its greeting before the person's name, as people say it and as
+    `NAME_PLACEMENT_RULE` asks: a draft opened "{{lead_name}}, hello" (2 Jan 2027). Only the
+    two change places; a title said with either goes with the name."""
+    titles = extend(
+        say("spoken_guard._GREETING_HEAD.honorifics.english"),
+        "spoken_guard._GREETING_HEAD.honorifics",
+    )
+    found = re.match(
+        rf"^\s*(?P<name>\{{\{{\s*\w*name\w*\s*\}}\}})(?P<title>\s+(?:{titles}))?\s*[,.!]?\s*"
+        rf"(?P<hello>{_greetings(language)})(?![^\s,.!?\N{{DEVANAGARI DANDA}}])"
+        rf"(?P<after>\s+(?:{titles})(?![^\s,.!?\N{{DEVANAGARI DANDA}}]))?\s*[,.!]?\s*",
+        line,
+        re.IGNORECASE,
+    )
+    if found is None:
+        return line
+    title = found["title"] or found["after"] or ""
+    hello = found["hello"]
+    return f"{hello[:1].upper()}{hello[1:]} {found['name']}{title}, {line[found.end() :]}"
 
 
 #: How far into an opening it says who is calling: a greeting may be a sentence of its own.
@@ -423,6 +477,10 @@ class WrittenOpening:
         )
 
 
+#: What a call fills in: `{{lead_name}}`.
+_FILLED_IN: Final = re.compile(r"\{\{\w+\}\}")
+
+
 async def write_opening(
     brief: ScriptBrief,
     *,
@@ -459,11 +517,23 @@ async def write_opening(
             if brief.woven is not None
             else SaidNotices()
         )
-        written = names_as_given(everyday_opening(written, brief.language, said), names)
+        written = greeting_first(everyday_opening(written, brief.language, said), brief.language)
+        written = names_as_given(written, names)
         said = _still_named(said, written, names)
         found = _writer_problems(
             written, brief, names, lint, said, placed=placed, placed_rules=placed_rules
         )
+        # A line being mended keeps what each call fills in: an owner's "{{lead_name}}" was written
+        # out of the line while a notice was put into it. Not on a call that is answered, where
+        # nobody's name is known yet and the line is mended to ask for none.
+        found = [
+            *found,
+            *(
+                f"{OPENING_PATH}: keep {filled} as the line has it"
+                for filled in dict.fromkeys(_FILLED_IN.findall(line))
+                if filled not in written and (placed or brief.direction != "inbound")
+            ),
+        ]
         if found:
             # The rules it broke without what they quote: the line is the business's words
             # (hard rule 6), and a count alone never said which rule kept refusing one.
@@ -505,6 +575,7 @@ __all__ = [
     "PLACED_TASK",
     "WrittenOpening",
     "everyday_opening",
+    "greeting_first",
     "length_problem",
     "names_as_given",
     "opening_problems",

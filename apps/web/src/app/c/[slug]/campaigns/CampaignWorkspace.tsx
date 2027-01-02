@@ -48,6 +48,7 @@ import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVer
 import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { languageName as baseLanguageName } from "@/lib/languageNames";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
@@ -68,6 +69,7 @@ import { SOURCES_HINT, SOURCES_INFO } from "./AddSource";
 import { GENERATE_LABEL, PipGenerateBand } from "./PipGenerateBand";
 import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaignSections";
 import { CopyScript, ScriptMenu } from "./CopyScript";
+import { PipMended } from "./PipMended";
 import { ScriptHead, stepCount } from "./ScriptHead";
 import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
@@ -429,6 +431,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const save = useSaveCampaignScript(session, campaignId);
   const restore = useRestoreCampaignScript(session, campaignId);
   const restoreFeedback = useActionFeedback(restore, { errorDisplay: "inline", successToast: restoredToast });
+  const undoMended = useActionFeedback(useRestoreCampaignScript(session, campaignId), { errorTitle: "Could not undo it", successToast: "Your script is as it was before Pip changed it" });
   const versions = useScriptVersions(session, { kind: "campaign", id: campaignId }, space.script, space.script != null);
   const rewrite = useRewriteStepOutcomes(session, campaignId);
   const rewriteFeedback = useActionFeedback(rewrite, { errorDisplay: "inline", successToast: "Pip is rewriting every “Done when…”" });
@@ -504,6 +507,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
       ),
     ),
   ];
+  // As the hints name it ("in Hindi"); a language this table has no name for keeps their general words.
+  const spoken = baseLanguageName(main) ?? undefined;
   const reviewLanguages = flowLanguages.map((tag) => ({ tag, name: languageName(tag) }));
   const generatePart = settings
     ? {
@@ -591,6 +596,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           proposal={proposal.script}
           notes={proposal.why}
           languages={reviewLanguages}
+          language={spoken}
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
           onApply={(next) => keep(next, script ?? EMPTY_SCRIPT, proposal.id)}
@@ -719,6 +725,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             steps={false}
             generatePart={generatePart}
             languages={reviewLanguages}
+            language={spoken}
             saving={save.isPending && !savedFromFlow}
             refusal={savedFromFlow ? undefined : saveRefusal}
             onOpenPart={() => {
@@ -738,11 +745,14 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         <div>
           {script ? (
             <>
+              <PipMended versions={versions.data} canUndo={canWrite && !editorDirty} undo={undoMended} />
               <ScriptHead
                 agent={agent}
                 script={script}
                 // A campaign only places calls, and they open on `opening_line` (`openingOf`).
                 openings={OPENS_WITH}
+                heard={checks.data?.heard}
+                noticesHref={`/c/${session.orgSlug}/settings/call-notices`}
                 onOpening={canWrite ? () => setFlowAsk({ at: "opening" }) : undefined}
                 onGoal={canWrite ? () => openPart("goal") : undefined}
                 onSteps={() => setFlowAsk({ at: "steps" })}

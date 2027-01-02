@@ -5,15 +5,18 @@
  * nearest scrolling box (the app's main column) or the window.
  *
  * Only an element on screen is held: one the reader has scrolled away from is left alone.
+ * `again` finds it after the change, where the change may have drawn it anew somewhere else.
  */
-export function keepInView(element: HTMLElement | null): void {
+export function keepInView(element: HTMLElement | null, again: () => HTMLElement | null = () => element): void {
   if (!element || typeof window === "undefined") return;
   const before = element.getBoundingClientRect().top;
   if (before < 0 || before > window.innerHeight) return;
   window.requestAnimationFrame(() => {
-    const moved = element.getBoundingClientRect().top - before;
+    const now = again();
+    if (!now) return;
+    const moved = now.getBoundingClientRect().top - before;
     if (Math.abs(moved) < 1) return;
-    const box = scrollingAncestor(element);
+    const box = scrollingAncestor(now);
     if (box) box.scrollTop += moved;
     else window.scrollBy(0, moved);
   });

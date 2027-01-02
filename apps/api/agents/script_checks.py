@@ -106,6 +106,7 @@ from apps.api.agents.script_lint import (
     untaken_time_problems,
     unwired_way_out_problems,
 )
+from apps.api.agents.talk_checks import booked_claim_problems
 
 Severity = Literal["block", "warn"]
 #: What a check reads. `opening`: the two openings; `instruction`: a step's English
@@ -567,7 +568,7 @@ def _latin_words(script: CallScript, ctx: CheckContext) -> list[str]:
 
 
 def _unasked(script: CallScript, ctx: CheckContext) -> list[str]:
-    return unasked_problems(script, ctx.lint.collect, ctx.lint.call_back)
+    return unasked_problems(script, ctx.lint.collect, ctx.lint.call_back, ctx.lint.asked_read)
 
 
 def _judged_asks(script: CallScript, ctx: CheckContext) -> list[str]:
@@ -981,6 +982,19 @@ CHECKS: Final[tuple[Check, ...]] = (
         "script_lint._WHATSAPP, _SMS, _CALL_BACK, _BOOKS, _HANDS_OVER",
         _promise,
     ),
+    # A time said to be booked, fixed or confirmed by an agent with no action that books: nobody
+    # has booked it, and the caller comes for it (2 Jan 2027). Warns, as a line that may be about
+    # something else the words do not tell apart; the writer never offers one of its own.
+    Check(
+        "booked_claim",
+        frozenset({"scripts", "examples", "instruction", "frame"}),
+        ANY_LANGUAGE,
+        BOTH_LETTERS,
+        "warn",
+        "Say only that the team will confirm the day and time.",
+        "talk_checks._BOOKED",
+        _with_lint(booked_claim_problems),
+    ),
     # A placed call put off the wrong way round (`script_lint.PLACED_LATER_RULE`): asked to
     # ring the business, or promised a call at a time the account may not keep. Wrong on
     # every call it reaches, whoever wrote it, so it blocks like a promise.
@@ -1207,7 +1221,7 @@ CHECKS: Final[tuple[Check, ...]] = (
         ENGLISH,
         LATIN,
         "warn",
-        "Go on from their yes with what the call will do for them; never say why again.",
+        "Go on from their yes with this step's own first question or action; never say why again.",
         "call_words.json (English)",
         _with_lint(reason_redone_problems),
         flow=True,
@@ -1482,6 +1496,12 @@ def _at(node: Any, path: str) -> Any:
 #: rewrote eight owner instructions, dropped the iPhone path and added the call backs the
 #: owner had forbidden. A finding there stays a warning for the owner, never a rewrite.
 _STEP_PLAN: Final = re.compile(r"^stages\.\d+\.(?:instruction|procedure\.\d+\.action)$")
+
+
+def text_at(script: CallScript, finding: str) -> str | None:
+    """The one line `finding` is about, its spaces made one; None where it is about no one line."""
+    held = _node(script, finding.partition(": ")[0])
+    return " ".join(held.split()) if isinstance(held, str) else None
 
 
 def repairable(script: CallScript, finding: str, *, writing: bool = False) -> bool:

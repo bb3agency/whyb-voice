@@ -31,26 +31,29 @@ export type PartKey =
   | "adherence";
 
 /**
- * Each part's name on screen (`label`, the owner's words) and the name Pip is asked for it by
- * (`asks`), when that differs: a one-part rewrite sends the part by name
- * (`CampaignProposalIn.part`, `agents/script_proposals.part_paths`), and the server and the
- * writer know the older names, so renaming a label never changes what is sent.
+ * Each part's name on screen (`label`, the owner's words). Pip is asked for a part by its `key`
+ * (`CampaignProposalIn.part`), so a label can be reworded without changing which part is rewritten;
+ * `tests/script_section_keys_test.py` reads this list and holds the server to every key.
+ * `noWords`: a choice between two, with nothing for Pip to write.
  */
-export const PARTS: { key: PartKey; label: string; asks?: string }[] = [
+export const PARTS: { key: PartKey; label: string; noWords?: true }[] = [
   { key: "business_line", label: "Your business in one line" },
   { key: "identity", label: "Its role" },
   { key: "goal", label: "The goal" },
   { key: "outbound_purpose", label: "Why you are calling" },
-  { key: "opening_line", label: "First thing it says", asks: "Opening line" },
-  { key: "outbound_opening_line", label: "First thing it says when it calls", asks: "Opening line when it calls" },
+  { key: "opening_line", label: "First thing it says" },
+  { key: "outbound_opening_line", label: "First thing it says when it calls" },
   { key: "faqs", label: "Quick facts" },
   { key: "style", label: "How it talks" },
-  { key: "objections", label: "If they say no or not now", asks: "When callers push back" },
+  { key: "objections", label: "If they say no or not now" },
   { key: "ending", label: "How it ends the call" },
   { key: "step_outcomes", label: "What each step must reach" },
   { key: "example_exchange", label: "Example call" },
-  { key: "adherence", label: "Stick to the steps", asks: "How closely it follows the steps" },
+  { key: "adherence", label: "Stick to the steps", noWords: true },
 ];
+
+/** What Pip is asked for a step by: its id, since a step can be renamed, or share a part's name. */
+export const stepKey = (id: string): string => `stages.${id}`;
 
 export type Change =
   | { id: string; kind: "part"; part: PartKey; label: string; before: string; after: string }

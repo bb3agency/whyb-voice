@@ -8,6 +8,7 @@ organisation is minted here and every assertion is scoped to its own ids.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -36,7 +37,9 @@ REWRITTEN = CallScript(
 )
 
 
-async def _record(tenant_id: UUID, line_id: UUID, *authors: str) -> None:
+async def _record(
+    tenant_id: UUID, line_id: UUID, *authors: str, at: datetime | None = None
+) -> None:
     async with tenant_session(tenant_id) as session:
         for author in authors:
             await script_history.record(
@@ -46,6 +49,7 @@ async def _record(tenant_id: UUID, line_id: UUID, *authors: str) -> None:
                 holder_id=line_id,
                 script=heal_test._script(heal_test.PLAIN),
                 author=author,  # type: ignore[arg-type]
+                at=at,
             )
 
 
@@ -55,7 +59,28 @@ async def _owns(tenant_id: UUID, line_id: UUID) -> bool:
 
 
 async def _new_line(tenant_id: UUID, agent_id: UUID) -> UUID:
-    return await heal_test._line(tenant_id, agent_id, heal_test._script(heal_test.PLAIN))
+    async with tenant_session(tenant_id) as session:
+        return await lines.create_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name="Front desk",
+            main_task="Help people install the app.",
+            script=heal_test._script(heal_test.PLAIN),
+            created_by=None,
+        )
+
+
+#: The day before the rules a rewrite is written under, when a script was still Pip's old one.
+BEFORE = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
+
+
+async def _old_draft(tenant_id: UUID, line_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("DELETE FROM script_versions WHERE inbound_line_id = :h"), {"h": line_id}
+        )
+    await _record(tenant_id, line_id, "pip_draft", at=BEFORE)
 
 
 async def test_a_script_is_pips_until_the_owner_acts_after_pips_last_draft() -> None:
@@ -109,7 +134,7 @@ async def test_the_repair_pass_asks_one_rewrite_of_a_script_pip_owns(
     next pass, or a script the owner edited is rewritten."""
     tenant_id, agent_id = await heal_test._account("rewrite")
     line_id = await _new_line(tenant_id, agent_id)
-    await _record(tenant_id, line_id, "pip_draft")
+    await _old_draft(tenant_id, line_id)
     heal_test._writer(monkeypatch, None)
 
     assert await _pass(tenant_id, line_id) == "rewriting"
@@ -120,6 +145,12 @@ async def test_the_repair_pass_asks_one_rewrite_of_a_script_pip_owns(
     await _clear_proposal(tenant_id, line_id)
     assert await _pass(tenant_id, line_id) != "rewriting", "asked once per holder"
 
+    # Written under the rules already: an owner who read it and kept it keeps what they read.
+    kept = await _new_line(tenant_id, agent_id)
+    await _record(tenant_id, kept, "pip_draft")
+    assert await _pass(tenant_id, kept) == "clean"
+    assert await _proposal_ask(tenant_id, kept) is None
+
     edited = await _new_line(tenant_id, agent_id)
     await _record(tenant_id, edited, "pip_draft", "owner")
     assert await _pass(tenant_id, edited) != "rewriting"
@@ -129,7 +160,7 @@ async def test_the_repair_pass_asks_one_rewrite_of_a_script_pip_owns(
 async def test_no_rewrite_is_asked_while_pip_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
     tenant_id, agent_id = await heal_test._account("off", pip_on=False)
     line_id = await _new_line(tenant_id, agent_id)
-    await _record(tenant_id, line_id, "pip_draft")
+    await _old_draft(tenant_id, line_id)
     heal_test._writer(monkeypatch, None)
     assert await _pass(tenant_id, line_id) == "skipped"
     assert await _proposal_ask(tenant_id, line_id) is None

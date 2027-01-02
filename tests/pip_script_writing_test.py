@@ -10,6 +10,7 @@ is told the rules (`call_rules.OPENING_LINE_RULE`, `SCRIPT_FLOW_RULE`); the lint
 
 from __future__ import annotations
 
+from apps.api.agents.asked_details import AskedRead, steps_digest
 from apps.api.agents.call_rules import (
     SCRIPT_FLOW_RULE,
 )
@@ -148,7 +149,12 @@ def test_a_business_question_no_step_asks_is_named() -> None:
         ],
     )
     assert unasked_details(script, FIELDS) == ["Satisfaction level", "Suggestions for features"]
-    findings = script_problems(script, LintContext(collect=FIELDS))
+    # Words alone settle nothing against a script: only a reading of its steps does.
+    assert not any(
+        "no step asks" in f for f in script_problems(script, LintContext(collect=FIELDS))
+    )
+    read = AskedRead(steps_digest(script), tuple((label, False) for label in FIELDS))
+    findings = script_problems(script, LintContext(collect=FIELDS, asked_read=read))
     assert (
         'script: no step asks for "Satisfaction level"; ask it in the step where the call '
         "reaches it, as one question." in findings

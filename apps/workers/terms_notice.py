@@ -144,11 +144,12 @@ def compose(changed: Sequence[Changed], *, by: date | None, business: str, slug:
         look="agreement",
         tag=(f"Accept by {last}", "neutral"),
         subject=f"We have updated our {names}",
-        preheader=f"Please accept by {last}. Nothing stops before then.",
+        preheader=f"Please accept by {last}. Your calls are not stopped before then.",
         heading="We have updated our agreements",
         lines=[
             *(changes if one else ()),
-            f"Please read and accept the new version by {last}. Nothing stops before then.",
+            f"Please read and accept the new version by {last}. Your calls are not stopped before "
+            "then.",
             "After that day new outgoing calls wait until it is accepted. Incoming calls are still "
             "answered, and a campaign already running finishes.",
         ],

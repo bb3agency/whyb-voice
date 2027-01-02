@@ -1,7 +1,7 @@
 """the sheets of free times agents book into, and how far ours are filled
 
 Revision ID: f1b6d8c3a927
-Revises: e7c3a9d5b1f8
+Revises: f1b7d3e9c5a2
 Create Date: 2027-01-02
 
 D-1427. `booking_sheets` is one tab of a client's own Google Sheet that holds free times. `made`
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f1b6d8c3a927"
-down_revision: str | Sequence[str] | None = "e7c3a9d5b1f8"
+down_revision: str | Sequence[str] | None = "f1b7d3e9c5a2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

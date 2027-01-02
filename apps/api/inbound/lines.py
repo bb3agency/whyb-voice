@@ -28,8 +28,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
 from apps.api.actions.jobs import follow_agent
-from apps.api.agents import call_outcomes, caller_help, script_on_calls
+from apps.api.agents import asked_details, call_outcomes, caller_help, script_on_calls
 from apps.api.agents.field_suggestions import queue_job
+from apps.api.agents.script_proposals import require_part
 from apps.api.campaigns import agent_move, script_history, step_outcomes
 from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.notes import starting_fields
@@ -467,6 +468,9 @@ async def save_script(
         restored_from=restored_from,
     )
     await queue_job(session, "line", line_id)
+    await asked_details.queue_reading(
+        session, "line", tenant_id=UUID(str(row.tenant_id)), holder_id=line_id, script=script
+    )
     await script_heal.queue_after_save(session, "line", line_id, script)
     await teach_questions.queue_likely(session, "line", line_id, script)
     await step_outcomes.queue_after_save(session, "line", line_id, script)
@@ -534,6 +538,11 @@ async def request_proposal(
             "Generate the script first",
             "Pip rewrites one part of a script that is already there.",
         )
+    if focus is not None:
+        focus = {
+            **focus,
+            "part": require_part(CallScript.model_validate(row.script), focus["part"]),
+        }
     if not (row.main_task or "").strip():
         raise _invalid(
             "main_task_required",

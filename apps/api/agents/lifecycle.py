@@ -815,15 +815,16 @@ async def _rerender_ai_line(
     *,
     tenant_id: UUID,
     agent_id: UUID,
-    old_name: str,
-    old_voice: str | None,
+    old_name: str | None = None,
+    old_voice: str | None = None,
+    old_business: str | None = None,
 ) -> None:
-    """Re-render the AI sentence after a rename or a new voice, when it is still the default
-    (D-865): the default introduces the agent by name and, in Hindi, speaks in its voice's
-    gender. A sentence a person wrote, or one an experiment promoted, is not the default for
-    the old name and is left alone. The legacy bundle follows only where it still is the
-    default bundle of the two sentences. The caller's republish puts a live agent on the new
-    sentence, and refuses there if it no longer fits the greeting (D-846)."""
+    """Re-render the AI sentence after a rename (the agent's or the business's) or a new voice,
+    when it is still the default (D-865): the default introduces the agent by name and, in Hindi,
+    speaks in its voice's gender. A sentence a person wrote, or one an experiment promoted, is not
+    the default for the old name and is left alone. The legacy bundle follows only where it still
+    is the default bundle of the two sentences. The caller's republish puts a live agent on the
+    new sentence, and refuses there if it no longer fits the greeting (D-846)."""
     row = (
         await session.execute(
             text(
@@ -846,7 +847,11 @@ async def _rerender_ai_line(
     )
     body = None if row[6] is None else str(row[6])
     if not is_default_ai_disclosure(
-        line, language=language, business=business, name=old_name, body=body
+        line,
+        language=language,
+        business=old_business or business,
+        name=old_name or name,
+        body=body,
     ):
         return
     gender = await voice_gender(session, voice)
@@ -860,10 +865,37 @@ async def _rerender_ai_line(
         "agent_ai_line_rerendered",
         extra={
             "agent_id": str(agent_id),
-            "renamed": old_name != name,
-            "voice_changed": old_voice != voice,
+            "renamed": old_name is not None and old_name != name,
+            "voice_changed": old_voice is not None and old_voice != voice,
+            "business_renamed": old_business is not None,
         },
     )
+
+
+async def follow_business_rename(
+    session: AsyncSession, *, tenant_id: UUID, old_business: str
+) -> None:
+    """Every agent's default AI sentence says the business's new name. Without this it kept the
+    old one for good: compared with the new name it reads as a person's own words. The caller
+    queues the live agents' republish (`live_apply`, reason "business_name").
+
+    What the AI wrote about the business names it too, the company training every agent is told
+    and the examples its owner is shown, so both are written again."""
+    from apps.api.agents.company_training import schedule_write
+    from apps.api.tenancy.business_copy import queue_on_change
+
+    agents = (
+        await session.execute(
+            text("SELECT id FROM agents WHERE tenant_id = :tid AND deleted_at IS NULL ORDER BY id"),
+            {"tid": tenant_id},
+        )
+    ).scalars()
+    for agent_id in agents.all():
+        await _rerender_ai_line(
+            session, tenant_id=tenant_id, agent_id=agent_id, old_business=old_business
+        )
+    await schedule_write(session, tenant_id, reason="profile_changed")
+    await queue_on_change(session, tenant_id=tenant_id)
 
 
 async def activate_agent(
@@ -1531,6 +1563,7 @@ __all__ = [
     "create_agent",
     "deactivate_agent",
     "first_body_from_facts",
+    "follow_business_rename",
     "hold_agent_for_campaign_start",
     "prepare_agent",
     "release_account_numbers",

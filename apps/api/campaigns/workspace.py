@@ -30,7 +30,13 @@ from whyb_shared.call_script import STANDARD_VARIABLES, CallScript, extract_vari
 from whyb_shared.engine import PLATFORM_CALL_VARIABLES
 from whyb_shared.opening_notices import OpeningNotices
 
-from apps.api.agents import call_outcomes, caller_help, script_proposals, starters
+from apps.api.agents import (
+    asked_details,
+    call_outcomes,
+    caller_help,
+    script_proposals,
+    starters,
+)
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
@@ -265,6 +271,13 @@ async def save_script(
         restored_from=restored_from,
     )
     await queue_job(session, "campaign", campaign_id)
+    await asked_details.queue_reading(
+        session,
+        "campaign",
+        tenant_id=UUID(str(row.tenant_id)),
+        holder_id=campaign_id,
+        script=script,
+    )
     await step_outcomes.queue_after_save(session, "campaign", campaign_id, script)
     await call_outcomes.queue_draft(
         session, tenant_id=UUID(str(row.tenant_id)), job=Job("campaign", campaign_id)
@@ -376,6 +389,13 @@ async def request_proposal(
             "Generate the script first",
             "Pip rewrites one part of a script that is already there.",
         )
+    if focus is not None:
+        focus = {
+            **focus,
+            "part": script_proposals.require_part(
+                CallScript.model_validate(row.script), focus["part"]
+            ),
+        }
     if not (row.main_task or "").strip():
         raise _invalid(
             "main_task_required",

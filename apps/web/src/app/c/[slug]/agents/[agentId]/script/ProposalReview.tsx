@@ -697,6 +697,7 @@ function SectionBody({
         name: named.get(tag) ?? languageLabel(tag),
       }))}
       first={first}
+      hasActions={(after.procedure ?? []).length > 0}
       warnings={warnings}
     />
   );

@@ -11,7 +11,8 @@ export type GeneratePartProps = {
   /** The languages Pip may write in, the first chosen to start. */
   languages: { tag: string; name: string }[];
   initial: string;
-  /** `instruction`: what the owner asked Pip to change in it, when they typed one. */
+  /** `part`: the key of a part (`PARTS`) or of a step (`stepKey`). `instruction`: what the owner asked
+   *  Pip to change in it, when they typed one. */
   onGenerate: (part: string, language: string, instruction?: string) => void;
   /** Why Generate waits (a draft being written), or nothing. */
   reason?: string;
@@ -28,16 +29,15 @@ export function GeneratePart({
   onGenerate,
   reason,
   what,
-  sendAs,
+  part,
   held,
 }: GeneratePartProps & {
   /** The part's name on screen. */
   what: string;
-  /** The name Pip is asked for the part by, when it is not the one on screen (`PARTS.asks`). */
-  sendAs?: string;
+  /** What Pip is asked for: the key of the part, or of the step. */
+  part: string;
   held?: string;
 }) {
-  const part = sendAs ?? what;
   const [language, setLanguage] = useState(initial);
   const [asking, setAsking] = useState(false);
   const [instruction, setInstruction] = useState("");

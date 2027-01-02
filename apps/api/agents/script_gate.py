@@ -18,7 +18,7 @@ they had just replaced: it is held, and says what to fix (`older_script_reason`,
 from __future__ import annotations
 
 import dataclasses
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -28,11 +28,15 @@ from whyb_shared.call_script import CallScript
 from whyb_shared.opening_notices import OpeningNotices
 
 from apps.api.agents import script_checks
+from apps.api.agents.heard_opening import HeardOpeningOut, heard_openings
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_heal import HolderKind, holder_lint_context, table_of
-from apps.api.agents.script_lint import plain
+from apps.api.agents.script_lint import LintContext, plain
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+
+if TYPE_CHECKING:
+    from apps.api.agents.script_builder import JobMeasured
 
 log = get_logger(__name__)
 
@@ -85,6 +89,9 @@ class ScriptChecksOut(BaseModel):
     blocks_live: bool
     #: Null while there is no script, or when it cannot be measured now.
     size: ScriptSizeOut | None = None
+    #: The openings a notice switched on makes other words than were typed, as a caller hears them
+    #: (`heard_opening`). Empty too when the script cannot be composed now.
+    heard: list[HeardOpeningOut] = []
 
 
 async def _holder(
@@ -101,6 +108,12 @@ async def _holder(
         raise ProblemError.not_found("Campaign" if kind == "campaign" else "Inbound line")
     script = CallScript.model_validate(row[2]) if row[2] else None
     return UUID(str(row[0])), UUID(str(row[1])), script
+
+
+async def lint_context_of(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> LintContext:
+    """What the checks read beside the holder's script."""
+    _tenant_id, agent_id, _script = await _holder(session, kind, holder_id)
+    return await holder_lint_context(session, kind, holder_id, agent_id)
 
 
 async def holder_findings(
@@ -145,6 +158,7 @@ def checks_out(
     findings: list[script_checks.Finding],
     script: CallScript | None = None,
     size: PromptSize | None = None,
+    heard: list[HeardOpeningOut] | None = None,
 ) -> ScriptChecksOut:
     return ScriptChecksOut(
         findings=[
@@ -161,19 +175,20 @@ def checks_out(
         ],
         blocks_live=bool(script_checks.blocking(findings)),
         size=size_out(size),
+        heard=heard or [],
     )
 
 
 async def _measured(
     session: AsyncSession, kind: HolderKind, holder_id: UUID, tenant_id: UUID, script: CallScript
-) -> PromptSize | None:
+) -> JobMeasured | None:
     """The saved script measured as Put it live or Start would send it. A config the publish
     path refuses for another reason leaves the size unknown: the findings are still worth
     showing, and that refusal is Put it live's to state, in its own words."""
-    from apps.api.agents.script_builder import job_size
+    from apps.api.agents.script_builder import job_measured
 
     try:
-        return await job_size(
+        return await job_measured(
             session, kind=kind, tenant_id=tenant_id, job_id=holder_id, script=script
         )
     except ProblemError as exc:
@@ -190,8 +205,13 @@ async def holder_checks(
     if script is None:
         return checks_out([])
     lint = await holder_lint_context(session, kind, holder_id, agent_id)
-    size = await _measured(session, kind, holder_id, tenant_id, script)
-    return checks_out(script_checks.run(script, lint), script, size)
+    sent = await _measured(session, kind, holder_id, tenant_id, script)
+    return checks_out(
+        script_checks.run(script, lint),
+        script,
+        sent.size if sent is not None else None,
+        heard_openings(sent.config, script) if sent is not None else None,
+    )
 
 
 def refusal_reason(blocking: list[script_checks.Finding]) -> str:

@@ -41,8 +41,10 @@ from whyb_shared.call_script import (
     compile_call_script,
 )
 from whyb_shared.call_words import LivePattern, say
+from whyb_shared.engine import AgentConfig
 from whyb_shared.extraction import ExtractionField, whole_call_detail
 from whyb_shared.lead_fields import CORE_KEYS, core_fields
+from whyb_shared.number_reading import names_a_scale, scale_named_in
 from whyb_shared.opening_notices import OpeningNotices
 
 from apps.api.agents import caller_help, prompt_size
@@ -189,11 +191,33 @@ def _known_already(key: str, label: str) -> bool:
     return any(_PERSON_NAME.match(text) or _PHONE_NUMBER.search(text) for text in spellings)
 
 
+#: What a label says of the unit its answer is kept in: "(lakhs)", "in lakhs".
+_KEPT_IN: Final = re.compile(r"\s*(?:\((?P<inside>[^()]{1,20})\)|\bin\s+(?P<plain>\w+))\s*$", re.I)
+
+
+def asked_as(label: str) -> str:
+    """A detail's name as the agent asks it: without the thousand, lakh or crore the answer is
+    kept in, which the caller is never held to ("2 crore" was said back as "200 lakhs", 2 Jan
+    2027). A real measure stays: "Land (acres)"."""
+    kept = _KEPT_IN.search(label)
+    if kept is None or scale_named_in(kept["inside"] or kept["plain"]) is None:
+        return label
+    return label[: kept.start()].strip() or label
+
+
+def _why_asked(raw: dict[str, Any]) -> str:
+    """What the owner says a detail is, for the agent that asks it ("Where": "whether they come in
+    or want someone to come"), or nothing when it is how the reading after the call writes the
+    answer down ("'2 crore' is 200", "true ONLY if they agreed"): an agent told that says it."""
+    reason = str(raw.get("reason") or "")
+    return "" if raw.get("type") == "bool" or names_a_scale(reason) else reason
+
+
 def _business_details(stored: Any) -> list[CollectField]:
-    """The stored list's business details that are asked, read leniently as the compile
-    always has: a row is a dict with a label or key, and a core key's row is the core's. A
-    detail judged from the call (`whole_call_detail`) or one the call already has
-    (`_known_already`) is noted after the call and never asked."""
+    """The stored list's business details that are asked, read leniently as the compile always has:
+    each row is a dict with a label or key, and a core key's row is the core's. A detail judged from
+    the call (`whole_call_detail`) or one the call already has (`_known_already`) is noted after
+    the call and never asked."""
     out: list[CollectField] = []
     for raw in stored if isinstance(stored, list) else []:
         if not isinstance(raw, dict):
@@ -205,7 +229,9 @@ def _business_details(stored: Any) -> list[CollectField]:
             continue
         out.append(
             CollectField(
-                label=label, reason=str(raw.get("reason") or ""), required=bool(raw.get("required"))
+                label=asked_as(label),
+                reason=_why_asked(raw),
+                required=bool(raw.get("required")),
             )
         )
     return out
@@ -227,7 +253,8 @@ def _judged_details(stored: Any) -> tuple[str, ...]:
 def job_details(stored: Any, core: Sequence[ExtractionField]) -> JobDetails:
     """The details a job's calls ask (`JobDetails`): each core detail of `CORE_ASKED_WHEN`
     under the client's own name for it, and each business detail of `stored` that is not
-    `whole_call_detail` (read from the call, never asked), with the reason the owner gave."""
+    `whole_call_detail` (read from the call, never asked), with the reason the owner gave
+    (`_why_asked`)."""
     by_key = {f.key: f for f in core}
 
     def asked_core(key: str) -> CollectField | None:
@@ -297,7 +324,11 @@ def asking_only_noted(script: CallScript, collect: Sequence[CollectField]) -> Ca
     noted = {" ".join(field.label.split()).casefold() for field in collect}
     stages = [
         stage.model_copy(update={"collect": kept})
-        if (kept := [c for c in stage.collect if named_detail(c, noted) is not None])
+        if (
+            kept := [
+                asked_as(c) for c in stage.collect if named_detail(asked_as(c), noted) is not None
+            ]
+        )
         != stage.collect
         else stage
         for stage in script.stages
@@ -490,6 +521,13 @@ async def save_agent_script(
 _NOTHING_TO_MEASURE: Final = frozenset({"line_has_no_script", "agent_has_no_script"})
 
 
+@dataclass(frozen=True, slots=True)
+class JobMeasured:
+    size: prompt_size.PromptSize
+    #: What Start or Put it live would send.
+    config: AgentConfig
+
+
 async def job_size(
     session: AsyncSession,
     *,
@@ -503,6 +541,21 @@ async def job_size(
     `service.line_config`). The ONE length measure of a job's script, which the writer's
     shortening reads (`workers/campaign_script._size`). None when the job has nothing to
     measure."""
+    found = await job_measured(
+        session, kind=kind, tenant_id=tenant_id, job_id=job_id, script=script
+    )
+    return found.size if found is not None else None
+
+
+async def job_measured(
+    session: AsyncSession,
+    *,
+    kind: Literal["campaign", "line"],
+    tenant_id: UUID,
+    job_id: UUID,
+    script: CallScript | None = None,
+) -> JobMeasured | None:
+    """`job_size`, with the config it was read from."""
     from apps.api.agents.service import campaign_config, line_config
 
     with await acting_where_it_works(
@@ -523,7 +576,7 @@ async def job_size(
             if exc.code in _NOTHING_TO_MEASURE:
                 return None
             raise
-        return prompt_size.measure_config(config, get_engine())
+        return JobMeasured(prompt_size.measure_config(config, get_engine()), config)
 
 
 async def recompile_collect(

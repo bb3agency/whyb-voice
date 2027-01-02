@@ -272,7 +272,9 @@ async def test_a_refused_empty_opening_gets_a_second_ladder(
         WriteRequest("opening", _context(), base=CallScript(schema_version=2))
     )
     assert len(calls) == 2 and result.script.opening_line.startswith("Hello, Asha")
-    assert len(result.spends) == 2, "the refusal is metered too"
+    openings, heard = result.spends[:2], result.spends[2:]
+    assert len(openings) == 2, "the refusal is metered too"
+    assert len(heard) == 1, "the line written is read once by ear (`workers/draft_review`)"
 
 
 def test_a_script_with_steps_and_no_opening_is_one_the_heal_pass_opens() -> None:

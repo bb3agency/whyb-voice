@@ -154,8 +154,9 @@ ANSWERED_OPENING_RULE: Final = (
 #: script: the opening said who and why, so the step carries what the opening held back.
 PLACED_FIRST_STAGE_RULE: Final = (
     "On a call the agent places, the opening already said who is calling and why this person "
-    "is called, so the first stage never says either again: it goes on from their yes with "
-    "what the call will do for them (the offer, in a sentence), then starts the task"
+    "is called, so the first stage says neither again, nor what the call is for or will do: "
+    "right after their yes come its own first question, or the first action where it has the "
+    "person do something"
 )
 
 #: English words that name a task for the person; the actions done on a phone come from
@@ -373,7 +374,7 @@ CALL_RULES: Final[tuple[CallRule, ...]] = (
             "order is right."
         ),
         writer=(
-            "A step that only talks says what is worth knowing and why it helps the caller; no "
+            "A step that only talks asks its one short question or says one short fact; no "
             "line presses for an answer, and what they pass over is left."
         ),
         expect=(

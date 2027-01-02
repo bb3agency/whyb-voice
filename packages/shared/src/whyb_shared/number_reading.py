@@ -65,6 +65,8 @@ class _Words:
     also_english: frozenset[str]
     between: frozenset[str]
     unit_names: frozenset[str]
+    #: A word that sounds like a number, as that number: "too crores" is two crores.
+    sounds_like: dict[str, str]
 
     def knows(self, word: str) -> bool:
         return (
@@ -98,6 +100,10 @@ def _build() -> _Words:
         also_english=listed("also_english_words"),
         between=listed("between_a_range"),
         unit_names=listed("unit_names"),
+        sounds_like={
+            _plain(word): _plain(str(number))
+            for word, number in call_words.table("number_reading.sounds_like").items()
+        },
     )
 
 
@@ -237,6 +243,15 @@ def read_number(text: str) -> ReadNumber | None:
     return _read(_plain(text), _WORDS())
 
 
+def number_word(word: str) -> int | None:
+    """The whole number one word is, in any language's words or figures."""
+    plain = _plain(word)
+    if plain.isdigit() and len(plain) <= 2:
+        return int(plain)
+    value = _WORDS().numbers.get(plain)
+    return int(value) if value is not None and value == value.to_integral_value() else None
+
+
 def upper_of_range(text: str) -> ReadNumber | None:
     """The upper figure of "5 to 10 lakh", "1-2 crore" or "one two crores"; None for no range.
 
@@ -308,6 +323,8 @@ def _read(text: str, words: _Words) -> ReadNumber | None:
                 return None
             parts.append(token)
             continue
+        if token in words.sounds_like and n + 1 < len(said) and said[n + 1][0] in words.scales:
+            token = words.sounds_like[token]
         known = _parts(token, words)
         if known is None:
             if not figures or _bent_scale(token, words):
@@ -411,6 +428,12 @@ def _digits_after(run: Sequence[str], at: int, words: _Words) -> str:
             break
         out += str(int(value))
     return out
+
+
+def names_a_scale(text: str) -> bool:
+    """`text` names a thousand, a lakh or a crore, one or several."""
+    words = _WORDS()
+    return any(token in words.unit_names for token, _, _ in _tokens(_plain(text)))
 
 
 def scale_named_in(text: str) -> Decimal | None:

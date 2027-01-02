@@ -1,0 +1,109 @@
+{
+  "about": "Five plain goals in three call languages, each with the bad plan a model made of one like it (2 Jan 2027): three questions in one step, an 'if they ask' as a step, a step nobody asked for, 'It is booked' with nothing connected, a time asked only after the day. Every business is made up. The goals are what an owner types, never said to a caller; the Telugu and Hindi need native review. 'says' names the trade of the founder's spoken-style file whose agent lines the fake writer answers with, so no call wording is written here.",
+  "goals": [
+    {
+      "id": "property", "business_type": "real_estate", "business_name": "Lakeside Homes", "says": "real_estate",
+      "details": ["Budget", "Purchase timeline", "Location"], "unneeded": "Location",
+      "asks": "Ask if it is to live in or to invest, when they plan to buy, and their budget.",
+      "asked": ["live in or to invest", "when they plan to buy", "budget"],
+      "visit": "Invite them for a site visit and ask the day. Only after they give a day, ask the time.",
+      "question": "What is the price?",
+      "answer": {"en-IN": "the team will share it at the visit", "te-IN": "visit లో team చెప్తుంది", "hi-IN": "टीम विज़िट पर बताएगी"},
+      "parts": [
+        {"kind": "who", "plain": "people who asked about our homes", "en-IN": "Call people who asked about our homes", "te-IN": "మా ఇళ్ళ గురించి అడిగిన వాళ్ళకి call చెయ్యాలి", "hi-IN": "हमारे घरों के बारे में पूछने वालों को कॉल करो"},
+        {"kind": "ask", "plain": "purpose, time and budget", "en-IN": "Ask if it is to live in or to invest, when they plan to buy, and their budget", "te-IN": "ఉండడానికా investment కా, ఎప్పుడు కొంటారు, budget ఎంత అని అడగాలి", "hi-IN": "रहने के लिए या इन्वेस्टमेंट के लिए, कब खरीदेंगे और बजट कितना है, यह पूछो"},
+        {"kind": "do", "plain": "invite them for a site visit and ask which day and what time they can come", "en-IN": "Invite them for a site visit and ask which day and what time they can come", "te-IN": "site visit కి రమ్మని చెప్పి ఏ రోజు, ఏ టైమ్ కి వస్తారో అడగాలి", "hi-IN": "साइट विज़िट के लिए बुलाओ और पूछो किस दिन, किस टाइम आएंगे"},
+        {"kind": "after", "plain": "our sales team will call them", "en-IN": "Our sales team will call them", "te-IN": "మా sales team వాళ్ళకి call చేస్తుంది", "hi-IN": "हमारी सेल्स टीम उन्हें कॉल करेगी"},
+        {"kind": "tell", "plain": "the price", "en-IN": "If they ask the price, say the team will share it at the visit", "te-IN": "price అడిగితే visit లో team చెప్తుంది అని చెప్పాలి", "hi-IN": "कीमत पूछें तो कहो कि टीम विज़िट पर बताएगी"}
+      ]
+    },
+    {
+      "id": "clinic", "business_type": "clinic", "business_name": "Maple Clinic", "says": "clinic",
+      "details": ["Reason for visit", "First visit", "Blood group"], "unneeded": "Blood group",
+      "asks": "Ask what the visit is for, whether it is their first visit, and which doctor they want to see.",
+      "asked": ["what the visit is for", "first visit", "which doctor"],
+      "visit": "Ask the day for the appointment. Only after they give a day, ask the time.",
+      "question": "What is the fee?",
+      "answer": {"en-IN": "paid at the desk", "te-IN": "desk దగ్గర కట్టాలి", "hi-IN": "डेस्क पर देनी है"},
+      "parts": [
+        {"kind": "who", "plain": "patients who filled our form", "en-IN": "Call patients who filled our form", "te-IN": "మా form నింపిన patients కి call చెయ్యాలి", "hi-IN": "हमारा फॉर्म भरने वाले मरीज़ों को कॉल करो"},
+        {"kind": "ask", "plain": "the reason, first visit and doctor", "en-IN": "Ask what the visit is for, whether it is their first visit, and which doctor they want to see", "te-IN": "ఎందుకు వస్తున్నారు, మొదటిసారా, ఏ doctor ని చూడాలి అని అడగాలి", "hi-IN": "किस लिए आना है, पहली बार है या नहीं और कौन से डॉक्टर को दिखाना है, पूछो"},
+        {"kind": "do", "plain": "ask which day and what time suit them for the appointment", "en-IN": "Ask which day and what time suit them for the appointment", "te-IN": "appointment కి ఏ రోజు, ఏ టైమ్ వీలవుతుందో అడగాలి", "hi-IN": "अपॉइंटमेंट के लिए कौन सा दिन और टाइम ठीक रहेगा, पूछो"},
+        {"kind": "after", "plain": "our reception will call them", "en-IN": "Our reception will call them", "te-IN": "మా reception వాళ్ళకి call చేస్తుంది", "hi-IN": "हमारा रिसेप्शन उन्हें कॉल करेगा"},
+        {"kind": "ask", "plain": "the fee", "en-IN": "If they ask the fee, say it is paid at the desk", "te-IN": "fee అడిగితే desk దగ్గర కట్టాలి అని చెప్పాలి", "hi-IN": "फीस पूछें तो कहो कि डेस्क पर देनी है"}
+      ]
+    },
+    {
+      "id": "coaching", "business_type": "education", "business_name": "Bright Steps Coaching", "says": "education",
+      "details": ["Student class", "Subject", "School name"], "unneeded": "School name",
+      "asks": "Ask which class the student is in, which subject they need help with, and how they study now.",
+      "asked": ["class the student is in", "which subject", "how they study now"],
+      "visit": "Ask the day for a demo class. Only after they give a day, ask the time.",
+      "question": "What are the fees?",
+      "answer": {"en-IN": "the teacher will explain them", "te-IN": "teacher చెప్తారు", "hi-IN": "टीचर समझाएंगे"},
+      "parts": [
+        {"kind": "who", "plain": "parents who asked about our classes", "en-IN": "Call parents who asked about our classes", "te-IN": "మా classes గురించి అడిగిన parents కి call చెయ్యాలి", "hi-IN": "हमारी क्लास के बारे में पूछने वाले पेरेंट्स को कॉल करो"},
+        {"kind": "ask", "plain": "class, subject and how they study", "en-IN": "Ask which class the student is in, which subject they need help with, and how they study now", "te-IN": "student ఏ class, ఏ subject లో help కావాలి, ఇప్పుడు ఎలా చదువుతున్నారు అని అడగాలి", "hi-IN": "स्टूडेंट किस क्लास में है, किस सब्जेक्ट में मदद चाहिए और अभी कैसे पढ़ता है, पूछो"},
+        {"kind": "do", "plain": "ask which day and what time suit them for a demo class", "en-IN": "Ask which day and what time suit them for a demo class", "te-IN": "demo class కి ఏ రోజు, ఏ టైమ్ వీలవుతుందో అడగాలి", "hi-IN": "डेमो क्लास के लिए कौन सा दिन और टाइम ठीक रहेगा, पूछो"},
+        {"kind": "after", "plain": "our teacher will call them", "en-IN": "Our teacher will call them", "te-IN": "మా teacher వాళ్ళకి call చేస్తారు", "hi-IN": "हमारे टीचर उन्हें कॉल करेंगे"},
+        {"kind": "tell", "plain": "the fees", "en-IN": "If they ask the fees, say the teacher will explain them", "te-IN": "fees అడిగితే teacher చెప్తారు అని చెప్పాలి", "hi-IN": "फीस पूछें तो कहो कि टीचर समझाएंगे"}
+      ]
+    },
+    {
+      "id": "shop", "business_type": "retail", "business_name": "Corner Spice Shop", "says": "retail",
+      "details": ["Item", "Quantity", "Shirt size"], "unneeded": "Shirt size",
+      "asks": "Ask which items they want, how much of each, and where they live.",
+      "asked": ["which items", "how much of each", "where they live"],
+      "visit": "Ask the day to visit the shop. Only after they give a day, ask the time.",
+      "question": "Can I return it?",
+      "answer": {"en-IN": "within seven days with the bill", "te-IN": "bill తో ఏడు రోజుల్లో", "hi-IN": "बिल के साथ सात दिन में"},
+      "parts": [
+        {"kind": "who", "plain": "customers who bought last month", "en-IN": "Call customers who bought last month", "te-IN": "పోయిన నెల కొన్న customers కి call చెయ్యాలి", "hi-IN": "पिछले महीने खरीदने वाले कस्टमर को कॉल करो"},
+        {"kind": "ask", "plain": "items, how much and where they live", "en-IN": "Ask which items they want, how much of each, and where they live", "te-IN": "ఏ items కావాలి, ఎంత కావాలి, ఎక్కడ ఉంటారు అని అడగాలి", "hi-IN": "कौन सा सामान चाहिए, कितना चाहिए और कहाँ रहते हैं, पूछो"},
+        {"kind": "do", "plain": "ask which day and what time they can visit the shop", "en-IN": "Ask which day and what time they can visit the shop", "te-IN": "shop కి ఏ రోజు, ఏ టైమ్ కి వస్తారో అడగాలి", "hi-IN": "दुकान पर किस दिन, किस टाइम आएंगे, पूछो"},
+        {"kind": "after", "plain": "our shop will keep the items ready", "en-IN": "Our shop will keep the items ready", "te-IN": "మా shop items ready గా పెడుతుంది", "hi-IN": "हमारी दुकान सामान तैयार रखेगी"},
+        {"kind": "ask", "plain": "returns", "en-IN": "If they ask about returns, say within seven days with the bill", "te-IN": "return గురించి అడిగితే bill తో ఏడు రోజుల్లో అని చెప్పాలి", "hi-IN": "वापसी के बारे में पूछें तो कहो कि बिल के साथ सात दिन में"}
+      ]
+    },
+    {
+      "id": "home_service", "business_type": "local_services", "business_name": "CoolAir Repairs", "says": "local_services",
+      "details": ["Problem", "AC type", "Car number"], "unneeded": "Car number",
+      "asks": "Ask what the problem is, whether the AC is a split or a window unit, and their address.",
+      "asked": ["what the problem is", "split or a window", "address"],
+      "visit": "Ask the day for the technician's visit. Only after they give a day, ask the time.",
+      "question": "What does a visit cost?",
+      "answer": {"en-IN": "the technician will tell them after looking at the AC", "te-IN": "AC చూశాక technician చెప్తారు", "hi-IN": "एसी देखने के बाद टेक्नीशियन बताएगा"},
+      "parts": [
+        {"kind": "who", "plain": "people who asked for AC repair", "en-IN": "Call people who asked for AC repair", "te-IN": "AC repair అడిగిన వాళ్ళకి call చెయ్యాలి", "hi-IN": "एसी रिपेयर के लिए पूछने वालों को कॉल करो"},
+        {"kind": "ask", "plain": "the problem, the AC and the address", "en-IN": "Ask what the problem is, whether the AC is a split or a window unit, and their address", "te-IN": "problem ఏంటి, split AC నా window AC నా, address ఏంటి అని అడగాలి", "hi-IN": "प्रॉब्लम क्या है, स्प्लिट एसी है या विंडो और पता क्या है, पूछो"},
+        {"kind": "do", "plain": "ask which day and what time the technician can visit", "en-IN": "Ask which day and what time the technician can visit", "te-IN": "technician visit కి ఏ రోజు, ఏ టైమ్ వీలవుతుందో అడగాలి", "hi-IN": "टेक्नीशियन किस दिन, किस टाइम आ सकता है, पूछो"},
+        {"kind": "after", "plain": "our technician will call before coming", "en-IN": "Our technician will call before coming", "te-IN": "మా technician వచ్చే ముందు call చేస్తారు", "hi-IN": "हमारा टेक्नीशियन आने से पहले कॉल करेगा"},
+        {"kind": "tell", "plain": "the charge", "en-IN": "If they ask the charge, say the technician will tell them after looking at the AC", "te-IN": "charge అడిగితే AC చూశాక technician చెప్తారు అని చెప్పాలి", "hi-IN": "चार्ज पूछें तो कहो कि एसी देखने के बाद टेक्नीशियन बताएगा"}
+      ]
+    }
+  ],
+  "given_together": [
+    {"id": "day_then_time", "instruction": "Ask which day suits them. Only after they give a day, ask the time.", "finds": ["day of the visit", "time of the visit"], "gone": "after they"},
+    {"id": "class_then_section", "instruction": "Ask the class, then once they say the class ask the section.", "finds": ["class", "section"], "gone": "once they"},
+    {"id": "area_then_landmark", "instruction": "Ask the landmark only after they say the area.", "finds": ["landmark"], "earlier": ["area of the house"], "gone": "after they"},
+    {"id": "item_then_quantity", "instruction": "Ask which item and how much they want.", "finds": ["item", "quantity"], "gone": ""}
+  ],
+  "asked_alone": [
+    {"instruction": "Ask their budget.", "finds": ["budget"], "earlier": ["when they plan to buy"]},
+    {"instruction": "Only after they agree to a visit, ask the day.", "finds": ["day"], "earlier": ["budget"]},
+    {"instruction": "Thank them and say goodbye.", "finds": [], "earlier": ["day", "time"]}
+  ],
+  "endings": {
+    "claimed": [
+      {"label": "Confirmed site visit", "meaning": "The caller's site visit is booked.", "name": "Site visit agreed"},
+      {"label": "Appointment booked", "meaning": "An appointment is fixed for the patient.", "name": "Appointment agreed"},
+      {"label": "Demo class scheduled", "meaning": "The caller has confirmed a demo class.", "name": "Demo class agreed"}
+    ],
+    "true": [
+      {"label": "Agreed to visit", "meaning": "The caller gave a day and time to come."},
+      {"label": "Already booked elsewhere", "meaning": "The caller has booked with another clinic."},
+      {"label": "Wants to book", "meaning": "The caller asked for an appointment."},
+      {"label": "Visit not confirmed", "meaning": "The caller could not give a day yet."}
+    ]
+  }
+}

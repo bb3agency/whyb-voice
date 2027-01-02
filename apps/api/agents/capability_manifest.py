@@ -14,9 +14,12 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
+from whyb_shared.call_words import LivePattern, say
 
 from apps.api.actions import jobs as action_jobs
+from apps.api.actions.service import LoadedTool
 from apps.api.agents import hot_facts, script_builder
+from apps.api.agents.asked_details import AskedRead, asked_read
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 from apps.api.agents.script_lint import CapabilityManifest, LintContext, owner_prohibitions
 from apps.api.agents.starters import TRADES
@@ -31,6 +34,20 @@ MAX_LEAD_SOURCES: Final = 5
 #: The writer's facts, cut whole items at this many characters: enough for the value step's
 #: choice, small enough to leave the draft's token budget to the script.
 MAX_FACT_CHARS: Final = 3_000
+
+
+#: Words of a client's own action that books a time, read in its name and what it is for.
+_BOOKS_A_TIME: Final = LivePattern(lambda: say("capability_manifest._BOOKS_A_TIME"), re.IGNORECASE)
+
+
+def books_a_time(tool: LoadedTool) -> bool:
+    """Whether `tool` can make a booking on a call: the calendar's booking half, not the half that
+    only looks, or the business's own system told of one."""
+    if tool.kind == "calendar":
+        return tool.config.get("operation") != "check"
+    if tool.kind != "custom_api" or str(tool.config.get("method", "")).upper() == "GET":
+        return False
+    return _BOOKS_A_TIME.search(f"{tool.name} {tool.description}") is not None
 
 
 async def manifest_for(
@@ -59,7 +76,7 @@ async def manifest_for(
         )
     ).scalars()
     return CapabilityManifest(
-        booking_tool="calendar" in kinds,
+        booking_tool=any(books_a_time(tool) for tool in tools),
         whatsapp="whatsapp" in kinds,
         call_backs=await script_builder.call_backs_available(session, tenant_id),
         hand_over=bool(hand_over),
@@ -123,6 +140,9 @@ async def lint_context_for(
         # Both sentences whatever the switches: one turned on later says its sentence with no
         # new script, and covering its spellings costs one short pronunciation each.
         spoken_elsewhere=tuple(str(line) for line in (row[3], row[4]) if line),
+        asked_read=(
+            await asked_read(session, job.kind, job.id) if job is not None else AskedRead()
+        ),
     )
 
 

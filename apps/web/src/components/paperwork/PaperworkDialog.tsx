@@ -9,11 +9,12 @@ import { ModalDialog } from "@/components/modalDialog";
 import { Disclosure, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatISTDate, formatPhone } from "@/components/ui";
 import { AGREEMENTS_TICK, AgreementsTick } from "@/app/c/[slug]/agents/first/AgreementsTick";
 import { TICK_LIST, TickRow } from "@/app/c/[slug]/agents/first/shell";
-import { isAcceptanceStale, needsAction, useAcceptAgreement, useAgreementsReadiness } from "@/lib/api/agreements";
+import { isAcceptanceStale, needsAction, useAcceptAgreement, useAgreementsReadiness, type LegalDocumentState } from "@/lib/api/agreements";
 import { useCallingNumbers, useDeclareCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { queryKeys } from "@/lib/api/hooks";
 import { useMembers } from "@/lib/api/members";
 import { useClientRealm } from "@/lib/api/session";
+import { usePipConsent } from "@/lib/copilot/conversation";
 import { useFromHere } from "@/lib/useWayBack";
 import { trialPanelKey } from "@/lib/api/trialCalls";
 import { useAcceptPledge, useOutboundPledge } from "@/lib/api/verifyBusiness";
@@ -26,12 +27,18 @@ const TITLE: Record<PaperworkKind, string> = {
   numbers: "Confirm your calling numbers first",
 };
 
-/** Until when to accept a new version. Past its last day it stops new calls (D-1230). */
-function acceptUpdated(docs: readonly { accept_by: string | null }[]): string {
-  const days = docs.flatMap((doc) => (doc.accept_by ? [doc.accept_by] : [])).sort();
-  return days.length === docs.length && days[0]
-    ? `Please accept by ${formatISTDate(days[0])}. Nothing stops before then.`
-    : "Please accept to go on calling. Running campaigns finish.";
+/**
+ * Until when to accept a new version. Past its last day it stops new calls (D-1230). Before that day
+ * no call stops, but Pip waits for an account whose accepted version does not yet let it read the
+ * account (`pipWaits`, D-1363). A document whose change stops nothing (`changed`) sets no day.
+ */
+function acceptUpdated(docs: readonly LegalDocumentState[], pipWaits: boolean): string {
+  const owed = docs.filter((doc) => doc.state !== "changed");
+  const days = owed.flatMap((doc) => (doc.accept_by ? [doc.accept_by] : [])).sort();
+  if (days.length !== owed.length || !days[0]) return "Please accept to go on calling. Running campaigns finish.";
+  const until = `Please accept by ${formatISTDate(days[0])}.`;
+  const calls = "Your calls are not stopped before then.";
+  return [until, calls, ...(pipWaits ? ["Pip starts once you accept."] : [])].join(" ");
 }
 
 /** The numbers a confirmation covers: those already confirmed, then the ones calls need. */
@@ -65,6 +72,7 @@ export function PaperworkDialog({
   const client = useQueryClient();
   const wants = new Set(kinds);
   const readiness = useAgreementsReadiness(session);
+  const pip = usePipConsent(session);
   // Each read only when this refusal asks for it.
   const pledge = useOutboundPledge(session, wants.has("pledge"));
   const numbers = useCallingNumbers(session, wants.has("numbers"));
@@ -234,7 +242,7 @@ export function PaperworkDialog({
         !asksBelow
           ? null
           : updated
-            ? acceptUpdated(docs)
+            ? acceptUpdated(docs, pip.data?.status === "terms_due")
             : retry
               ? "Accept below and we try it again."
               : "Accept below to carry on."

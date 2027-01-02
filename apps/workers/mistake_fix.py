@@ -440,9 +440,9 @@ async def _request_repair(incident: Incident, fix: MistakeFix, target: HolderScr
         findings, repairable = await _faulted(session, fix, target)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         pip_on = await account_content_may_reach_models(session, tenant_id=tenant_id)
-        put_back = await script_history.put_back_by_owner(
-            session, script_heal.holder_kind(target.holder.kind), target.holder.id
-        )
+        held = (script_heal.holder_kind(target.holder.kind), target.holder.id)
+        put_back = await script_history.put_back_by_owner(session, *held)
+        typed = await script_history.typed_by_people(session, *held)
     paths = mistake_fixes.fix_paths(repairable)
     if not findings:
         await _hand_on(incident, fix, ended="no_script_cause", why=NOT_IN_SCRIPT)
@@ -462,6 +462,15 @@ async def _request_repair(incident: Incident, fix: MistakeFix, target: HolderScr
             fix,
             "by_person",
             why="the owner put this script back, and Pip changes it only when they ask",
+        )
+        return
+    if not script_heal.of_pips_lines(target.script, repairable, typed):
+        # The repair pass never changes such a line, so asking for one would only wait for it.
+        await _close(
+            incident,
+            fix,
+            "by_person",
+            why="a person typed the lines that cause it, and Pip changes those only when asked",
         )
         return
     if not pip_on:

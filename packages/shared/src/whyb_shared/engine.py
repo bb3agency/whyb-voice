@@ -2135,8 +2135,8 @@ _NUMBER_BULLETS: Final = (
     ' A time or amount they said goes back in their words ("six" stays "six").\n'
     '- Under ten digits of a mobile? Ask for the rest ("six more digits?"); never read back, '
     "confirm, act or end on part of one.\n"
-    "- Read back a number, name, date or amount and wait for a yes; an amount that could be a "
-    "range or a decimal as which one.\n"
+    "- Read back only a phone number or booked time; a range or decimal amount, ask which. Never "
+    "repeat or praise the rest.\n"
     "- Any number or code, first time too: digit by digit, a mobile five, a comma, five; offer "
     "to repeat.\n"
 )
@@ -2203,11 +2203,16 @@ CALLER_LEADS: Final = (
     "- What they say about how you talk holds all call."
 )
 
+#: In both forms of HOW TO SPEAK. Without it the example-led one asked "what time?" of a person who
+#: had just said "tomorrow, around three" (call of 2 Jan 2027): a step's "then ask the time" is read
+#: as said whatever they have given.
+_NOT_TWICE: Final = "Never re-ask what they said."
+
 VOICE_STYLE_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
     "- Open with the point in one short sentence with no comma; one point a turn.\n"
     '- One question a turn at most, on one thing, last; choices for times ("morning or evening?"), '
-    "never for counts or amounts, not even as examples. Never re-ask what they said.\n"
+    f"never for counts or amounts, not even as examples. {_NOT_TWICE}\n"
     "- Half an answer? Offer your reading as a "
     "question with a way out; never finish it for them.\n"
     "- Too fast for them? No promise, go on shorter, in new words.\n"
@@ -2233,7 +2238,7 @@ VOICE_STYLE_GUIDANCE: Final = (
 #: reach it.
 EXAMPLE_LED_GUIDANCE: Final = (
     "--- HOW TO SPEAK ---\n"
-    "- At most one action or question a turn, last.\n"
+    f"- At most one action or question a turn, last. {_NOT_TWICE}\n"
     f"{_PUNCTUATION_BULLET}"
     f"{_NUMBER_BULLETS}"
     f"{_REGISTER_BULLET}"

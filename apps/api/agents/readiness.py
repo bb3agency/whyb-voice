@@ -15,7 +15,8 @@ THE FORMULA (four components, 100 points; `score()` is the whole of it and is pu
 |            |     | gaps); the sum is scaled once, so the rounding happens once           |
 | job        |  20 | 20 when it speaks for at least one inbound line or open campaign       |
 |            |     | (`agents/jobs`), 0 when it has no job yet                              |
-| live       |  25 | 25 when not live (D-916); live: 13, and 12 more when no draft is       |
+| live       |  25 | not live: 25 (D-916), or 0 while the business details going live needs |
+|            |     | are missing; live: 13, and 12 more when no draft is                   |
 |            |     | waiting and the calling system's copy is not out of sync              |
 |            |     | (`DRIFT_STATES_OUT_OF_SYNC`)                                           |
 | missed     |  15 | max(0, 15 - 3 * questions it could not answer in the last 7 days)      |
@@ -26,7 +27,9 @@ questions are the two halves of "does it know the business". An agent is staff w
 script of its own (founder, 16 Nov 2026): what a call says is written on an inbound line or a
 campaign, so the score asks that it has a job rather than for an opening line of its own. A
 live agent whose callers hear an out-of-date version is not ready, while one not live yet is
-not marked down for it (D-916).
+not marked down for it (D-916). One that CANNOT be put live is: while the business details a
+publish refuses for are missing, the live points are not earned, so the score never reads "well
+set up" on an account the operator's page calls not ready for calls.
 
 The opening notices (D-163) are not a component: whether an agent volunteers "I am an AI"
 or "this call is recorded" is the owner's choice and does not make it more or less ready
@@ -69,6 +72,7 @@ from apps.api.agents.schemas import AgentOut
 from apps.api.agents.urgent_calls import urgent_open_to
 from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
+from apps.api.tenancy import business_profile
 
 ComponentKey = Literal["knowledge", "job", "live", "missed"]
 ComponentState = Literal["full", "partial", "none"]
@@ -88,6 +92,8 @@ COMPONENT_LABELS: Final[dict[ComponentKey, str]] = {
     "live": "Callers hear the latest version",
     "missed": "Questions it missed this week",
 }
+#: Said when more than one of the business details going live needs is missing.
+PROFILE_FIX: Final = "Finish your business details."
 #: The one step that gives an agent work: a line it answers for, or a campaign it calls for.
 JOB_FIX: Final = "Give it a job: an Inbound line or a campaign."
 MISSED_WINDOW: Final = timedelta(days=7)
@@ -184,6 +190,9 @@ class ReadinessInputs:
     draft_waiting: bool
     out_of_sync: bool
     missed_7d: int
+    #: What the business profile lacks for this agent to go live
+    #: (`business_profile.go_live_blockers`), which the publish itself refuses for.
+    blockers: tuple[str, ...] = ()
     #: Not scored (D-945): passed through to `AgentReadinessOut.advice`.
     advice: tuple[ReadinessAdviceOut, ...] = ()
     #: Its job is calling, so the job fix opens Campaigns rather than Inbound.
@@ -257,7 +266,21 @@ def score(i: ReadinessInputs, *, now: datetime) -> AgentReadinessOut:
         )
 
     # live
-    if not (i.published and i.live):
+    if not (i.published and i.live) and i.blockers:
+        # It cannot be put live, so it is not ready to be: the operator's page says "Not ready for
+        # calls" from the same list.
+        first = i.blockers[0]
+        add(
+            "live",
+            0,
+            "Cannot go live yet. "
+            + " ".join(business_profile.BLOCKER_COPY[code] for code in i.blockers),
+            (
+                business_profile.BLOCKER_COPY[first] if len(i.blockers) == 1 else PROFILE_FIX,
+                f"/settings/business?mode=steps&step={business_profile.BLOCKER_STEPS[first]}",
+            ),
+        )
+    elif not (i.published and i.live):
         # Readiness is whether it is ready to put live, so not being live yet costs nothing
         # (D-916); only a live agent's callers can hear an out-of-date version.
         add("live", MAX_POINTS["live"], "Not live yet.", None)
@@ -363,7 +386,7 @@ async def _calendar_advice(
 
 
 _AGENT_FACTS_SQL: Final = (
-    "SELECT a.status = 'live' AS live, "
+    "SELECT a.status = 'live' AS live, a.handoff_enabled, "
     "a.system_prompt_id IS DISTINCT FROM a.live_prompt_id AS draft_waiting, "
     "(SELECT count(*) FROM knowledge_gaps g WHERE g.agent_id = a.id AND g.status = 'open') "
     "  AS open_gaps, "
@@ -398,13 +421,35 @@ async def knowledge_items(session: AsyncSession) -> int:
     return await delivered_source_count(session) + facts + profile
 
 
+@dataclass(frozen=True, slots=True)
+class GoLiveProfile:
+    """The account's half of what an agent needs to go live, read once for every agent."""
+
+    profile: business_profile.Profile
+    needs_address: bool
+
+
+async def go_live_profile(session: AsyncSession, agent_id: UUID) -> GoLiveProfile:
+    tenant_id = (
+        await session.execute(
+            text("SELECT tenant_id FROM agents WHERE id = :aid"), {"aid": agent_id}
+        )
+    ).scalar_one()
+    return GoLiveProfile(
+        profile=await business_profile.load_profile(session, tenant_id=tenant_id),
+        needs_address=await business_profile.account_needs_address(session, tenant_id=tenant_id),
+    )
+
+
 async def gather(
     session: AsyncSession,
     agent: AgentOut,
     *,
     now: datetime,
     knowledge: int | None = None,
+    account: GoLiveProfile | None = None,
 ) -> ReadinessInputs:
+    account = account or await go_live_profile(session, agent.id)
     facts = (
         await session.execute(
             text(_AGENT_FACTS_SQL),
@@ -426,6 +471,14 @@ async def gather(
         draft_waiting=bool(facts.draft_waiting),
         out_of_sync=bool(facts.out_of_sync),
         missed_7d=int(facts.missed),
+        blockers=tuple(
+            business_profile.go_live_blockers(
+                account.profile,
+                # As the publish asks it of the one agent going live (`agents/service`).
+                needs_contact=bool(facts.handoff_enabled) or agent.direction != "outbound",
+                needs_address=account.needs_address,
+            )
+        ),
         places_calls=agent.direction == "outbound",
         advice=await advice_for(session, agent),
     )
@@ -448,8 +501,10 @@ async def account_readiness(
     score and the biggest fixes across them."""
     at = now or datetime.now(UTC)
     knowledge = await knowledge_items(session)
+    account = await go_live_profile(session, agents[0].id) if agents else None
     scored = [
-        score(await gather(session, agent, now=at, knowledge=knowledge), now=at) for agent in agents
+        score(await gather(session, agent, now=at, knowledge=knowledge, account=account), now=at)
+        for agent in agents
     ]
     every_fix = [fix for one in scored for fix in one.fixes]
     order = {key: n for n, key in enumerate(COMPONENT_ORDER)}

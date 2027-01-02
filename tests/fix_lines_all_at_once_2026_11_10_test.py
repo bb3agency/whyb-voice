@@ -8,8 +8,10 @@ any call language), and anything still left is told to the owner by name."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
+from apps.api.agents.asked_details import AskedRead, steps_digest
 from apps.api.agents.script_lint import LintContext, script_problems
 from whyb_shared.call_script import CallScript, ConversationStage
 
@@ -41,5 +43,6 @@ FIXED_LINE = "Signing up takes two minutes: open the link we send you."
 
 
 def test_the_founders_two_warnings_are_both_found() -> None:
-    problems = script_problems(FLAGGED, LINT)
+    read = AskedRead(steps_digest(FLAGGED), tuple((label, False) for label in LINT.collect))
+    problems = script_problems(FLAGGED, replace(LINT, asked_read=read))
     assert [p.partition(": ")[0] for p in problems] == ["stages.1.sounds_like", "script"]

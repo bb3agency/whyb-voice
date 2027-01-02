@@ -18,6 +18,7 @@ export type AddTab = "one" | "list";
 export function AddDrawer({
   from,
   day,
+  time = "",
   today,
   words,
   onAdded,
@@ -26,6 +27,8 @@ export function AddDrawer({
   from: AddTab;
   /** The day on screen, which one person is offered first. */
   day: ISODate;
+  /** "HH:MM" where a time was pressed on the calendar. */
+  time?: string;
   today: ISODate;
   words: OwnWords;
   /** They stand on this day; null where a list went over several. */
@@ -33,7 +36,10 @@ export function AddDrawer({
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<AddTab>(from);
-  const [typed, setTyped] = useState<Typed>(() => emptyTyped(day < today ? today : day));
+  const [typed, setTyped] = useState<Typed>(() => {
+    const empty = emptyTyped(day < today ? today : day);
+    return { ...empty, when: { ...empty.when, time } };
+  });
   const [source, setSource] = useState<ListSource | null>(null);
   return (
     <FootedDrawer open onClose={onClose} title={say("Add {bookings}", { bookings: words.bookings })} fit>

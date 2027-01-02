@@ -16,6 +16,8 @@ import type { components } from "./schema";
 
 export type ScriptChecks = components["schemas"]["ScriptChecksOut"];
 export type ScriptFinding = components["schemas"]["ScriptCheckOut"];
+/** An opening as a caller hears it, where a notice switched on makes it other words than were typed. */
+export type HeardOpening = components["schemas"]["HeardOpeningOut"];
 
 /** The refusal's problem code, and the launch checklist's rule for the same refusal. */
 export const SCRIPT_NEEDS_FIX = "script_needs_fix";

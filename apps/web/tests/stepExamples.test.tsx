@@ -165,21 +165,37 @@ describe("the examples model", () => {
 });
 
 describe("examples in the scenario editor", () => {
-  it("edits a way, adds up to five and removes down to three", async () => {
+  it("edits a line, adds up to five and removes down to three", async () => {
     const onChange = vi.fn();
     await renderClientPage(<Flow chosen="intro" onChange={onChange} />, {});
     const block = examplesBlock();
-    fireEvent.change(within(block).getByRole("textbox", { name: "Way 2" }), { target: { value: "A new way." } });
+    // Three moments of a step that only talks, not three versions of one line.
+    for (const name of ["To bring it up", "To bring it up from what they said", "To answer them"]) {
+      expect(within(block).getByRole("textbox", { name })).toBeTruthy();
+    }
+    fireEvent.change(within(block).getByRole("textbox", { name: "To bring it up from what they said" }), { target: { value: "A new way." } });
     expect(stagesOf(onChange)[0].examples?.["te-IN"]?.turns).toEqual(["Way one.", "A new way.", "Way three."]);
 
-    expect((within(block).getByRole("button", { name: "Remove way 1" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(within(block).getByRole("button", { name: "Add another way" }));
-    fireEvent.click(within(block).getByRole("button", { name: "Add another way" }));
-    expect(within(block).getAllByRole("textbox", { name: /^Way \d$/ })).toHaveLength(5);
-    expect(within(block).queryByRole("button", { name: "Add another way" })).toBeNull();
+    expect((within(block).getByRole("button", { name: "Remove: To bring it up" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(block).getByRole("button", { name: "Add another line" }));
+    fireEvent.click(within(block).getByRole("button", { name: "Add another line" }));
+    expect(within(block).getAllByRole("textbox", { name: /^(To |Line \d$)/ })).toHaveLength(5);
+    expect(within(block).queryByRole("button", { name: "Add another line" })).toBeNull();
     expect(within(block).getByText("5 is the most.")).toBeTruthy();
-    fireEvent.click(within(block).getByRole("button", { name: "Remove way 5" }));
+    fireEvent.click(within(block).getByRole("button", { name: "Remove: Line 5" }));
     expect(stagesOf(onChange)[0].examples?.["te-IN"]?.turns).toHaveLength(4);
+  });
+
+  it("calls them ways in a step with actions, where each asks for the first one", async () => {
+    const guided: CallScript = {
+      ...SCRIPT,
+      stages: SCRIPT.stages.map((s) => (s.id === "intro" ? { ...s, procedure: [{ action: "Ask them to open the app.", wait_for: "" }] } : s)),
+    };
+    await renderClientPage(<Flow start={guided} chosen="intro" />, {});
+    const block = examplesBlock();
+    expect(within(block).getByText("Ways it asks for the first action")).toBeTruthy();
+    expect(within(block).getByRole("textbox", { name: "Way 3" })).toBeTruthy();
+    expect(within(block).getByRole("button", { name: "Add another way" })).toBeTruthy();
   });
 
   it("asks what to say when busy on the first step only", async () => {
@@ -202,11 +218,11 @@ describe("examples in the scenario editor", () => {
       { path: "stages.intro.examples.te-IN.turns.2", message: "Asks for two things.", detail: "Give one action and stop." },
     ];
     await renderClientPage(<Flow chosen="intro" warnings={warnings} />, {});
-    const way3 = screen.getByRole("textbox", { name: "Way 3" });
-    const line = way3.parentElement as HTMLElement;
+    const third = screen.getByRole("textbox", { name: "To answer them" });
+    const line = third.parentElement as HTMLElement;
     expect(within(line).getByText("Asks for two things.")).toBeTruthy();
-    expect(way3.getAttribute("aria-describedby")).toContain("warn");
-    expect(within(screen.getByRole("textbox", { name: "Way 1" }).parentElement as HTMLElement).queryByText("Asks for two things.")).toBeNull();
+    expect(third.getAttribute("aria-describedby")).toContain("warn");
+    expect(within(screen.getByRole("textbox", { name: "To bring it up" }).parentElement as HTMLElement).queryByText("Asks for two things.")).toBeNull();
     expect(screen.queryByText("Give one action and stop.")).toBeNull();
     fireEvent.click(within(line).getByRole("button", { name: "Why?" }));
     expect(screen.getByText("Give one action and stop.")).toBeTruthy();
@@ -278,7 +294,7 @@ describe("examples on Pip's draft", () => {
     const onApply = vi.fn();
     review(onApply);
     fireEvent.click(screen.getByRole("button", { name: "Edit Open the app" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Way 3" }), { target: { value: "Find the app." } });
+    fireEvent.change(screen.getByRole("textbox", { name: "To answer them" }), { target: { value: "Find the app." } });
     fireEvent.click(screen.getByRole("button", { name: "Done with Open the app" }));
     fireEvent.click(screen.getByRole("button", { name: "Use it in my script" }));
     const kept = (onApply.mock.calls[0]?.[0] as CallScript).stages.find((s) => s.id === "open");

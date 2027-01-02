@@ -264,7 +264,7 @@ def test_every_reader_is_told_the_caller_leads() -> None:
 
 
 def test_a_talking_steps_turns_are_three_moments_not_three_wordings() -> None:
-    assert "gives them room, with no question" in STEP_INSTRUCTION
+    assert "three moments, each ending on this step's one short question" in STEP_INSTRUCTION
     assert "empty in a step that only talks" in STEP_INSTRUCTION
     # A step with actions is written as before.
     assert "every turn gives the first action only and asks nothing" in STEP_INSTRUCTION

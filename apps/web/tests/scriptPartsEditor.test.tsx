@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ScriptPartsEditor } from "@/app/c/[slug]/agents/[agentId]/script/ScriptPartsEditor";
+import { PARTS } from "@/app/c/[slug]/agents/[agentId]/script/scriptDiff";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -174,7 +175,7 @@ describe("a saved script, edited one part at a time", () => {
     fireEvent.click(toggle("The goal"));
     const panel = screen.getByRole("region", { name: /The goal/ });
     fireEvent.click(within(panel).getByRole("button", { name: "Write The goal in Telugu" }));
-    expect(onGenerate).toHaveBeenCalledWith("The goal", "te-IN");
+    expect(onGenerate).toHaveBeenCalledWith("goal", "te-IN");
 
     // Enter that only picks a word in a Telugu keyboard asks Pip nothing.
     onGenerate.mockClear();
@@ -184,7 +185,93 @@ describe("a saved script, edited one part at a time", () => {
     fireEvent.keyDown(ask, { key: "Enter", isComposing: true });
     expect(onGenerate).not.toHaveBeenCalled();
     fireEvent.keyDown(ask, { key: "Enter" });
-    expect(onGenerate).toHaveBeenCalledWith("The goal", "te-IN", "warmer");
+    expect(onGenerate).toHaveBeenCalledWith("goal", "te-IN", "warmer");
+  });
+
+  // Every part holding something, so that none is left out of the list for being empty.
+  const FULL: CallScript = {
+    ...SCRIPT,
+    step_outcomes: [{ step: 1, outcome: "They said yes." }],
+    example_exchange: [{ speaker: "agent", text: "Hello." }],
+  };
+
+  it.each(PARTS.filter((part) => !part.noWords))("asks Pip for “$label” by its key", ({ key, label }) => {
+    const onGenerate = vi.fn();
+    const generatePart = { languages: [{ tag: "te-IN", name: "Telugu" }], initial: "te-IN", onGenerate };
+    render(<ScriptPartsEditor script={FULL} steps={false} generatePart={generatePart} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.click(document.getElementById(`script-part-part-${key}-toggle`)!);
+    fireEvent.click(screen.getByRole("button", { name: `Write ${label} in Telugu` }));
+    expect(onGenerate).toHaveBeenLastCalledWith(key, "te-IN");
+    fireEvent.click(screen.getByRole("button", { name: `Ask Pip to change ${label}` }));
+    fireEvent.change(screen.getByLabelText(`What should Pip change in ${label}?`), { target: { value: "shorter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rewrite" }));
+    expect(onGenerate).toHaveBeenLastCalledWith(key, "te-IN", "shorter");
+  });
+
+  it("asks Pip for a step by its id, whatever it is called", () => {
+    const onGenerate = vi.fn();
+    const generatePart = { languages: [{ tag: "hi-IN", name: "Hindi" }], initial: "hi-IN", onGenerate };
+    render(<ScriptPartsEditor script={FULL} generatePart={generatePart} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.click(toggle("Greet"));
+    fireEvent.click(screen.getByRole("button", { name: "Write Greet in Hindi" }));
+    expect(onGenerate).toHaveBeenCalledWith("stages.greet", "hi-IN");
+  });
+
+  it("offers no rewrite of a choice that holds no words", () => {
+    const generatePart = { languages: [{ tag: "te-IN", name: "Telugu" }], initial: "te-IN", onGenerate: vi.fn() };
+    render(<ScriptPartsEditor script={FULL} steps={false} generatePart={generatePart} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.click(toggle("Stick to the steps"));
+    expect(screen.getByRole("radio", { name: "Closely" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Ask Pip|^Write /u })).toBeNull();
+  });
+
+  const SAID_IN = " The agent says them in the caller's language.";
+  it.each([
+    ["Telugu", "Write the answers in Telugu, in its own letters.", SAID_IN],
+    ["Hindi", "Write the answers in Hindi, in its own letters.", SAID_IN],
+    ["Tamil", "Write the answers in Tamil, in its own letters.", SAID_IN],
+    ["English", "Write the answers in English.", ""],
+    [undefined, "Write the answers in your callers' language, in its own letters.", SAID_IN],
+  ])("asks for the answers in the language the script checks hold them to: %s", (language, answers, saidIn) => {
+    render(<ScriptPartsEditor script={FULL} steps={false} language={language} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.click(toggle("If they say no or not now"));
+    expect(screen.getByText(answers)).toBeTruthy();
+    fireEvent.click(toggle("Quick facts"));
+    expect(screen.getByText(`Write the answers in plain English.${saidIn}`)).toBeTruthy();
+  });
+
+  describe("after a part is saved", () => {
+    const into = vi.fn();
+    const top = (at: number) =>
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: at, bottom: at, height: 0 } as DOMRect);
+    const save = () => {
+      const props = { leaveOut: CANVAS, steps: false, onSave: () => {}, onClose: () => {} };
+      const { rerender } = render(<ScriptPartsEditor script={SCRIPT} {...props} />);
+      fireEvent.click(toggle("The goal"));
+      fireEvent.change(screen.getByRole("textbox", { name: "The goal" }), { target: { value: "Book a visit." } });
+      rerender(<ScriptPartsEditor script={SCRIPT} {...props} saving />);
+      rerender(<ScriptPartsEditor script={{ ...SCRIPT, goal: "Book a visit." }} {...props} />);
+    };
+
+    beforeEach(() => {
+      into.mockClear();
+      HTMLElement.prototype.scrollIntoView = into;
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("brings back a row that a long part had pushed off the top", async () => {
+      top(-600);
+      save();
+      await waitFor(() => expect(into.mock.contexts).toContain(toggle("The goal")));
+      expect(document.activeElement).toBe(toggle("The goal"));
+    });
+
+    it("leaves the page alone where the row is on screen", async () => {
+      top(200);
+      save();
+      await waitFor(() => expect(document.activeElement).toBe(toggle("The goal")));
+      expect(into.mock.contexts).not.toContain(toggle("The goal"));
+    });
   });
 
   it("leaves out an emptied outcome, which the server would refuse the whole script for", () => {

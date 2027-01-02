@@ -64,6 +64,8 @@ from whyb_shared.call_script import (
 
 from apps.api.agents import agent_pass
 from apps.api.agents.draft_checks import clip_words
+from apps.api.agents.script_lint import CapabilityManifest
+from apps.api.agents.talk_checks import true_outcome
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.campaigns import script_history
 from apps.api.campaigns.step_outcomes import (
@@ -144,7 +146,10 @@ ASK: Final = (
     "instruction, lines and procedure, with the main task and the goal; the other steps are "
     "listed so each outcome covers only its own step. Use only what the material states: "
     "never add a price, product, place, time, promise or detail it does not state, and keep "
-    "the names of products, screens and buttons exactly as written. For each outcome, put "
+    "the names of products, screens and buttons exactly as written. An outcome can only be what "
+    "the agent can bring about: where WHAT THE AGENT CAN DO has nothing that books, no outcome "
+    "says a visit, appointment or time is booked or confirmed, only that the person gave it. "
+    "For each outcome, put "
     "under quote a short passage copied word for word from the main task, the goal, or that "
     "step's name, instruction or other material, that the outcome rests on. At most 300 "
     "characters per outcome. No markdown, no emoji. Return one entry per listed step."
@@ -231,6 +236,8 @@ class Request:
     targets: tuple[int, ...]
     #: The subject decided before the pass, or None when the answer chooses it.
     subject: str | None
+    #: Whether the agent has an action that books; None where that is not known.
+    books: bool | None = None
 
 
 def _clean(value: str) -> str:
@@ -346,7 +353,9 @@ def _call_text(holder: Holder) -> str:
     return "\n".join([_naming(holder), *(step_material(steps[n]) for n in sorted(steps))])
 
 
-def request_text(holder: Holder, *, business: str, documents: str) -> Request:
+def request_text(
+    holder: Holder, *, business: str, documents: str, can: CapabilityManifest | None = None
+) -> Request:
     """What this pass asks and what its answer is checked against, all redacted."""
     script = holder.script
     steps = _by_step(script)
@@ -380,6 +389,7 @@ def request_text(holder: Holder, *, business: str, documents: str) -> Request:
             f"GOAL\n{aims}" if aims else "",
             f"NAME\n{name}" if name else "",
             f"THE BUSINESS\n{business}" if business else "",
+            f"WHAT THE AGENT CAN DO\n{can.brief_lines()}" if can is not None else "",
             "THE CALL'S STEPS\n" + flow_text,
             "STEPS TO WRITE\n" + "\n\n".join(blocks),
             f"THE PERSON CALLED\n{person}",
@@ -395,6 +405,7 @@ def request_text(holder: Holder, *, business: str, documents: str) -> Request:
         cases=cases,
         targets=tuple(targets),
         subject=subject,
+        books=None if can is None else can.booking_tool,
     )
 
 
@@ -452,6 +463,12 @@ def judged(raw: dict[str, Any], request: Request) -> tuple[Written, list[str]]:
         sentence = " ".join(outcome.split())
         if not sentence or len(sentence) > STEP_OUTCOME_MAX:
             problems.append(f"step {step}: one sentence of at most {STEP_OUTCOME_MAX} characters")
+            continue
+        if true_outcome(sentence, request.books) != sentence:
+            problems.append(
+                f"step {step}: says a time is booked or confirmed, and the agent has nothing that "
+                "books; say what the person gave"
+            )
             continue
         if not _starts_with(sentence, subject):
             problems.append(f'step {step}: begin the outcome with "The {subject}"')
@@ -677,7 +694,9 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
         return "skipped"
     business, _vertical = await business_context(tenant_id, include_type=False)
     documents = documents_block(words, budget=KNOWLEDGE_DOCUMENT_CHARS)
-    request = request_text(holder, business=business, documents=documents)
+    request = request_text(
+        holder, business=business, documents=documents, can=context.brief.capabilities
+    )
     digest = _digest(request.text)
     if previous == digest:
         await _finish(tenant_id, kind, holder_id, "done", digest=digest)

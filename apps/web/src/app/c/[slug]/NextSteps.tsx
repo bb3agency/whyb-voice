@@ -104,6 +104,8 @@ type Step = {
    * Steps without one are told apart by where they lead.
    */
   problem?: string;
+  /** Other problems this step also fixes, so no second step is listed for them. */
+  covers?: readonly string[];
   label: string;
   /** A failed read's retry, in place of a link. */
   retry?: () => void;
@@ -132,6 +134,10 @@ const GO_LIVE_ORDER: readonly GoLive["current"][] = ["verify", "number", "switch
 /** Setup steps whose answers are the "what it knows" the readiness score counts (D-968). */
 const KNOWLEDGE_STEPS: ReadonlySet<string> = new Set(["services", "faqs"]);
 
+/** The business details no agent goes live without: one thing to do, whichever row says it. */
+const GO_LIVE_DETAILS = "go-live-details";
+const setupPage = destination(setupHref((path) => path));
+
 /** A readiness fix's problem and button. The server's sentence says why; the button says
  *  what it opens, so no two rows share a "Fix" that tells the owner nothing. */
 function fixShape(fix: ReadinessFix, agentId: string | undefined): { problem?: string; label: string } {
@@ -148,6 +154,8 @@ function fixShape(fix: ReadinessFix, agentId: string | undefined): { problem?: s
     case "job":
       return { problem: `job:${agentId ?? fix.href}`, label: HOME.readinessAction.job };
     case "live":
+      // Not live, and the business details it needs for that are missing (`agents/readiness.score`).
+      if (destination(fix.href) === setupPage) return { problem: GO_LIVE_DETAILS, label: HOME.readinessAction.addKnowledge };
       return { problem: `live:${agentId ?? fix.href}`, label: HOME.readinessAction.live };
   }
 }
@@ -292,6 +300,7 @@ export function NextSteps({
         // While what the business offers or is often asked is still to answer, this list
         // is where it gets added, so it stands for the readiness fix that asks for both.
         problem: left.some((step) => KNOWLEDGE_STEPS.has(step.id)) ? "knowledge" : undefined,
+        covers: needed ? [GO_LIVE_DETAILS] : undefined,
         label: HOME.setupAction[next],
         sayAction: true,
         extra: canHideSetup ? (
@@ -469,8 +478,8 @@ export function NextSteps({
   const fixesLeft = scored ? scored.agents.reduce((sum, agent) => sum + agent.fixes.length, 0) : 0;
 
   // A fix another row stands for is on the list too.
-  const listed = new Set(ranked.map(identity));
-  const fixesHere = steps.filter((step) => step.key.startsWith("fix:") && listed.has(identity(step))).length;
+  const listed = new Set(ranked.flatMap(identities));
+  const fixesHere = steps.filter((step) => step.key.startsWith("fix:") && identities(step).some((id) => listed.has(id))).length;
 
   const [top, ...rest] = ranked;
   const now = rest.filter((step) => step.rank !== "improve");
@@ -793,6 +802,12 @@ function identity(step: Step): string | undefined {
   return step.to !== undefined ? `to:${destination(step.to)}` : undefined;
 }
 
+/** Every problem the step answers for: its own and the ones it covers. */
+function identities(step: Step): string[] {
+  const own = identity(step);
+  return [...(own === undefined ? [] : [own]), ...(step.covers ?? []).map((problem) => `problem:${problem}`)];
+}
+
 /** The first step for each problem (or, without one, each destination), and at most
  *  `MAX_FIXES` readiness fixes. */
 function dedupe(steps: Step[]): Step[] {
@@ -801,11 +816,9 @@ function dedupe(steps: Step[]): Step[] {
   return steps.filter((step) => {
     const isFix = step.key.startsWith("fix:");
     if (isFix && fixes >= MAX_FIXES) return false;
-    const id = identity(step);
-    if (id !== undefined) {
-      if (seen.has(id)) return false;
-      seen.add(id);
-    }
+    const own = identity(step);
+    if (own !== undefined && seen.has(own)) return false;
+    identities(step).forEach((id) => seen.add(id));
     if (isFix) fixes += 1;
     return true;
   });

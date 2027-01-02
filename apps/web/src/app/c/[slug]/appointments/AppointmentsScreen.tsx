@@ -30,6 +30,8 @@ import { say } from "@/lib/words/say";
 import { CampaignTop } from "../campaigns/CampaignTop";
 import { TrialLockNotice } from "../TrialLockNotice";
 import { AddDrawer, type AddTab } from "./AddDrawer";
+import { CalendarPart, ViewSwitch } from "./calendar/CalendarPart";
+import { useView } from "./calendar/useView";
 import { dayInside, whoOf } from "./appointmentWords";
 import { BookingsTurnedOff } from "./BookingsTurnedOff";
 import { DayList } from "./DayList";
@@ -38,7 +40,7 @@ import { DaySummary } from "./DaySummary";
 import { pageName } from "./messages/messageWords";
 import { PersonDrawer } from "./PersonDrawer";
 
-type Open = { what: "person"; item: Appointment } | { what: "add"; tab: AddTab };
+type Open = { what: "person"; item: Appointment; toMove?: boolean } | { what: "add"; tab: AddTab; day?: ISODate; time?: string };
 
 /**
  * WHO IS COMING AND WHEN (D-1332): one day's people with what each answered, a round button for the
@@ -55,7 +57,9 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
   const day = picked ?? today;
   const showDay = (next: ISODate) => setPicked(next === today ? null : next);
   const off = settings.data?.shown === false;
-  const list = useAppointments(session, day, day === today);
+  const [view, setView] = useView(session.orgSlug, opens ? "list" : null);
+  // A calendar reads its own days.
+  const list = useAppointments(session, day, day === today, view === "list");
   const days = useAppointmentDays(session, today, STRIP_DAYS).data?.days;
   const write = useWriteAccess(session, "leads:dispatch", say("change these"));
   // Putting people down and ticking who came are staff's too (D-1371).
@@ -87,10 +91,13 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
     realm: "client",
     fields: [],
     facts: [
+      { key: "view", label: "How it is looked at", value: view },
       { key: "day", label: "The day on screen", value: day === today ? `${day} (today)` : day },
       ...(data
         ? Object.entries(data.counts).map(([key, n]) => ({ key, label: `How many: ${key.replaceAll("_", " ")}`, value: String(n) }))
-        : [{ key: "state", label: "What is on screen", value: list.error ? "the list did not load" : "still loading" }]),
+        : view === "list"
+          ? [{ key: "state", label: "What is on screen", value: list.error ? "the list did not load" : "still loading" }]
+          : []),
     ],
     apply: noFill,
   });
@@ -184,7 +191,34 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
       />
       <TrialLockNotice lock="bookings" />
       <RestrictionNote reason={desk.reason} />
-      {main}
+      <ViewSwitch view={view} onView={setView} />
+      {view === "list" ? (
+        main
+      ) : (
+        <>
+          {view === "day" ? (
+            <div className="sm:hidden">
+              <DayStrip today={today} day={day} counts={days} words={words} onPick={showDay} />
+            </div>
+          ) : null}
+          <CalendarPart
+            view={view}
+            day={day}
+            today={today}
+            words={words}
+            acts={{
+              mayMark: desk.allowed,
+              mayWrite: write.allowed,
+              onArrived: (item) => onArrived(item, true),
+              onChangeTime: (item) => setOpen({ what: "person", item, toMove: true }),
+              onOpen: (item) => setOpen({ what: "person", item }),
+            }}
+            onView={setView}
+            onDay={showDay}
+            onAdd={desk.allowed ? (on, time) => setOpen({ what: "add", tab: "one", day: on, time }) : null}
+          />
+        </>
+      )}
       {person ? (
         <PersonDrawer
           key={person.id}
@@ -194,6 +228,7 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
           mayWrite={write.allowed}
           mayMark={desk.allowed}
           refusal={write.reason}
+          toMove={open?.what === "person" && open.toMove}
           onArrived={onArrived}
           onMoved={showDay}
           onClose={() => setOpen(null)}
@@ -202,7 +237,8 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
       {open?.what === "add" ? (
         <AddDrawer
           from={open.tab}
-          day={day}
+          day={open.day ?? day}
+          time={open.time}
           today={today}
           words={words}
           onAdded={(added) => added && showDay(added)}

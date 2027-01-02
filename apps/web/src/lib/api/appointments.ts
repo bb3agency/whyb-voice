@@ -7,6 +7,7 @@
  */
 
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -31,6 +32,9 @@ export type AppointmentStep = AppointmentDetail["steps"][number];
 export type AppointmentDay = Schemas["DayOut"];
 export type AppointmentDays = Schemas["DaysOut"];
 export type NextCall = Schemas["NextCallPreviewOut"];
+/** Some days in a row for a calendar: when the business is open, and who is booked. */
+export type AppointmentSpan = Schemas["SpanOut"];
+export type SpanDay = AppointmentSpan["days"][number];
 /** `just_booked` is for one person added by hand; a list says nothing of it. */
 export type AppointmentIn = Omit<Schemas["AppointmentIn"], "just_booked"> & Partial<Pick<Schemas["AppointmentIn"], "just_booked">>;
 export type AppointmentPatch = Schemas["AppointmentEditIn"];
@@ -78,6 +82,7 @@ export const appointmentKeys = {
   all: (org: string) => ["appointments", org] as const,
   day: (org: string, day: string) => ["appointments", org, "day", day] as const,
   days: (org: string, from: string, days: number) => ["appointments", org, "days", from, days] as const,
+  span: (org: string, from: string, days: number, withWhom: string | null) => ["appointments", org, "span", from, days, withWhom] as const,
   one: (org: string, id: string) => ["appointments", org, "one", id] as const,
   nextCall: (org: string, startsAt: string, justBooked: boolean) => ["appointments", org, "next-call", startsAt, justBooked] as const,
   people: (org: string) => ["appointments", org, "people"] as const,
@@ -88,8 +93,9 @@ const MINUTE_MS = 60_000;
 
 /** One day's list. Read again each minute on the day itself: who is late changes with the clock
  *  alone, which nothing announces. */
-export function useAppointments(session: Session, day: string, isToday: boolean): UseQueryResult<AppointmentDay> {
+export function useAppointments(session: Session, day: string, isToday: boolean, enabled = true): UseQueryResult<AppointmentDay> {
   return useQuery({
+    enabled,
     queryKey: appointmentKeys.day(session.orgSlug, day),
     queryFn: () => apiRequest<AppointmentDay>(session, `${ROOT}?day=${day}`),
     refetchInterval: untilRefused(() => (isToday ? MINUTE_MS : false)),
@@ -100,6 +106,23 @@ export function useAppointmentDays(session: Session, from: string, days: number)
   return useQuery({
     queryKey: appointmentKeys.days(session.orgSlug, from, days),
     queryFn: () => apiRequest<AppointmentDays>(session, `${ROOT}/days?from=${from}&days=${days}`),
+  });
+}
+
+/** What a calendar shows. The days stepped away from stay drawn until the next ones are read. */
+export function useAppointmentSpan(
+  session: Session,
+  from: string,
+  days: number,
+  { withWhom, live }: { withWhom: string | null; live: boolean },
+): UseQueryResult<AppointmentSpan> {
+  return useQuery({
+    queryKey: appointmentKeys.span(session.orgSlug, from, days, withWhom),
+    queryFn: () =>
+      apiRequest<AppointmentSpan>(session, `${ROOT}/span?from=${from}&days=${days}${withWhom ? `&with=${encodeURIComponent(withWhom)}` : ""}`),
+    placeholderData: keepPreviousData,
+    // Who is late changes with the clock alone, as on the day's list.
+    refetchInterval: untilRefused(() => (live ? MINUTE_MS : false)),
   });
 }
 
@@ -174,6 +197,9 @@ function settle(client: QueryClient, org: string, saved: Appointment | undefined
   if (saved) {
     client.setQueriesData<AppointmentDay>({ queryKey: [...appointmentKeys.all(org), "day"] }, (day) =>
       day && { ...day, items: day.items.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)) },
+    );
+    client.setQueriesData<AppointmentSpan>({ queryKey: [...appointmentKeys.all(org), "span"] }, (span) =>
+      span && { ...span, items: span.items.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)) },
     );
     client.setQueryData<AppointmentDetail>(appointmentKeys.one(org, saved.id), (now) => now && { ...now, ...saved });
   }

@@ -18,13 +18,14 @@ live last, which calls go on saying while the newer ones are refused (`agents/sc
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 from whyb_shared.calling_window import clock_words, day_words
@@ -96,6 +97,23 @@ TASK_CHANGED_SQL: Final = (
 )
 
 
+async def owner_kept(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
+    """Whether the owner has kept the holder's script: the newest version that is a whole script
+    is not one Pip saved with nobody reading it (the first run's, a rewrite). A script with no
+    history is the owner's, as `pip_owns` takes it."""
+    column = _holder_column(kind)
+    reason = (
+        await session.execute(
+            text(
+                f"SELECT reason FROM script_versions WHERE {column} = :h "
+                "AND author = ANY(:whole) ORDER BY created_at DESC, id DESC LIMIT 1"
+            ),
+            {"h": holder_id, "whole": [*_OWNER_ACTIONS, "pip_draft"]},
+        )
+    ).scalar()
+    return reason not in (FIRST_RUN_REASON, REWRITE_REASON)
+
+
 async def pip_owns(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
     """Whether the holder's script is still the one Pip wrote: a `pip_draft` version is on
     file and nothing the owner did comes after the newest one (`owner_made`, or an owner's
@@ -124,9 +142,73 @@ async def pip_owns(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> 
     )
 
 
+#: Who wrote the new words of a version: a person, or nobody knows, which is taken for a person's
+#: since rewriting an owner's words unasked is the costly mistake.
+_BY_PEOPLE: Final = ("owner", "copied", "earlier")
+
+
+def words_of(script: Any) -> frozenset[str]:
+    """Every text a stored script holds, its spaces made one."""
+    if isinstance(script, str):
+        said = " ".join(script.split())
+        return frozenset({said} if said else ())
+    if isinstance(script, dict):
+        script = list(script.values())
+    if isinstance(script, list):
+        return frozenset().union(*(words_of(part) for part in script))
+    return frozenset()
+
+
+async def typed_by_people(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> frozenset[str]:
+    """The texts of the holder's scripts that came in with a person's save, which no pass of
+    Pip's rewrites by itself (founder, 2 Jan 2027: an approved budget line was replaced by three
+    of Pip's a minute after it was saved).
+
+    Read from the versions, oldest first: a text belongs to whoever saved the first version that
+    holds it, so a line of Pip's draft stays Pip's through the owner's later saves. What a
+    put-back brings that no kept version holds is the owner's when the script it brings is."""
+    rows = await session.execute(
+        text(
+            "SELECT author, owner_made, script FROM script_versions "
+            f"WHERE {_holder_column(kind)} = :h ORDER BY created_at, id"
+        ),
+        {"h": holder_id},
+    )
+    seen: frozenset[str] = frozenset()
+    typed: frozenset[str] = frozenset()
+    for row in rows:
+        words = words_of(row.script)
+        if row.author in _BY_PEOPLE or (row.author == "restored" and row.owner_made):
+            typed |= words - seen
+        seen |= words
+    return typed
+
+
+async def written_before_the_rules(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> bool:
+    """Whether Pip's newest whole script for the holder is from before `REWRITE_RULES`' day. One
+    written since already follows them: rewriting it gave an owner who had read a draft and kept
+    it another script a minute later."""
+    written = (
+        await session.execute(
+            text(
+                f"SELECT max(created_at) FROM script_versions WHERE {_holder_column(kind)} = :h "
+                "AND author = 'pip_draft'"
+            ),
+            {"h": holder_id},
+        )
+    ).scalar()
+    return written is not None and written.astimezone(IST).date() < date.fromisoformat(
+        REWRITE_RULES
+    )
+
+
 #: The versions that write no spoken line of the owner's flow: the outcomes each step is judged
 #: by, the AI and recording notices in the opening, and a sync to the agent.
-_BESIDE_THE_FLOW: Final = ("pip_outcomes", "pip_notices", "system")
+BESIDE_THE_FLOW: Final = ("pip_outcomes", "pip_notices", "system")
 
 
 async def put_back_by_owner(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
@@ -141,7 +223,7 @@ async def put_back_by_owner(session: AsyncSession, kind: HolderKind, holder_id: 
                     f"WHERE {_holder_column(kind)} = :h AND author <> ALL(:beside) "
                     "ORDER BY created_at DESC, id DESC LIMIT 1"
                 ),
-                {"h": holder_id, "beside": list(_BESIDE_THE_FLOW)},
+                {"h": holder_id, "beside": list(BESIDE_THE_FLOW)},
             )
         ).scalar()
     )
@@ -254,6 +336,20 @@ async def record(
         {"h": holder_id, "keep": KEEP},
     )
     return version_id
+
+
+async def saved_scripts(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> Sequence[Row[Any]]:
+    """The holder's versions with the script of each, newest first."""
+    rows = await session.execute(
+        text(
+            "SELECT id, author, script, created_at FROM script_versions "
+            f"WHERE {_holder_column(kind)} = :h ORDER BY created_at DESC, id DESC LIMIT :n"
+        ),
+        {"h": holder_id, "n": KEEP + 1},
+    )
+    return rows.all()
 
 
 async def versions(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> list[Version]:
@@ -394,6 +490,26 @@ class ScriptPutBackOut(BaseModel):
     unavailable: Literal["no_owner_version", "already_current"] | None
 
 
+class MendedLineOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    #: The step it is in, by the step's own name; null for a part outside the steps.
+    step: str | None
+    #: The part of the script: "opening_line", "stages", "qa" ...
+    part: str
+    was: str
+    now: str
+    #: What was wrong with it, as the script's own checks say it; "" when no check says.
+    why: str
+
+
+class ScriptMendedOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    at: datetime
+    #: The version an undo brings back: the script before these repairs.
+    before_version_id: UUID
+    lines: list[MendedLineOut]
+
+
 class ScriptVersionsOut(BaseModel):
     """A campaign's or line's script versions, newest first (at most `KEEP` + 1), and what
     "Put back the flow from before Pip" would restore."""
@@ -403,6 +519,9 @@ class ScriptVersionsOut(BaseModel):
     current_version_id: UUID | None
     put_back: ScriptPutBackOut
     versions: list[ScriptVersionOut]
+    #: What Pip's repairs since the last save changed (`agents/script_mended`); null when the
+    #: newest script is not one of theirs.
+    mended: ScriptMendedOut | None = None
 
 
 class ScriptRestoreIn(BaseModel):
@@ -432,6 +551,7 @@ async def versions_out(
 
 
 __all__ = [
+    "BESIDE_THE_FLOW",
     "KEEP",
     "REWRITE_REASON",
     "REWRITE_RULES",
@@ -440,19 +560,26 @@ __all__ = [
     "TASK_CHANGED_SQL",
     "Author",
     "HolderKind",
+    "MendedLineOut",
     "PutBack",
+    "ScriptMendedOut",
     "ScriptPutBackOut",
     "ScriptRestoreIn",
     "ScriptVersionOut",
     "ScriptVersionsOut",
     "Version",
     "nothing_to_put_back",
+    "owner_kept",
     "pip_owns",
     "put_back",
     "record",
     "restored_reason",
+    "saved_scripts",
     "script_changed_elsewhere",
     "script_to_restore",
+    "typed_by_people",
     "versions",
     "versions_out",
+    "words_of",
+    "written_before_the_rules",
 ]

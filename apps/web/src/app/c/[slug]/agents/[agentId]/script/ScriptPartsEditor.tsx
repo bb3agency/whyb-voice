@@ -33,7 +33,7 @@ import { PART_OF_FIELD, PartEditor, SectionFields, partShows, sectionShows, unsh
 import { WarningLines } from "./StepExamplesEditor";
 import { partWarnings, stageWarnings, type LineWarning } from "./stepExamples";
 import { GeneratePart, type GeneratePartProps } from "./GeneratePart";
-import { PARTS, partText, type PartKey } from "./scriptDiff";
+import { PARTS, partText, stepKey, type PartKey } from "./scriptDiff";
 import { DEFAULT_LIMITS, sectionsOf, validate, withoutBlankOutcomes, type Issue, type Limits, type Section } from "./scriptModel";
 
 /** Parts whose editor has no way to add an entry: listed only while they hold something. */
@@ -41,7 +41,7 @@ const FILLED_ONLY: ReadonlySet<PartKey> = new Set(["step_outcomes", "example_exc
 const NONE: readonly PartKey[] = [];
 
 type Row =
-  | { id: string; kind: "part"; part: PartKey; label: string; asks?: string; preview: string }
+  | { id: string; kind: "part"; part: PartKey; label: string; noWords?: true; preview: string }
   | { id: string; kind: "step"; stageId: string; label: string; preview: string };
 
 function firstLine(text: string): string {
@@ -50,7 +50,7 @@ function firstLine(text: string): string {
 
 function rowsOf(script: CallScript, leaveOut: readonly PartKey[], steps: boolean): Row[] {
   const parts: Row[] = PARTS.filter(({ key }) => !leaveOut.includes(key))
-    .map(({ key, label, asks }) => ({ id: `part:${key}`, kind: "part" as const, part: key, label, asks, preview: partText(script, key) }))
+    .map(({ key, label, noWords }) => ({ id: `part:${key}`, kind: "part" as const, part: key, label, noWords, preview: partText(script, key) }))
     .filter((row) => !FILLED_ONLY.has(row.part) || row.preview !== "");
   if (!steps) return parts;
   return [
@@ -194,12 +194,19 @@ export function ScriptPartsEditor({
     focusFirstField(row);
   };
 
+  // A long part is saved with its own row scrolled off the top: left there, the page under the
+  // list slides up into the gap the part leaves, and the reader is somewhere else. So its row comes
+  // into view; one on screen stays where it is, also when its first words move it up the list.
   const closeRow = (row: Row) => {
-    keepInView(button(row));
+    const top = button(row)?.getBoundingClientRect().top ?? 0;
+    keepInView(button(row), () => button(row));
     setOpenId(null);
     setTried(false);
     setNudged(false);
-    window.requestAnimationFrame(() => button(row)?.focus({ preventScroll: true }));
+    window.requestAnimationFrame(() => {
+      if (top < 0) button(row)?.scrollIntoView?.({ block: "start" });
+      button(row)?.focus({ preventScroll: true });
+    });
   };
 
   const toggle = (row: Row) => {
@@ -325,11 +332,11 @@ export function ScriptPartsEditor({
                       aria-labelledby={`${id}-toggle`}
                       className="space-y-3 pb-4 pl-7"
                     >
-                      {generatePart && (
+                      {generatePart && !(row.kind === "part" && row.noWords) && (
                         <GeneratePart
                           {...generatePart}
                           what={row.label}
-                          sendAs={row.kind === "part" ? row.asks : undefined}
+                          part={row.kind === "part" ? row.part : stepKey(row.stageId)}
                           held={dirty ? "Save or cancel your edits first." : undefined}
                         />
                       )}
@@ -468,7 +475,7 @@ function StepBody({
         onChange={onChange}
       />
       <RowErrors issues={unshownIssues(issues, sectionShows)} />
-      <WarningLines warnings={stageWarnings(warnings, stageId, null)} idBase={`${idBase}-warn`} />
+      <WarningLines warnings={stageWarnings(warnings, stageId, null, null, section.procedure.map((_, i) => `procedure.${i}`))} idBase={`${idBase}-warn`} />
     </div>
   );
 }

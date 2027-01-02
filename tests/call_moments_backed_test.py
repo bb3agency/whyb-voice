@@ -107,9 +107,21 @@ def test_a_captured_field_on_the_callers_line_keeps_its_marker() -> None:
 
 
 def test_other_kinds_are_not_held_to_the_field_rule() -> None:
-    """A price is the agent's line by definition; only captured details need the caller."""
-    quoted = MomentCandidate(line=4, kind="price_quoted", label="Quoted a price")
-    assert [m["turn_idx"] for m in _suggest(quoted, captured=())] == [3]
+    """A price is the agent's line by definition; only captured details need the caller. A line
+    with no figure told none: "the team will tell you the price" was marked so (2 Jan 2027)."""
+    turns = [
+        _Turn(0, "caller", "How much is it?", 1_000),
+        _Turn(1, "agent", "It starts at sixty lakhs.", 3_000),
+        _Turn(2, "agent", "Our team will tell you the price at the visit.", 6_000),
+    ]
+    marked = model_moments(
+        [MomentCandidate(line=n, kind="price_quoted", label="Quoted a price") for n in (2, 3)],
+        line_turns=prompt_line_turns(turns),
+        field_labels={},
+        redact=lambda label: label,
+        captured=(),
+    )
+    assert [m["turn_idx"] for m in marked] == [1]
 
 
 def test_a_derived_marker_lands_on_the_callers_answer_not_the_agents_question() -> None:

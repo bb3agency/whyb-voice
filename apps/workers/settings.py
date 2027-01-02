@@ -169,6 +169,7 @@ from apps.workers.appointments import (
 from apps.workers.appointments import (
     TICK_SECOND as APPOINTMENT_TICK_SECOND,
 )
+from apps.workers.asked_details import read_asked_details
 from apps.workers.auth_email import deliver_auth_email
 from apps.workers.balances import (
     BALANCES_MINUTES,
@@ -723,6 +724,7 @@ FUNCTIONS: list[Any] = [
         # The outcome of each step that has none, written by Pip (D-1036), from the outbox
         # (`campaigns/step_outcomes.queue_after_save`), deferring itself to its debounce.
         write_step_outcomes,
+        read_asked_details,
         # A campaign's WhatsApp follow-up, written by Pip on the owner's press (D-1041,
         # `follow_ups/campaign_whatsapp.set_up`), from the outbox.
         write_campaign_whatsapp_follow_up,

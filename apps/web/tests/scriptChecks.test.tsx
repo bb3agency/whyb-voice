@@ -172,7 +172,7 @@ describe("findings while editing a saved script", () => {
 
 describe("the refusal, with Pip's fix and Show me", () => {
   const base = `/v1/campaigns/${FIXTURE_CAMPAIGN_ID}`;
-  const checks: ScriptChecks = { findings: FINDINGS, blocks_live: true };
+  const checks: ScriptChecks = { findings: FINDINGS, blocks_live: true, heard: [] };
 
   it("asks Pip for those lines and goes to the first one", async () => {
     const shown = vi.fn();

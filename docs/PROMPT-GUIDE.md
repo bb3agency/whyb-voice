@@ -154,6 +154,10 @@ In HOW TO SPEAK:
   first. A whole number is read back a few digits at a time. An
   amount that could be a range or a decimal ("one two crores") is read back as the one meant
   ("one to two crores?") before going on: on 24 Oct 2026 an echo saved 120 for 200 (D-883).
+  Nothing else is said back, praised or noted: the next question follows a word or two at most
+  (D-1426). Our call loop leaves out what still comes ("very happy", "very good", "I have noted
+  it"; `turn_checks.adds_nothing`, lists by language in `call_words.json`) and keeps the question,
+  promise or booked time beside it. A caller who asked, thanked or said "note it" is answered so.
 - Amounts the English way, written in the call's own letters ("వన్ ట్వంటీ రూపీస్", "టూ
   క్రోర్స్"), never ₹ or digits (D-861; times are said as people say them). A time or amount
   the caller said goes back in their own words: "six" stays "six" (D-894; "number" became
@@ -333,6 +337,26 @@ spoken example line per step in Telugu, Hindi and English. Starters are built fr
 script writer reads it with every new draft; a business's own example lines (D-827) replace the
 plan's, a person's never are. Step instructions say only the trade's part: the turn rules are
 HOW TO SPEAK's, said once.
+
+**A draft is held to the goal (D-1430).** Before it writes a step, the script writer has the goal
+read into parts (`apps/workers/goal_reading.py`), each with its words copied exactly and one kind:
+who, ask, tell, do, answer (only if they ask), after, rule. Code checks the sorting and the steps
+against it:
+
+- each ask, tell and do part has its step, in the goal's order; an answer part is a quick fact,
+  never a step; a step that is no part of the goal goes, unless the goal lays out no call;
+- one step asks one thing. Things people give together, such as a day and its time, are one
+  step, and its instruction carries `linked_details.GIVEN_RULE`: take what they already said, ask
+  only what is missing. A question is never held back until another is answered;
+- with no action that books, nothing is named as booked or confirmed: a step's name and outcome,
+  a line, or a way the call can end;
+- a detail to note that no part of the goal needs is in no step, and its owner is offered to
+  stop noting it.
+
+The draft is then read once by ear (`apps/workers/draft_review.py`), one request a call language, for
+lines nobody would say on the phone and for anything the owner never asked for. The founder's
+approved examples (`spoken_style.json`, `prompt_examples`) are shown to the writer and to this reader as
+how a turn sounds; a language with none is read without them.
 
 **Selling without promising (D-945, founder, 30 Oct 2026).** Evidence and the turn-by-turn
 structure: `docs/research/reports/Sales call scripts and generation.md`. What the prompt and

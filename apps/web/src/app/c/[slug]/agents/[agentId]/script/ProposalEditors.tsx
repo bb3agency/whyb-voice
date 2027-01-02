@@ -18,12 +18,13 @@ import { TEXT_ACTION } from "@/components/console/section";
 
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FIELD, FIELD_HINT, FIELD_LABEL, QUIET_ICON_BUTTON } from "@/components/ui";
-import { languageLabel } from "@/lib/languageNames";
+import { languageLabel, languageName } from "@/lib/languageNames";
 import { OPENING_LINE_MAX, type CallScript, type ExampleLine, type SpeakingStyle } from "@/lib/api/script";
 
-import { CODE_MIX_WORDS, type PartKey } from "./scriptDiff";
+import { CODE_MIX_WORDS, stepKey, type PartKey } from "./scriptDiff";
 import { saysInstruction, type Issue, type Limits, type Section } from "./scriptModel";
 import { examplesAsk, exampleLanguages, type LineWarning } from "./stepExamples";
+import { StepActions } from "./StepActions";
 import { StepExamplesEditor } from "./StepExamplesEditor";
 
 /** The issue fields an editor shows beside a control; any other issue is shown for the row. */
@@ -31,7 +32,7 @@ export function unshownIssues(issues: Issue[], shown: (field: string) => boolean
   return issues.filter((issue) => !shown(issue.field));
 }
 
-const SECTION_FIELDS = /^(name|instruction|sounds_like|branch-\d+|examples-.+)$/;
+const SECTION_FIELDS = /^(name|instruction|sounds_like|procedure(-\d+)?|branch-\d+|examples-.+)$/;
 const PART_FIELDS = /^(business_line|outbound_purpose|objection-\d+|fact-\d+|example-\d+|pronunciation-\d+)$/;
 
 /** The part a script-wide problem from `validate` belongs to. */
@@ -151,6 +152,9 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
+/** A call in English has one language to write in, so its hints name no other. */
+const ENGLISH = languageName("en");
+
 const CODE_MIX = (["light", "natural", "heavy"] as const).map((value) => ({ value, label: CODE_MIX_WORDS[value] }));
 
 
@@ -210,7 +214,11 @@ export function PartEditor({
       const objections = script.objections.length > 0 ? script.objections : [{ objection: "", response: "" }];
       return (
         <div className="space-y-4">
-          <p className={FIELD_HINT}>Write the answers in plain English.</p>
+          {/* `script_lint.own_script_line_problems` holds these to the call's language, and quick facts
+              (`romanised_instruction_problems`) to plain English. */}
+          <p className={FIELD_HINT}>
+            {`Write the answers in ${language}${language === ENGLISH ? "" : ", in its own letters"}.`}
+          </p>
           {objections.map((o, i) => (
             <div key={i} className="space-y-2">
               <Text id={id(`objection-${i}-said`)} label={`If they say no or not now ${i + 1}: what they say`} maxLength={300}
@@ -234,7 +242,9 @@ export function PartEditor({
       const faqs = script.faqs.length > 0 ? script.faqs : [{ question: "", answer: "" }];
       return (
         <div className="space-y-4">
-          <p className={FIELD_HINT}>{`Write the answers in ${language}, as callers should hear them.`}</p>
+          <p className={FIELD_HINT}>
+            {`Write the answers in plain English.${language === ENGLISH ? "" : " The agent says them in the caller's language."}`}
+          </p>
           {faqs.map((f, i) => (
             <div key={i} className="space-y-2">
               <Text id={id(`fact-${i}-question`)} label={`Quick fact ${i + 1}: what callers ask`} maxLength={300}
@@ -449,6 +459,8 @@ export function SectionFields({
       <Text id={id("instruction")} label={say ? "What it says, word for word" : "What it does here"}
         hint={say ? `In ${language}, as callers should hear it.` : "In plain English. One or two sentences is plenty."}
         long value={section.instruction} issues={on("instruction")} onChange={(v) => onChange({ instruction: v })} />
+      <StepActions idBase={idBase} stageId={section.id} actions={section.procedure} limits={limits} issues={issues}
+        warnings={warnings} onChange={(procedure) => onChange({ procedure })} />
       {tag ? (
         <div className="space-y-2">
           {tags.length > 1 && (
@@ -470,6 +482,7 @@ export function SectionFields({
             tag={tag}
             languageLabel={nameOf(tag)}
             first={first}
+            hasActions={section.procedure.length > 0}
             legacy={section.sounds_like}
             issues={issues}
             warnings={warnings}
@@ -477,7 +490,7 @@ export function SectionFields({
             pip={
               generate
                 ? {
-                    run: () => generate.onGenerate(section.name, tag, examplesAsk(first)),
+                    run: () => generate.onGenerate(stepKey(section.id), tag, examplesAsk(first)),
                     wait: generate.reason ?? null,
                   }
                 : undefined

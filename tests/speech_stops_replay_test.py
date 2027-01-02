@@ -18,7 +18,13 @@ from whyb_shared.speech_stops import HANDLING, SpeechRules, has_figure
 from whyb_shared.spoken_guard import textbook_words, without_greeting
 from whyb_shared.spoken_moves import asks_when_done
 from whyb_shared.spoken_style import style_for
-from whyb_shared.turn_checks import content_words, is_question, offers_more, only_reaction
+from whyb_shared.turn_checks import (
+    adds_nothing,
+    content_words,
+    is_question,
+    offers_more,
+    only_reaction,
+)
 
 
 def _counted(calls: list[Call]) -> tuple[Counter[str], Counter[str]]:
@@ -44,7 +50,7 @@ def test_the_kinds_code_can_stop_are_gone_from_the_recorded_calls() -> None:
     ):
         assert before[kind] > 0 and after[kind] == 0, kind
     # What is left of this one answers a line the recogniser wrote a question mark on.
-    assert (before["same_opening"], after["same_opening"]) == (5, 1)
+    assert (before["same_opening"], after["same_opening"]) == (5, 0)
     # The textbook words left are the writers' to change (the test below).
     assert sum(after.values()) - after["formal_words"] < sum(before.values()) * 0.6
 
@@ -82,7 +88,11 @@ def test_a_kind_code_cannot_stop_is_put_to_the_model_on_the_turn() -> None:
 
 
 def _a_courtesy(unsaid: str, new: set[str]) -> bool:
-    return not without_greeting(unsaid) or all(only_reaction(word) for word in new)
+    return (
+        not without_greeting(unsaid)
+        or adds_nothing(unsaid)
+        or all(only_reaction(word) for word in new)
+    )
 
 
 @pytest.mark.parametrize("calls", [recorded_calls(), good_calls()], ids=["recorded", "good"])
@@ -107,8 +117,10 @@ def test_a_good_conversation_is_left_alone() -> None:
     stopped = sum(n for each in done for (_, how), n in each.stops.items() if how == "dropped")
     assert len(calls) == 135 and replies == 193
     # The five are one looping call, "have you written it?" beside its step, and a second
-    # "anything else?".
-    assert stopped <= 5
+    # "anything else?". The other eight are five of "noted", a "very happy", a "good" and a
+    # "manchidi", left out the first time since 2 Jan 2027 (`turn_checks.adds_nothing`); what stood
+    # beside each is still said.
+    assert stopped <= 13
     # Three of them: an "okay" after "who is this?", told twice that now has been asked about, and a
     # caller who will ring us.
     assert sum(len(each.notes) for each in done) <= 12
