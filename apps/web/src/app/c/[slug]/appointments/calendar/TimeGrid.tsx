@@ -180,7 +180,7 @@ export function TimeGrid({
                   />
                 ) : null}
                 {day === today && now >= first * 60 && now < last * 60 ? (
-                  <span aria-hidden className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-chart-danger" style={{ top: top(now) }}>
+                  <span aria-hidden className="pointer-events-none absolute inset-x-0 z-sticky h-0.5 bg-chart-danger" style={{ top: top(now) }}>
                     <span className="absolute -top-[5px] -left-[6px] size-3 rounded-full bg-chart-danger" />
                   </span>
                 ) : null}
@@ -248,7 +248,7 @@ function Block({
           onClick={(event) => {
             if (wasCarried()) event.preventDefault();
           }}
-          className={`press absolute z-[5] flex overflow-hidden rounded-lg text-left text-meta leading-tight select-none hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong ${look.block} ${faded ? "opacity-45" : ""}`}
+          className={`press absolute z-raised flex overflow-hidden rounded-lg text-left text-meta leading-tight select-none hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong ${look.block} ${faded ? "opacity-45" : ""}`}
           style={style}
         >
           <span aria-hidden className={`w-1 shrink-0 ${look.bar}`} />
@@ -316,7 +316,7 @@ function Ghost({
     <button
       type="button"
       aria-label={`${who}, ${dayFirst(moving.day, today)}, ${timeWords(moving.minute)}`}
-      className={`absolute inset-x-0.5 z-[6] flex flex-col justify-center overflow-hidden rounded-lg border-2 border-brand-strong bg-surface px-2 text-left text-meta leading-tight text-brand-strong shadow-raised ${asks ? "" : "pointer-events-none"}`}
+      className={`absolute inset-x-0.5 z-sticky flex flex-col justify-center overflow-hidden rounded-lg border-2 border-brand-strong bg-surface px-2 text-left text-meta leading-tight text-brand-strong shadow-raised ${asks ? "" : "pointer-events-none"}`}
       style={style}
     >
       <span className="truncate font-semibold">{who}</span>
