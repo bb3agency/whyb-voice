@@ -1,8 +1,9 @@
 """Everything that changes an appointment (docs/APPOINTMENTS.md).
 
 One writer: a person on the page, the agent on a call, an uploaded list and Google all come
-through here, so each change does the same four things in one transaction: the row, its line in
-the history, the next call worked out again (`replan`), and the calendar told (`PUSH_JOB`).
+through here, so each change does the same things in one transaction: the row, its line in the
+history, the next call worked out again (`replan`), and the calendar told (`PUSH_JOB`), with the
+client's sheet where the booking stands in one (`sheet_row`).
 
 A row is locked before it is changed. `version` goes up with every change of time, person or
 state: a call booked for an older one is stood down (`calls.still_wanted`), and the calendar holds
@@ -22,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, ist_wall_clock
 
 from apps.api.appointments import messages as booking_messages
-from apps.api.appointments import rules
+from apps.api.appointments import rules, sheet_row
 from apps.api.appointments import settings as own
 from apps.api.appointments.messages import ABOUT_NOW
 from apps.api.appointments.models import By, CallKind, Source, State
@@ -1209,6 +1210,7 @@ async def _changed(
         await _take_stage_back(session, row.lead_id, "hot")
     if etag is None:
         await tell_calendar(session, fresh, tenant_id=tenant_id)
+    await sheet_row.tell(session, row, fresh, tenant_id=tenant_id)
     return await get(session, row.id)
 
 

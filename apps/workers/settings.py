@@ -190,6 +190,7 @@ from apps.workers.booking_sheets import (
 )
 from apps.workers.booking_sheets import (
     booking_sheet_tick,
+    follow_booking_in_sheet,
     look_at_booking_sheet,
     notify_few_times_left,
 )
@@ -880,6 +881,8 @@ FUNCTIONS: list[Any] = [
         # D-1416. New answers of a linked Google Form, and the people of a campaign that ended.
         read_form_sheet,
         look_at_booking_sheet,
+        # D-1441. A booking changed here, in the client's own sheet.
+        follow_booking_in_sheet,
         notify_few_times_left,
         call_form_people,
         # D-23: the client's CRM hears about leads and calls through the same outbox as

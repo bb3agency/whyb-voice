@@ -505,15 +505,18 @@ def read(grid: Grid, columns: Columns, *, now: datetime) -> Times:
                 # business would have nobody to ring. So is a name cell that is part of another.
                 free=name.empty and phone.empty and not grid.shared(row, columns["name"]),
                 name=name.text,
-                phone=phone.text if isinstance(phone.value, str) else _plain(phone.value),
+                phone=as_number(phone),
             )
         )
     return Times(tuple(sorted(slots, key=lambda one: (one.at, one.row))), tuple(unread))
 
 
-def _plain(value: float | None) -> str:
-    """A phone number kept as a figure, which the sheet may show as 9.19877E+11."""
-    return "" if value is None else f"{value:.0f}"
+def as_number(cell: Cell) -> str:
+    """A phone number as typed, also one kept as a figure, which the sheet may show as
+    9.19877E+11."""
+    if isinstance(cell.value, str):
+        return cell.text
+    return "" if cell.value is None else f"{cell.value:.0f}"
 
 
 def _wrong(reader: _Reader, said: Sequence[Cell]) -> str:
@@ -542,6 +545,7 @@ __all__ = [
     "Slot",
     "Times",
     "Unread",
+    "as_number",
     "grid_of",
     "read",
     "written_day",

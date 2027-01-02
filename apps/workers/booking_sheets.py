@@ -6,6 +6,9 @@
   made (`actions/sheet_filling`), and what is free is counted, for the owner's warning that few
   times are left (`notifications/few_times`).
 * `notify_few_times_left`: the email of that warning.
+* `follow_booking_in_sheet`: one booking made on a call and since cancelled, moved or brought back
+  here, from the outbox: its row in the sheet is given up and the one at its new time taken
+  (`actions/sheet_booking.follow`).
 
 Ids only in every log line (hard rule 6).
 """
@@ -21,10 +24,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.actions import sheet_filling
+from apps.api.actions import execution, sheet_booking, sheet_filling
 from apps.api.actions.sheet_booking import open_on
 from apps.api.actions.sheet_filling import Looked, Use
+from apps.api.appointments import service as appointments
+from apps.api.appointments import sheet_row
 from apps.api.core.alerting import alert
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
@@ -43,11 +49,18 @@ from apps.workers.notifications import send_to_each
 log = get_logger(__name__)
 
 LOOK_JOB: Final = "look_at_booking_sheet"
+#: Its own spelling, which `scripts/check_job_wiring.py` reads.
+FOLLOW_JOB: Final = "follow_booking_in_sheet"
 #: How often the sheets are looked over; each is read only when its own turn has come.
 TICK_MINUTES: Final = 5
 TICK_SECOND: Final = 20
 TICK_BUDGET: Final = timedelta(seconds=45)
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 180.0)
+#: Longer for a booking changed here: nobody waits for it, no later look would mend it, and Google
+#: may be away for some minutes.
+FOLLOW_BACKOFF_S: Final[tuple[float, ...]] = (60.0, 1800.0)
+
+assert FOLLOW_JOB == sheet_row.SHEET_JOB
 
 
 async def booking_sheet_tick(ctx: dict[str, Any]) -> str:
@@ -256,6 +269,60 @@ async def notify_few_times_left(ctx: dict[str, Any], payload: dict[str, Any]) ->
     return f"exhausted after {attempt}"
 
 
+async def follow_booking_in_sheet(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """A sheet its owner must mend is told to them as when a call finds it so, and not tried
+    again."""
+    tenant_id = UUID(str(payload["tenant_id"]))
+    appointment_id = UUID(str(payload["appointment_id"]))
+    was_at = datetime.fromisoformat(str(payload["was_at"]))
+    renamed = bool(payload["renamed"])
+    ids = {"tenant_id": str(tenant_id), "appointment_id": str(appointment_id)}
+    async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
+        try:
+            row = await appointments.get(session, appointment_id)
+        except ProblemError:
+            return "gone"
+        booked = await sheet_row.booked_with(session, row)
+        if booked is None:
+            return "no_sheet"
+        tool, job = booked
+        result = await execution.run_beside(
+            session,
+            tool=tool,
+            job_id=None if job is None else job.id,
+            doing=lambda client: sheet_booking.follow(
+                session,
+                tool=tool,
+                appointment_id=appointment_id,
+                was_at=was_at,
+                renamed=renamed,
+                client=client,
+            ),
+        )
+    if result.ok:
+        return result.status
+    passing = result.status == "calendar_busy" or execution.failed_in_passing(
+        result.status, result.payload
+    )
+    attempt = job_try(ctx)
+    if passing and attempt < WORKER_MAX_TRIES:
+        raise Retry(defer=ladder_delay_s(FOLLOW_BACKOFF_S, attempt))
+    log.warning("booking_sheet_not_followed", extra={**ids, "status": result.status})
+    if passing:
+        alert(
+            "WORKER_TERMINAL",
+            "booking_sheet_not_followed",
+            detail=(
+                f"a booking changed here and the client's sheet of times could not be told after "
+                f"{attempt} attempt(s) (last outcome {result.status}); its row there is out of step"
+            ),
+            **ids,
+        )
+    return result.status
+
+
 async def _use_of(session: AsyncSession, row_id: UUID) -> Use | None:
     row = (
         await session.execute(
@@ -276,10 +343,12 @@ async def _use_of(session: AsyncSession, row_id: UUID) -> Use | None:
 
 
 __all__ = [
+    "FOLLOW_JOB",
     "LOOK_JOB",
     "TICK_MINUTES",
     "TICK_SECOND",
     "booking_sheet_tick",
+    "follow_booking_in_sheet",
     "look_at_booking_sheet",
     "notify_few_times_left",
 ]
