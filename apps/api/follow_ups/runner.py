@@ -1105,18 +1105,21 @@ async def _they_came(session: AsyncSession, run: Run, trigger: d.AnyTrigger) -> 
 async def callback_held_until(
     session: AsyncSession, ref: CallbackRef, *, now: datetime | None = None
 ) -> standing.Hold | None:
-    """What comes before a call of a Follow-up that has fallen due, or None when it is dialled."""
+    """What comes before a call of a Follow-up that has fallen due, or None when it is dialled.
+    It goes again inside the account's own hours, which the dial gate does not know."""
     run = await load_run(session, ref.run_id)
     if run is None:
         return None
     trigger = (await version(session, run.version_id)).trigger
-    return await standing.hold_until(
+    hold = await standing.hold_until(
         session,
         run_id=run.id,
         phone_e164=run.phone_e164,
         now=now or datetime.now(UTC),
         they_came=await _they_came(session, run, trigger),
     )
+    opens = None if hold is None else await when_open_again(session, ref, opens=hold.until)
+    return hold if hold is None or opens is None else replace(hold, until=opens)
 
 
 async def _comes_first(
@@ -1536,6 +1539,14 @@ async def _book_call_step(
     if promised == "answered":
         return StepResult.go("answered", "answered")
     if promised is not None:
+        await record(
+            session,
+            run,
+            step_id=step.id,
+            kind="held_back",
+            result="their_time",
+            attempt=run.attempt,
+        )
         return StepResult.wait_until(promised)
     held = await _comes_first(session, run, step, now)
     if held is not None:

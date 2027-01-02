@@ -14,9 +14,9 @@ from an outcome's name, as `campaigns/sorted_people` reads a campaign's calls.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -46,6 +46,11 @@ HELD_RULE: Final = "stood_aside"
 HELD_REASONS: Final[dict[HoldReason, str]] = {
     "their_time": "They asked for a call at another time, so this one waits for that.",
     "quiet": "They heard from you a short while ago, so this call waits a little.",
+}
+#: The same of somebody on a campaign's list (`campaign_contacts.waiting_rule`).
+CAMPAIGN_RULES: Final[dict[HoldReason, str]] = {
+    "their_time": "their_time_first",
+    "quiet": "quiet_time",
 }
 
 
@@ -376,9 +381,123 @@ async def campaign_holds(
     return holds
 
 
+async def stand_aside(session: AsyncSession, callback_id: UUID, why: HoldReason) -> None:
+    """Say on a call booked for after what comes first that it waits for it: the list of waiting
+    calls reads it, and `let_go` finds it."""
+    await session.execute(
+        text(
+            "UPDATE scheduled_callbacks SET last_refusal_rule = :rule, "
+            "last_refusal_reason = :reason WHERE id = :id AND status = 'scheduled'"
+        ),
+        {"id": callback_id, "rule": HELD_RULE, "reason": HELD_REASONS[why]},
+    )
+
+
+# --- what it waited for is gone ---------------------------------------------------------------
+
+#: Each of these passes over a row somebody else holds: a run is locked before its person's
+#: call-backs everywhere else, and waiting for one here could deadlock with it.
+_LET_RUNS_GO: Final = text(
+    "UPDATE follow_up_runs SET wake_at = now(), updated_at = now() WHERE id IN ("
+    "SELECT r.id FROM follow_up_runs r WHERE r.phone_e164 = ANY(:phones) AND r.status = 'waiting' "
+    "AND r.waiting_call_id IS NULL AND r.wake_at > now() AND EXISTS (SELECT 1 "
+    "  FROM follow_up_run_events e WHERE e.run_id = r.id AND e.step_id = r.step_id "
+    "  AND e.attempt = r.attempt AND e.kind = 'held_back' AND e.result = 'their_time') "
+    "AND NOT EXISTS (SELECT 1 FROM follow_up_run_events e WHERE e.run_id = r.id "
+    "  AND e.step_id = r.step_id AND e.kind = 'timed') FOR UPDATE OF r SKIP LOCKED)"
+)
+_LET_CALLS_GO: Final = text(
+    "UPDATE scheduled_callbacks SET requested_at = least(requested_at, :at), "
+    "next_attempt_at = :at, grace_from = :at, last_refusal_rule = NULL, "
+    "last_refusal_reason = NULL, updated_at = now() WHERE id IN (SELECT s.id "
+    "FROM scheduled_callbacks s WHERE s.phone_e164 = ANY(:phones) AND s.status = 'scheduled' "
+    "AND s.last_refusal_rule = :rule AND s.last_refusal_reason = :reason FOR UPDATE SKIP LOCKED)"
+)
+_HELD_ON_LISTS: Final = text(
+    "SELECT cc.id, cc.campaign_id, cc.phone_e164, cc.form_asked_at IS NOT NULL "
+    "AND cc.attempts = 0 AS came FROM campaign_contacts cc WHERE cc.phone_e164 = ANY(:phones) "
+    "AND cc.status = 'pending' AND cc.waiting_rule = :rule ORDER BY cc.id FOR UPDATE SKIP LOCKED"
+)
+
+
+async def let_go(session: AsyncSession, callback_ids: Collection[UUID]) -> None:
+    """These call-backs were called off, moved or ended: whatever waited for one somebody asked for
+    waits no longer for a time nobody will call at. Call it after the row has changed, in the same
+    transaction.
+
+    Nothing is rung sooner than another rule allows: each of them was due when it was held, and is
+    asked everything again before it goes."""
+    found = await session.execute(
+        text(
+            "SELECT DISTINCT s.phone_e164 FROM scheduled_callbacks s "
+            f"WHERE s.id = ANY(:ids) AND {ASKED_SQL}"
+        ),
+        {"ids": list(callback_ids)},
+    )
+    phones = [str(one) for one in found.scalars()]
+    if not phones:
+        return
+    # Imported here: the account's hours reach this module.
+    from apps.api.ingest.lead_policy import align, load_plan
+
+    now = datetime.now(UTC)
+    await session.execute(_LET_RUNS_GO, {"phones": phones})
+    await session.execute(
+        _LET_CALLS_GO,
+        {
+            "phones": phones,
+            "at": align(await load_plan(session), now) or now,
+            "rule": HELD_RULE,
+            "reason": HELD_REASONS["their_time"],
+        },
+    )
+    waiting = (
+        await session.execute(
+            _HELD_ON_LISTS, {"phones": phones, "rule": CAMPAIGN_RULES["their_time"]}
+        )
+    ).all()
+    for campaign_id in dict.fromkeys(one.campaign_id for one in waiting):
+        await _wait_for_what_is_left(
+            session, campaign_id, [one for one in waiting if one.campaign_id == campaign_id], now
+        )
+
+
+async def _wait_for_what_is_left(
+    session: AsyncSession, campaign_id: UUID, people: Sequence[Any], now: datetime
+) -> None:
+    """Give these people of a campaign the wait they have now: another call they asked for, the
+    quiet time, or none, which for somebody never tried is their turn on the list."""
+    from apps.api.campaigns.waiting import waiting_reason
+
+    holds = await campaign_holds(
+        session,
+        campaign_id=campaign_id,
+        phones=[one.phone_e164 for one in people],
+        came=[one.phone_e164 for one in people if one.came],
+        now=now,
+    )
+    for one in people:
+        hold = holds.get(one.phone_e164)
+        rule = None if hold is None else CAMPAIGN_RULES[hold.why]
+        await session.execute(
+            text(
+                "UPDATE campaign_contacts SET next_attempt_at = coalesce(CAST(:until AS "
+                "timestamptz), CASE WHEN attempts = 0 THEN NULL ELSE now() END), "
+                "waiting_rule = :rule, waiting_reason = :why, updated_at = now() WHERE id = :id"
+            ),
+            {
+                "id": one.id,
+                "until": None if hold is None else hold.until,
+                "rule": rule,
+                "why": None if rule is None else waiting_reason(rule),
+            },
+        )
+
+
 __all__ = [
     "AFTER_THEIR_TIME",
     "ASKED_WAITS_SQL",
+    "CAMPAIGN_RULES",
     "ENDS_SQL",
     "HELD_REASONS",
     "HELD_RULE",
@@ -392,8 +511,10 @@ __all__ = [
     "hold_person",
     "hold_until",
     "last_heard",
+    "let_go",
     "may_start_deciding",
     "quiet_hours",
+    "stand_aside",
     "their_time_sql",
     "undecided",
     "why_leave_alone",

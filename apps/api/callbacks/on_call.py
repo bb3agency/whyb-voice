@@ -135,10 +135,15 @@ async def restate_calls(session: AsyncSession, call_ids: Sequence[UUID]) -> None
 
 
 async def restate(session: AsyncSession, callback_ids: Sequence[UUID]) -> None:
-    """`restate_calls` for the calls these call-backs were booked on. Call it after the
-    call-back row has changed, in the same transaction."""
+    """`restate_calls` for the calls these call-backs were booked on, and what waited for them
+    let go. Call it after the call-back row has changed, in the same transaction."""
     if not callback_ids:
         return
+    # Imported here: it reads what a call-back they asked for is from the service, which
+    # imports this.
+    from apps.api.follow_ups import standing
+
+    await standing.let_go(session, callback_ids)
     calls = (await session.execute(text(_CALLS_OF), {"ids": list(callback_ids)})).scalars().all()
     await restate_calls(session, calls)
     if calls:
