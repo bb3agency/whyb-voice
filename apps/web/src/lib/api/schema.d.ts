@@ -35945,6 +35945,20 @@ export interface components {
             duplicate: boolean;
         };
         /**
+         * HeardOpeningOut
+         * @description One opening with the notices switched on, where they make it other words than were typed.
+         */
+        HeardOpeningOut: {
+            /** Ai */
+            ai: boolean;
+            /** Opening */
+            opening: string;
+            /** Recording */
+            recording: boolean;
+            /** Words */
+            words: string;
+        };
+        /**
          * HeardOut
          * @description On how many of the calls read agents used the words. For a swap, `calls` is the formal
          *     word and `instead` the spoken one that should replace it.
@@ -40280,6 +40294,19 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "staff";
+        };
+        /** MendedLineOut */
+        MendedLineOut: {
+            /** Now */
+            now: string;
+            /** Part */
+            part: string;
+            /** Step */
+            step: string | null;
+            /** Was */
+            was: string;
+            /** Why */
+            why: string;
         };
         /**
          * MessageButton
@@ -47656,6 +47683,11 @@ export interface components {
             blocks_live: boolean;
             /** Findings */
             findings: components["schemas"]["ScriptCheckOut"][];
+            /**
+             * Heard
+             * @default []
+             */
+            heard: components["schemas"]["HeardOpeningOut"][];
             size?: components["schemas"]["ScriptSizeOut"] | null;
         };
         /**
@@ -47741,6 +47773,21 @@ export interface components {
             sounds_like_max: number;
             /** Special Targets */
             special_targets: string[];
+        };
+        /** ScriptMendedOut */
+        ScriptMendedOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Before Version Id
+             * Format: uuid
+             */
+            before_version_id: string;
+            /** Lines */
+            lines: components["schemas"]["MendedLineOut"][];
         };
         /**
          * ScriptOut
@@ -47889,6 +47936,7 @@ export interface components {
         ScriptVersionsOut: {
             /** Current Version Id */
             current_version_id: string | null;
+            mended?: components["schemas"]["ScriptMendedOut"] | null;
             put_back: components["schemas"]["ScriptPutBackOut"];
             /** Versions */
             versions: components["schemas"]["ScriptVersionOut"][];

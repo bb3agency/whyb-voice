@@ -102,7 +102,7 @@ def humanised(key: str) -> str:
 def _said(
     field: ExtractionField, data: dict[str, Any], unlisted: dict[str, Any] | None
 ) -> str | None:
-    if field.type != "enum" or data.get(field.key) is not None or not unlisted:
+    if field.type not in ("enum", "number") or data.get(field.key) is not None or not unlisted:
         return None
     said = unlisted.get(field.key)
     return said if isinstance(said, str) and said else None
@@ -120,7 +120,8 @@ async def captured_fields(
     """Every field of the capturing version (value or not), then any other captured value.
 
     `unlisted` is `call_extractions.unlisted`: a choice field with no value carries the
-    caller's own words for what they asked (D-889). `holder` is the call's campaign's or
+    caller's own words for what they asked (D-889), and so does a number field told a range.
+    `holder` is the call's campaign's or
     line's own list (`holder_fields`): when there is one it is what the call captured, and
     the agent's versions only label values it does not list.
 

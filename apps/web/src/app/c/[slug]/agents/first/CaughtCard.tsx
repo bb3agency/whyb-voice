@@ -3,7 +3,7 @@
 import { PART } from "@/components/onboarding/stage";
 import { Skeleton } from "@/components/ui";
 import type { CallDetail } from "@/lib/api/client";
-import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "@/lib/leadLabels";
+import { capturedValue, expectedButUnsaid, unlistedNote, unlistedWords } from "@/lib/leadLabels";
 import { lookup } from "@/lib/lookup";
 
 
@@ -71,8 +71,8 @@ function Caught({ detail }: { detail: CallDetail }) {
               </dt>
               <dd className="ml-auto min-w-0 max-w-full text-right text-base leading-6 font-emphasis text-ink [overflow-wrap:anywhere]">
                 {said(field)}
-                {unlistedWords(field) ? (
-                  <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE()}</span>
+                {unlistedNote(field) ? (
+                  <span className="block text-meta font-normal text-ink-faint">{unlistedNote(field)}</span>
                 ) : null}
                 {from ? <span className="block text-meta font-normal text-ink-faint">{from}</span> : null}
               </dd>

@@ -45397,6 +45397,36 @@
         "title": "HeardAckOut",
         "type": "object"
       },
+      "HeardOpeningOut": {
+        "additionalProperties": false,
+        "description": "One opening with the notices switched on, where they make it other words than were typed.",
+        "properties": {
+          "ai": {
+            "title": "Ai",
+            "type": "boolean"
+          },
+          "opening": {
+            "title": "Opening",
+            "type": "string"
+          },
+          "recording": {
+            "title": "Recording",
+            "type": "boolean"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening",
+          "words",
+          "ai",
+          "recording"
+        ],
+        "title": "HeardOpeningOut",
+        "type": "object"
+      },
       "HeardOut": {
         "additionalProperties": false,
         "description": "On how many of the calls read agents used the words. For a swap, `calls` is the formal\nword and `instead` the spoken one that should replace it.",
@@ -57651,6 +57681,47 @@
           "expected_role"
         ],
         "title": "MemberRoleIn",
+        "type": "object"
+      },
+      "MendedLineOut": {
+        "additionalProperties": false,
+        "properties": {
+          "now": {
+            "title": "Now",
+            "type": "string"
+          },
+          "part": {
+            "title": "Part",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "was": {
+            "title": "Was",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "part",
+          "was",
+          "now",
+          "why"
+        ],
+        "title": "MendedLineOut",
         "type": "object"
       },
       "MessageButton": {
@@ -78988,6 +79059,14 @@
             "title": "Findings",
             "type": "array"
           },
+          "heard": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HeardOpeningOut"
+            },
+            "title": "Heard",
+            "type": "array"
+          },
           "size": {
             "anyOf": [
               {
@@ -79240,6 +79319,35 @@
           "special_targets"
         ],
         "title": "ScriptLimitsOut",
+        "type": "object"
+      },
+      "ScriptMendedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before_version_id": {
+            "format": "uuid",
+            "title": "Before Version Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/MendedLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "before_version_id",
+          "lines"
+        ],
+        "title": "ScriptMendedOut",
         "type": "object"
       },
       "ScriptOut": {
@@ -79561,6 +79669,16 @@
               }
             ],
             "title": "Current Version Id"
+          },
+          "mended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptMendedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "put_back": {
             "$ref": "#/components/schemas/ScriptPutBackOut"

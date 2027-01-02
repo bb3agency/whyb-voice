@@ -49,9 +49,11 @@ from apps.api.agents.script_heal import (
     REWRITE_KEY,
     SLOTS,
     HolderKind,
+    hands_off,
     heal_findings,
     holder_lint_context,
     mistake_kinds,
+    of_pips_lines,
     table_of,
     wired_ways_out,
 )
@@ -261,6 +263,7 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
         return "unchanged"
     async with tenant_session(tenant_id) as session:
         put_back = await script_history.put_back_by_owner(session, kind, holder_id)
+        typed = await script_history.typed_by_people(session, kind, holder_id)
     if put_back:
         # Repairing it would undo the owner's own button within the minute (D-1195).
         await _finish(tenant_id, kind, holder_id, "done", checked=holder.digest)
@@ -278,7 +281,8 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
     if context.brief.fit.rings_the_public and context.pip_owned:
         # Written while every campaign of this account was taken for calls to businesses (D-1373).
         wired = with_sensitive_rails(wired, context.brief.fit)
-    findings = heal_findings(wired, lint)
+    wired = hands_off(holder.script, wired, typed)
+    findings = of_pips_lines(wired, heal_findings(wired, lint), typed)
     rewrite = await _rewrite_wanted(tenant_id, kind, holder_id)
     unopened = _unopened(wired)
     if not findings and not rewrite and not unopened:
@@ -299,7 +303,7 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
     if not findings:
         await _finish(tenant_id, kind, holder_id, "done", checked=holder.digest)
         return "clean"
-    return await _repair(tenant_id, holder, context, lint, findings, wired)
+    return await _repair(tenant_id, holder, context, lint, findings, wired, typed)
 
 
 async def _read_answered_lines(tenant_id: UUID, holder: _Holder, context: ScriptContext) -> None:
@@ -343,9 +347,9 @@ async def _read_answered_lines(tenant_id: UUID, holder: _Holder, context: Script
 async def _rewrite_wanted(tenant_id: UUID, kind: HolderKind, holder_id: UUID) -> bool:
     """Whether Pip rewrites this holder's whole script under the current rules rather than
     repairing its lines (founder, 25 Nov 2026): the script is still the one Pip wrote
-    (`script_history.pip_owns`), the holder has a main task to write it from, and no rewrite
-    under these rules was asked for it before, so a rewrite that failed is never retried and
-    the script gets the line repairs instead."""
+    (`script_history.pip_owns`) and is older than the rules (`written_before_the_rules`), the
+    holder has a main task to write it from, and no rewrite under them was asked for it before,
+    so a rewrite that failed is never retried and the script gets the line repairs instead."""
     table = table_of(kind)
     async with tenant_session(tenant_id) as session:
         row = (
@@ -359,7 +363,9 @@ async def _rewrite_wanted(tenant_id: UUID, kind: HolderKind, holder_id: UUID) ->
         ).first()
         if row is None or row.tried or not row.tasked:
             return False
-        return await script_history.pip_owns(session, kind, holder_id)
+        return await script_history.written_before_the_rules(
+            session, kind, holder_id
+        ) and await script_history.pip_owns(session, kind, holder_id)
 
 
 async def _ask_rewrite(tenant_id: UUID, kind: HolderKind, holder_id: UUID) -> bool:
@@ -445,6 +451,7 @@ async def _repair(
     lint: Any,
     findings: list[str],
     base: CallScript,
+    typed: frozenset[str],
 ) -> str:
     """The faulted lines rewritten by the one writer (`script_writer.write_script`, `lines`):
     each step a finding is on written again by its own request told the findings, and only
@@ -457,7 +464,7 @@ async def _repair(
         time.monotonic(),
         base=base,
         problems=tuple(findings),
-        check=lambda script: heal_findings(script, lint),
+        check=lambda script: of_pips_lines(script, heal_findings(script, lint), typed),
     )
     try:
         async with metered_if_stopped(tenant_id):
@@ -469,7 +476,7 @@ async def _repair(
         )
         await _meter_and_finish(tenant_id, holder, refused.spends, state="failed")
         return "refused"
-    repaired = result.script
+    repaired = hands_off(holder.script, result.script, typed)
     if repaired == holder.script:
         # Nothing the model wrote cleared a fault, and code mended nothing either. Recorded
         # as checked so the sweep does not pay for the same answer every hour; a call showing

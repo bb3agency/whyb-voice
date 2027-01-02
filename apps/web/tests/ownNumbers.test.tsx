@@ -238,7 +238,9 @@ describe("the way to a number, as the server says it", () => {
     expect(shown).toHaveLength(3);
     [business, approval, number].forEach((words, i) => expect(shown[i]).toContain(words));
     expect(screen.getByText(said)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Show numbers" }) !== null).toBe(number === "Choose it");
+    // The search waits for the list of cities.
+    if (number === "Choose it") await screen.findByRole("button", { name: "Show numbers" });
+    else expect(screen.queryByRole("button", { name: "Show numbers" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
 

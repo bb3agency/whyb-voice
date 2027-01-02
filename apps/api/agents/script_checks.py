@@ -1498,6 +1498,12 @@ def _at(node: Any, path: str) -> Any:
 _STEP_PLAN: Final = re.compile(r"^stages\.\d+\.(?:instruction|procedure\.\d+\.action)$")
 
 
+def text_at(script: CallScript, finding: str) -> str | None:
+    """The one line `finding` is about, its spaces made one; None where it is about no one line."""
+    held = _node(script, finding.partition(": ")[0])
+    return " ".join(held.split()) if isinstance(held, str) else None
+
+
 def repairable(script: CallScript, finding: str, *, writing: bool = False) -> bool:
     """Whether a line repair (`script_writer.write_script`, `lines`) may rewrite the place
     `finding` names: one line, or the whole script's steps for a detail no step asks

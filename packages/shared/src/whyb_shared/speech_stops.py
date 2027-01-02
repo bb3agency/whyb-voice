@@ -86,7 +86,9 @@ from whyb_shared.call_moments import (
     says_sorry,
     wants_more,
 )
+from whyb_shared.call_script import compiled_answers
 from whyb_shared.letters import LATIN, script_of
+from whyb_shared.number_reading import names_a_scale
 from whyb_shared.opening_notices import may_ask_about_us, says_ai, says_recorded
 from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 from whyb_shared.spoken_marks import BRACKETED
@@ -100,6 +102,7 @@ from whyb_shared.spoken_moves import (
     unbacked_thing,
     untrue_claim,
 )
+from whyb_shared.their_times import gives_clock_time, in_their_words
 
 Action = Literal["dropped", "retried", "noted"]
 Group = Literal["repeats", "steps", "wording", "guesses"]
@@ -776,6 +779,8 @@ class SpeechWatch:
         self.language = language
         self.others = tuple(others)
         self._given = given
+        #: What the script answers, by what it answers.
+        self.answers = compiled_answers(given)
         self._can_search = can_search
         self._speaks = language
         self._can_listen = can_listen
@@ -1494,6 +1499,11 @@ class ReplyGate:
                     return _Judged("skip", "", "brackets")
                 watch.count("brackets", "dropped")
                 text = bare
+            said = [line for who, line in self._talk.turns if who == "caller"]
+            theirs = in_their_words(text, said, self._time_language)
+            if theirs != text:
+                watch.count("formal_words", "dropped")
+                text = theirs
         if self._truthful or says_ai(text) or says_recorded(text):
             return _Judged("say", text)
         if rules.guesses and self._is_the_time(text):
@@ -1609,6 +1619,36 @@ class ReplyGate:
         said = self._talk.said
         wants = lets_go(said) or offers_call_back(said) or checks.asks_our_call(said)
         return wants or checks.bare_line(said)
+
+    def _answers_unasked(self, text: str) -> bool:
+        """`text` is the script's answer to something they have not raised: they gave a figure to
+        our question and heard what the team will tell of the price. Only after a figure that is
+        no time, and never after a question, a no, or a word of what the answer is for."""
+        said, words = self._talk.said, checks.content_words(_point(text))
+        if (
+            self._again
+            or not self._watch.answers
+            or len(words) < checks.RESTATED_MIN_WORDS
+            or checks.is_question(text)
+            or not (checks._number_values(said) or names_a_scale(said))
+            or names_a_wait_or_day(said)
+            or checks.names_an_hour(said)
+            or checks.says_no(said)
+            or is_confused(said)
+            or checks.asks_back(said, self._before_them)
+        ):
+            return False
+        raised = checks._word_keys(said)
+        for asked, answer in self._watch.answers:
+            told = checks.content_words(answer)
+            shorter = min(len(words), len(told))
+            if (
+                shorter >= checks.RESTATED_MIN_WORDS
+                and len(words & told) / shorter >= _TOLD_SHARE
+                and not checks._share(raised, checks._word_keys(asked))
+            ):
+                return True
+        return False
 
     def _told_enough(self, text: str) -> bool:
         """`text` explains what it explained in so many replies already, in the same words. A caller
@@ -1744,6 +1784,9 @@ class ReplyGate:
             return _Judged("leave", text, "asked_again")
         if self._told_enough(text):
             return _Judged("skip", text, "said_again")
+        if self._answers_unasked(text):
+            # No kind of its own: like `restated`, it is a sentence that tells them nothing new.
+            return _Judged("skip", text, "restated")
         nothing = self._adds_nothing(text)
         if nothing is not None:
             return nothing
@@ -1759,6 +1802,9 @@ class ReplyGate:
             key == _key(_point(s)) for reply in talk.replies for s in _split(reply)
         )
         if checks.is_question(text):
+            if checks.asks_clock_time(text) and gives_clock_time(talk.said, self._time_language):
+                # Asked for the day they gave the hour too.
+                return _Judged("ask", text, "asked_answered")
             if any(checks.is_question(s) and checks.same_reply(text, s) for s in before):
                 return _Judged("ask", text, "asked_again")
             if before and checks.asked_answered(text, talk.previous):
@@ -1815,10 +1861,19 @@ class ReplyGate:
             return _Judged("say", rest, "opened_again")
         return _Judged("react", text, "opened_again")
 
+    @property
+    def _before_them(self) -> str:
+        """What the agent had said when they spoke."""
+        return self._talk.previous or self._talk.opening
+
+    @property
+    def _time_language(self) -> str:
+        return self._speaks or self._watch.language
+
     def _adds_nothing(self, text: str) -> _Judged | None:
         """Praise, delight or "noted" after an ordinary answer is left out the first time, and the
         question behind it is asked (founder, 2 Jan 2027). A short "okay andi" is not one."""
-        if checks.invites_a_note(self._talk.said):
+        if checks.invites_a_note(self._talk.said, self._before_them):
             return None
         rest = checks.without_nothing(text)
         if rest is not None:
@@ -1831,7 +1886,7 @@ class ReplyGate:
         """A reaction is dropped where one more would make it a habit, never sooner: people do
         react. Kept when the caller asked something, where "yes" is the answer."""
         talk = self._talk
-        if checks._asks_or_requests(talk.said) or checks.says_goodbye(text):
+        if checks.asks_back(talk.said, self._before_them) or checks.says_goodbye(text):
             return None
         alone = checks.only_reaction(text)
         if not alone and checks.reaction_lead(text) is None:

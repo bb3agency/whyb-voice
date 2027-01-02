@@ -2,7 +2,7 @@
 
 import { Section } from "@/components/console/section";
 import type { CallDetail } from "@/lib/api/client";
-import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "@/lib/leadLabels";
+import { capturedValue, expectedButUnsaid, unlistedNote, unlistedWords } from "@/lib/leadLabels";
 import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
 import { say } from "@/lib/words/say";
@@ -61,8 +61,8 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
                 </dt>
                 <dd className={`min-w-0 break-words text-body ${panel ? "font-semibold" : "font-emphasis"} text-ink`}>
                   {said(field)}
-                  {unlistedWords(field) && (
-                    <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE()}</span>
+                  {unlistedNote(field) && (
+                    <span className="block text-meta font-normal text-ink-faint">{unlistedNote(field)}</span>
                   )}
                   {field.correction && (
                     <span className="block text-meta font-normal text-ink-faint">
