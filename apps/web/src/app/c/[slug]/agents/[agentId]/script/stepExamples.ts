@@ -40,7 +40,7 @@ export function turnLabel(at: number, hasActions: boolean): string {
 }
 
 export function turnsTitle(hasActions: boolean): string {
-  return hasActions ? "Ways it asks for the first action" : "What the agent says here";
+  return hasActions ? "Ways it asks for the first action" : "Example lines";
 }
 
 /** Says which moment it is, in place of a sample line (the line is in the call's language). */

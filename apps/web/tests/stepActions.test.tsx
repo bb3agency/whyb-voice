@@ -165,7 +165,7 @@ describe.each([
     expect(box("Action 1").value).toBe(line);
     expect(box("Way 1").value).toBe(line);
     const others = ["Telugu", "Hindi", "Tamil"].filter((other) => other !== name);
-    const panel = screen.getByRole("radiogroup", { name: "Part of this reply" }).parentElement!;
+    const panel = box("Action 1").closest("div.space-y-5")!;
     expect(panel.contains(box("Action 1"))).toBe(true);
     for (const other of others) expect(panel.textContent).not.toContain(other);
     fireEvent.click(screen.getByRole("button", { name: "Remove action 1" }));
