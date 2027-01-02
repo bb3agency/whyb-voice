@@ -137,7 +137,7 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.lead_fields import business_only, core_meaning
 from whyb_shared.said_choice import catch_all, named_choices
-from whyb_shared.told_details import details_prompt, details_schema, told
+from whyb_shared.told_details import details_prompt, details_schema, once_each, told
 
 from apps.api.core import provider_health
 from apps.api.core.alerting import record_extraction_failure
@@ -2264,7 +2264,8 @@ async def _told_alone(
         in_english=in_english,
     )
     try:
-        found = told(await runner.answer(prompt, details_schema(spec, in_english=in_english)))
+        raw = await runner.answer(prompt, details_schema(spec, in_english=in_english))
+        found = once_each(told(raw), _own_details(spec))
     except _MODEL_ERRORS as exc:
         log.warning("extraction_details_not_read_again", extra={"error": type(exc).__name__})
         return None
