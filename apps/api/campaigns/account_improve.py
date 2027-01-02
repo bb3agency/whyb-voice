@@ -40,6 +40,7 @@ from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.mistake_fixes import HolderKind
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import diagnose
+from apps.api.campaigns.diagnose import STEPS_SQL, still_to_come_sql
 from apps.api.campaigns.improve_fixes import Repair
 from apps.api.campaigns.learning import ANSWERED_SQL, PICKED_UP_SQL, chance_better
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
@@ -310,23 +311,6 @@ class Comparison:
 
 #: As `diagnose.drop_off` judges: where a call we cut short had got to is no step's fault.
 _JUDGED: Final = f"jsonb_typeof(c.step_progress->'steps') = 'array' AND NOT {cut_short_sql('c')}"
-#: The steps of a judged call, none for any other.
-STEPS_SQL: Final = (
-    "jsonb_array_elements(CASE WHEN jsonb_typeof(c.step_progress->'steps') = 'array' "
-    "THEN c.step_progress->'steps' ELSE '[]'::jsonb END)"
-)
-
-
-def still_to_come_sql(step: str) -> str:
-    """Whether the step reading `step` of the call `c` was never got to. One the call went past is
-    not: leaving a question the caller passed over is right (D-1165), and the call did not stop
-    there."""
-    return (
-        f"({step}->>'state' = 'not_reached' AND NOT EXISTS (SELECT 1 FROM {STEPS_SQL} later "
-        f"WHERE later->>'state' = 'reached' AND later->'step' > {step}->'step'))"
-    )
-
-
 _DROPPED: Final = (
     f"{_JUDGED} AND EXISTS (SELECT 1 FROM {STEPS_SQL} s WHERE {still_to_come_sql('s')})"
 )
@@ -436,6 +420,8 @@ async def compare_holders(
                     "WITH held AS MATERIALIZED (SELECT c.tenant_id, c.id::text AS ref, "
                     "COALESCE(c.campaign_id, c.inbound_line_id) AS hid FROM calls c "
                     "WHERE (c.campaign_id = ANY(:c) OR c.inbound_line_id = ANY(:l)) "
+                    # The owner's paid test calls of a line are in none of its figures.
+                    f"AND (c.campaign_id IS NOT NULL OR {REAL_CALL_SQL}) "
                     f"AND {CALLED_SINCE_SQL} AND {_AT} < :until) "
                     "SELECT k.hid, coalesce(-sum(l.delta), 0) AS spent FROM held k "
                     "JOIN credit_ledger l ON l.tenant_id = k.tenant_id AND l.reason = 'usage' "
@@ -611,6 +597,19 @@ def turn_of(mistake: call_mistakes.AgentMistake) -> Turn | None:
     return "calls" if mistake.calls_since_fix else None
 
 
+def turn_of_kind(mistakes: Sequence[AccountMistake], kind: str, agents: Collection[UUID]) -> Turn:
+    """Whose turn `kind` is for `agents`, the ones Pip repaired it on: another agent of the account
+    may have the same mistake, and whose turn it is there is not said of this repair."""
+    turns = [
+        turn
+        for m in mistakes
+        if m.mistake.kind == kind
+        and m.agent.id in agents
+        and (turn := turn_of(m.mistake)) is not None
+    ]
+    return "owner" if "owner" in turns else turns[0] if turns else "calls"
+
+
 async def account_mistakes(
     session: AsyncSession, *, now: datetime | None = None, kinds: Collection[str] | None = None
 ) -> list[AccountMistake]:
@@ -780,7 +779,6 @@ __all__ = [
     "MIN_RECENT_PLACED",
     "NUMBER_WEEKS",
     "SPAM_DROP_RATIO",
-    "STEPS_SQL",
     "TOO_OFTEN_DAYS",
     "WINDOW_DAYS",
     "AccountMistake",
@@ -803,6 +801,6 @@ __all__ = [
     "differences",
     "number_health",
     "open_mistakes",
-    "still_to_come_sql",
     "turn_of",
+    "turn_of_kind",
 ]

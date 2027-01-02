@@ -561,6 +561,8 @@ class _Exchange:
 class _Reply:
     exchange: _Exchange
     turn_idx: int
+    #: The reply in the pieces a silence parted, each of them one thing said (`_after_a_silence`).
+    parts: tuple[str, ...] = ()
 
 
 class SpokenTurn(Protocol):
@@ -577,6 +579,18 @@ class SpokenTurn(Protocol):
     def text(self) -> str: ...
 
 
+#: The silence after which the agent's next words are another thing said, in milliseconds: the gap
+#: our call loop writes as a turn of its own (`voice_worker/ledger._SAME_TURN_MS`).
+_SILENCE_MS: Final = 1_500
+
+
+def _after_a_silence(turn: SpokenTurn, before: SpokenTurn) -> bool:
+    """Whether `turn` came after a silence the caller could have spoken in, which an engine that
+    times no end of a turn never says."""
+    start, ended = getattr(turn, "start_ms", None), getattr(before, "end_ms", None)
+    return start is not None and ended is not None and start - ended > _SILENCE_MS
+
+
 def _replies(
     turns: Sequence[SpokenTurn], unheard: frozenset[int]
 ) -> tuple[str, list[_Reply], _Reply | None, str]:
@@ -590,22 +604,28 @@ def _replies(
     greeting as a reply to it would read it as greeting twice. A turn the caller spoke over
     (`unheard`) is left out: saying again what was not heard is right. The first such reply
     is still returned, because a turn is cut at its end, never its start, so a greeting that
-    opens it was heard and saying it again is a mistake."""
+    opens it was heard and saying it again is a mistake.
+
+    A reply keeps the pieces a silence parted: asking "are you there?" ten seconds after an answer
+    is not a longer answer, nor is saying it once more there saying it twice in one reply."""
     opening: list[str] = []
     replies: list[_Reply] = []
     cut_first: _Reply | None = None
     said: list[str] = []
     reply: list[str] = []
+    parts: list[str] = []
+    last: SpokenTurn | None = None
     first_idx: int | None = None
     # "before": nothing from the agent yet; "opening": its first line; "talk": the rest.
     phase = "before"
 
     def close() -> None:
-        nonlocal reply, said, first_idx
+        nonlocal reply, parts, said, first_idx
         if reply and first_idx is not None:
-            replies.append(_Reply(_Exchange(" ".join(said), " ".join(reply)), first_idx))
+            exchange = _Exchange(" ".join(said), " ".join(reply))
+            replies.append(_Reply(exchange, first_idx, tuple(parts)))
             said = []
-        reply, first_idx = [], None
+        reply, parts, first_idx = [], [], None
 
     for turn in sorted(turns, key=lambda t: t.idx):
         words = turn.text.strip()
@@ -628,6 +648,11 @@ def _replies(
                 continue
             if first_idx is None:
                 first_idx = turn.idx
+            if parts and not (last is not None and _after_a_silence(turn, last)):
+                parts[-1] = f"{parts[-1]} {words}"
+            else:
+                parts.append(words)
+            last = turn
             reply.append(words)
     close()
     return " ".join(opening), replies, cut_first, " ".join(said)
@@ -644,6 +669,8 @@ class _Turn:
     idx: int
     speaker: str
     text: str
+    start_ms: int | None = None
+    end_ms: int | None = None
 
 
 def _asks_if_heard(line: str) -> bool:
@@ -671,7 +698,13 @@ def without_told_again(turns: Sequence[SpokenTurn]) -> Sequence[SpokenTurn]:
             if again and not told:
                 told = True
                 kept = " ".join(p for p in parts if p not in again)
-                turn = _Turn(turn.idx, turn.speaker, kept)
+                turn = _Turn(
+                    turn.idx,
+                    turn.speaker,
+                    kept,
+                    getattr(turn, "start_ms", None),
+                    getattr(turn, "end_ms", None),
+                )
         if turn.speaker == "agent":
             earlier += turn_checks.sentences(turn.text)
         out.append(turn)
@@ -721,13 +754,17 @@ def mistakes_in(
         chose_english = chose_english or english >= turn_checks.ENGLISH_SWITCH_LINES
         heard.append(item.exchange.said)
         in_these = call_languages(heard, language, context.speaks or _ALL_LANGUAGES)
-        own = turn_checks.turn_problems(
-            item.exchange.reply,
-            caller_said=item.exchange.said,
-            language=language,
-            caller_chose_english=chose_english,
-            call_speaks="" if chose_english or len(in_these) > 1 else in_these[0],
-        )
+        own = [
+            problem
+            for part in item.parts
+            for problem in turn_checks.turn_problems(
+                part,
+                caller_said=item.exchange.said,
+                language=language,
+                caller_chose_english=chose_english,
+                call_speaks="" if chose_english or len(in_these) > 1 else in_these[0],
+            )
+        ]
         # The caller's next line goes with each prefix, unanswered, so a goodbye the caller
         # talked on after is named on the goodbye rather than on the reply after it.
         following = replies[n].exchange.said if n < len(replies) else trailing

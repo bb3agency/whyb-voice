@@ -42,7 +42,8 @@ export const SHELL_READS: readonly string[] = [
 /**
  * What each page asks for as it opens, by its address after the business, `{id}` for a record's.
  * Only reads every role may make and that wait for no other answer: a read left out is asked for a
- * moment later as before, and one asked for in vain is a wasted request.
+ * moment later as before, and one asked for in vain is a wasted request. A read of dates is left out:
+ * its address names the day, which this script does not know.
  */
 export const PAGE_READS: Readonly<Record<string, readonly string[]>> = {
   "": [
@@ -50,7 +51,6 @@ export const PAGE_READS: Readonly<Record<string, readonly string[]>> = {
     "/v1/attention",
     "/v1/campaigns/numbers",
     "/v1/calls?limit=6",
-    "/v1/analytics/stats?test_calls=false",
     "/v1/readiness",
     "/v1/campaigns",
     "/v1/go-live",
@@ -108,6 +108,7 @@ export const PAGE_READS: Readonly<Record<string, readonly string[]>> = {
   ],
   "/improve": [
     "/v1/improve",
+    "/v1/improve/needs-you",
     "/v1/teach/questions",
     "/v1/improve/weekly-summaries?limit=2",
   ],
@@ -144,12 +145,11 @@ export const PAGE_READS: Readonly<Record<string, readonly string[]>> = {
     "/v1/members",
   ],
   "/performance": [
-    "/v1/teach/questions",
+    "/v1/improve/needs-you",
     "/v1/campaigns",
     "/v1/inbound-lines",
     "/v1/business-copy",
     "/v1/analytics/last-hour",
-    "/v1/analytics/reply-speed?weeks=4",
     "/v1/analytics/quality-weeks?weeks=8",
   ],
   "/phone-number": [

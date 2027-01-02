@@ -119,7 +119,8 @@ function NeedTile({ need, slug, onAnswer }: { need: Need; slug: string; onAnswer
         <Tile
           icon={MessageCircleQuestion}
           place="festival"
-          title={n === 1 ? "1 caller asked this" : `${count} callers asked one thing`}
+          // Counted by call: one person who rang three times is not three callers.
+          title={n === 1 ? "1 caller asked this" : `Asked on ${count} calls`}
           sub={<>“<span lang={scriptLang(question.question)}>{question.question}</span>”</>}
         >
           <button type="button" className={BUTTON} aria-haspopup="dialog" aria-label={`Answer: ${question.question}`} onClick={() => onAnswer(question.key)}>

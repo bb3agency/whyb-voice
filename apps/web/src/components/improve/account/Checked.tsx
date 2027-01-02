@@ -27,7 +27,7 @@ import { Sparkline } from "@/components/arc/sparkline";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { Drawer } from "@/components/console/drawer";
 import { TEXT_ACTION } from "@/components/console/section";
-import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatINR, formatISTDate, formatPhone } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatINR, formatISTDate, formatPhone, hasNonZeroDigit } from "@/components/ui";
 import {
   PAST_WEEKS,
   companyTrainingHref,
@@ -473,8 +473,8 @@ function figuresOf(h: HolderRow, earlySeconds: number): [string, string][] {
 
 function costChip({ compare, window_days }: AccountImprove): Chip | null {
   const total = compare.total_cost_per_goal_inr;
-  // Only with a goal reached and a role that sees money, which the server leaves out otherwise.
-  if (total === null || compare.total_spend_inr === null) return null;
+  // Only for a role that sees money, which the server leaves out otherwise, and once some was spent.
+  if (compare.total_spend_inr === null || (total === null && !hasNonZeroDigit(compare.total_spend_inr))) return null;
   return {
     id: "cost",
     icon: IndianRupee,
@@ -482,10 +482,16 @@ function costChip({ compare, window_days }: AccountImprove): Chip | null {
     mark: "open",
     body: () => (
       <div className="space-y-4">
-        <p className="text-body text-ink">
-          <b className="font-semibold tabular-nums">{formatINR(total)}</b> for each of {formatCount(compare.total_goals)} calls that reached the goal, last{" "}
-          {window_days} days.
-        </p>
+        {total === null ? (
+          <p className="text-body text-ink">
+            <b className="font-semibold tabular-nums">{formatINR(compare.total_spend_inr)}</b> spent, no goal reached yet, last {window_days} days.
+          </p>
+        ) : (
+          <p className="text-body text-ink">
+            <b className="font-semibold tabular-nums">{formatINR(total)}</b> for each of {formatCount(compare.total_goals)} calls that reached the goal, last{" "}
+            {window_days} days.
+          </p>
+        )}
         <ul className="divide-y divide-line" aria-label="Cost per result">
           {ranked(compare.holders).map((h) => (
             <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 first:pt-0 last:pb-0">

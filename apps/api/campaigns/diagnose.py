@@ -11,7 +11,7 @@ counts, step names and enum columns are read, never transcript words (hard rule 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
@@ -39,9 +39,24 @@ MIN_ANSWERED_CALLS: Final = 20
 EARLY_HANG_UP_S: Final = HUNG_UP_EARLY_S
 #: The mistake kinds shown, most calls first.
 TOP_MISTAKES: Final = 5
+#: The steps of a judged call, none for any other.
+STEPS_SQL: Final = (
+    "jsonb_array_elements(CASE WHEN jsonb_typeof(c.step_progress->'steps') = 'array' "
+    "THEN c.step_progress->'steps' ELSE '[]'::jsonb END)"
+)
 #: The steps read; a script has far fewer, and a reading from an older, longer script stops
 #: here rather than growing the answer.
 MAX_STEPS: Final = 30
+
+
+def still_to_come_sql(step: str) -> str:
+    """Whether the step reading `step` of the call `c` was never got to. One the call went past is
+    not: leaving a question the caller passed over is right (D-1165), and the call did not stop
+    there."""
+    return (
+        f"({step}->>'state' = 'not_reached' AND NOT EXISTS (SELECT 1 FROM {STEPS_SQL} later "
+        f"WHERE later->>'state' = 'reached' AND later->'step' > {step}->'step'))"
+    )
 
 
 def _id_column(kind: HolderKind) -> str:
@@ -49,11 +64,14 @@ def _id_column(kind: HolderKind) -> str:
 
 
 def _real_calls(kind: HolderKind) -> str:
-    """The holder kind's calls that are not the owner's test calls or our forwarding checks."""
+    """The holder kind's calls that are not the owner's test calls or our forwarding checks. A
+    campaign's call-back placed through a line names both and ran on the campaign's script, so it is
+    the campaign's alone: counted on the line, its steps were read as the line's."""
     return (
         "TRUE"
         if kind == "campaign"
-        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
+        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL "
+        "AND c.campaign_id IS NULL"
     )
 
 
@@ -76,6 +94,8 @@ class StepCount:
     reached: int
     not_reached: int
     unclear: int
+    #: Of `not_reached`, the calls that ended before it. The rest went past it and lost nobody.
+    stopped: int
     #: Calls that reached the step before but not this one: this step's own loss.
     lost_here: int = 0
 
@@ -89,17 +109,13 @@ class DropOff:
 
 
 def with_losses(steps: list[StepCount]) -> list[StepCount]:
-    """Each step's own loss: the calls not reaching it less those already lost before it,
+    """Each step's own loss: the calls that stopped before it less those already lost earlier,
     so a call that stopped at step 2 counts against step 2 alone."""
     out: list[StepCount] = []
     before = 0
     for s in steps:
-        out.append(
-            StepCount(
-                s.step, s.name, s.reached, s.not_reached, s.unclear, max(0, s.not_reached - before)
-            )
-        )
-        before = max(before, s.not_reached)
+        out.append(replace(s, lost_here=max(0, s.stopped - before)))
+        before = max(before, s.stopped)
     return out
 
 
@@ -113,10 +129,9 @@ async def drop_off(
                 "(array_agg(s->>'name' ORDER BY c.started_at DESC NULLS LAST))[1] AS name, "
                 "count(*) FILTER (WHERE s->>'state' = 'reached') AS reached, "
                 "count(*) FILTER (WHERE s->>'state' = 'not_reached') AS not_reached, "
+                f"count(*) FILTER (WHERE {still_to_come_sql('s')}) AS stopped, "
                 "count(*) FILTER (WHERE s->>'state' = 'unclear') AS unclear "
-                "FROM calls c CROSS JOIN LATERAL jsonb_array_elements("
-                "CASE WHEN jsonb_typeof(c.step_progress->'steps') = 'array' "
-                "THEN c.step_progress->'steps' ELSE '[]'::jsonb END) s "
+                f"FROM calls c CROSS JOIN LATERAL {STEPS_SQL} s "
                 f"WHERE {_holder_calls(holder.kind)} AND c.step_progress IS NOT NULL "
                 "AND (s->>'step') ~ '^[0-9]{1,3}$' "
                 # Where a call we cut short had got to is no step's fault.
@@ -134,6 +149,7 @@ async def drop_off(
                 reached=int(r.reached),
                 not_reached=int(r.not_reached),
                 unclear=int(r.unclear),
+                stopped=int(r.stopped),
             )
             for r in rows
         ]
@@ -300,6 +316,7 @@ __all__ = [
     "MAX_STEPS",
     "MIN_ANSWERED_CALLS",
     "MIN_JUDGED_CALLS",
+    "STEPS_SQL",
     "TOP_MISTAKES",
     "WINDOW_DAYS",
     "DropOff",
@@ -311,5 +328,6 @@ __all__ = [
     "early_hang_ups",
     "holder_mistakes",
     "refusal_reasons",
+    "still_to_come_sql",
     "with_losses",
 ]

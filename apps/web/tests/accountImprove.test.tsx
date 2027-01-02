@@ -5,6 +5,7 @@ import ImprovePage from "@/app/c/[slug]/improve/page";
 import { namesWords } from "@/components/improve/account/shared";
 import type { AccountImprove, NeedsYou } from "@/lib/api/accountImprove";
 import type { Me } from "@/lib/api/client";
+import { PAGE_READS } from "@/lib/api/earlyScript";
 import { clientNavigation } from "@/lib/clientNav";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -84,7 +85,7 @@ describe("Needs you", () => {
     const needs = await needsYou();
     expect((await needs.findAllByRole("heading", { level: 3 })).map((h) => h.textContent)).toEqual([
       "3 leads are ready",
-      "6 callers asked one thing",
+      "Asked on 6 calls",
       "2 call-backs promised",
     ]);
     fireEvent.click(needs.getByRole("button", { name: "3 more" }));
@@ -346,6 +347,14 @@ describe("what was checked", () => {
     ]);
   });
 
+  it("still says what was spent while no call has reached the goal", async () => {
+    const holders = FULL_ACCOUNT_IMPROVE.compare.holders.map((h) => ({ ...h, goals: 0, cost_per_goal_inr: null }));
+    const none = { ...FULL_ACCOUNT_IMPROVE.compare, holders, best_id: null, best_state: "too_close" as const, total_goals: 0, total_cost_per_goal_inr: null };
+    await page({ ...FULL_ACCOUNT_IMPROVE, compare: { ...none, total_spend_inr: "390.00" } });
+    const sheet = await opened(/^Cost per result/);
+    expect(sheet.getByText(/spent, no goal reached yet, last 30 days/).textContent).toContain("₹390");
+  });
+
   it("keeps the contact lists' counts out of everybody on them", async () => {
     await page(FULL_ACCOUNT_IMPROVE);
     const sheet = await opened(/^Contact lists/);
@@ -434,5 +443,12 @@ describe("the links down", () => {
     });
     const tab = await screen.findByRole("tab", { name: "Improve" });
     expect(tab.getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("what the page asks for before its code is there", () => {
+  it("is what the page then asks for itself, each of them", async () => {
+    const { calls } = await page(FULL_ACCOUNT_IMPROVE);
+    await waitFor(() => expect(PAGE_READS["/improve"]!.filter((path) => !calls.some((call) => call.path === path))).toEqual([]));
   });
 });

@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.campaigns import account_improve, diagnose, improve_fixes
-from apps.api.campaigns.account_improve import STEPS_SQL, still_to_come_sql
+from apps.api.campaigns.diagnose import STEPS_SQL, still_to_come_sql
 from apps.api.campaigns.models import WEEKLY_SUMMARY_MAX
 from apps.api.core.shares import percent_words, whole_percent
 from apps.api.crm.cut_short import cut_short_sql
@@ -117,9 +117,8 @@ async def _worst_step(
                 "(s->>'step')::int AS step, "
                 "(array_agg(s->>'name' ORDER BY c.started_at DESC NULLS LAST))[1] AS name, "
                 "count(*) FILTER (WHERE s->>'state' = 'reached') AS reached, "
-                # A step the call went past lost nobody: the person was still there.
-                f"count(*) FILTER (WHERE {still_to_come_sql('s')}) "
-                "AS not_reached, "
+                "count(*) FILTER (WHERE s->>'state' = 'not_reached') AS not_reached, "
+                f"count(*) FILTER (WHERE {still_to_come_sql('s')}) AS stopped, "
                 "count(*) FILTER (WHERE s->>'state' = 'unclear') AS unclear, count(*) AS judged "
                 f"FROM calls c CROSS JOIN LATERAL {STEPS_SQL} s "
                 f"WHERE {_REAL} AND (c.campaign_id IS NOT NULL OR c.inbound_line_id IS NOT NULL) "
@@ -141,7 +140,12 @@ async def _worst_step(
         readings[r.hid] = max(readings.get(r.hid, 0), int(r.judged))
         by_holder.setdefault(r.hid, []).append(
             diagnose.StepCount(
-                int(r.step), str(r.name or ""), int(r.reached), int(r.not_reached), int(r.unclear)
+                step=int(r.step),
+                name=str(r.name or ""),
+                reached=int(r.reached),
+                not_reached=int(r.not_reached),
+                unclear=int(r.unclear),
+                stopped=int(r.stopped),
             )
         )
     best: tuple[str, int, int] = ("", 0, 0)

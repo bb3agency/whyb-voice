@@ -344,10 +344,10 @@ async def get_reply_speed(
     "/cost-per-result",
     response_model=proof.CostPerResultOut,
     openapi_extra=permission_meta("billing:read"),
-    summary="Rupees per answered call, captured lead and booked result over a range",
+    summary="Rupees per answered call, captured lead and goal reached over a range",
     description=(
         "What left the wallet in the IST days, divided by answered calls, new leads and calls "
-        "whose business outcome is a booking. Null where there is nothing to divide by. One "
+        "that reached the goal. Null where there is nothing to divide by. One "
         "window for the `days` asked for; the last 7 and the last 30 when none are named."
     ),
 )

@@ -77,6 +77,8 @@ describe("what each result cost (D-944)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
     expect(await screen.findByText("₹30")).toBeTruthy();
     expect(screen.getByText("₹60")).toBeTruthy();
+    // Said by its days: a stretch that ended last month is not "the last 7 days".
+    expect(screen.getByText("24 Oct – 30 Oct 2026")).toBeTruthy();
   });
 
   it("names a neutral goal when the owner's agents have several", async () => {
