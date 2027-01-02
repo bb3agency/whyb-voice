@@ -5742,8 +5742,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Rupees per answered call, captured lead and booked result over a range
-         * @description What left the wallet in the IST days, divided by answered calls, new leads and calls whose business outcome is a booking. Null where there is nothing to divide by. One window for the `days` asked for; the last 7 and the last 30 when none are named.
+         * Rupees per answered call, captured lead and goal reached over a range
+         * @description What left the wallet in the IST days, divided by answered calls, new leads and calls that reached the goal. Null where there is nothing to divide by. One window for the `days` asked for; the last 7 and the last 30 when none are named.
          */
         get: operations["get_cost_per_result_v1_analytics_cost_per_result_get"];
         put?: never;

@@ -8,6 +8,7 @@ import { clampRange } from "@/app/c/[slug]/performance/PerformanceScreen";
 import { addDays, todayIST } from "@/components/arc/ist-dates";
 import type { CallGroups, Durations, Heatmap, Stats, Summary, Timeline } from "@/lib/api/analytics";
 import type { Me } from "@/lib/api/client";
+import { PAGE_READS } from "@/lib/api/earlyScript";
 import type { Performance } from "@/lib/api/performance";
 import { useClientSession } from "@/lib/api/session";
 import { formatDaysOfAxis } from "@/lib/istTime";
@@ -787,5 +788,13 @@ describe("goals and mistakes", () => {
     await renderClientPage(page, routes({ "/v1/me": { ...ME, permissions: ["calls:read"] }, [WEEKS]: read(true) }));
     await screen.findByText("Not clear yet");
     expect(screen.queryByRole("link", { name: "See what to fix" })).toBeNull();
+  });
+});
+
+describe("what the page asks for before its code is there", () => {
+  it("is what the page then asks for itself, but for the count on Improve's tab", async () => {
+    const { calls } = await renderClientPage(page, routes());
+    const early = PAGE_READS["/performance"]!.filter((path) => path !== "/v1/improve/needs-you");
+    await waitFor(() => expect(early.filter((path) => !calls.some((call) => call.path === path))).toEqual([]));
   });
 });

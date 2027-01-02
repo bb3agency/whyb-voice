@@ -6,6 +6,7 @@ import DashboardPage from "@/app/c/[slug]/page";
 import { addDays, formatDateRange } from "@/components/arc/ist-dates";
 import type { Stats } from "@/lib/api/analytics";
 import type { CallSummary, Dashboard, Me } from "@/lib/api/client";
+import { PAGE_READS } from "@/lib/api/earlyScript";
 import type { AccountReadiness } from "@/lib/api/readiness";
 import type { UsagePanel } from "@/lib/api/hooks";
 import type { Wallet } from "@/lib/api/wallet";
@@ -2339,5 +2340,12 @@ describe("month by month, and the month to come (D-1407)", () => {
     await waitFor(() => expect(calls.some((call) => call.path === FORECAST_ROUTE)).toBe(true));
     await act(async () => undefined);
     expect(screen.queryByRole("heading", { name: /if it goes on like this/ })).toBeNull();
+  });
+});
+
+describe("what the page asks for before its code is there", () => {
+  it("is what the page then asks for itself, each of them", async () => {
+    const { calls } = await renderClientPage(page, routes());
+    await waitFor(() => expect(PAGE_READS[""]!.filter((path) => !calls.some((call) => call.path === path))).toEqual([]));
   });
 });

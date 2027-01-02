@@ -40,6 +40,7 @@ from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.mistake_fixes import HolderKind
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import diagnose
+from apps.api.campaigns.diagnose import STEPS_SQL, still_to_come_sql
 from apps.api.campaigns.improve_fixes import Repair
 from apps.api.campaigns.learning import ANSWERED_SQL, PICKED_UP_SQL, chance_better
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
@@ -311,8 +312,7 @@ class Comparison:
 #: As `diagnose.drop_off` judges: where a call we cut short had got to is no step's fault.
 _JUDGED: Final = f"jsonb_typeof(c.step_progress->'steps') = 'array' AND NOT {cut_short_sql('c')}"
 _DROPPED: Final = (
-    f"{_JUDGED} AND EXISTS (SELECT 1 FROM {diagnose.STEPS_SQL} s "
-    f"WHERE {diagnose.still_to_come_sql('s')})"
+    f"{_JUDGED} AND EXISTS (SELECT 1 FROM {STEPS_SQL} s WHERE {still_to_come_sql('s')})"
 )
 #: A call that says something of the script, or that reached the goal all the same (a booking made
 #: before we broke the call): a goal is always out of the calls it is counted among.
