@@ -187,6 +187,8 @@ class SpokenGuard(FrameProcessor):
         self._anchor = 0
         self._spoke = False
         self._called = False
+        #: A tool that brings something back is running, so the answer is still to come.
+        self._looks_up = False
         self._silenced = False
         #: The model was asked again because nothing sayable was left, and that answer was said.
         self.asked_again = 0
@@ -218,6 +220,7 @@ class SpokenGuard(FrameProcessor):
                 return
             if hangs_up:
                 self._thinks_again = False
+            self._looks_up = not hangs_up
             if self._gate is not None:
                 await self._say_all(self._gate.tool_called())
         elif isinstance(frame, LLMFullResponseEndFrame) and self._reply is not None:
@@ -225,7 +228,10 @@ class SpokenGuard(FrameProcessor):
             for sentence in await self._sentences.rest():
                 # Half a sentence tells the caller nothing, and with nothing said the model is asked
                 # again. One cut at its longest would only be cut again, so it is said as it is.
-                if not how or is_whole(sentence) or (how == "cut" and not self._spoke):
+                # Nor is the word or two a model writes before it thinks of looking something up:
+                # "When" and then silence was heard three times on two calls of 2 Jan 2027.
+                told = not (how or self._looks_up) or (how == "cut" and not self._spoke)
+                if told or is_whole(sentence):
                     await self._release(sentence)
             gate = await self._settle()
             self._settle_hang_up()
@@ -254,6 +260,7 @@ class SpokenGuard(FrameProcessor):
         self._reply = self._on_start()
         self._anchor = self._ledger.anchor()
         self._spoke = self._called = self._silenced = self._refused = False
+        self._looks_up = False
         note = self._note_sent()
         self._may_listen, self._listens = note is not None and note.may_listen, False
         self._may_say_again = note is not None and note.may_say_again

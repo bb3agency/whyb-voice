@@ -74421,31 +74421,6 @@
         "title": "RecordTermsOut",
         "type": "object"
       },
-      "RecordingDownloadOut": {
-        "additionalProperties": false,
-        "description": "A short-lived link that SAVES the recording rather than playing it.\n\nSigned with `Content-Disposition: attachment` and `filename`, so the browser downloads\nit under a name that carries the business and the IST time of the call and never the\ncaller's number. `filename` is repeated here so the screen can say what it saved.",
-        "properties": {
-          "expires_in_s": {
-            "title": "Expires In S",
-            "type": "integer"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          },
-          "url": {
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "filename",
-          "expires_in_s"
-        ],
-        "title": "RecordingDownloadOut",
-        "type": "object"
-      },
       "RecordingLinkOut": {
         "additionalProperties": false,
         "description": "A short-lived link to OUR copy of a call's audio, and what the player needs to\nrender before a single byte of it has arrived.\n\n`duration_s` is the CALL's metered length, which is what the seek bar is drawn from\non first paint \u2014 `<audio>` reports `duration` as `NaN` until enough of the file has\nbeen fetched to know, and a scrubber that appears a second after the play button is\na scrubber people click through. It is nullable because a call the poller never\nresolved has no metered length, and inventing one would put a wrong end on the bar.\n\n`expires_in_s` is DERIVED from that duration (`recording_link_ttl_s`), not a\nconstant: a link shorter than its own audio expires mid-playback and the browser\nreports it as an unexplained network error.",
@@ -127154,11 +127129,7 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordingDownloadOut"
-                }
-              }
+              "audio/mpeg": {}
             },
             "description": "Successful Response"
           },
@@ -127169,7 +127140,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Short-lived link that SAVES the recording \u2014 owner-only, audited apart from play",
+        "summary": "The recording as an MP3 to save: owner-only, audited apart from play",
         "tags": [
           "crm"
         ],

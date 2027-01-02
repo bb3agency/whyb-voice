@@ -8523,7 +8523,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Short-lived link that SAVES the recording — owner-only, audited apart from play */
+        /** The recording as an MP3 to save: owner-only, audited apart from play */
         get: operations["download_recording_v1_calls__call_id__recording_download_get"];
         put?: never;
         post?: never;
@@ -45989,22 +45989,6 @@ export interface components {
             superseded_plan_id: string | null;
         };
         /**
-         * RecordingDownloadOut
-         * @description A short-lived link that SAVES the recording rather than playing it.
-         *
-         *     Signed with `Content-Disposition: attachment` and `filename`, so the browser downloads
-         *     it under a name that carries the business and the IST time of the call and never the
-         *     caller's number. `filename` is repeated here so the screen can say what it saved.
-         */
-        RecordingDownloadOut: {
-            /** Expires In S */
-            expires_in_s: number;
-            /** Filename */
-            filename: string;
-            /** Url */
-            url: string;
-        };
-        /**
          * RecordingLinkOut
          * @description A short-lived link to OUR copy of a call's audio, and what the player needs to
          *     render before a single byte of it has arrived.
@@ -72042,7 +72026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecordingDownloadOut"];
+                    "audio/mpeg": unknown;
                 };
             };
             /** @description RFC-9457 problem+json */

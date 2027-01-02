@@ -7,6 +7,7 @@ import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { formatIST } from "@/components/ui";
 import type { ScriptRestore, ScriptVersions } from "@/lib/api/scriptVersions";
+import { lookup } from "@/lib/lookup";
 
 /** The parts of a script outside its steps, as the page names them. */
 const PARTS: Record<string, string> = {
@@ -82,7 +83,7 @@ export function PipMended({
           {lines.map((line, i) => (
             <li key={i} className="space-y-1.5 px-4 py-3">
               <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-meta text-ink-muted">
-                <span className="font-semibold text-ink">{line.step ?? PARTS[line.part] ?? "Script"}</span>
+                <span className="font-semibold text-ink">{line.step ?? lookup(PARTS, line.part) ?? "Script"}</span>
                 {line.why ? <span>{short(line.why)}</span> : null}
               </p>
               {line.was ? <p className="text-body text-ink-muted line-through [overflow-wrap:anywhere]">{line.was}</p> : null}

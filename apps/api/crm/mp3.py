@@ -43,8 +43,9 @@ def _encoded(sound: bytes) -> bytes:
             while frames := call.readframes(_FRAMES):
                 out += encoder.encode(frames)
             out += encoder.flush()
-    except (wave.Error, EOFError):
-        # An MP3 already, or another format a carrier recorded in.
+    except (wave.Error, EOFError, RuntimeError):
+        # An MP3 already, another format a carrier recorded in, or a file cut short, which `wave`
+        # answers with a bare `RuntimeError`.
         return sound
     return bytes(out)
 

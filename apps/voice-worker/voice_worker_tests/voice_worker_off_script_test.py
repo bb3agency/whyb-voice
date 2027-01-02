@@ -186,10 +186,16 @@ async def test_a_real_no_is_let_go_at_once(stand: Stand, business: Business, sai
     assert len(call.asked) == 2, "and the model is not asked again"
 
 
-async def test_an_answer_the_knowledge_holds_is_searched_for_first(stand: Stand) -> None:
+@pytest.mark.parametrize("begun", ["", "The", "Which day"])
+async def test_an_answer_the_knowledge_holds_is_searched_for_first(
+    stand: Stand, begun: str
+) -> None:
+    """FAILS IF: the word or two the model wrote before it looked something up are heard alone
+    ("When", three times on two calls of 2 Jan 2027)."""
+    lookup = ("search_knowledge", {"question": "consultation fee"})
     key, call = stand.call(
         CLINIC.step,
-        Reply(calls=[("search_knowledge", {"question": "consultation fee"})]),
+        Reply([begun] if begun else [], calls=[lookup]),
         "It is five hundred rupees. Which day suits you?",
         words=(CLINIC.caller, "they said there is some fee to see him"),
         direction="inbound",
@@ -216,6 +222,7 @@ async def test_an_answer_the_knowledge_holds_is_searched_for_first(stand: Stand)
     assert not phone.closed.is_set()
     await phone.hang_up()
     heard = " ".join(said_by(await report_of(call), "agent"))
+    assert not begun or f" {begun} It is" not in heard
     assert "five hundred rupees" in heard and [t[0] for t in call.tools] == ["search_knowledge"]
 
 
