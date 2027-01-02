@@ -247,16 +247,24 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   );
 
   // A link to a section (`#campaign-test` from the agent's Try it, `#campaign-alerts` from an
-  // alert) opens the tab that holds it, then lands on it once the page has drawn.
+  // alert) opens the tab that holds it, then lands on it once the page has drawn. The same link
+  // followed on the page itself changes only the address's end.
   const ready = data != null;
+  const launchedNow = useRef(launched);
+  launchedNow.current = launched;
   useEffect(() => {
-    if (!ready) return;
-    const section = window.location.hash.slice(1);
-    const tab = section ? campaignTabFor(section, campaignId, launched) : null;
-    if (!tab) return;
-    setChosen(tab);
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => markSections([section], "focus")));
-    // Once, when the campaign first loads.
+    if (!ready) return undefined;
+    const land = () => {
+      const section = window.location.hash.slice(1);
+      const tab = section ? campaignTabFor(section, campaignId, launchedNow.current) : null;
+      if (!tab) return;
+      setChosen(tab);
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => markSections([section], "focus")));
+    };
+    land();
+    window.addEventListener("hashchange", land);
+    return () => window.removeEventListener("hashchange", land);
+    // Landed on once by itself, when the campaign first loads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 

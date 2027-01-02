@@ -58,6 +58,16 @@ const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
 const selected = () => screen.getAllByRole("tab").find((tab) => tab.getAttribute("aria-selected") === "true")?.textContent;
 
 describe("the campaign page's tabs", () => {
+  it("opens the tab of a section linked from the page itself, as from outside it", async () => {
+    at("#campaign-alerts");
+    await renderClientPage(campaignPage(), routes(progressFixture(LAUNCHED)));
+    await waitFor(() => expect(selected()).toBe("Settings"));
+    at("#campaign-endings");
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    await waitFor(() => expect(selected()).toBe("Script"));
+    at("");
+  });
+
   it("gives a draft Script, People, Settings and Checks, opening on Script", async () => {
     await renderClientPage(campaignPage(), routes(progressFixture()));
     await screen.findByRole("tab", { name: "Script" });
