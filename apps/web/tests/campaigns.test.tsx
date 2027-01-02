@@ -117,7 +117,7 @@ function newRoutes(extra: Routes = {}): Routes {
 
 /** An earlier campaign's own endings: the two that move a lead up are offered as goals. */
 const OUTCOMES: CallOutcomes = {
-  max_outcomes: 8,
+  max_outcomes: 8, full: false,
   jobs: [
     {
       kind: "campaign",

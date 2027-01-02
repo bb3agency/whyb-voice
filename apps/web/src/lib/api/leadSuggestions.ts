@@ -34,6 +34,7 @@ import { untilRefused } from "./queryRetry";
 import { adminNotesPath, leadFieldsKeys } from "./leadFields";
 import { useAiWithheld } from "./hooks";
 import type { components } from "./schema";
+import { teamAlertKeys } from "./teamAlerts";
 
 type Schemas = components["schemas"];
 
@@ -159,6 +160,7 @@ export function useLeadSuggestions(session: Session, kind: JobKind, jobId: strin
     Promise.all([
       client.invalidateQueries({ queryKey: notesKey }),
       client.invalidateQueries({ queryKey: leadFieldsKeys.client(session.orgSlug) }),
+      client.invalidateQueries({ queryKey: teamAlertKeys.all(session.orgSlug) }),
     ]),
   );
   return { query, ...answers, checkHeld: useAiWithheld(session) };

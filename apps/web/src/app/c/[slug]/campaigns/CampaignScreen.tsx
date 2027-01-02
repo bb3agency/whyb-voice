@@ -45,7 +45,7 @@ import { DraftPeople } from "./DraftPeople";
 import { ArmingForms } from "./ArmingForms";
 import { AgentSection, ImproveTab, TestCallSection } from "./CampaignBoosters";
 import { CampaignNotes } from "./CampaignNotes";
-import { campaignRun, nextTryWords } from "./campaignProgress";
+import { campaignRun, nextTryWords, showsSorted } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
 import { CampaignReceipt } from "./CampaignReceipt";
 import { CampaignResults, PlayedFigures, ResultFigures } from "./CampaignResults";
@@ -247,16 +247,24 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   );
 
   // A link to a section (`#campaign-test` from the agent's Try it, `#campaign-alerts` from an
-  // alert) opens the tab that holds it, then lands on it once the page has drawn.
+  // alert) opens the tab that holds it, then lands on it once the page has drawn. The same link
+  // followed on the page itself changes only the address's end.
   const ready = data != null;
+  const launchedNow = useRef(launched);
+  launchedNow.current = launched;
   useEffect(() => {
-    if (!ready) return;
-    const section = window.location.hash.slice(1);
-    const tab = section ? campaignTabFor(section, campaignId, launched) : null;
-    if (!tab) return;
-    setChosen(tab);
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => markSections([section], "focus")));
-    // Once, when the campaign first loads.
+    if (!ready) return undefined;
+    const land = () => {
+      const section = window.location.hash.slice(1);
+      const tab = section ? campaignTabFor(section, campaignId, launchedNow.current) : null;
+      if (!tab) return;
+      setChosen(tab);
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => markSections([section], "focus")));
+    };
+    land();
+    window.addEventListener("hashchange", land);
+    return () => window.removeEventListener("hashchange", land);
+    // Landed on once by itself, when the campaign first loads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -523,8 +531,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </div>
     ) : (
       <FoldGroup rows>
-        {/* While it still calls, most people are only not reached yet. */}
-        {data.status === "completed" ? <AfterTheCalls slug={slug} campaignId={campaignId} onOpen={(next) => selectTab(next === "interested" ? "leads" : "undecided")} /> : null}
+        {showsSorted(data) ? <AfterTheCalls slug={slug} campaignId={campaignId} onOpen={(next) => selectTab(next === "interested" ? "leads" : "undecided")} /> : null}
         <AfterCutShort slug={slug} campaignId={campaignId}>
           {/* How far it has got and what came of it stand open; what explains them is folded. */}
           <CampaignRun progress={data} campaignId={campaignId} />
@@ -685,7 +692,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             </p>
           )}
 
-          {launch.data && status !== "paused" && !stopped && (
+          {launch.data && launch.data.dialable > 0 && status !== "paused" && !stopped && (
             <p role="status" className="text-body text-ink-muted">
               Calling {formatCount(launch.data.dialable)} {launch.data.dialable === 1 ? "person" : "people"}.
               {launch.data.dnc_scrubbed > 0 &&

@@ -53,6 +53,9 @@ export function sectionFor(rule: string, campaignId: string): string {
   return complianceCardId(campaignId);
 }
 
+/** Said of a campaign that starts with nobody on its list. */
+export const NOBODY_YET = "Nobody is on the list yet. It calls whoever fills in its form.";
+
 type Problem = { rule: string; text: string };
 
 /** The gate's own state (still loading, failed, or not ready without a named rule). */
@@ -154,8 +157,6 @@ export function StartCampaign({
             : "Still checking the campaign.",
       });
     }
-    if ((data?.total ?? 0) === 0 && !problems.some((p) => p.rule === "no_contacts"))
-      problems.push({ rule: "no_contacts", text: "Add the people to call." });
   }
   // A paused campaign has no launch check to name it, and the server refuses its start too.
   if (answersOnly && !problems.some((p) => p.rule === ANSWERS_ONLY_RULE))
@@ -167,6 +168,8 @@ export function StartCampaign({
   const toFix = fixable(shown);
   // Whom Start rings: a stopped campaign also tries again the people it had not reached.
   const waiting = data?.to_call ?? 0;
+  // The gate lets a list with nobody on it start only where a linked form brings its people (D-1416).
+  const nobodyYet = data?.total === 0;
 
   const open = () => {
     action.reset();
@@ -225,7 +228,9 @@ export function StartCampaign({
               {carryOn && <span className="block">It carries on from where it stopped.</span>}
               {!calledBefore && (
                 <span className="block">
-                  {data?.total === 1
+                  {nobodyYet
+                    ? NOBODY_YET
+                    : data?.total === 1
                     ? "It calls the 1 person on the list."
                     : `It calls the ${formatCount(data?.total ?? 0)} people on the list.`}
                 </span>

@@ -843,6 +843,8 @@ class CampaignSummaryOut(Strict):
     scheduled_start_at: datetime | None = None
     #: As `ProgressOut`'s.
     waiting_for_people: bool = False
+    #: Its calls play a message (D-1335), so its script is said on none of them.
+    plays_message: bool = False
 
 
 class NumberOut(Strict):

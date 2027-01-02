@@ -2040,7 +2040,7 @@ const TENANT_ROUTES: Routes = {
   "/v1/campaigns/numbers": [],
   "/v1/campaigns/templates": [],
   // The new and edit campaign pages offer the agent's own outcomes as goals.
-  "/v1/call-outcomes": { max_outcomes: 8, jobs: [] },
+  "/v1/call-outcomes": { max_outcomes: 8, full: false, jobs: [] },
   // The owner's WhatsApp alert state, read by the operator panel. GRANTED on purpose:
   // it renders the "recorded on" line and the withdrawal control, which the never-asked
   // state does not.
@@ -3277,7 +3277,7 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       "/v1/agents": [AGENT],
-      "/v1/call-outcomes": { max_outcomes: 8, jobs: [] },
+      "/v1/call-outcomes": { max_outcomes: 8, full: false, jobs: [] },
       "/v1/call-lines": { call_lines: 2, in_progress: 0, on_trial: false },
       "POST /v1/campaigns": { id: CAMPAIGN.id, status: "draft" },
       ...dltRegistrationRoute(true),
@@ -3313,7 +3313,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/agents": [AGENT],
       "/v1/campaigns/numbers": [],
       "/v1/campaigns/templates": [],
-      "/v1/call-outcomes": { max_outcomes: 8, jobs: [] },
+      "/v1/call-outcomes": { max_outcomes: 8, full: false, jobs: [] },
       [`/v1/campaigns/${CAMPAIGN.id}`]: progressFixture({ id: CAMPAIGN.id }),
       "/v1/call-lines": { call_lines: 2, in_progress: 0, on_trial: false },
       ...dltRegistrationRoute(),
@@ -4344,7 +4344,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/lead-fields": LEAD_FIELDS,
       "/v1/inbound-lines": { lines: [] },
       "/v1/call-outcomes": {
-        max_outcomes: 8,
+        max_outcomes: 8, full: false,
         jobs: [
           {
             kind: "line",
@@ -6735,7 +6735,7 @@ const AGENT_SECTION_SCREENS: Screen[] = ["opening", "voice", "actions", "notes",
   search: `section=${id}`,
   ...(id === "training" ? { routes: { ...AGENT_WORKSPACE.routes, ...TRAINING_TAB_ROUTES } } : {}),
   ...(id === "notes"
-    ? { routes: { ...AGENT_WORKSPACE.routes, "/v1/call-outcomes": { max_outcomes: 8, jobs: [] } } }
+    ? { routes: { ...AGENT_WORKSPACE.routes, "/v1/call-outcomes": { max_outcomes: 8, full: false, jobs: [] } } }
     : {}),
   // Voice lists the voice platform's voices. A client is sent no models (D-679).
   ...(id === "voice" || id === "settings"

@@ -10,6 +10,7 @@ import {
   campaignPage,
   detailRoutes,
   progressFixture,
+  sortedFixture,
 } from "./campaignFixtures";
 import { renderClientPage, type Routes } from "./harness";
 
@@ -58,6 +59,35 @@ const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
 const selected = () => screen.getAllByRole("tab").find((tab) => tab.getAttribute("aria-selected") === "true")?.textContent;
 
 describe("the campaign page's tabs", () => {
+  it.each([
+    ["finished", { status: "completed" as const }, true],
+    ["stopped for good", { status: "cancelled" as const }, true],
+    ["stopped by a person", { status: "paused" as const, pause_reason: "person" as const }, true],
+    ["waiting for whoever fills in its form", { status: "running" as const, waiting_for_people: true }, true],
+    ["still calling", { status: "running" as const }, false],
+    ["held until there is credit", { status: "paused" as const, pause_reason: "out_of_credit" as const }, false],
+  ])("shows its people sorted on Progress or not: %s", async (_state, over, shown) => {
+    at("?tab=progress");
+    await renderClientPage(campaignPage(), {
+      ...routes(progressFixture({ ...LAUNCHED, contacts: { connected: 2 }, ...over })),
+      [`/v1/campaigns/${CAMPAIGN_ID}/sorted`]: sortedFixture({ called: 2, groups: { interested: { count: 2 } } }),
+    });
+    await screen.findByRole("heading", { name: "How it went" });
+    if (shown) expect(await screen.findByRole("heading", { name: "Your 2 people are sorted" })).toBeTruthy();
+    else expect(screen.queryByRole("heading", { name: /sorted$/ })).toBeNull();
+    at("");
+  });
+
+  it("opens the tab of a section linked from the page itself, as from outside it", async () => {
+    at("#campaign-alerts");
+    await renderClientPage(campaignPage(), routes(progressFixture(LAUNCHED)));
+    await waitFor(() => expect(selected()).toBe("Settings"));
+    at("#campaign-endings");
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    await waitFor(() => expect(selected()).toBe("Script"));
+    at("");
+  });
+
   it("gives a draft Script, People, Settings and Checks, opening on Script", async () => {
     await renderClientPage(campaignPage(), routes(progressFixture()));
     await screen.findByRole("tab", { name: "Script" });

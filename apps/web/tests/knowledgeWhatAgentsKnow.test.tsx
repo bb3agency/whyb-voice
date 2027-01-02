@@ -136,7 +136,7 @@ describe("what the business details tell every agent", () => {
 
 describe("what one job knows alone", () => {
   it("counts the scripts and opens the two places they are written", async () => {
-    await renderKnowledge({ "/v1/inbound-lines": { lines: [{ id: "l1" }] }, "/v1/campaigns": [{ id: "c1", archived_at: null }, { id: "c2", archived_at: "2026-11-01T00:00:00Z" }] });
+    await renderKnowledge({ "/v1/inbound-lines": { lines: [{ id: "l1" }] }, "/v1/campaigns": [{ id: "c1", archived_at: null }, { id: "c2", archived_at: "2026-11-01T00:00:00Z" }, { id: "c3", archived_at: null, plays_message: true }] });
     const card = await screen.findByRole("region", { name: "Scripts add to this" });
     expect(await within(card).findByText("1 inbound line and 1 campaign each have their own.")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Open Inbound" }).getAttribute("href")).toBe("/c/acme/inbound");

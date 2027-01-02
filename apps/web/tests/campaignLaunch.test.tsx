@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { campaignPage, detailRoutes, dltRegistrationRoute, openTab, progressFixture } from "./campaignFixtures";
@@ -540,6 +540,21 @@ describe("launching", () => {
     expect(within(box).getByText("It calls the 1 person on the list.")).toBeTruthy();
     expect(within(box).getByText("Calls go out between 10am and 6pm IST.")).toBeTruthy();
     expect(await within(box).findByText("About ₹2,915 to ₹4,180 for this list.")).toBeTruthy();
+  });
+
+  it("starts with nobody on the list where the gate allows it: a linked form brings its people", async () => {
+    const { calls } = await openLaunchPanel(check(), ME, {
+      [`/v1/campaigns/${CAMPAIGN_ID}`]: { ...PROGRESS, total: 0 },
+      [LAUNCH_ROUTE]: { status: "running", dialable: 0, dnc_scrubbed: 0 },
+    });
+    const card = screen.getByText("Before it can call").closest("section") as HTMLElement;
+    expect((within(card).getByRole("button", { name: "Start campaign" }) as HTMLButtonElement).disabled).toBe(false);
+    const box = await openStart();
+    expect(within(box).getByText("Nobody is on the list yet. It calls whoever fills in its form.")).toBeTruthy();
+    fireEvent.click(within(box).getByRole("button", { name: "Start campaign" }));
+    await waitFor(() => expect(calls.some((call) => call.path.endsWith("/launch"))).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByText(/Calling 0/)).toBeNull();
   });
 
   it("names only the people still to be called where the campaign has called before", async () => {

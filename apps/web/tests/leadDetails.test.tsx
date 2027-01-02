@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ADMIN_ME_PATH } from "@/app/admin/access";
 import TenantLeadDetailsPage from "@/app/admin/tenants/[tenantId]/lead-details/page";
 import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
+import { PAUSE_COPY } from "@/app/c/[slug]/campaigns/blockerCopy";
 import { JobNotes, lineNotesTakeEffect } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
 import { ToastProvider } from "@/components/arc/toast";
@@ -97,7 +98,7 @@ function notes(fields: ReturnType<typeof field>[] = [], digest = "d1") {
 
 /** Each campaign's and line's own call outcomes (D-836): none by default, so the lead-field tests stay about fields. */
 function callOutcomes(over: Partial<CallOutcomes> = {}): CallOutcomes {
-  return { max_outcomes: 8, jobs: [], ...over };
+  return { max_outcomes: 8, jobs: [], full: false, ...over };
 }
 
 const STARTING_LINE: CallOutcomes["jobs"][number] = {
@@ -278,7 +279,7 @@ describe("the lead details screen", () => {
 
     const offer = within(await cardOf("Diwali offer"));
     expect(offer.getByText("Campaign, Anjali calls")).toBeTruthy();
-    expect(offer.getByText("Paused")).toBeTruthy();
+    expect(await offer.findByText("Paused")).toBeTruthy();
     expect(offer.getByText("Nothing more than the details above.")).toBeTruthy();
     // Its endings were not in the answer: never read as having none.
     expect(offer.queryByText("No endings of its own.")).toBeNull();
@@ -304,6 +305,32 @@ describe("the lead details screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Use on campaigns and lines" }));
     await waitFor(() => expect(screen.getAllByText("Not live yet")).toHaveLength(2));
     expect(screen.queryByText("Draft")).toBeNull();
+  });
+
+  it("says a campaign's state as the campaigns list says it", async () => {
+    const listed = (over: object) => ({
+      classification: "service", contacts: 1, connected: 1, launched_at: null, created_at: "2026-12-01T00:00:00Z", unconfirmed: false,
+      waiting_for_people: false, ...over,
+    });
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields({
+        ...SHOP,
+        jobs: [
+          job({ id: "c1", name: "January camp", status: "running", live: true }),
+          job({ id: "c2", name: "Diwali offer", status: "paused" }),
+          job({ id: "c3", name: "Older than that list", status: "completed" }),
+        ],
+      }),
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/campaigns": [
+        listed({ id: "c1", name: "January camp", status: "running", waiting_for_people: true }),
+        listed({ id: "c2", name: "Diwali offer", status: "paused", pause_reason: "out_of_credit" }),
+      ],
+    });
+    expect(await within(await cardOf("January camp")).findByText("Waiting for new people")).toBeTruthy();
+    expect(within(await cardOf("Diwali offer")).getByText(PAUSE_COPY.out_of_credit.title)).toBeTruthy();
+    expect(within(await cardOf("Older than that list")).getByText("Finished")).toBeTruthy();
   });
 
   it("does not say a campaign that plays a message asks anything or ends in a stage", async () => {
@@ -576,6 +603,24 @@ describe("how calls end (D-836)", () => {
     return within(await screen.findByRole("dialog", { name }));
   };
   const nameBox = (ending: ReturnType<typeof within>) => ending.getByRole("textbox", { name: "Outcome name" });
+
+  it("reads a line's endings by themselves where the account has more jobs than the list holds", async () => {
+    await renderClientPage(<LineEndings id="l9" />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE], full: true }),
+      "/v1/call-outcomes/line/l9": { ...STARTING_LINE, id: "l9", starting: false, draft: "done" },
+    });
+    expect(await screen.findByRole("button", { name: "Change Not interested" })).toBeTruthy();
+  });
+
+  it("shows no endings of an archived one, which that read does not know", async () => {
+    await renderClientPage(<LineEndings id="l9" />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE], full: true }),
+      "/v1/call-outcomes/line/l9": problem(404, { title: "Not found" }),
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Endings" })).toBeNull());
+  });
 
   it("says your goal only on an ending that reaches the goal stage, by the business's own name for it", async () => {
     const [buy, not] = STARTING_LINE.outcomes;

@@ -178,6 +178,8 @@ describe("live topics → query families", () => {
       ["account", ["agent", "agents", "caller-notice", "short-notice", "readiness", "my-call-lines"]],
       // The purpose card and the notices read campaign rows; readiness counts them as jobs.
       ["campaigns", ["call-purpose", "caller-notice", "short-notice", "readiness", "call-outcomes"]],
+      // A campaign's alert rule, endings and noted details are on its row.
+      ["campaigns", ["team-alerts", "lead-fields", "admin/lead-fields"]],
       ["calls", ["agent-stats", "my-call-lines"]],
       ["knowledge", ["attention", "notifications"]],
       ["leads", ["remembered-callers"]],

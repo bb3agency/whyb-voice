@@ -4,14 +4,19 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { useAttention } from "@/lib/api/attention";
+import { useSaveCallOutcomes } from "@/lib/api/callOutcomes";
+import { useSaveJobNotes } from "@/lib/api/campaignWorkspace";
 import type { Session } from "@/lib/api/client";
 import {
   useAddContacts,
   useCampaigns,
   useConfirmNotColdCalling,
   useLaunchCampaign,
+  useLaunchCheck,
   usePauseCampaign,
 } from "@/lib/api/campaigns";
+import { useLinkSource } from "@/lib/api/linkedForms";
+import { useJobTeamAlert } from "@/lib/api/teamAlerts";
 
 import { stubApi, type ApiCall } from "./harness";
 
@@ -71,6 +76,10 @@ const ROUTES = {
   // assertions below are only about the two that were being missed.
   [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: { ok: true, blockers: [] },
   [`/v1/campaigns/${CAMPAIGN_ID}/progress`]: { status: "draft", contacts: {} },
+  [`PUT /v1/campaigns/${CAMPAIGN_ID}/forms/s1`]: null,
+  [`/v1/campaigns/${CAMPAIGN_ID}/team-alert`]: {},
+  [`PUT /v1/call-outcomes/campaign/${CAMPAIGN_ID}`]: {},
+  [`PUT /v1/campaigns/${CAMPAIGN_ID}/notes`]: {},
 };
 
 function countOf(calls: ApiCall[], path: string): number {
@@ -180,4 +189,35 @@ describe("launching", () => {
     await fire();
     await waitFor(() => expect(countOf(calls, "/v1/attention")).toBe(2));
   });
+});
+
+describe("changing how a campaign's calls can end, or what they note", () => {
+  const ALERTS = `/v1/campaigns/${CAMPAIGN_ID}/team-alert`;
+  const beside = (useWrite: () => { mutate: (input: never) => void }) =>
+    mountWith(() => {
+      useJobTeamAlert(SESSION, "campaign", CAMPAIGN_ID);
+      return useWrite();
+    });
+
+  it("refreshes its alerts, which offer each ending", async () => {
+    const { calls, fire } = beside(() => useSaveCallOutcomes(SESSION));
+    await fire({ job: { kind: "campaign", id: CAMPAIGN_ID }, outcomes: [], expectedDigest: "d1" });
+    await waitFor(() => expect(countOf(calls, ALERTS)).toBe(2));
+  });
+
+  it("refreshes its alerts, which offer each answer", async () => {
+    const { calls, fire } = beside(() => useSaveJobNotes(SESSION, "campaign", CAMPAIGN_ID));
+    await fire({ fields: [], expected_digest: "d1" });
+    await waitFor(() => expect(countOf(calls, ALERTS)).toBe(2));
+  });
+});
+
+it("asks the launch check again once a form is linked, which lets a campaign start with nobody on it", async () => {
+  const { calls, fire } = mountWith(() => {
+    useLaunchCheck(SESSION, CAMPAIGN_ID);
+    return useLinkSource(SESSION, CAMPAIGN_ID);
+  });
+  const CHECK = `/v1/campaigns/${CAMPAIGN_ID}/launch-check`;
+  await fire({ sourceId: "s1" });
+  await waitFor(() => expect(countOf(calls, CHECK)).toBe(2));
 });

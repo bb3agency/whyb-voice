@@ -2216,7 +2216,7 @@ async def list_campaigns(
                 f"  {PAUSE_REASON_SQL} AS pause_reason, c.archived_at, "
                 # As the campaign's own read: only while it still waits to start.
                 "  CASE WHEN c.status = 'scheduled' THEN c.schedule->>'start_at' END, "
-                f"  {WAITING_FOR_PEOPLE_SQL} "
+                f"  {WAITING_FOR_PEOPLE_SQL}, c.plays_message "
                 "FROM campaigns c LEFT JOIN campaign_contacts cc ON cc.campaign_id = c.id "
                 f"{where} "
                 # `id` breaks ties so OFFSET pages are a total order.
@@ -2240,6 +2240,7 @@ async def list_campaigns(
             "archived_at": r[10],
             "scheduled_start_at": r[11],
             "waiting_for_people": bool(r[12]),
+            "plays_message": bool(r[13]),
         }
         for r in rows
     ]

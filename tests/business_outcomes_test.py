@@ -641,6 +641,26 @@ async def test_two_jobs_of_one_agent_end_their_calls_in_their_own_ways() -> None
     assert [job["id"] for job in got] == [str(reminders.id)]
 
 
+async def test_a_job_past_the_end_of_the_list_is_read_by_itself(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: an account with more campaigns and lines than the list holds cannot see how an
+    older one's calls end."""
+    monkeypatch.setattr(call_outcomes, "MAX_JOBS", 1)
+    tenant_id, slug, token = await _make_tenant()
+    older, newer = await _job_of(tenant_id), await _job_of(tenant_id, "Payments")
+    listed = (await _http("GET", "/v1/call-outcomes", token, slug)).json()
+    assert ([job["id"] for job in listed["jobs"]], listed["full"]) == ([str(newer.id)], True)
+    alone = await _http("GET", _path(older), token, slug)
+    assert alone.status_code == 200, alone.text
+    assert (alone.json()["id"], alone.json()["starting"]) == (str(older.id), True)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE inbound_lines SET archived_at = now() WHERE id = :l"), {"l": older.id}
+        )
+    assert (await _http("GET", _path(older), token, slug)).status_code == 404
+
+
 async def test_a_save_over_a_list_changed_meanwhile_is_refused() -> None:
     """FAILS IF: the last of two editors to save drops the other's outcome."""
     tenant_id, slug, token = await _make_tenant()

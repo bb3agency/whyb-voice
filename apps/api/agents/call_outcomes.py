@@ -410,6 +410,7 @@ __all__ = [
     "CALL_OUTCOMES_SQL",
     "DRAFT_JOB",
     "DRAFT_STALE_MINUTES",
+    "MAX_JOBS",
     "OutcomeDraft",
     "account_outcomes",
     "dump_outcomes",

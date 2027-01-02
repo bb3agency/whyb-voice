@@ -591,7 +591,8 @@ export function CampaignFlow({
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!folded && toolbar}
+          {/* Full screen has its own: two would each open the one Versions list. */}
+          {!folded && !full && toolbar}
           {desktop && (
             <button
               type="button"
