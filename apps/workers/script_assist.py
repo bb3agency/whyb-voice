@@ -350,6 +350,20 @@ _DIRECTION_SENTENCES: Final[dict[str, str]] = {
 }
 
 
+#: What a script for one goal is about, whatever else the business does: a campaign to students from
+#: an account set up as a builder opened on "our projects", and a clinic's answered for flats
+#: (2 Jan 2027).
+GOAL_ONLY_NOTE: Final = (
+    "The call is only about what the owner asks for here. Where the business also does other "
+    "things, leave its projects, products, questions and worries out."
+)
+WHY_NOTE: Final = (
+    "Why this person is called, in the owner's words: {why}. Say it in the line, with their own "
+    'word for what the person did (one who enquired did not only look) and "our" for what is '
+    f"the business's. {GOAL_ONLY_NOTE}"
+)
+
+
 @dataclass(frozen=True, slots=True)
 class ScriptBrief:
     """Everything the draft is written from. Tenant-authored configuration only: no
@@ -398,6 +412,9 @@ class ScriptBrief:
     #: The steps the owner laid out in their own request (`owner_plan.owner_plan`): the draft
     #: is written and checked against them instead of the trade's step plan.
     owner_plan: OwnerPlan | None = None
+    #: Why the person is called, in the owner's words, where a goal was read for it
+    #: (`workers/goal_reading`): the script is then about that and not the business's trade.
+    why: str = ""
 
     def on_calls(self, *, placed: bool) -> ScriptBrief:
         """The brief of a campaign's script (`placed`) or an Inbound line's, whatever its
@@ -474,8 +491,10 @@ class ScriptBrief:
         if self.capabilities is not None:
             lines.append(self.capabilities.brief_lines())
         about = self.fit.brief_text()
-        if about:
+        if about and not self.why:
             lines.append(about)
+        if self.why:
+            lines.append(WHY_NOTE.format(why=self.why))
         if self.facts:
             lines.append("The owner's facts:\n" + "\n".join(f"- {fact}" for fact in self.facts))
             if labels := fact_labels_rule(self.facts):

@@ -59,6 +59,7 @@ from whyb_shared.spoken_guard import (
 from whyb_shared.spoken_style import prompt_example_line, style_for
 from whyb_shared.turn_checks import without_nothing
 
+from apps.api.agents.asked_things import asked_in
 from apps.api.agents.call_rules import (
     ANSWERED_CALL_RULE,
     ANSWERED_OPENING_RULE,
@@ -74,10 +75,16 @@ from apps.api.agents.script_lint import (
     split_actions,
 )
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
-from apps.api.agents.turn_checks import without_reaction
+from apps.api.agents.turn_checks import is_question, sentences, without_reaction
 from apps.api.agents.typed_names import names_note, typed_names
 from apps.workers.first_run import fenced_documents
-from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
+from apps.workers.script_assist import (
+    GOAL_ONLY_NOTE,
+    JsonAnswer,
+    ScriptBrief,
+    UnusableAnswerError,
+    ask_json,
+)
 
 if TYPE_CHECKING:
     from apps.workers.extraction import TenantModelLeg
@@ -127,8 +134,8 @@ STEP_INSTRUCTION: Final = (
     "words, or, in a step that only talks, why it asks. stuck: one smaller hint for the same "
     "action when they cannot do it, never a call "
     "back, a later call or a hand over; empty in a step that only talks. busy: on the first "
-    "step only, an offer to go on another time, naming no time and never asking them to call; "
-    "otherwise empty. Turns are short, and no sentence is said in two parts of the step.\n"
+    "step only, asks when to call them back, never asking them to call; otherwise empty. "
+    "Turns are short, and no sentence is said in two parts of the step.\n"
     "Every line is THIS STEP's alone: it names no action, place or thing of another step, nor "
     "does its job. No word is said twice in a row.\n"
     "qa: up to 3 questions a person may ask at this step, each answered in plain English, "
@@ -273,9 +280,15 @@ OPENING_NOTE: Final = (
     "opening is the go-ahead."
 )
 CLOSE_NOTE: Final = (
-    "This is the last step: one short turn that only thanks them and says goodbye. It offers "
-    "nothing, promises no help, team or service, and asks nobody to call or contact the "
-    "business. confused and stuck stay empty."
+    "This is the last step: one short turn that says what this step tells, if anything, then "
+    "thanks them and ends. It asks nothing, offers nothing and asks nobody to call or contact "
+    "the business. confused and stuck stay empty."
+)
+#: For a step before the close that only tells: a turn of it that asked something asked "is that
+#: all right?", which nobody wanted to know (2 Jan 2027).
+TELL_NOTE: Final = (
+    "This step only tells: procedure and stuck stay empty. Each turn says it in one short "
+    "sentence and asks nothing, not even whether it is all right."
 )
 SIDE_NOTE: Final = "Only some callers reach this step, through a way out: write it for them alone."
 #: Introduces the owner's own words for this step (`StepAsk.owner_words`).
@@ -467,6 +480,13 @@ def language_name(tag: str) -> str:
     return row.english_name if row is not None else tag
 
 
+def respect_note(language: str | None) -> str:
+    """How a question is made polite in `language`, or ""."""
+    return str(
+        call_words.table("step_writer.RESPECT").get((language or "").split("-")[0].lower(), "")
+    )
+
+
 def register_note(language: str) -> str:
     """How the call language is spoken, in a few sentences (the reviewed style file's own
     register text, never edited here), then as many as fit of the textbook words only a writer can
@@ -543,6 +563,11 @@ class StepAsk:
     kept: tuple[str, tuple[str, ...]] | None = None
 
 
+def only_tells(step: PlanStep) -> bool:
+    """Whether the goal has `step` say something and find out nothing."""
+    return bool(step.parts) and not (step.finds or step.collect or asked_in(step.intent).things)
+
+
 def booking_notes(brief: ScriptBrief) -> list[str]:
     """What a writer is told of days and times, by whether the agent has an action that books
     them; nothing where what it can do is not known."""
@@ -590,6 +615,8 @@ def step_request(ask: StepAsk) -> str:
     for tag in dict.fromkeys((brief.language, *ask.languages)):
         if register := register_note(tag):
             lines.append(f"How {language_name(tag)} ({tag}) is spoken on these calls: {register}")
+        if respect := respect_note(tag):
+            lines.append(respect)
         # The lines the founder has approved as the sound to match; none where none are.
         if sounds := prompt_example_line(tag):
             lines.append(sounds)
@@ -599,6 +626,8 @@ def step_request(ask: StepAsk) -> str:
         business_name=brief.business_name,
         agent_name=brief.agent_name,
     )
+    if brief.why:
+        lines.append(GOAL_ONLY_NOTE)
     if ask.tone:
         lines.append(f"Tone: {ask.tone}")
     task = " ".join(ask.main_task.split())[:TASK_BUDGET]
@@ -658,7 +687,9 @@ def step_request(ask: StepAsk) -> str:
         lines.append(CLOSE_NOTE)
     said_first = says_first(step.intent) or says_first(ask.owner_words)
     reason_first = first and step.intent.startswith(REASON_FIRST)
-    if not acts and not close:
+    if only_tells(step) and not acts and not close:
+        lines.append(TELL_NOTE)
+    elif not acts and not close:
         lines.append(TALK_NOTE)
         if not (said_first or reason_first or step.key == CHECK_KEY):
             lines.append(NO_LEAD_IN_NOTE)
@@ -716,7 +747,30 @@ def everyday(line: str, language: str | None, *, allowed: str = "") -> str:
     (`spoken_guard.spoken_swapped`; a word in `allowed` is the owner's own), a measure said in one
     language (`english_figures`), nothing doubled."""
     swapped = spoken_swapped(line, language, allowed=allowed)
-    return undoubled(in_english_figures(swapped, language) if language else swapped)
+    plain = undoubled(in_english_figures(swapped, language) if language else swapped)
+    return plain if _TITLE.search(allowed) else without_title(plain)
+
+
+#: "Sir" and its like, called out: "Hello sir," and "Which one, sir?". Before another word it may be
+#: a name or a word of the language ("Sir Ganga Ram Hospital", the Hindi for a headache).
+_TITLE: Final = call_words.LivePattern(
+    lambda: rf"(?:^|[\s,]+){call_words.say('step_writer._TITLES')}(?=\s*(?:[,.!?;\u0964]|$))",
+    re.IGNORECASE,
+)
+
+
+def without_title(line: str) -> str:
+    """`line` calling nobody sir or madam: who will pick up is not known when it is written."""
+    said = _TITLE.sub("", line).lstrip(" ,")
+    if said == line:
+        return line
+    return said[:1].upper() + said[1:]
+
+
+def told_only(line: str) -> str:
+    """`line` without what it asks, where it says something besides."""
+    kept = [s for s in sentences(line) if not is_question(s)]
+    return " ".join(kept) if kept else line
 
 
 def _text(value: Any, limit: int) -> str:
@@ -734,11 +788,13 @@ def parsed_step(
     close: bool,
     allowed: str = "",
     talks: bool = False,
+    tells: bool = False,
 ) -> StepWords:
     """The answer read into a step's words, with the textbook words in every turn swapped for
     their spoken forms by code (`spoken_guard.spoken_swapped`). Refused with what is wrong
     when it has no English instruction or too few turns in a call language. `talks`: a step the
-    person does nothing in, whose actions and "stuck" lines are dropped."""
+    person does nothing in, whose actions and "stuck" lines are dropped. `tells`: it asks
+    nothing."""
     problems: list[str] = []
     instruction = _text(raw.get("instruction"), STAGE_DETAIL_MAX)
     if not instruction:
@@ -779,7 +835,7 @@ def parsed_step(
             # answer is noted, beside what the line is there for.
             line = without_nothing(line) or line
             # The close thanks before its goodbye, which is its point (`reacted_line`).
-            return line if close else without_reaction(line)
+            return told_only(line) if close or tells else without_reaction(line)
 
         turns = [t for t in (said(v) for v in block.get("turns") or []) if t]
         lines = [*turns, *(said(block.get(k)) for k in ("confused", "stuck", "busy"))]
@@ -847,6 +903,7 @@ async def write_step(
             close=close,
             allowed=allowed,
             talks=not acting_step(ask),
+            tells=only_tells(step),
         )
 
     return await ask_json(
@@ -951,7 +1008,7 @@ def frame_request(
         line
         for line in (
             f"Business: {brief.business_name or 'not given'}",
-            brief.business_type_line(),
+            "" if brief.why else brief.business_type_line(),
             "The agent places the calls." if brief.places_calls() else "The agent answers calls.",
             f"Call language: {brief.language}",
             f"How it is spoken on these calls: {register}" if register else "",
@@ -961,7 +1018,7 @@ def frame_request(
                 business_name=brief.business_name,
                 agent_name=brief.agent_name,
             ),
-            brief.fit.brief_text(),
+            GOAL_ONLY_NOTE if brief.why else brief.fit.brief_text(),
             f"What the call is for: {task}" if task else "",
             f"The owner's facts: {'; '.join(shown)}" if shown else "",
             fact_labels_rule(shown),

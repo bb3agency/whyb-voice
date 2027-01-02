@@ -4010,6 +4010,15 @@
     "linked_details._ONLY_THEN": "(?:only\\s+)?(?:after|once)|only\\s+when",
     "talk_checks._SAID_OF_OTHERS": "\\b(?:already|elsewhere|another|other|others|someone|competitor\\w*)\\b",
     "talk_checks.ENDING_AGREED": "{what} agreed",
+    "goal_reading._IS_A_LINE": "^\\W*(?:you|we|i|our|your|my|hello|hi|thank\\s+you|thanks)\\b|\\b(?:goodbye|bye)\\b",
+    "goal_reading._TELLS": "^\\W*(?:then\\s+)?(?:tell|inform|remind|let)\\s+(?:them|him|her|the\\s+\\w+)\\s+(?:know\\s+)?(?:that\\s+)?",
+    "goal_reading._EMPTY_OUTCOME": "^\\W*(?:the\\s+)?(?:agent|assistant)\\b|\\b(?:has|have|is|are)\\s+(?:answered|responded|replied)\\W*$|\\b(?:has|have|is|are)\\s+(?:been\\s+)?(?:asked|invited|informed|told|reminded)\\b",
+    "goal_reading._HURRIES": "[,;.]?\\s*(?:and\\s+|then\\s+)*(?:go|move|carry|proceed|continue)\\s+(?:straight\\s+|right\\s+)?(?:on|ahead|to\\s+the\\s+next\\s+(?:step|question))\\b[^.;]*",
+    "goal_reading.SAID_YES_OR_NO": "They have said yes or no to it.",
+    "goal_reading.WHAT_ABOUT": "What about {thing}?",
+    "goal_reading.NOT_WITH_ME": "I don't have that with me.",
+    "step_writer._TITLES": "(?:sir|madam|ma['’]?am|సార్|సర్|మేడమ్|మేడం|మేడమ్|सर|मैडम|मैम)",
+    "step_writer.RESPECT": {"te": "A question to them is polite, as people ask somebody they do not know: andi at its end, in Telugu letters.", "hi": "A question to them is polite: aap, and ji once, in Devanagari."},
     "typed_names._LETTERS": {"te": {"a": "ఏ|ఎ", "b": "బీ|బి", "c": "సీ|సి", "d": "డీ|డి", "e": "ఈ|ఇ", "f": "ఎఫ్", "g": "జీ|జి", "h": "హెచ్", "i": "ఐ", "j": "జే|జె", "k": "కే|కె", "l": "ఎల్", "m": "ఎమ్|ఎం", "n": "ఎన్", "o": "ఓ|ఒ", "p": "పీ|పి", "q": "క్యూ|క్యు", "r": "ఆర్", "s": "ఎస్", "t": "టీ|టి", "u": "యూ|యు", "v": "వీ|వి", "w": "డబ్ల్యూ|డబ్ల్యు", "x": "ఎక్స్", "y": "వై", "z": "జెడ్|జడ్"}, "hi": {"a": "ए", "b": "बी|बि", "c": "सी|सि", "d": "डी|डि", "e": "ई|इ", "f": "एफ|एफ़", "g": "जी|जि", "h": "एच", "i": "आई|आइ", "j": "जे", "k": "के", "l": "एल", "m": "एम", "n": "एन", "o": "ओ", "p": "पी|पि", "q": "क्यू|क्यु", "r": "आर", "s": "एस", "t": "टी|टि", "u": "यू|यु", "v": "वी|वि", "w": "डब्ल्यू|डब्लू", "x": "एक्स", "y": "वाई|वाइ", "z": "ज़ेड|जेड|ज़ेड"}},
     "call_clock.time_words": {
       "en": ["the", "time", "is", "it", "it's", "its", "now", "right", "at", "in", "india", "am", "pm", "a.m", "p.m", "o'clock", "oh", "and", "minutes", "minute", "hours", "hour", "past", "to", "quarter", "half", "currently", "current", "about", "exactly", "sir", "madam", "okay", "ok", "yes"],
@@ -4557,6 +4566,15 @@
     "talk_checks._BOOKED_NAME": "Words of a step's name that say a time is booked or confirmed. Read by apps/api/agents/talk_checks.py true_name.",
     "linked_details._ONLY_THEN": "How a plan sentence holds a question back until something is given ('only after they give a day, ask the time'). Read by apps/api/agents/linked_details.py.",
     "talk_checks._SAID_OF_OTHERS": "Words of an ending that says the person has booked already, or with somebody else, which is theirs to say. Read by apps/api/agents/talk_checks.py ending_claims_booked.",
-    "talk_checks.ENDING_AGREED": "The name of an ending that said a time is booked or confirmed, on an agent with no action that books: 'Confirmed site visit' is 'Site visit agreed'. Read by apps/api/agents/talk_checks.py true_ending."
+    "talk_checks.ENDING_AGREED": "The name of an ending that said a time is booked or confirmed, on an agent with no action that books: 'Confirmed site visit' is 'Site visit agreed'. Read by apps/api/agents/talk_checks.py true_ending.",
+    "goal_reading._IS_A_LINE": "How a step's `does` begins or ends when a model wrote a line to say there instead of what the agent does. Read by apps/workers/goal_reading.py.",
+    "goal_reading._TELLS": "What stands before the thing told in a step that tells ('Tell them that our team will call'). Read by apps/workers/goal_reading.py.",
+    "goal_reading._EMPTY_OUTCOME": "An outcome that says what the agent did, or only that they answered, which tells an owner nothing of the person. Read by apps/workers/goal_reading.py.",
+    "goal_reading._HURRIES": "An order in a step to go straight on once they answer. It had agents push a person who was still asking. Read by apps/workers/goal_reading.py.",
+    "goal_reading.SAID_YES_OR_NO": "The outcome of a step that invites. Read by apps/workers/goal_reading.py.",
+    "goal_reading.WHAT_ABOUT": "A quick fact's question where the model gave only a name for it ('pricing'). Read by apps/workers/goal_reading.py.",
+    "goal_reading.NOT_WITH_ME": "Said before an owner's answer that only says who will tell them, in the plain English quick facts are kept in; the agent says it in its own language. Read by apps/workers/goal_reading.py.",
+    "step_writer._TITLES": "A title for a man or a woman. A script is written before anybody picks up, so no line of it holds one; taken out only where it is called out, before a comma or a full stop. Read by apps/workers/step_writer.py without_title.",
+    "step_writer.RESPECT": "How a question is made polite in a language, as the writer is told it, by language code. A language with none is told nothing. Read by apps/workers/step_writer.py."
   }
 }

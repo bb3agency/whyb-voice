@@ -50,8 +50,18 @@ class Asked:
     after: str
 
 
+def asks_day_or_time(thing: str) -> bool:
+    return _DAY_OR_TIME.search(thing) is not None
+
+
+def given_together(thing: str) -> tuple[str, ...]:
+    """The day and the time of a `thing` that asks both, which people say in one breath."""
+    parts = [p for p in re.split(r"\s+and\s+", thing) if asks_day_or_time(p)]
+    return tuple(parts) if len(parts) > 1 else ()
+
+
 def _both_time(one: str, other: str) -> bool:
-    return _DAY_OR_TIME.search(one) is not None and _DAY_OR_TIME.search(other) is not None
+    return asks_day_or_time(one) and asks_day_or_time(other)
 
 
 def _things(said: str) -> list[str]:
@@ -175,4 +185,12 @@ def one_question_steps(steps: Sequence[Mapping[str, Any]], *, room: int) -> list
     return out
 
 
-__all__ = ["Asked", "asked_in", "one_question_steps", "thing_name"]
+__all__ = [
+    "Asked",
+    "asked_in",
+    "asks_day_or_time",
+    "given_together",
+    "one_question_steps",
+    "said_outcome",
+    "thing_name",
+]

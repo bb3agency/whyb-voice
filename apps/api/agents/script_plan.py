@@ -66,6 +66,7 @@ from apps.api.agents.trade_playbooks import (
 
 if TYPE_CHECKING:
     from apps.api.agents.starter_plans import Plan
+    from apps.workers.goal_reading import Part
 
 PlanSource = Literal["owner", "task", "script", "outline", "playbook"]
 
@@ -115,6 +116,8 @@ class PlanStep:
     collect: tuple[str, ...] = ()
     #: Each separate thing its question finds out, in plain English (`workers/goal_reading`).
     finds: tuple[str, ...] = ()
+    #: Which of the goal's parts it does, by their place in `ScriptPlan.parts`.
+    parts: tuple[int, ...] = ()
     side: bool = False
     #: Where a side step goes when none of its ways out holds; "" for the next step.
     otherwise: str = ""
@@ -132,6 +135,9 @@ class ScriptPlan:
     #: words), and which details to note no part of it needs (`workers/goal_reading`).
     answers: tuple[tuple[str, str], ...] = field(default=(), compare=False)
     unneeded: tuple[str, ...] = field(default=(), compare=False)
+    #: The goal's parts, as `workers/goal_reading` sorted them, and why it has the person called.
+    parts: tuple[Part, ...] = field(default=(), compare=False)
+    why: str = field(default="", compare=False)
     #: Every step was held to a part of the goal, so a step's intent is the goal's.
     traced: bool = field(default=False, compare=False)
 
@@ -163,7 +169,7 @@ class ScriptPlan:
 _SLUG: Final = re.compile(r"[^a-z0-9]+")
 
 
-def _key(name: str, taken: set[str]) -> str:
+def step_key(name: str, taken: set[str]) -> str:
     """A section id for `name`, unique among `taken` (`call_script.SECTION_ID_PATTERN`)."""
     base = _SLUG.sub("-", name.casefold()).strip("-")[:32] or "step"
     if not base[0].isalnum():
@@ -197,7 +203,7 @@ def plan_from_owner(
     taken: set[str] = set()
     ends = {step.key: kind for step in plan.fitting if (kind := _special(step.name))}
     kept = [step for step in plan.fitting if step.key not in ends]
-    keys = {step.key: _key(step.name, taken) for step in kept}
+    keys = {step.key: step_key(step.name, taken) for step in kept}
 
     def target(goes_to: str) -> str:
         if goes_to in SPECIAL_TARGETS:
@@ -404,7 +410,7 @@ def plan_from_playbook(
             continue
         built.append(
             PlanStep(
-                key=_key(title, taken),
+                key=step_key(title, taken),
                 name=title[:STAGE_TITLE_MAX],
                 intent=step.instruction,
                 number=len(built) + 1,
@@ -531,6 +537,7 @@ __all__ = [
     "plan_from_script",
     "skeleton",
     "stage_index",
+    "step_key",
     "steps_of",
     "with_base_ids",
     "with_required_ways",

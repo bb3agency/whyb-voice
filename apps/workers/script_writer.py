@@ -40,7 +40,7 @@ import json
 import re
 import time
 from collections import Counter
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
@@ -197,6 +197,7 @@ from apps.workers.campaign_script_ask import (
     task_steps_request,
     task_steps_text,
 )
+from apps.workers.draft_judge import JudgeAsk, Shown, Verdict, judge
 from apps.workers.draft_review import LINES_MAX, ReviewAsk, is_guiding, review
 from apps.workers.extraction import ASSIST_LADDER_LEGS, PaidTurn
 from apps.workers.generation import prompt_fingerprint
@@ -209,6 +210,8 @@ from apps.workers.goal_reading import (
     reading_problems,
     settled_reading,
 )
+from apps.workers.judged_steps import rebuilt, without_same
+from apps.workers.judged_steps import with_parts as with_goal_parts
 from apps.workers.opening_line import WrittenOpening, opening_problems, write_opening
 from apps.workers.owner_facts import find_facts, with_owner_facts
 from apps.workers.script_assist import (
@@ -1043,9 +1046,7 @@ def outline_request(
         lines.append(context.situation.strip())
     lines += booking_notes(context.brief)
     if noted := details_to_find(context):
-        lines.append(
-            "The details to note:\n" + "\n".join(f"{n}. {d}" for n, d in enumerate(noted, 1))
-        )
+        lines.append("The details to note:\n" + "\n".join(f"- {d}" for d in noted))
     return "\n\n".join(lines)
 
 
@@ -1216,6 +1217,7 @@ def with_reading(plan: ScriptPlan, reading: Reading) -> ScriptPlan:
             s,
             collect=tuple(dict.fromkeys((*s.collect, *reading.notes.get(name_key(s.name), ())))),
             finds=reading.finds.get(name_key(s.name), s.finds),
+            parts=reading.does.get(name_key(s.name), ()),
         )
         for s in plan.steps
     )
@@ -1224,6 +1226,8 @@ def with_reading(plan: ScriptPlan, reading: Reading) -> ScriptPlan:
         steps=steps,
         answers=reading.answers,
         unneeded=reading.unneeded,
+        parts=reading.parts,
+        why=reading.why,
         traced=reading.read,
     )
 
@@ -1940,10 +1944,12 @@ async def _opening(
     *,
     force: bool = False,
     only: Sequence[str] = (),
+    why_lost: bool = False,
 ) -> tuple[CallScript, list[Spent]]:
     """Each opening line written where it is empty (or `force`), and repaired where Pip's
     breaks the opening rule; a line the owner had or wrote word for word is theirs. `only`: these
-    openings alone, the rest left as they are."""
+    openings alone, the rest left as they are. `why_lost`: its judge heard no reason for the call
+    in them (`workers/draft_judge`)."""
     script = openings_kept(script, base, fields=[name for name, _ in _opening_fields(context)])
     written_for = replace(context.written_brief(), description=context.main_task)
     dialled_all = written_for.direction == "outbound"
@@ -1980,6 +1986,8 @@ async def _opening(
         # back with the check's own words, the same finding that blocks it going live.
         if line and dialled and not force and (task := task_first_problem(name, line)):
             problems = [*problems, task]
+        if line and why_lost:
+            problems = [*problems, f"{name}: does not say why this person is called; {brief.why}"]
         if line and not problems and not force:
             continue
         written, spent = await _opening_written(
@@ -2271,12 +2279,236 @@ async def _facts_found(
     return answer.value or (), [answer]
 
 
+#: The most of a goal's reason for the call the writers are shown.
+WHY_BUDGET: Final = 300
+#: How often a draft is mended for what its judge finds; it is judged once more than that.
+JUDGE_MENDS: Final = 2
+
+
+def _judge_ask(
+    context: ScriptContext, plan: ScriptPlan, script: CallScript, base: CallScript | None
+) -> JudgeAsk:
+    steps = re.compile(r"^stages\.(\d+)\.")
+    parts = [p for p in plan.parts if p.is_step]
+    can = context.brief.capabilities
+    return JudgeAsk(
+        goal=_goal_words(context),
+        parts=parts,
+        steps=[Shown(s.name, _bare(s.instruction)) for s in script.stages],
+        lines=[
+            (path, text, int(m[1]) + 1 if (m := steps.match(path)) is not None else 0)
+            for path, text in _heard_lines(context, script, base, context.language)
+            if not is_guiding(path)
+        ],
+        can=can.brief_lines() if can is not None else "",
+        facts=context.brief.facts,
+    )
+
+
+def _goal_words(context: ScriptContext) -> str:
+    return "\n".join(p for p in (context.main_task, context.request) if p.strip())
+
+
+@dataclass(slots=True)
+class _Judged:
+    plan: ScriptPlan
+    script: CallScript
+    spends: list[Spent]
+
+
+async def _judged(
+    context: ScriptContext,
+    plan: ScriptPlan,
+    script: CallScript,
+    started: float,
+    *,
+    base: CallScript | None,
+    check: Callable[[CallScript], list[str]],
+) -> _Judged:
+    """`script` held to the goal by its judge (`workers/draft_judge`), mended for what it finds and
+    judged again, at most `JUDGE_MENDS` times. What the last judging still finds missing is put
+    in by code from the goal's own words, so a draft that misses a part of its goal is never
+    shown. Nothing is judged where the owner laid the steps out themselves: those are checked
+    against their own plan, and a refused judging leaves the draft as it was."""
+    out = _Judged(plan, script, [])
+    if plan.source == "owner" or not _goal_words(context) or script.raw_override is not None:
+        return out
+    for turn in range(JUDGE_MENDS + 1):
+        timeout_s = request_timeout(started)
+        if timeout_s is None:
+            break
+        ask = _judge_ask(context, out.plan, out.script, base)
+        try:
+            answer = await judge(
+                ask,
+                tenant_leg=context.tenant_leg,
+                quota_exhausted=context.quota_exhausted,
+                timeout_s=timeout_s,
+            )
+        except ProblemError as refused:
+            log.info("script_draft_unjudged", extra={"reason": refused.code})
+            out.spends.append(refused)
+            break
+        out.spends.append(answer)
+        verdict = answer.value
+        log.info(
+            "script_draft_judged",
+            extra={
+                "turn": turn,
+                "undone": len(verdict.undone),
+                "missing": len(verdict.missing),
+                "same": len(verdict.same),
+                "why_said": verdict.why_said,
+                "lines": len(verdict.lines),
+            },
+        )
+        if verdict.clean:
+            break
+        last = turn == JUDGE_MENDS
+        await _mend_judged(context, out, verdict, ask, started, base=base, check=check, last=last)
+    return out
+
+
+async def _mend_judged(
+    context: ScriptContext,
+    out: _Judged,
+    verdict: Verdict,
+    ask: JudgeAsk,
+    started: float,
+    *,
+    base: CallScript | None,
+    check: Callable[[CallScript], list[str]],
+    last: bool,
+) -> None:
+    """One round's mends, on `out`. `last`: nobody judges again, so a step whose lines still do not
+    do its part keeps only what it is told to do, which the agent follows in its own words."""
+    script = _judged_lines(context, out.script, verdict, check)
+    keys = [s.id for s in script.stages]
+    pairs = [(keys[a], keys[b]) for a, b in verdict.same if b < len(keys)]
+    # A person's steps stay two, whatever they share.
+    plan, both = without_same(out.plan, pairs if base is None else [])
+    undone = [ask.parts[n] for n in verdict.undone]
+    has_step = {
+        plan.parts[n]: s.key for s in plan.steps for n in s.parts if plan.parts[n] in undone
+    }
+    lost = [p for p in (*undone, *verdict.missing) if p not in has_step]
+    plan, added = with_goal_parts(plan, lost, ask.goal)
+    told = {s.key: s.intent for s in plan.steps if s.key in both}
+    script = rebuilt(script, plan, told) if plan is not out.plan else script
+    problems: dict[str, list[str]] = {}
+    for part, key in has_step.items():
+        problems.setdefault(key, []).append(NOT_DONE_RULE.format(words=part.words))
+    for key in both:
+        problems.setdefault(key, []).append(BOTH_RULE)
+    targets = list(dict.fromkeys((*added, *problems)))
+    if targets:
+        wrote = await _written(context, plan, script, targets, started, problems=problems)
+        out.spends += wrote.spends
+        script = laid(script, wrote.words)
+        unwritten = [k for k in targets if k not in wrote.words]
+        bare = [k for k in (*unwritten, *(has_step.values() if last else ())) if k in targets]
+        script = _told_by_instruction(script, plan, bare)
+        script = _settled(context, script, base=None)
+    if not verdict.why_said and context.placed:
+        script, spent = await _opening(context, script, base, started, why_lost=True)
+        out.spends += spent
+    out.plan, out.script = plan, script
+
+
+#: What a step is sent back with, in the judged rounds.
+NOT_DONE_RULE: Final = (
+    'its lines never do what the owner asks here, "{words}"; each turn asks or says exactly that'
+)
+BOTH_RULE: Final = "it now does what two steps did; ask for it once, in one short question"
+
+
+def _told_by_instruction(script: CallScript, plan: ScriptPlan, keys: Collection[str]) -> CallScript:
+    """`script` with the steps `keys` told what the plan has them do, with no line to copy."""
+    if not keys:
+        return script
+    stages = [
+        s.model_copy(
+            update={
+                "instruction": step.intent[:STAGE_DETAIL_MAX],
+                "examples": {},
+                "sounds_like": "",
+            }
+        )
+        if s.id in keys and (step := plan.step(s.id)) is not None
+        else s
+        for s in script.stages
+    ]
+    return script.model_copy(update={"stages": stages})
+
+
+_OPENING_PATHS: Final = frozenset({"opening_line", "outbound_opening_line"})
+
+
+def _judged_lines(
+    context: ScriptContext,
+    script: CallScript,
+    verdict: Verdict,
+    check: Callable[[CallScript], list[str]],
+) -> CallScript:
+    """`script` with each line its judge faults as the judge would say it, where code can stand
+    behind that line, and taken out where nothing of it should be said or the better one cannot
+    be used: a step needs one good line, and a wrong one is copied."""
+    better: dict[str, str] = {}
+    out: list[str] = []
+    for fault in verdict.lines:
+        said = _string_at(script, fault.path) or ""
+        line = everyday(fault.better, context.language, allowed=context.owners_words)
+        if fault.path in _OPENING_PATHS:
+            # Its notices are kept by their own words, and it is never left empty.
+            if _better_kept(context, script, fault.path, said, line):
+                better[fault.path] = line
+            continue
+        if (
+            line
+            and _line_kept(context, fault.path, said, line) is None
+            and len(line) <= len(said) * 2
+        ):
+            better[fault.path] = line
+        else:
+            out.append(fault.path)
+    script = _no_new_faults(script, better, check)
+    return without_lines(script, out)
+
+
+_TURN_PATH: Final = re.compile(
+    r"^stages\.(\d+)\.examples\.([^.]+)\.(turns\.(\d+)|confused|stuck|busy)$"
+)
+
+
+def without_lines(script: CallScript, paths: Sequence[str]) -> CallScript:
+    """`script` without the example lines at `paths`, one turn left in each step. Any other line, an
+    opening or an answer, stays: a call needs it, and its fault is the owner's to read."""
+    data = script.model_dump(mode="json")
+    turns: dict[tuple[int, str], set[int]] = {}
+    for path in paths:
+        found = _TURN_PATH.match(path)
+        if found is None:
+            continue
+        stage, tag = int(found[1]), found[2]
+        if found[4] is None:
+            data["stages"][stage]["examples"][tag][found[3]] = ""
+        else:
+            turns.setdefault((stage, tag), set()).add(int(found[4]))
+    for (stage, tag), gone in turns.items():
+        said = data["stages"][stage]["examples"][tag]
+        kept = [t for n, t in enumerate(said["turns"]) if n not in gone]
+        said["turns"] = kept or said["turns"][:1]
+    return CallScript.model_validate(data)
+
+
 async def _whole(request: WriteRequest) -> WriteResult:
     context, base, started = request.context, request.base, request.started
     if base is not None:
         base = without_unfitting_rails(base, context.brief.fit)
     plan, spends, read = await plan_for(context, base, started, outline=request.outline)
-    context = replace(context, unneeded=plan.unneeded)
+    context = replace(
+        context, unneeded=plan.unneeded, brief=replace(context.brief, why=plan.why[:WHY_BUDGET])
+    )
     # The adoption shape first: it can put a new step first, and the urgent-help side step
     # hangs off whatever step 1 then is.
     plan = shaped(context, plan)
@@ -2338,6 +2570,16 @@ async def _whole(request: WriteRequest) -> WriteResult:
     )
     spends += read_spends
     done = await _rounds(context, plan, script, keys, started, check=lambda s: checked(s, context))
+    held = await _judged(
+        context,
+        plan,
+        done.script,
+        started,
+        base=None if context.pip_owned else base,
+        check=lambda s: checked(s, context),
+    )
+    plan, done.script = held.plan, held.script
+    spends += held.spends
 
     def check(s: CallScript) -> list[str]:
         return [
@@ -2653,7 +2895,7 @@ async def _by_ear(
                     language=language,
                     register=register_note(language),
                     sounds=prompt_example_line(language) or "",
-                    asked="\n".join(p for p in (context.main_task, context.request) if p.strip()),
+                    asked=_goal_words(context),
                     facts=context.brief.facts,
                 ),
                 tenant_leg=context.tenant_leg,

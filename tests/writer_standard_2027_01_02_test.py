@@ -33,6 +33,7 @@ from apps.api.tenancy.business_copy import Capabilities
 from apps.workers import (
     asked_details,
     business_outcomes_draft,
+    draft_judge,
     draft_review,
     goal_reading,
     owner_facts,
@@ -78,25 +79,33 @@ def _goal(case: dict[str, Any], language: str) -> str:
 def _bad_plan(case: dict[str, Any], language: str) -> dict[str, Any]:
     """The plan as the model gave it on 2 Jan 2027, fault for fault."""
 
-    def step(name: str, does: str, outcome: str, parts: list[int], **more: Any) -> dict[str, Any]:
+    def step(name: str, does: str, outcome: str, **more: Any) -> dict[str, Any]:
         base = {"ways_out": [], "tasks": [], "notes": [], "finds": []}
-        return {"name": name, "does": does, "outcome": outcome, "parts": parts, **base, **more}
+        return {"name": name, "does": does, "outcome": outcome, **base, **more}
 
+    does = {1: "assess_needs", 2: "book_visit", 4: "answer_question"}
     busy = [{"when": "They cannot talk about it", "to": "call_back"}]
     return {
         "parts": [
-            {"words": p[language], "kind": p["kind"], "plain": p["plain"]} for p in case["parts"]
+            {
+                "words": p[language],
+                "kind": p["kind"],
+                "plain": p["plain"],
+                "step": does.get(n, ""),
+                "asked": case["question"] if n == 4 else "",
+                "say": case["answer"][language] if n == 4 else "",
+                "gives": True,
+            }
+            for n, p in enumerate(case["parts"])
         ],
-        "answers": [{"part": 5, "asked": case["question"], "say": case["answer"][language]}],
         "steps": [
-            step("assess_needs", case["asks"], "Needs are known.", [2], notes=[1, 2]),
-            step("answer_question", "Say it and push for a day.", "They agree.", [5]),
-            step("suggest_slots", "Suggest two slots.", "They pick one.", []),
+            step("assess_needs", case["asks"], "Needs are known.", notes=case["details"][:2]),
+            step("answer_question", "Say it and push for a day.", "They agree."),
+            step("suggest_slots", "Suggest two slots.", "They pick one."),
             step(
                 "book_visit",
                 case["visit"],
                 "It is booked.",
-                [3],
                 ways_out=busy,
                 finds=["the day", "the time"],
             ),
@@ -110,6 +119,18 @@ def _lines(trade: str, language: str) -> list[str]:
     return [t.text for t in style.examples[trade] if t.speaker == "agent"]
 
 
+def nothing_wrong(request: str) -> dict[str, Any]:
+    """A judge's answer that finds every part done, by the first step."""
+    listed = request.partition("a step must do:\n")[2].partition("\n\n")[0].splitlines()
+    return {
+        "did": [{"part": n, "step": 1} for n, row in enumerate(listed, 1) if row != "none listed"],
+        "missing": [],
+        "same": [],
+        "why_said": True,
+        "lines": [],
+    }
+
+
 class _Model:
     """The plan, the writer and the reader by ear, each as bad as it was. A refused plan comes
     back the same, so what the repair leaves is what code puts right (`salvage`)."""
@@ -118,6 +139,8 @@ class _Model:
         self.case, self.language = case, language
         self.lines = _lines(case["says"], language)
         self.faults: list[dict[str, Any]] = []
+        #: What its judge answers, a round at a time; then that nothing is wrong.
+        self.verdicts: list[dict[str, Any]] = []
         self.plan_problems = ""
         self.asked: list[tuple[str, str]] = []
 
@@ -139,6 +162,8 @@ class _Model:
             raw = _bad_plan(self.case, self.language)
         elif instruction == step_writer.STEP_INSTRUCTION:
             raw = self._step()
+        elif instruction == draft_judge.JUDGE_INSTRUCTION:
+            raw = self.verdicts.pop(0) if self.verdicts else nothing_wrong(description)
         elif instruction == draft_review.REVIEW_INSTRUCTION:
             raw = {"faults": self.faults}
         elif instruction == step_writer.FRAME_INSTRUCTION:
@@ -180,7 +205,7 @@ def _draft_context(
 
 
 def _fakes(monkeypatch: pytest.MonkeyPatch, model: _Model) -> None:
-    for module in (script_writer, step_writer, owner_facts, draft_review):
+    for module in (script_writer, step_writer, owner_facts, draft_review, draft_judge):
         monkeypatch.setattr(module, "ask_json", model)
 
     async def opening(*_a: Any, **_kw: Any) -> JsonAnswer[WrittenOpening]:
@@ -322,19 +347,22 @@ async def test_an_agent_that_books_still_aims_at_a_booking(
 # --- the plan's reading ---------------------------------------------------------------------------
 
 
+def _part(words: str, kind: str, plain: str, step: str = "", **more: Any) -> dict[str, Any]:
+    return {"words": words, "kind": kind, "plain": plain, "step": step, **more}
+
+
 def test_a_plan_that_keeps_to_the_goal_is_left_as_it_is() -> None:
     goal = "Ask their budget. Invite them to the showroom."
     steps = [
-        {"name": "Budget", "does": "Ask their budget.", "parts": [1]},
-        {"name": "Showroom", "does": "Invite them to the showroom.", "parts": [2]},
-        {"name": "Close", "does": "Thank them and say goodbye.", "parts": []},
+        {"name": "Budget", "does": "Ask their budget."},
+        {"name": "Showroom", "does": "Invite them to the showroom."},
+        {"name": "Close", "does": "Thank them and say goodbye."},
     ]
     raw = {
         "parts": [
-            {"words": "Ask their budget", "kind": "ask", "plain": "their budget"},
-            {"words": "Invite them to the showroom", "kind": "do", "plain": "invite them"},
+            _part("Ask their budget", "ask", "their budget", "Budget"),
+            _part("Invite them to the showroom", "do", "invite them", "Showroom"),
         ],
-        "answers": [],
         "steps": [{**s, "outcome": "Done.", "ways_out": []} for s in steps],
     }
     assert reading_problems(raw, goal) == []
@@ -345,11 +373,10 @@ def test_a_plan_that_keeps_to_the_goal_is_left_as_it_is() -> None:
 
 def test_a_step_of_pips_stays_where_the_goal_lays_out_no_call() -> None:
     raw = {
-        "parts": [{"words": "Get them to visit", "kind": "do", "plain": "get them to visit"}],
-        "answers": [],
+        "parts": [_part("Get them to visit", "do", "get them to visit", "Visit")],
         "steps": [
-            {"name": "Need", "does": "Ask what they need.", "outcome": "x", "parts": []},
-            {"name": "Visit", "does": "Invite them to visit.", "outcome": "x", "parts": [1]},
+            {"name": "Need", "does": "Ask what they need.", "outcome": "x"},
+            {"name": "Visit", "does": "Invite them to visit.", "outcome": "x"},
         ],
     }
     read = settled_reading(raw, "Get them to visit.", room=12, books=False)
@@ -360,17 +387,18 @@ def test_an_answer_with_no_words_of_the_owners_is_asked_again_then_kept_whole() 
     goal = "Ask their budget. If they ask the price, say it is on the website."
     raw = {
         "parts": [
-            {"words": "Ask their budget", "kind": "ask", "plain": "their budget"},
-            {
-                "words": "If they ask the price, say it is on the website",
-                "kind": "answer",
-                "plain": "the price",
-            },
+            _part("Ask their budget", "ask", "their budget", "Budget"),
+            _part(
+                "If they ask the price, say it is on the website",
+                "answer",
+                "the price",
+                asked="What is the price?",
+                say="It is 40 lakhs",
+            ),
         ],
-        "answers": [{"part": 2, "asked": "What is the price?", "say": "It is 40 lakhs"}],
-        "steps": [{"name": "Budget", "does": "Ask their budget.", "outcome": "x", "parts": [1]}],
+        "steps": [{"name": "Budget", "does": "Ask their budget.", "outcome": "x"}],
     }
-    assert [p for p in reading_problems(raw, goal) if p.startswith("answers: part 2")]
+    assert [p for p in reading_problems(raw, goal) if "needs its question under asked" in p]
     read = settled_reading(raw, goal, room=12, books=None)
     assert read.answers == (("What is the price?", raw["parts"][1]["words"]),)
     assert [s["name"] for s in read.steps] == ["Budget", "Close"]
@@ -443,7 +471,7 @@ def test_a_steps_name_may_hold_an_apostrophe() -> None:
 
 def test_words_the_owner_never_wrote_are_no_part_of_the_goal() -> None:
     raw = {"parts": [{"words": "Offer a discount", "kind": "tell", "plain": "a discount"}]}
-    assert goal_reading.parts_of(raw, "Ask their budget.")[0].kind == "who"
+    assert goal_reading.parts_of(raw, "Ask their budget.") == []
     assert any("is not in what the call is for" in p for p in reading_problems(raw, "Ask it."))
 
 
@@ -537,24 +565,25 @@ async def test_a_line_nobody_would_say_is_said_as_they_would(
         seen.append(description)
         rows = [r.partition(". ") for r in description.splitlines()]
         numbered = [(int(n), said) for n, _dot, said in rows if n.isdigit()]
-        at = next(n for n, said in numbered if said == worse)
+        # What the writer's line keeps once a reaction the call has of its own is taken off it.
+        at, kept_of = next((n, said) for n, said in numbered if said in worse and "?" in said)
         other, kept = next((n, s) for n, s in numbered if n != at and not s.startswith("(step)"))
         raw = {
             "faults": [
-                {"line": at, "fault": "bookish", "words": worse.split()[0], "better": better},
+                {"line": at, "fault": "bookish", "words": kept_of.split()[0], "better": better},
                 {"line": other, "fault": "bookish", "words": "never in it", "better": better},
                 {"line": other, "fault": "stiff", "words": kept.split()[0], "better": "99 123"},
                 {
-                    "line": next(n for n, s in numbered if "the time" in s),
+                    "line": next(n for n, s in numbered if s.startswith("(step)") and "day" in s),
                     "fault": "not_asked",
-                    "words": "the time",
+                    "words": "day",
                     "better": "Ask which day and time suit them.",
                 },
             ]
         }
         return JsonAnswer(value=kw["parse"](raw), capability=CAP, model="fake")
 
-    for module in (script_writer, step_writer, owner_facts, draft_review):
+    for module in (script_writer, step_writer, owner_facts, draft_review, draft_judge):
         monkeypatch.setattr(module, "ask_json", heard)
     result = await write_script(WriteRequest("whole", _draft_context(case, language), outline=True))
     said = [t for s in result.script.stages for e in s.examples.values() for t in e.turns]

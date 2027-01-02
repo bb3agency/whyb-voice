@@ -130,6 +130,10 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         ),
         "profile_wording": _draft("words the business profile for the owner", 0.3),
         "starter_steps": _draft("a first set of script steps for the business", 0.3),
+        "draft_judge": _judge(
+            "holds a whole draft to its goal, part by part; a missed part is a call that never "
+            "asks it, and a false one rewrites a good step",
+        ),
         "draft_review": _judge(
             "hears a draft's lines as a person who takes such calls; a wrong one makes an agent "
             "sound like a book, or changes a line that was right",

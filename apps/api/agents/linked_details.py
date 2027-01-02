@@ -23,8 +23,7 @@ from apps.api.agents.turn_checks import content_words
 
 #: What the step's own instruction carries, for the agent on the call.
 GIVEN_RULE: Final = (
-    "Take whatever part they have already said, ask only for the part still missing, and go "
-    "on if nothing is missing."
+    "Take whatever part they have already said and ask only for the part still missing."
 )
 
 #: "Only after they give a day, ask the time": the condition, before or after what is asked. Read
