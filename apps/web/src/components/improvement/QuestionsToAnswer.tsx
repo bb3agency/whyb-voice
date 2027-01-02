@@ -184,7 +184,7 @@ export function QuestionsToAnswer({
 /** Why it is asked, in one line. */
 export function whyLine(question: TeachQuestion): string {
   if (question.why === "callers") {
-    return question.callers === 1 ? "1 caller asked" : `${formatCount(question.callers)} callers asked`;
+    return question.callers === 1 ? "Asked on 1 call" : `Asked on ${formatCount(question.callers)} calls`;
   }
   if (question.why === "likely") return "Callers are likely to ask this";
   return question.why === "practice" ? "Practice callers ask this" : "Your setup leaves this open";
