@@ -685,7 +685,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             </p>
           )}
 
-          {launch.data && status !== "paused" && !stopped && (
+          {launch.data && launch.data.dialable > 0 && status !== "paused" && !stopped && (
             <p role="status" className="text-body text-ink-muted">
               Calling {formatCount(launch.data.dialable)} {launch.data.dialable === 1 ? "person" : "people"}.
               {launch.data.dnc_scrubbed > 0 &&

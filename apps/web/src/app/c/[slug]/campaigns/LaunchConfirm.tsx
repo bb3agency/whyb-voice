@@ -49,7 +49,7 @@ export function LaunchConfirm({
       <ActionButton
         variant="primary-lg"
         title={writeReason}
-        disabled={!canWrite || contacts === 0}
+        disabled={!canWrite}
         waitingFor={canWrite ? waiting : null}
         status={status}
         pendingLabel="Starting"
@@ -58,7 +58,8 @@ export function LaunchConfirm({
         className="w-full justify-center sm:w-auto"
       >
         <PhoneOutgoing aria-hidden className="h-4 w-4" />
-        {`Call ${formatCount(contacts)} ${people}`}
+        {/* Nobody on the list, and the gate lets it start: a linked form brings its people (D-1416). */}
+        {contacts === 0 ? "Start campaign" : `Call ${formatCount(contacts)} ${people}`}
       </ActionButton>
       <p className="text-meta text-ink-muted">Do-not-call numbers are skipped. Stop it any time.</p>
     </div>

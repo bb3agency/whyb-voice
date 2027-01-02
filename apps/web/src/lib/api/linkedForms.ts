@@ -37,6 +37,8 @@ export function useLinkedForms(session: Session, campaignId: string, { waitingFo
 /** A form changes what the campaign says, and whose the source is on the sources page. */
 function refreshForms(client: QueryClient, org: string, campaignId: string) {
   void client.invalidateQueries({ queryKey: ["campaign", org, campaignId] });
+  // With a form that brings its people it may start with nobody on its list.
+  void client.invalidateQueries({ queryKey: ["campaign-check", org, campaignId] });
   void client.invalidateQueries({ queryKey: ["lead-sources"] });
 }
 

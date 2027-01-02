@@ -12,8 +12,10 @@ import {
   useCampaigns,
   useConfirmNotColdCalling,
   useLaunchCampaign,
+  useLaunchCheck,
   usePauseCampaign,
 } from "@/lib/api/campaigns";
+import { useLinkSource } from "@/lib/api/linkedForms";
 import { useJobTeamAlert } from "@/lib/api/teamAlerts";
 
 import { stubApi, type ApiCall } from "./harness";
@@ -74,6 +76,7 @@ const ROUTES = {
   // assertions below are only about the two that were being missed.
   [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: { ok: true, blockers: [] },
   [`/v1/campaigns/${CAMPAIGN_ID}/progress`]: { status: "draft", contacts: {} },
+  [`PUT /v1/campaigns/${CAMPAIGN_ID}/forms/s1`]: null,
   [`/v1/campaigns/${CAMPAIGN_ID}/team-alert`]: {},
   [`PUT /v1/call-outcomes/campaign/${CAMPAIGN_ID}`]: {},
   [`PUT /v1/campaigns/${CAMPAIGN_ID}/notes`]: {},
@@ -207,4 +210,14 @@ describe("changing how a campaign's calls can end, or what they note", () => {
     await fire({ fields: [], expected_digest: "d1" });
     await waitFor(() => expect(countOf(calls, ALERTS)).toBe(2));
   });
+});
+
+it("asks the launch check again once a form is linked, which lets a campaign start with nobody on it", async () => {
+  const { calls, fire } = mountWith(() => {
+    useLaunchCheck(SESSION, CAMPAIGN_ID);
+    return useLinkSource(SESSION, CAMPAIGN_ID);
+  });
+  const CHECK = `/v1/campaigns/${CAMPAIGN_ID}/launch-check`;
+  await fire({ sourceId: "s1" });
+  await waitFor(() => expect(countOf(calls, CHECK)).toBe(2));
 });
