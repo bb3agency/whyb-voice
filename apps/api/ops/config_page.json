@@ -341,6 +341,11 @@
        "description": "How many days of a client's Google Calendar we keep in step."
       },
       {
+       "key": "sheet_times_days_ahead",
+       "label": "Offer times from a sheet this far ahead",
+       "description": "How many days of the free times in a client's Google Sheet an agent offers."
+      },
+      {
        "key": "appointment_least_notice_percent",
        "label": "Shortest notice for a reminder",
        "description": "With less than this share of the usual notice left, no reminder goes.",

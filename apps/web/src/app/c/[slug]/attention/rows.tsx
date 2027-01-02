@@ -74,6 +74,7 @@ const RULE_ACTION: Record<string, string> = {
   get a2p_number_undeclared() { return say("Confirm the number"); },
   get action_spreadsheet() { return say("Choose the sheet"); },
   get action_tab() { return say("Choose the tab"); },
+  get action_columns() { return say("Choose the columns"); },
   get action_calendar() { return say("Choose the calendar"); },
   get provider_setup() { return say("Set it up"); },
   get whatsapp_reconnect() { return say("Reconnect"); },

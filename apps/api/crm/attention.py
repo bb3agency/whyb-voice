@@ -1090,6 +1090,23 @@ _LOST: Final[Mapping[str, tuple[str, str, str]]] = {
         "The “{tab}” tab was renamed or deleted. Give it that name again in Google Sheets, or "
         "choose the tab again.",
     ),
+    "sheet_heading_missing": (
+        "action_columns",
+        "{names} cannot find {its} columns",
+        "A heading in the “{tab}” tab was renamed or deleted. Give it that name again in Google "
+        "Sheets, or choose the columns again.",
+    ),
+    "sheet_read_only": (
+        "action_spreadsheet",
+        "{names} cannot write in {its} spreadsheet",
+        "Your Google account may only look at this spreadsheet, or its cells are locked. Allow it "
+        "to make changes in Google Sheets, or choose another.",
+    ),
+    "sheet_times_too_many": (
+        "action_tab",
+        "{names} cannot read all of {its} tab",
+        "The “{tab}” tab has too many rows. Move the days that are over to another tab.",
+    ),
     "calendar_not_found": (
         "action_calendar",
         "{names} cannot find {its} calendar",
@@ -1108,6 +1125,7 @@ _REACHED: Final = (
     "checked",
     "booked",
     "slot_taken",
+    "no_such_time",
     "found",
     "not_found",
     "row_added",
@@ -1117,7 +1135,8 @@ _REACHED: Final = (
 )
 #: The settings that say which spreadsheet, tab or calendar, and as whom it is opened.
 _TARGET_SETTINGS: Final = (
-    "ARRAY['credential_id', 'config.spreadsheet_id', 'config.worksheet', 'config.calendar_id']"
+    "ARRAY['credential_id', 'config.spreadsheet_id', 'config.worksheet', 'config.calendar_id', "
+    "'config.day_header', 'config.time_header', 'config.name_header', 'config.phone_header']"
 )
 
 

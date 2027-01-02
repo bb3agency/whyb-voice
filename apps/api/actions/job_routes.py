@@ -64,7 +64,17 @@ MAX_DESTINATIONS: Final = 200
 
 #: The settings that name an account, and those that name what is opened with it.
 _OWN_ACCOUNT: Final = frozenset({"credential_id", "config.message"})
-_OWN_TARGET: Final = frozenset({"config.spreadsheet_id", "config.worksheet", "config.calendar_id"})
+_OWN_TARGET: Final = frozenset(
+    {
+        "config.spreadsheet_id",
+        "config.worksheet",
+        "config.calendar_id",
+        "config.day_header",
+        "config.time_header",
+        "config.name_header",
+        "config.phone_header",
+    }
+)
 
 
 def _why_stopped(

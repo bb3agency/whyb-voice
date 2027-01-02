@@ -1,7 +1,8 @@
-"""A booking an agent made in the client's calendar on a call, kept here as well (D-1332).
+"""A booking an agent made in the client's calendar or sheet on a call, kept here as well (D-1332,
+D-1427).
 
-The calendar action has already written the event and told the caller, so nothing here may fail
-the call: what cannot be kept is logged, and the calendar's own read brings it in later.
+The booking action has already written it and told the caller, so nothing here may fail the call:
+what cannot be kept is logged, and the calendar's own read brings it in later.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions.execution import CallFacts
 from apps.api.actions.schema import CalendarConfig
-from apps.api.actions.service import LoadedTool
+from apps.api.actions.service import LoadedTool, kept_in_a_sheet
 from apps.api.appointments import service
 from apps.api.appointments.events import NAME_MAX
 from apps.api.appointments.settings import CalendarRef
@@ -44,7 +45,7 @@ async def keep(
         return None
 
 
-async def _name_held(session: AsyncSession, phone: str | None) -> str | None:
+async def name_held(session: AsyncSession, phone: str | None) -> str | None:
     """The name on this person's record."""
     name = await session.scalar(
         text(
@@ -82,14 +83,18 @@ async def _keep(
     row, _ = await service.create(
         session,
         service.New(
-            name=_whose(await _name_held(session, phone), title[:NAME_MAX] or None),
+            name=_whose(await name_held(session, phone), title[:NAME_MAX] or None),
             phone_e164=phone,
             starts_at=datetime.fromisoformat(starts),
             ends_at=datetime.fromisoformat(ends),
             source="call",
             agent_id=tool.agent_id,
             source_call_id=call.call_id,
-            calendar=CalendarRef(tool.credential_id, config.calendar_id),
+            # One kept in a sheet goes to the calendar the business chose for its bookings, if any,
+            # as one its desk types does.
+            calendar=None
+            if kept_in_a_sheet(tool)
+            else CalendarRef(tool.credential_id, config.calendar_id),
             event_id=str(payload.get("event_id") or "") or None,
         ),
         tenant_id=tool.tenant_id,
@@ -98,4 +103,4 @@ async def _keep(
     return row.id
 
 
-__all__ = ["keep"]
+__all__ = ["keep", "name_held"]

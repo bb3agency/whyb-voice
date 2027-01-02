@@ -210,6 +210,24 @@ class BookingWindow(BaseModel):
         return self
 
 
+#: A Google spreadsheet id as it appears in the sheet's URL (`/spreadsheets/d/<id>/`).
+SPREADSHEET_ID_PATTERN = r"^[A-Za-z0-9_-]{20,128}$"
+
+
+#: The settings of a booking kept in a sheet, which one kept in a calendar has none of.
+SHEET_SETTINGS: frozenset[str] = frozenset(
+    {
+        "spreadsheet_id",
+        "spreadsheet_name",
+        "worksheet",
+        "day_header",
+        "time_header",
+        "name_header",
+        "phone_header",
+    }
+)
+
+
 class CalendarConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -233,6 +251,31 @@ class CalendarConfig(BaseModel):
     #: and `open_days`, which actions saved before it keep, so one config carries one or the
     #: other.
     hours: dict[BookingDay, BookingWindow | None] | None = None
+    # A booking kept in the client's own Google Sheet instead of a calendar (D-1427, provider
+    # `sheet`): one row is one time, free while nobody's name is in it. `calendar_id` is then not
+    # read, and the hours and length say only which times a sheet WE made is topped up with. The
+    # columns are named by their headings, so a column the owner moves is still found.
+    spreadsheet_id: str | None = Field(default=None, pattern=SPREADSHEET_ID_PATTERN)
+    #: The name the owner saw in Google's picker, shown back to them; never sent to Google.
+    spreadsheet_name: str | None = Field(default=None, max_length=200)
+    worksheet: str | None = Field(default=None, min_length=1, max_length=100)
+    day_header: str | None = Field(default=None, min_length=1, max_length=100)
+    time_header: str | None = Field(default=None, min_length=1, max_length=100)
+    name_header: str | None = Field(default=None, min_length=1, max_length=100)
+    phone_header: str | None = Field(default=None, min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def _a_sheet_is_whole(self) -> CalendarConfig:
+        if self.spreadsheet_id is None:
+            return self
+        heads = (self.day_header, self.time_header, self.name_header, self.phone_header)
+        if self.worksheet is None or None in heads:
+            raise ValueError("a sheet of times needs its tab and its four columns")
+        day, at, name, phone = ((head or "").strip().casefold() for head in heads)
+        # The name is WRITTEN where it says, so a column that says the day must never be it.
+        if name == phone or {name, phone} & {day, at}:
+            raise ValueError("the name and the number each need a column of their own")
+        return self
 
     @model_validator(mode="after")
     def _operation_fields(self) -> CalendarConfig:
@@ -254,7 +297,9 @@ class CalendarConfig(BaseModel):
             raise ValueError("a calendar action needs a start-time parameter")
         if self.operation == "check" and self.end_param is None:
             raise ValueError("a calendar availability check needs an end-time parameter")
-        if self.operation == "book" and self.end_param is None and self.duration_min is None:
+        # A sheet says when each time begins, and the business how long its visits take.
+        ends = self.end_param or self.duration_min or self.spreadsheet_id
+        if self.operation == "book" and ends is None:
             raise ValueError("a calendar booking needs an end time or a duration")
         return self
 
@@ -265,8 +310,6 @@ class CalendarConfig(BaseModel):
 # `phone` on `GET /calls/{id}`), never from a model argument: a caller cannot talk the agent
 # into writing, messaging or looking up somebody else.
 
-#: A Google spreadsheet id as it appears in the sheet's URL (`/spreadsheets/d/<id>/`).
-SPREADSHEET_ID_PATTERN = r"^[A-Za-z0-9_-]{20,128}$"
 #: Field names the two CRMs use on the wire: Zoho `Last_Name`, HubSpot `firstname`.
 CRM_FIELD_PATTERN = r"^[A-Za-z][A-Za-z0-9_]{0,99}$"
 
@@ -421,6 +464,7 @@ __all__ = [
     "CALLER_WORDS_ARG",
     "CALL_VARS",
     "CRM_FIELD_PATTERN",
+    "SHEET_SETTINGS",
     "SPOKEN_CONSENT_ARGS",
     "SPREADSHEET_ID_PATTERN",
     "CalendarConfig",

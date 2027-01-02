@@ -14659,6 +14659,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The free and taken times kept in a tab of the account's own Google Sheet
+         * @description `day`, `time`, `name`, `phone`: the headings the owner chose. One left out is matched from
+         *     the headings themselves.
+         */
+        get: operations["read_sheet_times_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__times_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integrations/oauth/{kind}/callback": {
         parameters: {
             query?: never;
@@ -48537,6 +48558,30 @@ export interface components {
             /** Heading */
             heading: string;
         };
+        /**
+         * SheetColumnsOut
+         * @description The heading of each column; null where none is chosen or none seems to be it.
+         */
+        SheetColumnsOut: {
+            /** Day */
+            day: string | null;
+            /** Name */
+            name: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Time */
+            time: string | null;
+        };
+        /** SheetDayOut */
+        SheetDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Times */
+            times: components["schemas"]["SheetTimeOut"][];
+        };
         /** SheetEndpointOut */
         SheetEndpointOut: {
             /** Active */
@@ -48583,6 +48628,34 @@ export interface components {
         SheetTabsOut: {
             /** Tabs */
             tabs: string[];
+        };
+        /** SheetTimeOut */
+        SheetTimeOut: {
+            /** At */
+            at: string;
+            /** Free */
+            free: boolean;
+        };
+        /** SheetTimesOut */
+        SheetTimesOut: {
+            columns: components["schemas"]["SheetColumnsOut"];
+            /** Days */
+            days: components["schemas"]["SheetDayOut"][];
+            /** Free */
+            free: number;
+            /** Headings */
+            headings: string[];
+            /** Unread */
+            unread: components["schemas"]["SheetUnreadOut"][];
+            /** Unread Rows */
+            unread_rows: number;
+        };
+        /** SheetUnreadOut */
+        SheetUnreadOut: {
+            /** Holds */
+            holds: string;
+            /** Row */
+            row: number;
         };
         /**
          * SheetsPickerOut
@@ -83467,6 +83540,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetTabsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_sheet_times_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__times_get: {
+        parameters: {
+            query: {
+                worksheet: string;
+                day?: string | null;
+                time?: string | null;
+                name?: string | null;
+                phone?: string | null;
+            };
+            header?: never;
+            path: {
+                credential_id: string;
+                spreadsheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetTimesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

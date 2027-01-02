@@ -81538,6 +81538,87 @@
         "title": "SheetColumnIn",
         "type": "object"
       },
+      "SheetColumnsOut": {
+        "additionalProperties": false,
+        "description": "The heading of each column; null where none is chosen or none seems to be it.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          }
+        },
+        "required": [
+          "day",
+          "time",
+          "name",
+          "phone"
+        ],
+        "title": "SheetColumnsOut",
+        "type": "object"
+      },
+      "SheetDayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "times": {
+            "items": {
+              "$ref": "#/components/schemas/SheetTimeOut"
+            },
+            "title": "Times",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "times"
+        ],
+        "title": "SheetDayOut",
+        "type": "object"
+      },
       "SheetEndpointOut": {
         "additionalProperties": false,
         "properties": {
@@ -81650,6 +81731,91 @@
           "tabs"
         ],
         "title": "SheetTabsOut",
+        "type": "object"
+      },
+      "SheetTimeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "free": {
+            "title": "Free",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "free"
+        ],
+        "title": "SheetTimeOut",
+        "type": "object"
+      },
+      "SheetTimesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/SheetColumnsOut"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/SheetDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "free": {
+            "title": "Free",
+            "type": "integer"
+          },
+          "headings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Headings",
+            "type": "array"
+          },
+          "unread": {
+            "items": {
+              "$ref": "#/components/schemas/SheetUnreadOut"
+            },
+            "title": "Unread",
+            "type": "array"
+          },
+          "unread_rows": {
+            "title": "Unread Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "headings",
+          "columns",
+          "free",
+          "days",
+          "unread",
+          "unread_rows"
+        ],
+        "title": "SheetTimesOut",
+        "type": "object"
+      },
+      "SheetUnreadOut": {
+        "additionalProperties": false,
+        "properties": {
+          "holds": {
+            "title": "Holds",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "holds"
+        ],
+        "title": "SheetUnreadOut",
         "type": "object"
       },
       "SheetsPickerOut": {
@@ -142800,6 +142966,137 @@
           }
         },
         "summary": "The tabs of a spreadsheet the account chose",
+        "tags": [
+          "actions"
+        ],
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
+      }
+    },
+    "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times": {
+      "get": {
+        "description": "`day`, `time`, `name`, `phone`: the headings the owner chose. One left out is matched from\nthe headings themselves.",
+        "operationId": "read_sheet_times_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__times_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spreadsheet_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{20,128}$",
+              "title": "Spreadsheet Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "worksheet",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Worksheet",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "time",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Phone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetTimesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The free and taken times kept in a tab of the account's own Google Sheet",
         "tags": [
           "actions"
         ],

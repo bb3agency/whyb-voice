@@ -18,8 +18,10 @@ import {
   jobLine,
   jobTitle,
   keptHours,
+  keptInSheet,
   lengthLabel,
   readBooking,
+  readSheetBooking,
   toolLogo,
   toolProblem,
   toolSummary,
@@ -51,7 +53,8 @@ export function bookingHalves<T extends StoredAction>(items: readonly T[]): { ch
 /** What makes two calendar halves the same booking job: the same calendar, length and hours. */
 function bookingKey(half: StoredAction): string {
   const c = half.config;
-  return JSON.stringify([half.credential_id, c.calendar_id, c.duration_min, c.hours, c.opens, c.closes, c.open_days]);
+  const sheet = [c.spreadsheet_id, c.worksheet, c.day_header, c.time_header, c.name_header, c.phone_header].map((v) => v ?? null);
+  return JSON.stringify([half.credential_id, c.calendar_id, c.duration_min, c.hours, c.opens, c.closes, c.open_days, sheet]);
 }
 
 /**
@@ -87,6 +90,8 @@ export function asIntegrations<T extends StoredAction>(items: readonly T[]): T[]
   return out;
 }
 
+const SHEET_BOOKING_LINE = "Your agent offers your free times and books callers in.";
+
 const isBooking = (parts: readonly StoredAction[]) => parts[0]?.kind === "calendar";
 
 export function integrationTitle(parts: readonly StoredAction[], eg: Pick<VerticalExamples, "bookingJobTitle">): string {
@@ -96,6 +101,8 @@ export function integrationTitle(parts: readonly StoredAction[], eg: Pick<Vertic
 export function integrationLine(parts: readonly StoredAction[], eg: Pick<VerticalExamples, "bookingJobLine">): string {
   // An older one that still runs once the call is over, whose own line says "while on the call".
   if (parts[0]!.trigger === "after_call" && parts[0]!.kind === "crm") return "Saves the caller there after each call.";
+  // A business's own line for the job may name its calendar.
+  if (isBooking(parts) && keptInSheet(parts[0]!)) return SHEET_BOOKING_LINE;
   return jobLine(jobOf(parts[0]!), eg);
 }
 
@@ -103,10 +110,13 @@ export function integrationLogo(parts: readonly StoredAction[]): string | null {
   return toolLogo(parts[0]!);
 }
 
-/** One plain line of how it is set up. Booking names its calendar, length and hours. */
+/** One plain line of how it is set up. Booking names its calendar, length and hours, or its sheet
+ *  and tab. */
 export function integrationSummary(parts: readonly StoredAction[], accounts: readonly Account[] | undefined): string {
   if (!isBooking(parts)) return toolSummary(parts[0]!);
   const { check, book } = bookingHalves(parts);
+  const sheet = readSheetBooking(book ?? check);
+  if (sheet) return [sheet.spreadsheetName || "Google Sheet", sheet.worksheet].filter(Boolean).join(" · ");
   const settings = readBooking(check, book);
   const kept = keptHours(check, book);
   const account = accounts?.find((c) => c.id === settings.credentialId);
@@ -174,6 +184,7 @@ const CHANGED: readonly [RegExp, string][] = [
   [/^config\.(hours|opens|closes|open_days)$/, "hours"],
   [/^config\.duration_min$/, "length"],
   [/^config\.(spreadsheet_id|spreadsheet_name|worksheet)$/, "sheet"],
+  [/^config\.\w+_header$/, "columns"],
   [/^config\.(template|language|phone_number_id|body_params|recipient_param)$/, "message"],
   [/^config\.(fixed_amount_inr|amount_param|min_amount_inr|max_amount_inr)$/, "amount"],
   [/^config\.(url|method)$/, "address"],
@@ -184,11 +195,13 @@ const CHANGED: readonly [RegExp, string][] = [
 
 /** "hours and length": what differs here, in the owner's words. */
 export function changedWords(keys: readonly string[], kind: string): string {
+  // From a calendar to a sheet or back: all the rest follows from it.
+  if (kind === "calendar" && keys.includes("provider")) return "where the free times are kept";
   const words = new Set<string>();
   for (const key of keys) {
     // Booking's instructions and what it asks the caller for are written from its hours and
     // length, so they are no change of their own.
-    if (kind === "calendar" && /^(description|params|config\.\w+_param)$/.test(key)) continue;
+    if (kind === "calendar" && /^(description|params|pre_call_message|config\.\w+_param)$/.test(key)) continue;
     words.add(CHANGED.find(([pattern]) => pattern.test(key))?.[1] ?? "settings");
   }
   const all = [...words];

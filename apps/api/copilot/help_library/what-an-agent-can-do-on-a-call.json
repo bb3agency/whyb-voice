@@ -18,7 +18,7 @@
   "answer": "It can use the apps you connect, while the caller is on the line. Set one up in Integrations, allow it for the agent, then switch it on for a line or campaign.",
   "steps": [
     "[[Know who is calling]]: greets callers by name from your CRM or sheet.",
-    "Bookings: checks your Google Calendar and books callers in.",
+    "Bookings: checks your free times in Google Calendar or a Google Sheet, and books callers in.",
     "[[Send a WhatsApp message]]: sends your approved messages.",
     "[[Send a payment link]]: sends the link on WhatsApp. The money is paid to you.",
     "[[Save callers to Zoho or HubSpot]]: saves the caller there.",

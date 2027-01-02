@@ -499,6 +499,9 @@ THE_CLIENTS_OWN_READS: dict[str, str] = {
     "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/tabs": (
         "opened with the business's own Google sign-in (`integrations.connect`)"
     ),
+    "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times": (
+        "opened with the business's own Google sign-in (`integrations.connect`)"
+    ),
 }
 
 

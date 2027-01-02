@@ -37,7 +37,7 @@ import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 import { plainWords, wordsFor } from "@/lib/plainWords";
 
-import { addMinutesLocal, readBooking } from "./jobs";
+import { addMinutesLocal, keptInSheet, readBooking } from "./jobs";
 import { LEAD_FIELD_PREFIX } from "./params";
 import { bookingHalves, type StoredAction } from "./rows";
 import { useWithheldFromViewAs } from "./viewAsWithheld";
@@ -195,16 +195,21 @@ function CheckATime({ agentId, session, job, check, minutes }: TryProps & { chec
   const startParam = typeof check.config.start_param === "string" ? check.config.start_param : "start";
   const endParam = typeof check.config.end_param === "string" ? check.config.end_param : "end";
   const result = test.data;
-  const payload = (result?.payload ?? {}) as { available?: unknown; free_slots?: unknown };
-  const slots = Array.isArray(payload.free_slots)
-    ? payload.free_slots
-        .map((s) => (s && typeof s === "object" ? (s as { say?: unknown }).say : undefined))
-        .filter((s): s is string => typeof s === "string")
-    : [];
+  const payload = (result?.payload ?? {}) as { available?: unknown; free_slots?: unknown; other_times?: unknown };
+  const said = (times: unknown) =>
+    Array.isArray(times)
+      ? times
+          .map((s) => (s && typeof s === "object" ? (s as { say?: unknown }).say : undefined))
+          .filter((s): s is string => typeof s === "string")
+      : [];
+  // Around the time asked for, or the nearest the sheet has where it holds none there.
+  const slots = [...said(payload.free_slots), ...said(payload.other_times)];
 
   return (
     <div>
-      <p className={FIELD_HINT}>Pick a time to check your calendar. Nothing is booked.</p>
+      <p className={FIELD_HINT}>
+        {`Pick a time to check your ${keptInSheet(check) ? "sheet" : "calendar"}. Nothing is booked.`}
+      </p>
       <form
         noValidate
         className="mt-3 flex flex-wrap items-end gap-3"

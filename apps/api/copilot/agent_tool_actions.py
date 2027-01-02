@@ -469,7 +469,13 @@ AGENT_ACTION_SET: Final = ActionTool(
             "pre_call_message": {**_NULLABLE_STR, "description": "What the agent says first."},
             "connection_id": {**_NULLABLE_STR, "description": "A connection already made."},
             "params_json": {**_NULLABLE_STR, "description": "The values it sends, JSON list."},
-            "config_json": {**_NULLABLE_STR, "description": "The kind's settings, JSON object."},
+            "config_json": {
+                **_NULLABLE_STR,
+                "description": "The kind's settings, JSON object. A `calendar` action of provider "
+                "`google` books in a calendar; of provider `sheet`, in a Google Sheet with one row "
+                "for each time, named by `spreadsheet_id`, `worksheet` and the headings "
+                "`day_header`, `time_header`, `name_header` and `phone_header`.",
+            },
             "campaign_id": {**_NULLABLE_STR, "description": "Change it for this campaign only."},
             "line_id": {**_NULLABLE_STR, "description": "Change it for this inbound line only."},
         },

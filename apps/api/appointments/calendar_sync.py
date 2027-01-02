@@ -117,7 +117,8 @@ async def calendars_in_use(session: AsyncSession, *, tenant_id: UUID) -> set[Cal
     rows = await session.execute(
         text(
             "SELECT credential_id, coalesce(config->>'calendar_id', 'primary') FROM action_tools "
-            "WHERE kind = 'calendar' AND credential_id IS NOT NULL "
+            "WHERE kind = 'calendar' AND provider IS DISTINCT FROM 'sheet' "
+            "AND credential_id IS NOT NULL "
             "AND config->>'operation' = 'book' "
             "UNION SELECT credential_id, calendar_id FROM appointments "
             "WHERE credential_id IS NOT NULL AND calendar_id IS NOT NULL AND starts_at > now()"

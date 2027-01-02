@@ -1206,6 +1206,13 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
         {},
     ),
+    (
+        "GET",
+        "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times"
+        "?worksheet=Calls",
+        {},
+        {},
+    ),
     ("GET", "/v1/inbound-lines/{line_id}/notes", {}, {}),
     ("PUT", "/v1/inbound-lines/{line_id}/notes", {"fields": []}, {}),
     ("GET", "/v1/inbound-lines/{line_id}/lead-suggestions", {}, {}),

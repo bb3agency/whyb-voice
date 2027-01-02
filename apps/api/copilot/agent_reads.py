@@ -602,6 +602,14 @@ async def _team_alert_lines(session: AsyncSession, agent_id: UUID) -> list[str]:
     return lines
 
 
+def _kind(action: actions_service.Configured) -> str:
+    """Its kind, and for a booking whose times are in a sheet, which sheet."""
+    if not actions_service.kept_in_a_sheet(action):
+        return action.kind
+    name = action.config.get("spreadsheet_name") or "a Google Sheet"
+    return f"{action.kind}, free times kept in {name}, tab {action.config.get('worksheet')}"
+
+
 async def _actions_part(session: AsyncSession, agent_id: UUID) -> list[str]:
     enabled = await actions_service.actions_enabled(session, agent_id=agent_id)
     tools = await actions_service.list_tools(session, agent_id=agent_id)
@@ -621,7 +629,7 @@ async def _actions_part(session: AsyncSession, agent_id: UUID) -> list[str]:
             else ""
         )
         lines.append(
-            f"- {t.name} ({t.kind}, {t.trigger}, {_on(t.enabled)}{shared}): "
+            f"- {t.name} ({_kind(t)}, {t.trigger}, {_on(t.enabled)}{shared}): "
             f"{t.description[:200]} [action_id {t.id}]"
             + (
                 "; used in "
@@ -634,7 +642,7 @@ async def _actions_part(session: AsyncSession, agent_id: UUID) -> list[str]:
         lines.append("It has no actions yet.")
     held = {t.setup_id for t in tools}
     lines.extend(
-        f"- ready to switch on: {s.name} ({s.kind}), used by "
+        f"- ready to switch on: {s.name} ({_kind(s)}), used by "
         f"{', '.join(u.agent_name for u in uses.get(s.id, [])) or 'no agent'}: "
         f"{s.description[:200]} [action_id {s.id}]"
         for s in await action_setups.list_setups(session)

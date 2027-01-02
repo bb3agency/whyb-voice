@@ -25,6 +25,7 @@ from whyb_shared.voice_session import LINE_TOOLS
 from apps.api.actions.credentials import credential_kind
 from apps.api.actions.models import ACTION_KINDS, ACTION_PROVIDERS, ACTION_TRIGGERS
 from apps.api.actions.schema import (
+    SHEET_SETTINGS,
     SPOKEN_CONSENT_ARGS,
     CalendarConfig,
     CallerLookupConfig,
@@ -102,7 +103,8 @@ MAX_AGENT_FILLED_PARAMS = 20
 _KIND_PROVIDERS: dict[str, frozenset[str | None]] = {
     "custom_api": frozenset({None}),
     "whatsapp": frozenset({"aisensy", "meta_cloud", "interakt", "custom"}),
-    "calendar": frozenset({"google"}),
+    # A booking kept in a calendar, or in a sheet with one row for each time (D-1427).
+    "calendar": frozenset({"google", "sheet"}),
     "sheets": frozenset({None}),
     "payment_link": frozenset({"razorpay"}),
     "crm": frozenset({"zoho", "hubspot"}),
@@ -117,6 +119,7 @@ _CREDENTIAL_KIND: dict[tuple[str, str | None], str] = {
     ("whatsapp", "meta_cloud"): "meta_cloud",
     ("whatsapp", "interakt"): "interakt",
     ("calendar", "google"): "google_calendar",
+    ("calendar", "sheet"): "google_sheets",
     ("sheets", None): "google_sheets",
     ("caller_lookup", "sheet"): "google_sheets",
     ("payment_link", "razorpay"): "razorpay",
@@ -177,6 +180,11 @@ class LoadedTool:
     own_settings: tuple[str, ...] = ()
 
 
+def kept_in_a_sheet(tool: Configured) -> bool:
+    """A booking whose times are rows of the client's own Google Sheet (D-1427)."""
+    return tool.kind == "calendar" and tool.provider == "sheet"
+
+
 class Configured(Protocol):
     """An action as somebody keeps it: a `LoadedTool`, or the business's `setups.Setup`."""
 
@@ -196,6 +204,16 @@ class Configured(Protocol):
     def params(self) -> list[dict[str, Any]]: ...
     @property
     def config(self) -> dict[str, Any]: ...
+
+
+def _stored(config: ActionConfig) -> str:
+    """The settings as their row keeps them. The ones a calendar booking does not use are left
+    out: the release before D-1427 refuses a name it has never heard, and reads the same rows
+    after a roll-back."""
+    kept = config.model_dump(mode="json")
+    if isinstance(config, CalendarConfig) and config.spreadsheet_id is None:
+        kept = {k: v for k, v in kept.items() if k not in SHEET_SETTINGS}
+    return json.dumps(kept)
 
 
 def normal_config(kind: str, config: Mapping[str, Any]) -> dict[str, Any]:
@@ -521,6 +539,10 @@ def _cross_check(config: ActionConfig, known: set[str], *, provider: str | None)
         require(config.start_param)
         require(config.end_param)
         require(config.summary_param)
+        if provider == "sheet":
+            needs("the spreadsheet", config.spreadsheet_id)
+            if config.operation == "book":
+                needs("the value that is the caller's name", config.summary_param)
     elif isinstance(config, SheetsConfig):
         for column in config.columns:
             require(column.param)
@@ -850,7 +872,7 @@ async def write_setup(
             "trig": trigger,
             "pcm": pre_call_message,
             "cid": credential_id,
-            "config": config.model_dump_json(),
+            "config": _stored(config),
             "params": json.dumps([p.model_dump() for p in params]),
         },
     )
@@ -944,7 +966,7 @@ def _write_params(
         "trig": trigger,
         "pcm": pre_call_message,
         "cid": credential_id,
-        "config": config.model_dump_json(),
+        "config": _stored(config),
         "params": json.dumps([p.model_dump() for p in params]),
     }
 
@@ -1213,6 +1235,7 @@ __all__ = [
     "get_agent_tool",
     "get_tool",
     "insert_setup",
+    "kept_in_a_sheet",
     "list_tools",
     "normal_config",
     "normal_params",

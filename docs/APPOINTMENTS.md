@@ -262,3 +262,48 @@ off, not even a call somebody pressed for goes; with one moment off, that call s
 **A starting value needs the client's own WhatsApp.** Where the console starts clients with one and
 this client's is not connected, its reminder and late word start as a call, and its message when they
 book and its WhatsApp after a visit start as off. A choice of its own is never touched.
+
+## 10. Free times kept in a Google Sheet (D-1427)
+
+A business that keeps its visit times in a sheet uses that in place of a calendar: one row is one
+time, and a row with no name in it is free. Two rows at one time are two places.
+
+**One booking job, two places to keep it.** The `calendar` action has a second provider, `sheet`
+(`CalendarConfig.spreadsheet_id`, `worksheet` and four headings; the Google Sheets connection). It is
+not an action kind of its own, because everything that asks "does this agent book?" (the script's
+writer, the WhatsApp question on a booking, one booking job per agent, a campaign's own version, what
+Needs attention says) asks for `calendar`, and the answer is the same. What speaks to Google Calendar
+itself leaves the `sheet` ones out. Columns are found by heading, never by letter.
+
+**Reading days and times** (`actions/sheet_times`, pure). Real date and time cells, and typed text in
+any language whose month names we keep. Nothing is guessed: "05/01" is settled by the other rows, then by
+the file's own language (`sheet_times.json`); "4:30" with no AM or PM is read only in a sheet that
+writes some time past 12:59; a date Google read the other way round from what the rows say is left
+out. What stays unclear is a row the set-up screen names with its number. A year left out is the next
+such day, and a time that has passed is never offered. The clock in a cell is India's.
+
+**On a call** (`actions/sheet_booking`). The agent offers what is free at that moment, or the nearest
+times there are, never on a day callers are told is closed and never past `sheet_times_days_ahead`
+(a console setting). To book:
+
+1. One booking of a tab at a time holds a Postgres advisory lock until its own record is kept.
+2. The sheet is read, then the caller's row once more: the day and time must stand as they were and
+   the name and number must be empty.
+3. Name and full number (D-1179) are written `RAW`; what would begin a formula is taken off a name.
+4. The row is read back. If it moved meanwhile, what we wrote is taken out and it starts again.
+
+Asked again, a time that holds this caller's number under the same name is the booking already made.
+Somebody typing in the sheet in the same fraction of a second as step 3 is the one race Google gives
+no way to close; step 4 catches it. A number with no name beside it counts as taken.
+
+**When the sheet cannot be read, is slow or has no time left**, the agent takes the day and time the
+caller wants and says the team will confirm it, never that it is booked. The owner sees a lost
+file, tab, heading or right to write on Needs attention, as for a calendar.
+
+**Afterwards** it is an appointment like any other: reminders, WhatsApp, the business's own word. It
+has no Google event of its own; where the business also chose a calendar for its bookings, it is
+written there as one the desk types is. Moving or cancelling it here does not change the sheet.
+
+**The set-up screen** reads `GET /v1/integrations/google-sheets/{connection}/spreadsheets/{id}/times`:
+headings, the four columns as matched, free and taken times, unreadable rows. No name or number is in
+the answer. A first row that holds a number, a day or a time is no heading row and is not shown.

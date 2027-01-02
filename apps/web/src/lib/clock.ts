@@ -28,6 +28,11 @@ export function clockAsInstant(value: string): string {
   return `${hour % 12 === 0 ? 12 : hour % 12}:${match[2]}\u00a0${hour < 12 ? "am" : "pm"}`;
 }
 
+/** "16:30" → "4:30 PM": a time the way a sheet shows it, for an owner who looks it up in theirs. */
+export function clockAsTyped(value: string): string {
+  return clockAsInstant(value).replace("\u00a0", " ").toUpperCase();
+}
+
 /** An hour of the day, 0-23: `9` → "9am", `18` → "6pm". */
 export function hourWords(hour: number): string {
   return words(hour, 0);

@@ -4,7 +4,8 @@
  * BOOK APPOINTMENTS — the guided setup, in the shape the founder approved (REDESIGN-2):
  *
  *   Take bookings          (a clinic reads "Book appointments", verticalExamples)
- *   Your agent can check your Google Calendar and book callers in.
+ *   Your agent offers your free times and books callers in.
+ *    Where do you keep your free times?   Google Calendar | Google Sheet
  *    Calendar   Google · sri@…   Change
  *    Length     1 hour
  *    Hours      9am – 6pm
@@ -14,8 +15,11 @@
  * (`jobs.bookingDefaults`); days with different hours are kept exactly until the owner sets
  * one time for every day. A closing hour at or before the opening one runs past midnight.
  *
- * Behind the button are the two calendar halves `jobs.bookingTools` derives. The caller saves
- * them: as the business's shared set-up, or as one campaign's or line's own (D-1178).
+ * Times kept in a sheet (D-1427) ask for the file, the tab and the four columns instead, and show
+ * what an agent could offer from it now.
+ *
+ * Behind the button are the two halves `jobs.bookingTools` or `jobs.sheetBookingTools` derives. The
+ * caller saves them: as the business's shared set-up, or as one campaign's or line's own (D-1178).
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -24,7 +28,7 @@ import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, FilterChip, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
-import type { ActionToolInput } from "@/lib/api/actions";
+import { useSheetTimes, type ActionToolInput } from "@/lib/api/actions";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import type { Session } from "@/lib/api/client";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -35,24 +39,29 @@ import { ChoiceCards } from "@/components/console/choiceCards";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { useFormValidation } from "@/components/formValidation";
 import { FormFoot } from "@/components/formFoot";
-import { SpreadsheetField, newSheetDraft, sheetReady } from "@/components/spreadsheetField";
-import { FreeTimes, SheetColumnRows, type SheetColumns } from "./SheetTimes";
-import { SAMPLE } from "./sheetTimesSample";
+import { SpreadsheetField, newSheetDraft, sheetReady, type SheetDraft } from "@/components/spreadsheetField";
 import { AccountRow } from "./AccountRow";
 import type { StoredAction } from "./rows";
+import { SHEET_PART_LABELS, SheetTimes } from "./SheetTimes";
 import {
   CLOSE_HOUR_CHOICES,
   HOUR_CHOICES,
   LENGTH_CHOICES,
+  NO_COLUMNS,
+  SHEET_PARTS,
   WEEKDAYS,
   bookingDefaults,
   bookingTools,
+  columnsProblem,
   hourLabel,
   hoursLabel,
   lengthLabel,
   readBooking,
+  readSheetBooking,
+  sheetBookingTools,
   uniqueName,
   type BookingDraft,
+  type SheetColumns,
 } from "./jobs";
 
 const SELECT = `${FIELD} mt-0 w-auto`;
@@ -114,53 +123,125 @@ export function BookingSetup({
     [],
   );
 
+  const storedSheet = readSheetBooking(book ?? check);
+  const [kept, setKeptState] = useState<"calendar" | "sheet">(storedSheet ? "sheet" : "calendar");
+  const [sheet, setSheetState] = useState<SheetDraft>(() => ({
+    ...newSheetDraft("", "existing"),
+    ...(storedSheet
+      ? {
+          credentialId: storedSheet.credentialId,
+          spreadsheetId: storedSheet.spreadsheetId,
+          name: storedSheet.spreadsheetName,
+          worksheet: storedSheet.worksheet,
+        }
+      : {}),
+  }));
+  /** The columns the owner chose; the others are matched from the headings. */
+  const [chosen, setChosen] = useState<SheetColumns>(storedSheet?.columns ?? NO_COLUMNS);
+  const valid = useFormValidation();
+  const setKept = (next: "calendar" | "sheet") => {
+    setDirty(true);
+    setKeptState(next);
+  };
+  const setSheet = (next: SheetDraft) => {
+    const another = next.spreadsheetId !== sheet.spreadsheetId || next.worksheet !== sheet.worksheet;
+    if (another) setChosen(NO_COLUMNS);
+    // The account and the first tab are filled in by themselves, which changes nothing of theirs.
+    if (next.spreadsheetId !== sheet.spreadsheetId || (sheet.worksheet && another)) setDirty(true);
+    setSheetState(next);
+  };
+  const setColumns = (next: SheetColumns) => {
+    setDirty(true);
+    setChosen(next);
+  };
+  const inSheet = kept === "sheet";
+  const times = useSheetTimes(session, inSheet && sheetReady(sheet) ? sheet : { ...sheet, worksheet: "" }, chosen);
+  const columns: SheetColumns = times.data
+    ? { day: times.data.columns.day ?? "", time: times.data.columns.time ?? "", name: times.data.columns.name ?? "", phone: times.data.columns.phone ?? "" }
+    : chosen;
+
   // The form, declared so the assistant can read and fill it ("make bookings 30 minutes,
   // 10 to 5"). Nothing is saved until the owner presses the button.
   const hourOptions = HOUR_CHOICES.map((h) => ({ value: String(h), label: hourLabel(h) }));
   const closeOptions = CLOSE_HOUR_CHOICES.map((h) => ({ value: String(h), label: hourLabel(h) }));
+  const keptField = {
+    id: "booking-kept-in",
+    label: "Where the free times are kept",
+    type: "select" as const,
+    value: kept,
+    options: [
+      { value: "calendar", label: "Google Calendar" },
+      { value: "sheet", label: "Google Sheet" },
+    ],
+  };
+  const calendarFields = [
+    {
+      id: "booking-length",
+      label: "Length of each booking",
+      type: "select" as const,
+      value: String(draft.durationMin),
+      options: LENGTH_CHOICES.map((m) => ({ value: String(m), label: lengthLabel(m) })),
+    },
+    { id: "booking-from", label: "Bookings from (India time)", type: "select" as const, value: String(draft.from), options: hourOptions },
+    { id: "booking-to", label: "Bookings until (India time)", type: "select" as const, value: String(draft.to), options: closeOptions },
+    { id: "booking-calendar-id", label: "Which calendar", type: "text" as const, value: draft.calendarId },
+  ];
+  const headings = times.data?.headings ?? [];
+  const sheetFields = SHEET_PARTS.map((part) => ({
+    id: `booking-column-${part}`,
+    label: `Column of the sheet: ${SHEET_PART_LABELS[part]}`,
+    type: "select" as const,
+    value: columns[part],
+    options: headings.map((heading) => ({ value: heading, label: heading })),
+  }));
   useCopilotSurface({
     route,
     title: editing ? "Change booking" : "Set up booking",
     realm: "client",
-    fields: [
-      {
-        id: "booking-length",
-        label: "Length of each booking",
-        type: "select",
-        value: String(draft.durationMin),
-        options: LENGTH_CHOICES.map((m) => ({ value: String(m), label: lengthLabel(m) })),
-      },
-      { id: "booking-from", label: "Bookings from (India time)", type: "select", value: String(draft.from), options: hourOptions },
-      { id: "booking-to", label: "Bookings until (India time)", type: "select", value: String(draft.to), options: closeOptions },
-      { id: "booking-calendar-id", label: "Which calendar", type: "text", value: draft.calendarId },
-    ],
-    facts: [
-      { key: "calendar_connected", label: "A Google Calendar is chosen", value: draft.credentialId ? "yes" : "no" },
-      { key: "booking_days", label: "Days it takes bookings", value: WEEKDAYS.filter((w) => draft.days.includes(w.day)).map((w) => w.long).join(", ") || "none" },
-      { key: "booking_hours", label: "Booking hours", value: hoursLabel(draft) },
-    ],
+    fields: [keptField, ...(inSheet ? sheetFields : calendarFields)],
+    facts: inSheet
+      ? [
+          { key: "booking_sheet", label: "The spreadsheet chosen", value: sheet.name || "none" },
+          { key: "booking_sheet_tab", label: "Its tab", value: sheet.worksheet || "none" },
+          { key: "booking_sheet_free", label: "Times free in it now", value: times.data ? String(times.data.free) : "not read yet" },
+          { key: "booking_sheet_unread", label: "Rows that could not be read", value: times.data ? String(times.data.unread_rows) : "not read yet" },
+        ]
+      : [
+          { key: "calendar_connected", label: "A Google Calendar is chosen", value: draft.credentialId ? "yes" : "no" },
+          { key: "booking_days", label: "Days it takes bookings", value: WEEKDAYS.filter((w) => draft.days.includes(w.day)).map((w) => w.long).join(", ") || "none" },
+          { key: "booking_hours", label: "Booking hours", value: hoursLabel(draft) },
+        ],
     apply: (items) => {
+      const picked: Partial<SheetColumns> = {};
       for (const item of items) {
         const raw = asText(item.value);
         const n = Number(raw);
+        if (item.field_id === "booking-kept-in" && (raw === "calendar" || raw === "sheet")) setKept(raw);
         if (item.field_id === "booking-length" && LENGTH_CHOICES.includes(n)) setDraft((d) => ({ ...d, durationMin: n }));
         if (item.field_id === "booking-from" && HOUR_CHOICES.includes(n)) setDraft((d) => ({ ...d, from: n, perDay: null }));
         if (item.field_id === "booking-to" && CLOSE_HOUR_CHOICES.includes(n)) setDraft((d) => ({ ...d, to: n, perDay: null }));
         if (item.field_id === "booking-calendar-id" && raw.trim()) setDraft((d) => ({ ...d, calendarId: raw.trim() }));
+        const part = SHEET_PARTS.find((one) => item.field_id === `booking-column-${one}`);
+        if (part && headings.includes(raw)) picked[part] = raw;
       }
+      if (Object.keys(picked).length > 0) setColumns({ ...columns, ...picked });
     },
   });
 
   const formId = useId();
-  const [kept, setKept] = useState<"calendar" | "sheet">("calendar");
-  const [sheet, setSheet] = useState(() => ({ ...newSheetDraft("", "existing"), ...SAMPLE.file() }));
-  const [columns, setColumns] = useState<SheetColumns>(SAMPLE.columns);
-  const valid = useFormValidation();
-  const blocked = !draft.credentialId
+  const calendarBlocked = !draft.credentialId
     ? "Connect a Google Calendar first."
     : draft.days.length === 0
       ? "Pick at least one day."
       : null;
+  const sheetBlocked = !sheet.credentialId
+    ? "Connect Google Sheets first."
+    : !sheetReady(sheet)
+      ? "Choose a spreadsheet first."
+      : times.isPending
+        ? "Reading your sheet…"
+        : columnsProblem(columns);
+  const blocked = inSheet ? sheetBlocked : calendarBlocked;
   const hoursHint =
     draft.to % 24 === draft.from
       ? "India time. Any time of the day."
@@ -176,11 +257,15 @@ export function BookingSetup({
 
   const submit = useAsyncAction(
     async () => {
+      const names = {
+        check: check?.name ?? uniqueName("find_free_times", takenNames),
+        book: book?.name ?? uniqueName("book_the_time", takenNames),
+      };
+      const { credentialId, spreadsheetId, name: spreadsheetName, worksheet } = sheet;
       await onSave(
-        bookingTools(draft, {
-          check: check?.name ?? uniqueName("find_free_times", takenNames),
-          book: book?.name ?? uniqueName("book_the_time", takenNames),
-        }),
+        inSheet
+          ? sheetBookingTools({ credentialId, spreadsheetId, spreadsheetName, worksheet, columns }, names)
+          : bookingTools(draft, names),
       );
       onDone();
     },
@@ -210,14 +295,18 @@ export function BookingSetup({
             { value: "sheet", label: "Google Sheet", hint: "One row for each time.", icon: <ServiceLogo service="google_sheets" className="h-6 w-6" /> },
           ]}
         />
-        {kept === "sheet" ? (
+        {inSheet ? (
           <div className="mt-5 space-y-6">
-            <SpreadsheetField session={session} value={sheet} onChange={setSheet} valid={valid} />
+            <SpreadsheetField session={session} value={sheet} onChange={setSheet} onlyWhenChoice={onlyHere} valid={valid} />
             {sheetReady(sheet) ? (
-              <>
-                <SheetColumnRows headings={SAMPLE.headings} value={columns} onChange={setColumns} />
-                <FreeTimes days={SAMPLE.days} unread={SAMPLE.unread()} onReadAgain={() => undefined} />
-              </>
+              <SheetTimes
+                times={times.data}
+                error={times.error}
+                reading={times.isFetching}
+                columns={columns}
+                onColumns={setColumns}
+                onReadAgain={() => void times.refetch()}
+              />
             ) : null}
           </div>
         ) : (
@@ -315,7 +404,7 @@ export function BookingSetup({
         </SettingRows>
         )}
 
-        {kept === "sheet" ? null : <Disclosure variant="inline" headingLevel={4} title="Advanced" className="mt-2">
+        {inSheet ? null : <Disclosure variant="inline" headingLevel={4} title="Advanced" className="mt-2">
           <label className="block max-w-sm">
             <span className={FIELD_LABEL}>Which calendar</span>
             <input
@@ -337,7 +426,7 @@ export function BookingSetup({
             type="submit"
             form={formId}
             status={submit.status}
-            waitingFor={kept === "sheet" ? (sheetReady(sheet) ? null : "Choose a spreadsheet first.") : blocked}
+            waitingFor={blocked}
             successLabel="Saved"
           >
             {saveLabel}

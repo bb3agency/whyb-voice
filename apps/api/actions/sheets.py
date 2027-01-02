@@ -94,6 +94,27 @@ def read_tabs_and_zone(*, spreadsheet_id: str, token: str) -> PreparedRequest:
     )
 
 
+#: The cells of a tab with what is kept in each, how it is shown and as what, in one request: a
+#: field mask that names grid data answers it (…/rest/v4/spreadsheets/get, read 2 Jan 2027).
+_CELL_FIELDS: Final = (
+    "properties.locale,sheets(properties.sheetId,merges,data(startRow,startColumn,"
+    "rowData.values(effectiveValue,formattedValue,effectiveFormat.numberFormat.type)))"
+)
+
+
+def read_cells(*, spreadsheet_id: str, ranges: list[str], token: str) -> PreparedRequest:
+    """Cells of ONE tab, for `sheet_times.grid_of`."""
+    query = "&".join(f"ranges={quote(a1, safe='')}" for a1 in ranges)
+    return PreparedRequest(
+        method="GET",
+        url=(
+            f"{SHEETS_BASE}/{quote(spreadsheet_id, safe='')}?{query}"
+            f"&fields={quote(_CELL_FIELDS, safe='(),.')}"
+        ),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
 def read_ranges(*, spreadsheet_id: str, ranges: list[str], token: str) -> PreparedRequest:
     """Several ranges in one request, which counts as one against the client's quota
     (…/sheets/api/limits, read 19 Dec 2026)."""
@@ -260,6 +281,7 @@ __all__ = [
     "picker_configured",
     "ranges_of",
     "read_as_kept",
+    "read_cells",
     "read_range",
     "read_ranges",
     "read_tabs",
