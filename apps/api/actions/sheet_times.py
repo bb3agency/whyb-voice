@@ -50,6 +50,8 @@ _SHOWN_MAX: Final = 40
 Part = Literal["day", "time", "name", "phone"]
 PARTS: Final[tuple[Part, ...]] = ("day", "time", "name", "phone")
 Columns = Mapping[Part, int]
+#: How a sheet we make for a business is headed, and its one tab.
+NEW_SHEET: Final[Mapping[str, str]] = _DATA["new_sheet"]
 Order = Literal["day_first", "month_first"]
 
 
@@ -524,6 +526,7 @@ def _wrong(reader: _Reader, said: Sequence[Cell]) -> str:
 
 __all__ = [
     "DAY_ZERO",
+    "NEW_SHEET",
     "PARTS",
     "Cell",
     "Columns",

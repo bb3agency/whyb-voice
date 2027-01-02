@@ -14680,6 +14680,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/google-sheets/{credential_id}/times-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a sheet of free times in the connected Google account's own Drive */
+        post: operations["make_sheet_of_times_v1_integrations_google_sheets__credential_id__times_sheets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integrations/oauth/{kind}/callback": {
         parameters: {
             query?: never;
@@ -24265,6 +24282,23 @@ export interface components {
              * @enum {string}
              */
             state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "paused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
+        };
+        /**
+         * BookingWindow
+         * @description One day's booking hours, India time, in the business profile's shape. `closes` at or
+         *     before `opens` runs past midnight into the next day (`agents/business_hours`), so
+         *     `18:00`-`02:00` is an evening into the night and `00:00`-`00:00` is the whole day. A day
+         *     open twice also gives when it shuts in between (`shut_from`) and when it `opens_again`.
+         */
+        BookingWindow: {
+            /** Closes */
+            closes: string;
+            /** Opens */
+            opens: string;
+            /** Opens Again */
+            opens_again?: string | null;
+            /** Shut From */
+            shut_from?: string | null;
         };
         /** BootstrapConfirmIn */
         BootstrapConfirmIn: {
@@ -40817,6 +40851,27 @@ export interface components {
              */
             step: "not_started" | "business" | "certificate" | "waiting" | "choose" | "confirm" | "line" | "done";
         };
+        /** NewSheetOfTimesIn */
+        NewSheetOfTimesIn: {
+            /** Duration Min */
+            duration_min: number;
+            /** Hours */
+            hours: {
+                [key: string]: components["schemas"]["BookingWindow"] | null;
+            };
+            /** Title */
+            title: string;
+        };
+        /** NewSheetOfTimesOut */
+        NewSheetOfTimesOut: {
+            columns: components["schemas"]["SheetColumnsOut"];
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Url */
+            url: string;
+            /** Worksheet */
+            worksheet: string;
+        };
         /** NewSpreadsheetIn */
         NewSpreadsheetIn: {
             /** Title */
@@ -48645,6 +48700,8 @@ export interface components {
             free: number;
             /** Headings */
             headings: string[];
+            /** Made */
+            made: boolean;
             /** Unread */
             unread: components["schemas"]["SheetUnreadOut"][];
             /** Unread Rows */
@@ -83578,6 +83635,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetTimesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    make_sheet_of_times_v1_integrations_google_sheets__credential_id__times_sheets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                credential_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSheetOfTimesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewSheetOfTimesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

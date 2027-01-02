@@ -1,5 +1,5 @@
-"""What the set-up screen shows of a sheet of free times (D-1427): its headings, which column is
-which, the times to come and the rows we could not read.
+"""What the set-up screen asks of a sheet of free times (D-1427): a new one made, and of any its
+headings, which column is which, the times to come and the rows we could not read.
 
 NO NAME OR NUMBER LEAVES HERE: a time is free or taken, and nothing is said of whose it is. A row
 we could not read is shown by what stands in its day and time cells, which its owner must find; that
@@ -14,21 +14,31 @@ from itertools import groupby
 from typing import Annotated, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Path, Query, Request
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
-from apps.api.actions import sheet_booking, sheet_times
-from apps.api.actions.routes import CredentialOwner, Session, ask_sheets, sheets_token
-from apps.api.actions.schema import SPREADSHEET_ID_PATTERN
-from apps.api.actions.sheet_times import PARTS, Part, Slot, Times
+from apps.api.actions import oauth, sheet_booking, sheet_filling, sheet_times
+from apps.api.actions.routes import (
+    CredentialOwner,
+    Session,
+    ask_sheets,
+    sheets_token,
+    vendor_unreachable,
+)
+from apps.api.actions.schema import SPREADSHEET_ID_PATTERN, BookingDay, BookingWindow
+from apps.api.actions.sheet_times import NEW_SHEET, PARTS, Part, Slot, Times
 from apps.api.appointments import lists
 from apps.api.campaigns.list_numbers import whole_numbers
 from apps.api.campaigns.list_table import PeopleTable
+from apps.api.compliance.audit import write_audit
+from apps.api.core.auth import client_request_ip
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
+from apps.api.db.session import session_tenant
 from apps.api.tenancy.closed_days import closed_on
 from apps.api.tenancy.own_words import words_here
 from apps.workers.redaction import redact
@@ -76,6 +86,22 @@ class SheetTimesOut(Strict):
     days: list[SheetDayOut]
     unread: list[SheetUnreadOut]
     unread_rows: int
+    #: We made this sheet, so the days to come are added to it.
+    made: bool
+
+
+class NewSheetOfTimesIn(Strict):
+    title: str = Field(min_length=1, max_length=120)
+    #: The hours a booking may be in, by weekday, as a booking kept in a calendar has them.
+    hours: dict[BookingDay, BookingWindow | None]
+    duration_min: int = Field(ge=5, le=1440)
+
+
+class NewSheetOfTimesOut(Strict):
+    spreadsheet_id: str
+    url: str
+    worksheet: str
+    columns: SheetColumnsOut
 
 
 def _headings(row_one: Sequence[str]) -> list[str]:
@@ -180,6 +206,68 @@ async def read_sheet_times(
             for one in unread[:MAX_UNREAD]
         ],
         unread_rows=len(unread),
+        made=await sheet_filling.made_by_us(
+            session, spreadsheet_id=spreadsheet_id, worksheet=worksheet
+        ),
+    )
+
+
+@router.post(
+    "/integrations/google-sheets/{credential_id}/times-sheets",
+    response_model=NewSheetOfTimesOut,
+    status_code=201,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Make a sheet of free times in the connected Google account's own Drive",
+)
+async def make_sheet_of_times(
+    credential_id: UUID,
+    payload: NewSheetOfTimesIn,
+    session: Session,
+    request: Request,
+    principal: CredentialOwner,
+) -> NewSheetOfTimesOut:
+    token = await sheets_token(session, principal, credential_id)
+    title = payload.title.strip()
+    if not title:
+        raise ProblemError(
+            kind="validation",
+            code="spreadsheet_name_required",
+            title="Give the spreadsheet a name",
+            detail="A new spreadsheet needs a name.",
+        )
+    if not any(payload.hours.values()):
+        raise ProblemError(
+            kind="validation",
+            code="booking_hours_required",
+            title="Pick at least one day",
+            detail="A sheet of free times needs the days and hours you take bookings.",
+        )
+    new = await sheet_filling.new_sheet(
+        session, title=title, hours=payload.hours, minutes=payload.duration_min, token=token
+    )
+    made = await ask_sheets(new.request)
+    if not isinstance(made, dict) or not made.get("spreadsheetId"):
+        raise vendor_unreachable(oauth.label("google_sheets"))
+    spreadsheet_id = str(made["spreadsheetId"])
+    tenant_id = await session_tenant(session)
+    await sheet_filling.keep_made(
+        session, tenant_id=tenant_id, spreadsheet_id=spreadsheet_id, filled_to=new.filled_to
+    )
+    await write_audit(
+        session,
+        action="integration.spreadsheet_created",
+        actor=principal,
+        tenant_id=tenant_id,
+        object_type="integration_credential",
+        object_id=str(credential_id),
+        ip=client_request_ip(request),
+        summary={"spreadsheet_id": spreadsheet_id},
+    )
+    return NewSheetOfTimesOut(
+        spreadsheet_id=spreadsheet_id,
+        url=str(made.get("spreadsheetUrl") or ""),
+        worksheet=NEW_SHEET["tab"],
+        columns=SheetColumnsOut(**{part: NEW_SHEET[part] for part in PARTS}),
     )
 
 

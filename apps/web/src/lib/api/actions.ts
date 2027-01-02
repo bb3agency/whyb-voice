@@ -333,6 +333,18 @@ export function useCreateSpreadsheet(session: Session) {
   });
 }
 
+/** A new sheet of free times in the connected Google account's own Drive, with its times in it. */
+export function useMakeTimesSheet(session: Session) {
+  return useMutation({
+    mutationFn: ({ credentialId, ...body }: Schemas["NewSheetOfTimesIn"] & { credentialId: string }) =>
+      apiRequest<Schemas["NewSheetOfTimesOut"]>(
+        session,
+        `/v1/integrations/google-sheets/${encodeURIComponent(credentialId)}/times-sheets`,
+        { method: "POST", body },
+      ),
+  });
+}
+
 /** The tabs of a spreadsheet the owner chose, so a tab is picked and never typed. */
 export function useSheetTabs(
   session: Session,

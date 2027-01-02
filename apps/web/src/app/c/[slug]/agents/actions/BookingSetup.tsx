@@ -16,7 +16,8 @@
  * one time for every day. A closing hour at or before the opening one runs past midnight.
  *
  * Times kept in a sheet (D-1427) ask for the file, the tab and the four columns instead, and show
- * what an agent could offer from it now.
+ * what an agent could offer from it now. A new sheet asks for the hours a calendar asks for, is made
+ * on Save with a row for each time they give, and has the days to come added to it.
  *
  * Behind the button are the two halves `jobs.bookingTools` or `jobs.sheetBookingTools` derives. The
  * caller saves them: as the business's shared set-up, or as one campaign's or line's own (D-1178).
@@ -24,11 +25,11 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, FilterChip, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
-import { useSheetTimes, type ActionToolInput } from "@/lib/api/actions";
+import { useMakeTimesSheet, useSheetTimes, type ActionToolInput } from "@/lib/api/actions";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import type { Session } from "@/lib/api/client";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -60,15 +61,23 @@ import {
   readSheetBooking,
   sheetBookingTools,
   uniqueName,
+  wireHours,
   type BookingDraft,
   type SheetColumns,
 } from "./jobs";
 
 const SELECT = `${FIELD} mt-0 w-auto`;
+/** What a sheet we make is called until the owner names it. */
+const NEW_SHEET_NAME = "Free times";
 
 export interface BookingBodies {
   check: ActionToolInput;
   book: ActionToolInput;
+}
+
+/** Were the days and hours of this sheet kept with it: one we made? */
+function keepsHours(half: StoredAction | undefined): boolean {
+  return half?.config.hours !== null && typeof half?.config.hours === "object";
 }
 
 export function BookingSetup({
@@ -126,7 +135,7 @@ export function BookingSetup({
   const storedSheet = readSheetBooking(book ?? check);
   const [kept, setKeptState] = useState<"calendar" | "sheet">(storedSheet ? "sheet" : "calendar");
   const [sheet, setSheetState] = useState<SheetDraft>(() => ({
-    ...newSheetDraft("", "existing"),
+    ...newSheetDraft(NEW_SHEET_NAME, "existing"),
     ...(storedSheet
       ? {
           credentialId: storedSheet.credentialId,
@@ -147,15 +156,22 @@ export function BookingSetup({
     const another = next.spreadsheetId !== sheet.spreadsheetId || next.worksheet !== sheet.worksheet;
     if (another) setChosen(NO_COLUMNS);
     // The account and the first tab are filled in by themselves, which changes nothing of theirs.
-    if (next.spreadsheetId !== sheet.spreadsheetId || (sheet.worksheet && another)) setDirty(true);
+    const named = next.mode !== sheet.mode || next.title !== sheet.title;
+    if (named || next.spreadsheetId !== sheet.spreadsheetId || (sheet.worksheet && another)) setDirty(true);
     setSheetState(next);
   };
   const setColumns = (next: SheetColumns) => {
     setDirty(true);
     setChosen(next);
   };
+  const make = useMakeTimesSheet(session);
+  useActionFeedback(make, { errorDisplay: "inline" });
   const inSheet = kept === "sheet";
-  const times = useSheetTimes(session, inSheet && sheetReady(sheet) ? sheet : { ...sheet, worksheet: "" }, chosen);
+  /** One we are to make on Save: it has no times to read yet. */
+  const toMake = inSheet && sheet.mode === "new" && sheet.spreadsheetId === "";
+  const times = useSheetTimes(session, inSheet && !toMake && sheetReady(sheet) ? sheet : { ...sheet, worksheet: "" }, chosen);
+  /** Ours to add days to, so its hours and the length of a booking are asked for. */
+  const filled = inSheet && (toMake || times.data?.made === true || (times.data === undefined && storedSheet !== null && keepsHours(book ?? check)));
   const columns: SheetColumns = times.data
     ? { day: times.data.columns.day ?? "", time: times.data.columns.time ?? "", name: times.data.columns.name ?? "", phone: times.data.columns.phone ?? "" }
     : chosen;
@@ -174,7 +190,7 @@ export function BookingSetup({
       { value: "sheet", label: "Google Sheet" },
     ],
   };
-  const calendarFields = [
+  const hoursFields = [
     {
       id: "booking-length",
       label: "Length of each booking",
@@ -184,8 +200,8 @@ export function BookingSetup({
     },
     { id: "booking-from", label: "Bookings from (India time)", type: "select" as const, value: String(draft.from), options: hourOptions },
     { id: "booking-to", label: "Bookings until (India time)", type: "select" as const, value: String(draft.to), options: closeOptions },
-    { id: "booking-calendar-id", label: "Which calendar", type: "text" as const, value: draft.calendarId },
   ];
+  const calendarField = { id: "booking-calendar-id", label: "Which calendar", type: "text" as const, value: draft.calendarId };
   const headings = times.data?.headings ?? [];
   const sheetFields = SHEET_PARTS.map((part) => ({
     id: `booking-column-${part}`,
@@ -198,10 +214,15 @@ export function BookingSetup({
     route,
     title: editing ? "Change booking" : "Set up booking",
     realm: "client",
-    fields: [keptField, ...(inSheet ? sheetFields : calendarFields)],
+    fields: [
+      keptField,
+      ...(inSheet && !toMake ? sheetFields : []),
+      ...(!inSheet || filled ? hoursFields : []),
+      ...(inSheet ? [] : [calendarField]),
+    ],
     facts: inSheet
       ? [
-          { key: "booking_sheet", label: "The spreadsheet chosen", value: sheet.name || "none" },
+          { key: "booking_sheet", label: "The spreadsheet chosen", value: toMake ? "a new one, made on Save" : sheet.name || "none" },
           { key: "booking_sheet_tab", label: "Its tab", value: sheet.worksheet || "none" },
           { key: "booking_sheet_free", label: "Times free in it now", value: times.data ? String(times.data.free) : "not read yet" },
           { key: "booking_sheet_unread", label: "Rows that could not be read", value: times.data ? String(times.data.unread_rows) : "not read yet" },
@@ -229,25 +250,28 @@ export function BookingSetup({
   });
 
   const formId = useId();
-  const calendarBlocked = !draft.credentialId
-    ? "Connect a Google Calendar first."
-    : draft.days.length === 0
-      ? "Pick at least one day."
-      : null;
+  const noDays = draft.days.length === 0 ? "Pick at least one day." : null;
+  const calendarBlocked = !draft.credentialId ? "Connect a Google Calendar first." : noDays;
   const sheetBlocked = !sheet.credentialId
     ? "Connect Google Sheets first."
     : !sheetReady(sheet)
-      ? "Choose a spreadsheet first."
-      : times.isPending
-        ? "Reading your sheet…"
-        : columnsProblem(columns);
+      ? toMake
+        ? "Give the spreadsheet a name first."
+        : "Choose a spreadsheet first."
+      : toMake
+        ? noDays
+        : times.isPending
+          ? "Reading your sheet…"
+          : (columnsProblem(columns) ?? (filled ? noDays : null));
   const blocked = inSheet ? sheetBlocked : calendarBlocked;
   const hoursHint =
     draft.to % 24 === draft.from
       ? "India time. Any time of the day."
       : draft.to < draft.from
         ? "India time. Runs past midnight into the next day."
-        : "India time. Times outside these are never offered or booked.";
+        : inSheet
+          ? "India time."
+          : "India time. Times outside these are never offered or booked.";
   const toggleDay = (day: number) =>
     setDraft((d) => ({
       ...d,
@@ -261,18 +285,124 @@ export function BookingSetup({
         check: check?.name ?? uniqueName("find_free_times", takenNames),
         book: book?.name ?? uniqueName("book_the_time", takenNames),
       };
-      const { credentialId, spreadsheetId, name: spreadsheetName, worksheet } = sheet;
-      await onSave(
-        inSheet
-          ? sheetBookingTools({ credentialId, spreadsheetId, spreadsheetName, worksheet, columns }, names)
-          : bookingTools(draft, names),
-      );
+      if (!inSheet) {
+        await onSave(bookingTools(draft, names));
+      } else {
+        let file = sheet;
+        let heads = columns;
+        if (toMake) {
+          const title = sheet.title.trim();
+          const made = await make.mutateAsync({
+            credentialId: sheet.credentialId,
+            title,
+            hours: wireHours(draft),
+            duration_min: draft.durationMin,
+          });
+          const { day, time, name, phone } = made.columns;
+          heads = { day: day ?? "", time: time ?? "", name: name ?? "", phone: phone ?? "" };
+          file = { ...sheet, spreadsheetId: made.spreadsheet_id, name: title, worksheet: made.worksheet };
+          // Kept before the save: one that fails is pressed again over the file already made.
+          setSheetState(file);
+          setChosen(heads);
+        }
+        const { credentialId, spreadsheetId, name: spreadsheetName, worksheet } = file;
+        await onSave(
+          sheetBookingTools({ credentialId, spreadsheetId, spreadsheetName, worksheet, columns: heads }, names, filled ? draft : null),
+        );
+      }
       onDone();
     },
     { errorDisplay: "inline" },
   );
   useUnsavedGuard(dirty && submit.status !== "success");
   const busy = submit.status === "pending";
+
+  const hoursRows = (
+    <>
+      <SettingRow
+        label="Length"
+        control={
+          <select
+            aria-label="Length of each booking"
+            className={SELECT}
+            value={draft.durationMin}
+            onChange={(e) => setDraft({ ...draft, durationMin: Number(e.target.value) })}
+          >
+            {LENGTH_CHOICES.map((m) => (
+              <option key={m} value={m}>
+                {lengthLabel(m)}
+              </option>
+            ))}
+          </select>
+        }
+      />
+      {draft.perDay ? (
+        <SettingRow
+          label="Hours"
+          hint="Your business hours, India time. Each day keeps its own."
+          value={hoursLabel(draft)}
+          action={
+            <button type="button" className={TEXT_ACTION} onClick={() => setDraft({ ...draft, perDay: null })}>
+              Use one time every day
+            </button>
+          }
+        />
+      ) : (
+        <>
+          <SettingRow
+            label="Hours"
+            hint={hoursHint}
+            control={
+              <span className="flex items-center gap-2">
+                <select
+                  aria-label="Bookings from"
+                  className={SELECT}
+                  value={draft.from}
+                  onChange={(e) => setDraft({ ...draft, from: Number(e.target.value), perDay: null })}
+                >
+                  {HOUR_CHOICES.map((h) => (
+                    <option key={h} value={h}>
+                      {hourLabel(h)}
+                    </option>
+                  ))}
+                </select>
+                <span aria-hidden className="text-ink-muted">
+                  –
+                </span>
+                <select
+                  aria-label="Bookings until"
+                  className={SELECT}
+                  value={draft.to}
+                  onChange={(e) => setDraft({ ...draft, to: Number(e.target.value), perDay: null })}
+                >
+                  {CLOSE_HOUR_CHOICES.map((h) => (
+                    <option key={h} value={h}>
+                      {hourLabel(h)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            }
+          />
+          <SettingRow
+            label="Days"
+            control={
+              <span role="group" aria-label="Days it takes bookings" className="flex flex-wrap gap-1.5">
+                {WEEKDAYS.map((w) => (
+                  <FilterChip
+                    key={w.day}
+                    label={w.short}
+                    active={draft.days.includes(w.day)}
+                    onClick={() => toggleDay(w.day)}
+                  />
+                ))}
+              </span>
+            }
+          />
+        </>
+      )}
+    </>
+  );
 
   return (
     <form
@@ -297,8 +427,24 @@ export function BookingSetup({
         />
         {inSheet ? (
           <div className="mt-5 space-y-6">
-            <SpreadsheetField session={session} value={sheet} onChange={setSheet} onlyWhenChoice={onlyHere} valid={valid} />
-            {sheetReady(sheet) ? (
+            <SpreadsheetField
+              session={session}
+              value={sheet}
+              onChange={setSheet}
+              // Once a file is chosen the question is answered.
+              allowNew={sheet.spreadsheetId === ""}
+              onlyWhenChoice={onlyHere}
+              valid={valid}
+            />
+            {filled ? (
+              <div>
+                <SettingRows className="border-b border-line">{hoursRows}</SettingRows>
+                <p className={`${FIELD_HINT} mt-2`}>
+                  One row for each free time. We add new days every day, and never touch a row you changed or deleted.
+                </p>
+              </div>
+            ) : null}
+            {!toMake && sheetReady(sheet) ? (
               <SheetTimes
                 times={times.data}
                 error={times.error}
@@ -319,88 +465,7 @@ export function BookingSetup({
             session={session}
             onlyWhenChoice={onlyHere}
           />
-          <SettingRow
-            label="Length"
-            control={
-              <select
-                aria-label="Length of each booking"
-                className={SELECT}
-                value={draft.durationMin}
-                onChange={(e) => setDraft({ ...draft, durationMin: Number(e.target.value) })}
-              >
-                {LENGTH_CHOICES.map((m) => (
-                  <option key={m} value={m}>
-                    {lengthLabel(m)}
-                  </option>
-                ))}
-              </select>
-            }
-          />
-          {draft.perDay ? (
-            <SettingRow
-              label="Hours"
-              hint="Your business hours, India time. Each day keeps its own."
-              value={hoursLabel(draft)}
-              action={
-                <button type="button" className={TEXT_ACTION} onClick={() => setDraft({ ...draft, perDay: null })}>
-                  Use one time every day
-                </button>
-              }
-            />
-          ) : (
-            <>
-              <SettingRow
-                label="Hours"
-                hint={hoursHint}
-                control={
-                  <span className="flex items-center gap-2">
-                    <select
-                      aria-label="Bookings from"
-                      className={SELECT}
-                      value={draft.from}
-                      onChange={(e) => setDraft({ ...draft, from: Number(e.target.value), perDay: null })}
-                    >
-                      {HOUR_CHOICES.map((h) => (
-                        <option key={h} value={h}>
-                          {hourLabel(h)}
-                        </option>
-                      ))}
-                    </select>
-                    <span aria-hidden className="text-ink-muted">
-                      –
-                    </span>
-                    <select
-                      aria-label="Bookings until"
-                      className={SELECT}
-                      value={draft.to}
-                      onChange={(e) => setDraft({ ...draft, to: Number(e.target.value), perDay: null })}
-                    >
-                      {CLOSE_HOUR_CHOICES.map((h) => (
-                        <option key={h} value={h}>
-                          {hourLabel(h)}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
-                }
-              />
-              <SettingRow
-                label="Days"
-                control={
-                  <span role="group" aria-label="Days it takes bookings" className="flex flex-wrap gap-1.5">
-                    {WEEKDAYS.map((w) => (
-                      <FilterChip
-                        key={w.day}
-                        label={w.short}
-                        active={draft.days.includes(w.day)}
-                        onClick={() => toggleDay(w.day)}
-                      />
-                    ))}
-                  </span>
-                }
-              />
-            </>
-          )}
+          {hoursRows}
         </SettingRows>
         )}
 

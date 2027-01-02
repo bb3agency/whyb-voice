@@ -32,6 +32,7 @@ ciphertext cannot be moved into another's row (`core/envelope.seal`). It is neve
 by any route — `credentials.py` has no read-back, only `last_four`.
 """
 
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import (
@@ -305,6 +306,25 @@ class JobActionSetting(PKMixin, TimestampMixin, Base):
     )
 
 
+class BookingSheet(PKMixin, TimestampMixin, Base):
+    """One tab of a client's own Google Sheet that holds free times (D-1427). What is in it stays
+    with Google: no name, number or time is kept here."""
+
+    __tablename__ = "booking_sheets"
+    __table_args__ = (UniqueConstraint("tenant_id", "spreadsheet_id", "worksheet"),)
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    spreadsheet_id: Mapped[str] = mapped_column(Text, nullable=False)
+    worksheet: Mapped[str] = mapped_column(Text, nullable=False)
+    #: We made the file for them, so the days to come are ours to add.
+    made: Mapped[bool] = mapped_column(nullable=False, server_default="false")
+    #: The last day we wrote times for. It only moves forward.
+    filled_to: Mapped[date | None] = mapped_column()
+    next_look_at: Mapped[datetime] = mapped_column(server_default=text("now()"), nullable=False)
+
+
 #: Where an invocation came from: a call, the background job that
 #: finished a slow in-call write, the post-call pipeline, or the client's Test button.
 INVOCATION_SOURCES = ("in_call", "background", "after_call", "test")
@@ -361,6 +381,7 @@ __all__ = [
     "ActionInvocation",
     "ActionSetup",
     "ActionTool",
+    "BookingSheet",
     "IntegrationCredential",
     "JobActionSetting",
 ]

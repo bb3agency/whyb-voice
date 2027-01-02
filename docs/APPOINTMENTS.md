@@ -307,3 +307,17 @@ written there as one the desk types is. Moving or cancelling it here does not ch
 **The set-up screen** reads `GET /v1/integrations/google-sheets/{connection}/spreadsheets/{id}/times`:
 headings, the four columns as matched, free and taken times, unreadable rows. No name or number is in
 the answer. A first row that holds a number, a day or a time is no heading row and is not shown.
+
+**A sheet we make** (`actions/sheet_filling`). "Make a new one" asks for the length, hours and days a
+calendar booking asks for. On Save it makes the file in the client's own Drive, in India's language and
+time zone, with our headings and a row for each time of the next `sheet_times_new_days` days, in one
+request. Its hours and length stay in the set-up, where the owner may change them.
+
+**The days to come** are added under what is there: a tick looks at each sheet every
+`sheet_times_look_minutes` and adds the days that have come within reach. `booking_sheets.filled_to`
+only moves forward, so a day whose rows the owner deleted is never written again; only times later than
+every time in the sheet are added, so a week they typed is not doubled; rows are appended, so no cell
+that holds anything is written; and the tab is held as a booking holds it. Holidays callers are told of
+are passed over. Left alone: a sheet the client brought, one whose headings are not all there, one no
+switched-on agent books into, and one Google does not let us write in. A day added and a holiday
+declared afterwards stays in the sheet and is not offered.

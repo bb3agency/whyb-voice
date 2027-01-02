@@ -627,6 +627,12 @@ export function readHours(description: string): { from: number; to: number } | n
 
 const TIME_FORMAT = "as YYYY-MM-DDTHH:MM in India time";
 
+/** The hours a draft stands for, in the shape the server keeps. */
+export function wireHours(d: BookingDraft): { [day in DayKey]?: OpenTimes } {
+  const windows = draftWindows(d);
+  return Object.fromEntries(WEEKDAYS.filter((w) => windows[w.day] !== undefined).map((w) => [w.key, windows[w.day]]));
+}
+
 /** The two `ToolIn` bodies that make up the booking job. */
 export function bookingTools(
   d: BookingDraft,
@@ -634,14 +640,7 @@ export function bookingTools(
 ): { check: ActionToolInput; book: ActionToolInput } {
   const length = `Each booking is ${lengthLabel(d.durationMin)}.`;
   const hours = hoursSentence(d);
-  const windows = draftWindows(d);
-  const rules = {
-    calendar_id: d.calendarId || "primary",
-    duration_min: d.durationMin,
-    hours: Object.fromEntries(
-      WEEKDAYS.filter((w) => windows[w.day] !== undefined).map((w) => [w.key, windows[w.day]]),
-    ),
-  };
+  const rules = { calendar_id: d.calendarId || "primary", duration_min: d.durationMin, hours: wireHours(d) };
   const base = {
     kind: "calendar" as const,
     provider: "google",
@@ -702,11 +701,13 @@ export function columnsProblem(c: SheetColumns): string | null {
 
 /**
  * The two bodies of a booking job kept in a sheet. Neither carries a waiting line: it would be
- * spoken as written, in English, whatever language the call is in.
+ * spoken as written, in English, whatever language the call is in. `filled`: a sheet we made, with
+ * the hours and the length of the days we add to it.
  */
 export function sheetBookingTools(
   s: SheetBooking,
   names: { check: string; book: string },
+  filled: BookingDraft | null = null,
 ): { check: ActionToolInput; book: ActionToolInput } {
   const base = {
     kind: "calendar" as const,
@@ -724,6 +725,7 @@ export function sheetBookingTools(
     name_header: s.columns.name,
     phone_header: s.columns.phone,
     start_param: "start",
+    ...(filled ? { hours: wireHours(filled), duration_min: filled.durationMin } : {}),
   };
   const ask = (name: string, description: string) => ({
     name,

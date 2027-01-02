@@ -25,6 +25,7 @@ rest/v4/spreadsheets.values/…):
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Final
 from urllib.parse import quote
 
@@ -32,6 +33,7 @@ from whyb_shared.extraction import ascii_digits
 
 from apps.api.actions import oauth
 from apps.api.actions.schema import PreparedRequest
+from apps.api.actions.sheet_times import DAY_ZERO
 from apps.api.core.settings import get_settings
 from apps.workers.google_sheets import SHEETS_BASE, a1_sheet, column_letter
 from apps.workers.sheets_sync import VALUE_INPUT_OPTION
@@ -199,6 +201,82 @@ def new_spreadsheet(*, title: str, worksheet: str, token: str) -> PreparedReques
     )
 
 
+def _text(value: str, *, bold: bool = False) -> dict[str, object]:
+    cell: dict[str, object] = {"userEnteredValue": {"stringValue": value}}
+    return cell | ({"userEnteredFormat": {"textFormat": {"bold": True}}} if bold else {})
+
+
+def _day_and_time(at: datetime) -> tuple[dict[str, object], dict[str, object]]:
+    """A day and a time as two cells Google keeps as such, so the owner may sort by them: days
+    since 30 December 1899, and a part of one (`sheet_times.DAY_ZERO`). The patterns are those of
+    …/sheets/api/guides/formats (read 2 Jan 2027)."""
+    wall = at.replace(tzinfo=None) - DAY_ZERO
+
+    def kept(number: float, kind: str, pattern: str) -> dict[str, object]:
+        return {
+            "userEnteredValue": {"numberValue": number},
+            "userEnteredFormat": {"numberFormat": {"type": kind, "pattern": pattern}},
+        }
+
+    return (
+        kept(float(wall.days), "DATE", "ddd d mmm yyyy"),
+        kept(wall.seconds / 86_400, "TIME", "h:mm am/pm"),
+    )
+
+
+def new_sheet_of_times(
+    *, title: str, worksheet: str, headings: list[str], times: list[datetime], token: str
+) -> PreparedRequest:
+    """A spreadsheet in the client's own Drive with these headings and a row for each time, in the
+    one request that makes it. In India's language and time zone, so a day its owner types as
+    05/01 is read as the fifth of January."""
+    rows = [{"values": [_text(heading, bold=True) for heading in headings]}]
+    rows += [{"values": list(_day_and_time(at))} for at in times]
+    return PreparedRequest(
+        method="POST",
+        url=f"{SHEETS_BASE}?fields=spreadsheetId,spreadsheetUrl",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        json_body={
+            "properties": {"title": title, "locale": "en_IN", "timeZone": "Asia/Kolkata"},
+            "sheets": [
+                {
+                    "properties": {"title": worksheet, "gridProperties": {"frozenRowCount": 1}},
+                    "data": [{"startRow": 0, "startColumn": 0, "rowData": rows}],
+                }
+            ],
+        },
+    )
+
+
+def add_rows(
+    *, spreadsheet_id: str, sheet_id: int, day: int, time: int, times: list[datetime], token: str
+) -> PreparedRequest:
+    """New rows with a day and a time in their columns, "after the last row with data in a sheet,
+    inserting new rows into the sheet if necessary" (`AppendCellsRequest`, the Sheets v4 discovery
+    document, revision 20261216), so no cell that holds anything is written."""
+    rows = []
+    for at in times:
+        values: list[dict[str, object]] = [{} for _ in range(max(day, time) + 1)]
+        values[day], values[time] = _day_and_time(at)
+        rows.append({"values": values})
+    return PreparedRequest(
+        method="POST",
+        url=f"{SHEETS_BASE}/{quote(spreadsheet_id, safe='')}:batchUpdate",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        json_body={
+            "requests": [
+                {
+                    "appendCells": {
+                        "sheetId": sheet_id,
+                        "rows": rows,
+                        "fields": "userEnteredValue,userEnteredFormat.numberFormat",
+                    }
+                }
+            ]
+        },
+    )
+
+
 def read_tabs(*, spreadsheet_id: str, token: str) -> PreparedRequest:
     return PreparedRequest(
         method="GET",
@@ -269,6 +347,7 @@ __all__ = [
     "LEGACY_CALL_COLUMN_HEADER",
     "LOOKUP_MAX_ROWS",
     "a1_sheet",
+    "add_rows",
     "append_row",
     "call_column",
     "cell",
@@ -277,6 +356,7 @@ __all__ = [
     "find_number",
     "find_row",
     "forget_call_columns",
+    "new_sheet_of_times",
     "new_spreadsheet",
     "picker_configured",
     "ranges_of",

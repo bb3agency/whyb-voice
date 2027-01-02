@@ -346,6 +346,17 @@
        "description": "How many days of the free times in a client's Google Sheet an agent offers."
       },
       {
+       "key": "sheet_times_new_days",
+       "label": "Days of times in a sheet we make",
+       "description": "How many days a sheet of free times we make for a client holds.",
+       "details": "New days are added each day, under what is there. Nothing the client wrote or deleted is touched."
+      },
+      {
+       "key": "sheet_times_look_minutes",
+       "label": "Look at sheets of free times every",
+       "description": "How often a client's sheet is read for days to add."
+      },
+      {
        "key": "appointment_least_notice_percent",
        "label": "Shortest notice for a reminder",
        "description": "With less than this share of the usual notice left, no reminder goes.",
