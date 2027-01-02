@@ -1,0 +1,48 @@
+{
+  "id": "book-into-my-sheet",
+  "title": "Keep your free times in a Google Sheet",
+  "kind": "how",
+  "questions": [
+    "Can the agent book into my Google Sheet?",
+    "How do I keep my free times in a spreadsheet?",
+    "How does the agent know which times are free?",
+    "Can you make a sheet of free times for me?"
+  ],
+  "also": [
+    "visit times in a sheet",
+    "slots in Excel",
+    "free slots",
+    "book without Google Calendar"
+  ],
+  "answer": "Your agent can book callers into a Google Sheet. One row is one time, and a row with no name in it is free.",
+  "steps": [
+    "Open [[Integrations]] and press [[Add an integration]] under [[Used on calls]].",
+    "Choose the one that books callers in.",
+    "Under [[Where do you keep your free times?]], choose [[Google Sheet]].",
+    "Pick [[Use one I have]], or [[Make a new one]] for a sheet filled from your hours.",
+    "Check [[Your columns]] and the free times shown, then press [[Save]].",
+    "Under [[Agents that may use it]], switch on your agents."
+  ],
+  "notes": [
+    "Repeat a time on another row to take one more person then.",
+    "Write a day and a time in each row. Rows we cannot read are named on that screen.",
+    "If the sheet cannot be opened on a call, the agent notes the time and says your team will confirm.",
+    "You are told once when few free times are left."
+  ],
+  "screen": "/c/{slug}/integrations",
+  "permission": "org:manage",
+  "related": [
+    "connect-an-app",
+    "bookings",
+    "what-an-agent-can-do-on-a-call"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/agents/actions/BookingSetup.tsx",
+    "apps/web/src/app/c/[slug]/agents/actions/SheetTimes.tsx",
+    "apps/web/src/app/c/[slug]/integrations/SharedSetups.tsx",
+    "apps/web/src/app/c/[slug]/integrations/SetupDrawer.tsx",
+    "apps/web/src/components/spreadsheetField.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/actions/sheet_booking.py"
+  ]
+}
