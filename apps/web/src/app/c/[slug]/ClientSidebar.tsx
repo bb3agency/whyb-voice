@@ -1,8 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useRef } from "react";
 
 import { AheadLink } from "@/components/console/aheadLink";
 import { PlaceIcon } from "@/components/console/placeMark";
@@ -11,7 +10,6 @@ import {
   SIDEBAR_FOOTER_CLASS,
   SIDEBAR_ROW_CLASS,
   SidebarBrand,
-  SidebarGroupBody,
   SidebarLabel,
   SidebarCollapseRow,
   sidebarFadeClass,
@@ -20,7 +18,7 @@ import {
   useCurrentRowInView,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
-import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, accountTourIdOf } from "@/lib/accountTour";
+import { ACCOUNT_TOUR_ATTR, accountTourIdOf } from "@/lib/accountTour";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useAppointmentsShown } from "@/lib/api/appointments";
 import { useFirstRun } from "@/lib/api/firstRun";
@@ -31,9 +29,8 @@ import { useOwnWords } from "@/lib/api/ownWords";
 import {
   clientNavigation,
   inAccountWords,
-  showsTrialNav,
+  noTestCallYet,
   sidebarEntries,
-  trialNavigation,
   withBookings,
   type NavEntry,
   type NavGroup,
@@ -102,18 +99,18 @@ export function ClientSidebar({
   // Every problem still unresolved, from the header bell's own query (same key, no extra request):
   // the number the bell's sentence and the dashboard give. What is new is the bell's badge.
   const waiting = useNotifications(session, BELL_ROWS).data?.attention_total;
-  // THE SHORT TRIAL SIDEBAR until the first test minute (founder, 28 Nov 2026). The
-  // agreements are asked for where they matter, in the Hear-it step's ticks, so the trial
-  // view carries no outstanding count; the server's gate is untouched by what is drawn here.
-  const trial = useTrialPanel(session);
-  const trialView = showsTrialNav(trial.data);
-  const firstRun = useFirstRun(session, trialView && !session.impersonateOrg);
+  // Until the first test minute the agreements are asked for where they matter, in the Hear-it
+  // step's ticks, so Settings carries no outstanding count, and Agents leads to the set-up that is
+  // due. Every entry is in sight from the first day (founder, 2 Jan 2027: no "Show less").
+  const newTrial = noTestCallYet(useTrialPanel(session).data);
+  const firstRun = useFirstRun(session, newTrial && !session.impersonateOrg);
+  const agentsTo = newTrial && firstRun.data?.due === true ? `/c/${slug}/agents/first` : undefined;
   const menu = withBookings(clientNavigation(slug), slug, useAppointmentsShown(session));
   const groups = inAccountWords(menu, slug, useOwnWords()).map((group) => ({
     ...group,
     items: group.items.map((item): NavItem =>
       item.href === `/c/${slug}/settings`
-        ? trialView
+        ? newTrial
           ? item
           : { ...item, badge: outstanding, badgeTone: "stop" }
         : item.href.endsWith("/attention")
@@ -121,23 +118,21 @@ export function ClientSidebar({
           : item,
     ),
   }));
-  // The SAME entry the header names — see `currentItem`. Compared by `href`, because the
-  // trial list relabels the agents entry into a copy of it.
+  // The SAME entry the header names — see `currentItem`.
   const current = currentItem(groups, pathname);
   const navRef = useRef<HTMLElement>(null);
   useCurrentRowInView(navRef, current?.href);
-  const everything = useShowEverything();
 
-  const renderItem = (item: NavItem | NavEntry, to: string = item.href) => {
+  const renderItem = (item: NavEntry) => {
     // An entry is open on every one of its screens, and "this page" only on its own.
     const here = item.href === current?.href;
-    const active = here || ("screens" in item && item.screens.some((screen) => screen.href === current?.href));
+    const active = here || item.screens.some((screen) => screen.href === current?.href);
     const tourId = accountTourIdOf(item.href.slice(`/c/${slug}`.length));
     return (
       <AheadLink
         key={item.href}
         {...(tourId ? { [ACCOUNT_TOUR_ATTR]: tourId } : {})}
-        href={href(to)}
+        href={href(item.href === `/c/${slug}/agents` ? (agentsTo ?? item.href) : item.href)}
         onClick={onClose}
         title={isCollapsed ? item.label : undefined}
         aria-current={here ? "page" : active ? "true" : undefined}
@@ -201,19 +196,11 @@ export function ClientSidebar({
 
       <nav ref={navRef} aria-label={say("Main menu")} className={sidebarNavClass}>
         <div>
-          {trialView ? (
-            <TrialNav
-              slug={slug}
-              groups={groups}
-              current={current}
-              agentsTo={firstRun.data?.due === true ? `/c/${slug}/agents/first` : undefined}
-              everything={everything}
-              isCollapsed={isCollapsed}
-              renderItem={renderItem}
-            />
-          ) : (
-            <Entries entries={sidebarEntries(groups)} renderItem={renderItem} />
-          )}
+          {sidebarEntries(groups).map((entry) => (
+            <div key={entry.href} className={entry.divider ? MENU_PART : undefined}>
+              {renderItem(entry)}
+            </div>
+          ))}
         </div>
       </nav>
 
@@ -232,114 +219,4 @@ export function ClientSidebar({
       </div>
     </NavDrawer>
   );
-}
-
-type RenderItem = (item: NavItem | NavEntry, to?: string) => ReactNode;
-
-/** The menu: twelve entries in four parts, all in sight (founder, 26 Dec 2026). */
-function Entries({ entries, renderItem }: { entries: NavEntry[]; renderItem: RenderItem }) {
-  return entries.map((entry) => (
-    <div key={entry.href} className={entry.divider ? MENU_PART : undefined}>
-      {renderItem(entry)}
-    </div>
-  ));
-}
-
-/**
- * The trial sidebar: the six entries a new owner needs before their first test call, then
- * "Show everything", which opens the full menu's other entries in place. Opened with no toggle when
- * the page shown is under one of those others.
- */
-function TrialNav({
-  slug,
-  groups,
-  current,
-  agentsTo,
-  everything,
-  isCollapsed,
-  renderItem,
-}: {
-  slug: string;
-  groups: NavGroup[];
-  current: NavItem | undefined;
-  /** Where "Your agent" leads while the first run is due; the roster otherwise. */
-  agentsTo: string | undefined;
-  everything: { on: boolean; set: (on: boolean) => void };
-  isCollapsed: boolean;
-  renderItem: RenderItem;
-}) {
-  const restId = useId();
-  const items = trialNavigation(groups, slug);
-  const shown = new Set(items.map((item) => item.href));
-  const billing = `/c/${slug}/billing`;
-  const agents = `/c/${slug}/agents`;
-  const entries = sidebarEntries(groups);
-  const rest = entries.filter((entry) => !shown.has(entry.href));
-  // A tab of an entry already in the short list (Call-backs) lights that entry.
-  const lit = entries.find((entry) => entry.screens.some((screen) => screen.href === current?.href));
-  const forced = current !== undefined && !shown.has(current.href) && !(lit && shown.has(lit.href));
-  const open = everything.on || forced;
-  const draw = (item: NavItem) => {
-    const screens = entries.find((entry) => entry.href === item.href)?.screens.filter((screen) => screen.href === item.href || !shown.has(screen.href));
-    return renderItem({ ...item, divider: false, screens: screens ?? [item] }, item.href === agents ? (agentsTo ?? item.href) : item.href);
-  };
-  return (
-    <>
-      <div className="mb-2">{items.filter((item) => item.href !== billing).map(draw)}</div>
-      <div className="mb-2 border-t border-line pt-2">
-        {items.filter((item) => item.href === billing).map(draw)}
-        {!forced && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={restId}
-            onClick={() => everything.set(!open)}
-            title={isCollapsed ? (open ? say("Show less") : say("Show everything")) : undefined}
-            {...(open ? {} : { [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU })}
-            className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink`}
-          >
-            <ChevronDown
-              aria-hidden
-              className={`h-4 w-4 shrink-0 text-ink-faint motion-safe:transition-transform motion-safe:duration-200 ${
-                open ? "rotate-180" : ""
-              }`}
-            />
-            <SidebarLabel isCollapsed={isCollapsed}>{open ? say("Show less") : say("Show everything")}</SidebarLabel>
-          </button>
-        )}
-      </div>
-      <SidebarGroupBody id={restId} open={open}>
-        <div className="pt-2">
-          <Entries entries={rest} renderItem={renderItem} />
-        </div>
-      </SidebarGroupBody>
-    </>
-  );
-}
-
-/** Per browser: whether the trial sidebar's "Show everything" was left open. */
-const SHOW_EVERYTHING_KEY = "whyb:sidebar-show-everything";
-
-/**
- * Read after mount rather than during render, so the server's HTML and the first client
- * render agree; the trial view itself waits on `GET /v1/trial`, so nothing visibly jumps.
- */
-function useShowEverything(): { on: boolean; set: (on: boolean) => void } {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    try {
-      setOn(window.localStorage.getItem(SHOW_EVERYTHING_KEY) === "1");
-    } catch {
-      // Storage blocked: the list starts short, and the button still opens it.
-    }
-  }, []);
-  const set = useCallback((next: boolean) => {
-    setOn(next);
-    try {
-      window.localStorage.setItem(SHOW_EVERYTHING_KEY, next ? "1" : "0");
-    } catch {
-      // Not remembered in this browser; the choice still holds for this visit.
-    }
-  }, []);
-  return { on, set };
 }

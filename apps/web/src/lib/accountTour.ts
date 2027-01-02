@@ -14,8 +14,7 @@ export type AccountTourId = "dashboard" | "agents" | "leads" | "credits";
 
 export const ACCOUNT_TOUR_ATTR = "data-tour-account";
 
-/** The mark on whatever opens the menu: the phone bar's More, the top bar's menu button, a free
- *  trial's Show everything. */
+/** The mark on whatever opens the menu: the phone bar's More, the top bar's menu button. */
 export const ACCOUNT_TOUR_MENU = "menu";
 
 /** `?tour=account` on the Dashboard opens the tour once (`AccountTour`). */

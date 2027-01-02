@@ -1,18 +1,18 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ClientRealmLayout from "@/app/c/[slug]/layout";
 import { SETTINGS_PAGES } from "@/app/c/[slug]/settings/SettingsScreen";
-import { clientNavigation, showsTrialNav, sidebarEntries, trialNavigation, TRIAL_AGENTS_LABEL } from "@/lib/clientNav";
+import { clientNavigation, noTestCallYet, sidebarEntries } from "@/lib/clientNav";
 import { placeOnScreen } from "@/lib/placeTabs";
 
 import { NOT_ON_TRIAL, problem, stillLoading, stubApi, type Routes } from "./harness";
 import { CLIENT_SHELL_ROUTES, LEGAL_READY } from "./fixtures/sharedReads";
 
 /*
- * THE CLIENT SIDEBAR: six entries and "Show everything" on a trial with no test minute used, the
- * thirteen entries for everyone else (D-1205), and never a hidden screen on a guess.
+ * THE CLIENT SIDEBAR: thirteen entries, all in sight, for every account (D-1205; a new trial's short
+ * list went on 2 Jan 2027).
  */
 
 const nav = vi.hoisted(() => ({ pathname: "/c/acme" }));
@@ -71,55 +71,24 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-describe("which sidebar an account gets", () => {
-  it("is the short list only on a trial with no test minute used", () => {
-    expect(showsTrialNav(FRESH_TRIAL)).toBe(true);
-    expect(showsTrialNav({ ...FRESH_TRIAL, minutes_used: 1 })).toBe(false);
-    expect(showsTrialNav(NOT_ON_TRIAL)).toBe(false);
-    expect(showsTrialNav(undefined)).toBe(false);
+describe("an account before its first test call", () => {
+  it("is a trial with no test minute used, and no account on a guess", () => {
+    expect(noTestCallYet(FRESH_TRIAL)).toBe(true);
+    expect(noTestCallYet({ ...FRESH_TRIAL, minutes_used: 1 })).toBe(false);
+    expect(noTestCallYet(NOT_ON_TRIAL)).toBe(false);
+    expect(noTestCallYet(undefined)).toBe(false);
   });
 
-  it("takes the six trial entries from the one navigation list, in order", () => {
-    const items = trialNavigation(clientNavigation("acme"), "acme").map((item) => item.label);
-    expect(items).toEqual(["Dashboard", TRIAL_AGENTS_LABEL, "Make a call", "Calls", "Pip", "Billing"]);
-  });
-});
-
-describe("the trial sidebar", () => {
-  it("shows six entries and Show everything, and no agreements count", async () => {
+  it("has the whole menu, its agreements counted only where they are asked for", async () => {
     await renderShell({ "/v1/trial": FRESH_TRIAL, "/v1/first-run": problem(404, { title: "Not found" }) });
-    await screen.findByRole("button", { name: "Show everything" });
-    expect(linkNames().slice(0, 6)).toEqual(["Dashboard", "Your agent", "Make a call", "Calls", "Pip", "Billing"]);
-    expect(screen.queryByLabelText("4 outstanding")).toBeNull();
-    expect(linkNames()).not.toContain("Settings");
+    await vi.waitFor(() => expect(linkNames()).toHaveLength(13));
+    await vi.waitFor(() => expect(screen.queryByLabelText("4 outstanding")).toBeNull());
   });
 
-  it("opens every other screen in place, and remembers it", async () => {
-    await renderShell({ "/v1/trial": FRESH_TRIAL, "/v1/first-run": problem(404, { title: "Not found" }) });
-    const more = await screen.findByRole("button", { name: "Show everything" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    await act(async () => {
-      fireEvent.click(more);
-    });
-    expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
-    expect(linkNames()).toContain("Settings");
-    expect(linkNames().filter((name) => name === "Dashboard")).toHaveLength(1);
-    expect(window.localStorage.getItem("whyb:sidebar-show-everything")).toBe("1");
-  });
-
-  it("leads Your agent to Meet your agent while the first run is due", async () => {
+  it("goes from Agents to the set-up while that is due", async () => {
     await renderShell({ "/v1/trial": FRESH_TRIAL, "/v1/first-run": FIRST_RUN_DUE });
-    const agent = await screen.findByRole("link", { name: "Your agent" });
-    await vi.waitFor(() => expect(agent.getAttribute("href")).toBe("/c/acme/agents/first"));
-  });
-
-  it("opens the rest by itself on a screen outside the six", async () => {
-    nav.pathname = "/c/acme/settings/team";
-    await renderShell({ "/v1/trial": FRESH_TRIAL, "/v1/first-run": problem(404, { title: "Not found" }) });
-    const settings = await within(sidebar()).findByRole("link", { name: "Settings" });
-    expect(settings.getAttribute("aria-current")).toBe("true");
-    expect(settings.closest("[inert]")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show everything" })).toBeNull();
+    const agents = await within(sidebar()).findByRole("link", { name: "Agents" });
+    await vi.waitFor(() => expect(agents.getAttribute("href")).toBe("/c/acme/agents/first"));
   });
 });
 
@@ -129,11 +98,10 @@ describe("the full sidebar", () => {
     "Calls", "Leads", "Performance", "Integrations", "Billing", "Settings",
   ];
 
-  it("shows while the trial read is in flight, so no screen hides on a guess", async () => {
+  it("is whole while the account is still being read", async () => {
     await renderShell({ "/v1/trial": stillLoading(), "/v1/legal/readiness": LEGAL_READY });
     // The account's own word for its people arrives a moment after the shell.
     await vi.waitFor(() => expect(linkNames()).toEqual(ALL_ENTRIES));
-    expect(screen.queryByRole("button", { name: "Show everything" })).toBeNull();
   });
 
   it("is thirteen entries, with the agreements count on Settings", async () => {

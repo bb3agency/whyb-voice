@@ -283,37 +283,10 @@ export function sidebarEntries(groups: NavGroup[]): NavEntry[] {
 }
 
 /**
- * THE SHORT TRIAL SIDEBAR (founder, 28 Nov 2026): what a trial owner needs before their first
- * test call, in this order. Paths under `/c/<slug>`; `""` is the dashboard. The last one sits
- * under a hairline, apart from the daily ones.
- *
- * A FILTER over `clientNavigation()` rather than a second list, so this file stays the one
- * literal `screens_test.py` parses and Pip can still name every screen.
+ * On a free trial with no test minute used: the account's set-up is still ahead of it. False while
+ * `GET /v1/trial` loads or after it fails, so nothing is said of an account on a guess.
  */
-export const TRIAL_NAV_PATHS = ["", "/agents", "/make-a-call", "/calls", "/assistant", "/billing"] as const;
-
-/** What the trial sidebar calls the agents entry: a new owner has one agent, not a roster. */
-export const TRIAL_AGENTS_LABEL = "Your agent";
-
-/**
- * The trial sidebar's entries, in `TRIAL_NAV_PATHS` order, taken from `groups` so account
- * words and badges carry over. A path the navigation does not have is skipped, never made up.
- */
-export function trialNavigation(groups: NavGroup[], slug: string): NavItem[] {
-  const byHref = new Map(groups.flatMap((group) => group.items).map((item) => [item.href, item]));
-  return TRIAL_NAV_PATHS.flatMap((path) => {
-    const item = byHref.get(`/c/${slug}${path}`);
-    if (!item) return [];
-    return [path === "/agents" ? { ...item, label: sayGiven(TRIAL_AGENTS_LABEL) } : item];
-  });
-}
-
-/**
- * Does this account get the short sidebar? Only on a trial with no test minute used yet, and
- * only once `GET /v1/trial` has answered: while it loads, or after it fails, the full sidebar
- * shows, because hiding screens on a guess would hide them from an account that needs them.
- */
-export function showsTrialNav(trial: { on_trial: boolean; minutes_used: number } | undefined): boolean {
+export function noTestCallYet(trial: { on_trial: boolean; minutes_used: number } | undefined): boolean {
   return trial !== undefined && trial.on_trial && trial.minutes_used === 0;
 }
 

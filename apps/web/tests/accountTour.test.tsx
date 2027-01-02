@@ -60,17 +60,6 @@ describe("the account tour", () => {
     expect(step("credits").note?.(document)).toBe("It is in this menu.");
   });
 
-  it("points at Show everything for what a free trial's menu keeps folded away", () => {
-    document.body.innerHTML =
-      '<button data-tour-account="menu">Show everything</button><div inert><a data-tour-account="leads">Leads</a></div>';
-    const [toggle, leads] = [document.querySelector("button")!, document.querySelector("a")!];
-    layOut(toggle, 8, 300);
-    layOut(leads, 8, 340);
-    expect(step("leads").target(document)).toBe(toggle);
-    expect(step("leads").note?.(document)).toBe("It is in this menu.");
-    document.body.innerHTML = "";
-  });
-
   it("follows what it points at when something arriving late moves it", async () => {
     let resized: () => void = () => {};
     vi.stubGlobal(

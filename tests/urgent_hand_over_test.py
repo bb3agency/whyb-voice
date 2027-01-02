@@ -517,7 +517,9 @@ async def test_phones_nobody_says_anything_about_are_given_up_soon_after_the_cal
     await voice_calls.sweep_voice_calls({})
     row = await records.read_call(handle)
     assert row.settled_at is not None and row.hand_over_status is None
-    assert [name for name, _ in told] == ["ringing", "missed"]
+    # The sweep is every account's: a call another test left behind is told of too.
+    ours = [name for name, record in told if record["tenant_id"] == place.tenant]
+    assert ours == ["ringing", "missed"]
 
 
 async def test_a_talk_too_short_to_be_one_tells_the_team_who_picked_up(

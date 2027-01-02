@@ -39,7 +39,6 @@ import { say } from "@/lib/words/say";
  * `grid-template-columns: 1fr -> 0fr` exists to animate to a CONTENT-DERIVED size, which
  * `width` cannot do. Both of this panel's sizes are FIXED numbers, so plain `width` is the
  * correct tool and the grid trick would only add a wrapper element and an indirection.
- * (It IS used, once, where the size genuinely is content-derived: `SidebarGroupBody` below.)
  *
  * ## What was taken from the sidebar-performance literature, and what was left
  *
@@ -371,28 +370,6 @@ export function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: st
       touches.forEach((name) => list.removeEventListener(name, stop));
     };
   }, [nav, href]);
-}
-
-/**
- * A nav group's entries, closing VERTICALLY when its heading is pressed — a
- * grid row from `1fr` to `0fr`, because `height` cannot animate to or from `auto` and a group is as
- * tall as its entries.
- *
- * `inert` while closed, not `hidden`: `hidden` would end the transition on its first frame,
- * and `inert` still takes the clipped links out of the tab order and the accessibility tree.
- */
-export function SidebarGroupBody({ id, open, children }: { id?: string; open: boolean; children: ReactNode }) {
-  return (
-    <div
-      id={id}
-      inert={!open}
-      className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out ${
-        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-      }`}
-    >
-      <div className="min-h-0 overflow-hidden">{children}</div>
-    </div>
-  );
 }
 
 /**

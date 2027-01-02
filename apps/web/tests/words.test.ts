@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import te from "@/lib/words/te.json";
 import { SAVED_GOES_LIVE_LATER } from "@/lib/api/phoneServiceCodes";
-import { clientNavigation, TRIAL_AGENTS_LABEL } from "@/lib/clientNav";
+import { clientNavigation } from "@/lib/clientNav";
 
 /**
  * EVERY SENTENCE HAS ITS TELUGU, AND EVERY TELUGU HAS ITS SENTENCE. The calls of `say`, `sayCount`
@@ -78,7 +78,7 @@ describe("the Telugu words", () => {
 
   it("have the whole menu, and nothing this app does not hold", () => {
     const menu = clientNavigation("asha").flatMap((group) => [group.heading, ...group.items.map((item) => item.label)]);
-    const wanted = [...menu, TRIAL_AGENTS_LABEL].filter((label): label is string => label !== null && label !== "Pip");
+    const wanted = menu.filter((label): label is string => label !== null && label !== "Pip");
     expect(wanted.filter((label) => !Object.hasOwn(te.menu, label))).toEqual([]);
     const held = (english: string) =>
       english === SAVED_GOES_LIVE_LATER || literals.has(english) || literals.has(english.replace(/\{\w+\}/g, "{}")) || literals.has(english.replace(/s$/, "")) || /^(New|Contacted|Interested|Won|Lost)$/.test(english);
