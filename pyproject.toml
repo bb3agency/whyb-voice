@@ -271,6 +271,9 @@ module = [
     # touches four of its names and holds nothing it returns as `Any` beyond the cell
     # values, which `_cell_text` narrows by isinstance before using.
     "openpyxl.*",
+    # lameenc 1.9.0 is one compiled module with no types. `crm/mp3.py` turns what it hands
+    # back into `bytes` where it is made.
+    "lameenc",
 ]
 ignore_missing_imports = true
 
