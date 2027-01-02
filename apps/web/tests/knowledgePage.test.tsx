@@ -186,6 +186,14 @@ describe("the questions waiting", () => {
     await renderClientPage(<QuestionsPage />, { ...base, "/v1/teach/questions": { items: [items[2]], open_count: 1 } });
     expect(await screen.findAllByText("Callers are likely to ask this")).toHaveLength(1);
     expect(screen.queryByText("Asked most")).toBeNull();
+    cleanup();
+    // Each asked once, and two asked as often as each other.
+    for (const callers of [1, 4]) {
+      await renderClientPage(<QuestionsPage />, { ...base, "/v1/teach/questions": { items: [question("x", { callers }), question("y", { callers })], open_count: 2 } });
+      expect(await screen.findByLabelText("Your answer to: Question x?")).toBeTruthy();
+      expect(screen.queryByText("Asked most")).toBeNull();
+      cleanup();
+    }
   });
 
   it("keeps an answer typed on a card where it is when the one before it is settled", async () => {
