@@ -414,6 +414,8 @@ TENANT_TABLES = [
     # The Google Sheets of linked forms and the rows read from them (D-1416).
     "form_sheets",
     "form_sheet_rows",
+    # The sheets of free times agents book into (D-1427).
+    "booking_sheets",
     "outbound_webhooks",
     # The pull feed (D-1049): one row per event at fan-out, deleted after 30 days and by
     # erasure; and one durable position per API key reading it.

@@ -744,19 +744,6 @@ class CallTranslationOut(Strict):
     translation_state: TranslationState
 
 
-class RecordingDownloadOut(Strict):
-    """A short-lived link that SAVES the recording rather than playing it.
-
-    Signed with `Content-Disposition: attachment` and `filename`, so the browser downloads
-    it under a name that carries the business and the IST time of the call and never the
-    caller's number. `filename` is repeated here so the screen can say what it saved.
-    """
-
-    url: str
-    filename: str
-    expires_in_s: int
-
-
 class RecordingLinkOut(Strict):
     """A short-lived link to OUR copy of a call's audio, and what the player needs to
     render before a single byte of it has arrived.
@@ -1885,6 +1872,8 @@ AttentionKind = Literal[
     "booking_needs_you",
     # D-1370: a booking somebody cancelled on a call, while its time can still be given away.
     "booking_cancelled",
+    # D-1427: few free times left in a sheet a live campaign or line books into (a LIVE state).
+    "few_times",
 ]
 
 
@@ -1907,6 +1896,9 @@ class AttentionItemOut(Strict):
     occurred_at: datetime
     # Realm-relative link to the screen where the fix lives, e.g. "/leads".
     href: str | None
+    # An https address outside the console where the fix is made, which the row's button opens in
+    # place of `href`: a client's own Google Sheet.
+    opens: str | None = None
 
 
 class AttentionOut(Strict):
@@ -2149,7 +2141,6 @@ __all__ = [
     "LeadUpdateIn",
     "PerformanceFunnelOut",
     "PerformanceOut",
-    "RecordingDownloadOut",
     "RecordingLinkOut",
     "SavedViewFilters",
     "SavedViewIn",

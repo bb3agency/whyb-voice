@@ -1235,7 +1235,14 @@ def install_middleware(
             "X-Upload-Text-Of",
         ],
         # `Date`: the consoles tell a wrong computer clock from it (`lib/serverClock.ts`).
-        expose_headers=[CORRELATION_HEADER, "Date", "Idempotent-Replayed", "Retry-After"],
+        # `Content-Disposition`: the name a downloaded recording is saved under.
+        expose_headers=[
+            CORRELATION_HEADER,
+            "Content-Disposition",
+            "Date",
+            "Idempotent-Replayed",
+            "Retry-After",
+        ],
     )
     app.add_middleware(SecurityHeadersMiddleware)
     # OUTERMOST, so §3's "echo on response" holds for the responses the layers below

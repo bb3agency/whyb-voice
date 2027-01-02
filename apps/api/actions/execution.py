@@ -78,7 +78,7 @@ from apps.api.actions.schema import (
     WhatsAppConfig,
     lead_field_key,
 )
-from apps.api.actions.service import LoadedTool
+from apps.api.actions.service import LoadedTool, kept_in_a_sheet
 from apps.api.agents.business_hours import UNTIL_MIDNIGHT, day_sittings
 from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
@@ -1322,6 +1322,11 @@ async def _run_calendar(
     client: httpx.AsyncClient,
     call: CallFacts,
 ) -> ExecutionResult:
+    if kept_in_a_sheet(tool):
+        # Imported here: it runs on this module's requests and refusals.
+        from apps.api.actions import sheet_booking
+
+        return await sheet_booking.run(session, tool=tool, values=values, client=client, call=call)
     config = CalendarConfig.model_validate(tool.config)
     raw_start = values.get(config.start_param) if config.start_param else None
     if not raw_start:

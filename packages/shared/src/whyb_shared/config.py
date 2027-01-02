@@ -1195,6 +1195,14 @@ class Settings(BaseSettings):
     #: Whether events a client types into Google themselves are brought in (D-1333), when they
     #: carry a phone number. The founder's choice, 29 Dec 2026; each client can turn it off.
     appointment_calendar_new_events: bool = True
+    #: How many days ahead the free times in a client's own Google Sheet are offered (D-1427).
+    sheet_times_days_ahead: int = Field(default=60, ge=7, le=365)
+    #: How many days of times a sheet we make for a client holds, kept so by a daily adding of
+    #: days, and how often the sheets agents book into are looked at.
+    sheet_times_new_days: int = Field(default=30, ge=7, le=90)
+    sheet_times_look_minutes: int = Field(default=60, ge=5, le=1440)
+    #: The owner is told once as the free times of a sheet come down to this many.
+    sheet_times_low: int = Field(default=5, ge=0, le=100)
     #: A campaign that plays a message instead of its agent talking (D-1335). A played call is
     #: charged per started step, at the price fixed on it when it was dialled.
     played_message_step_inr: Decimal = Field(default=Decimal("0.75"), gt=0, le=100)

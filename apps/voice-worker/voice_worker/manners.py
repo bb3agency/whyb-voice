@@ -169,6 +169,7 @@ class Conductor:
         leaving: Callable[[], Coroutine[Any, Any, None]],
         doing_something: Callable[[], bool] = lambda: False,
         on_hold: Callable[[], bool] = lambda: False,
+        said_its_close: Callable[[], bool] = lambda: False,
         line_is_broken: Callable[[], bool] = lambda: False,
         now: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -183,6 +184,8 @@ class Conductor:
         self._doing_something = doing_something
         #: The caller asked for a minute, so the quiet is theirs to end.
         self._on_hold = on_hold
+        #: The agent's last words ended the call, whether or not the model hung up after them.
+        self._said_its_close = said_its_close
         #: Their sound is measured to break up now, and the console lets the agent say so.
         self._line_is_broken = line_is_broken
         self._leaving: asyncio.Task[None] | None = None
@@ -1199,6 +1202,9 @@ class Conductor:
             if now - self._last_sound >= self._manners.goodbye_wait_ms / 1000:
                 await self.finish("agent_finished")
             return
+        if self._over_and_quiet(now):
+            await self.finish("agent_finished")
+            return
         if self._late_at is not None:
             assert self._model is not None
             if self._model.asked_at > self._late_at:
@@ -1232,6 +1238,18 @@ class Conductor:
             and now - self._last_sound >= manners.nudge_after_s
         ):
             await self._nudge(doing_something=self._doing_something())
+
+    def _over_and_quiet(self, now: float) -> bool:
+        """The close has been said and nobody answers it. Twice the wait after a goodbye: a thank
+        you is often answered, and one who has more to say needs a moment to begin."""
+        wait_ms = 2 * self._manners.goodbye_wait_ms
+        return (
+            self.may_hang_up
+            and not (self._nudges or self._listens or self._caller_speaking)
+            and now - self._last_sound >= wait_ms / 1000
+            and self._ledger.quiet_ms() >= wait_ms
+            and self._said_its_close()
+        )
 
     def _silent_too_long(self, now: float) -> bool:
         """The client's own limit, with time to answer the last question."""

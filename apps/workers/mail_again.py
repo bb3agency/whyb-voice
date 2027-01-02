@@ -52,6 +52,7 @@ JOBS: Final = frozenset(
         "notify_comp",
         "notify_credit_lapsing",
         "notify_endpoint_paused",
+        "notify_few_times_left",
         "notify_hot_lead",
         "notify_kyc_decision",
         "notify_low_balance",

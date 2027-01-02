@@ -57,6 +57,9 @@ dependencies = [
     # before calls are moved there (`engine/loop_check.py`). Already locked as uvicorn[standard]'s
     # dependency, so the lockfile gains no package: only this member's dependency edge.
     "websockets>=15.0",
+    # A recording downloaded as an MP3 (`crm/mp3.py`). Bindings to LAME with the encoder inside
+    # the wheel: no dependency and no install hook (pypi.org/pypi/lameenc/json, 2 Jan 2027).
+    "lameenc>=1.9.0",
 ]
 
 # Virtual member: run from the repo root as `apps.api.main:app`, never installed.

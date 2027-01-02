@@ -43,6 +43,8 @@ export type ActionRun = Schemas["InvocationOut"];
 /** The accounts a client connects by signing in to them, not by pasting a key. */
 export type OAuthKind = "google_calendar" | "google_sheets" | "zoho_crm" | "hubspot";
 export type SheetsPicker = Schemas["SheetsPickerOut"];
+/** The free and taken times in one tab of the owner's sheet (D-1427). */
+export type SheetTimes = Schemas["SheetTimesOut"];
 
 /** A short-lived token and key for Google's file picker on the owner's own connection. */
 export function openSheetsPicker(session: Session, credentialId: string): Promise<SheetsPicker> {
@@ -70,6 +72,8 @@ export const actionKeys = {
   jobs: (org: string) => ["actions", org, "job"] as const,
   tabs: (org: string, credentialId: string, spreadsheetId: string) =>
     ["actions", "sheet-tabs", org, credentialId, spreadsheetId] as const,
+  times: (org: string, credentialId: string, spreadsheetId: string, asked: string) =>
+    ["actions", "sheet-times", org, credentialId, spreadsheetId, asked] as const,
   log: (org: string, agentId: string, toolId: string) =>
     ["actions", org, agentId, "log", toolId] as const,
 };
@@ -329,6 +333,18 @@ export function useCreateSpreadsheet(session: Session) {
   });
 }
 
+/** A new sheet of free times in the connected Google account's own Drive, with its times in it. */
+export function useMakeTimesSheet(session: Session) {
+  return useMutation({
+    mutationFn: ({ credentialId, ...body }: Schemas["NewSheetOfTimesIn"] & { credentialId: string }) =>
+      apiRequest<Schemas["NewSheetOfTimesOut"]>(
+        session,
+        `/v1/integrations/google-sheets/${encodeURIComponent(credentialId)}/times-sheets`,
+        { method: "POST", body },
+      ),
+  });
+}
+
 /** The tabs of a spreadsheet the owner chose, so a tab is picked and never typed. */
 export function useSheetTabs(
   session: Session,
@@ -343,6 +359,29 @@ export function useSheetTabs(
         `/v1/integrations/google-sheets/${encodeURIComponent(credentialId)}/spreadsheets/${encodeURIComponent(spreadsheetId)}/tabs`,
       ),
     enabled: Boolean(credentialId && spreadsheetId),
+    retry: false,
+  });
+}
+
+/** What that tab holds now: its headings, which column is which, and the times to come. `columns`
+ *  are the headings the owner chose; an empty one is matched from the headings. */
+export function useSheetTimes(
+  session: Session,
+  sheet: { credentialId: string; spreadsheetId: string; worksheet: string },
+  columns: Readonly<Record<"day" | "time" | "name" | "phone", string>>,
+): UseQueryResult<SheetTimes> {
+  const asked = new URLSearchParams({ worksheet: sheet.worksheet });
+  for (const [part, heading] of Object.entries(columns)) if (heading) asked.set(part, heading);
+  return useQuery({
+    queryKey: actionKeys.times(session.orgSlug, sheet.credentialId, sheet.spreadsheetId, asked.toString()),
+    queryFn: () =>
+      apiRequest<SheetTimes>(
+        session,
+        `/v1/integrations/google-sheets/${encodeURIComponent(sheet.credentialId)}/spreadsheets/${encodeURIComponent(sheet.spreadsheetId)}/times?${asked.toString()}`,
+      ),
+    enabled: Boolean(sheet.credentialId && sheet.spreadsheetId && sheet.worksheet),
+    // Another column of the same tab: what was read stays on screen until the new answer.
+    placeholderData: (held, was) => (was?.queryKey[4] === sheet.spreadsheetId ? held : undefined),
     retry: false,
   });
 }
@@ -456,7 +495,7 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   link_sent: "Payment link sent",
   not_delivered: "Sent, but WhatsApp could not deliver it",
   booked: "Booked",
-  checked: "Checked the calendar",
+  checked: "Checked the free times",
   found: "Found",
   not_found: "Not found",
   row_added: "Row added",
@@ -472,6 +511,8 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   reask_locked: "Caller said no recently, not asked again",
   blocked: "Number may not be contacted",
   slot_taken: "Slot already taken",
+  no_such_time: "Not one of your times",
+  no_name: "No name given",
   timeout: "Took too long",
   sheet_not_shared: "Sheet not chosen for WHYB Voice",
   trial_payment_links: "Not on a free trial",
@@ -487,10 +528,13 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   sheet_error: "Sheet could not be updated",
   sheet_tab_missing: "The tab is not in the sheet",
   sheet_column_missing: "A column is missing from the sheet",
+  sheet_heading_missing: "A heading was not found in the sheet",
+  sheet_read_only: "Sheet cannot be changed",
+  sheet_times_too_many: "The tab has too many rows",
   sheet_too_large: "The sheet is too big to use",
   sheet_busy: "Sheet was busy, trying again",
   crm_busy: "CRM was busy, trying again",
-  calendar_busy: "Calendar was busy, try again",
+  calendar_busy: "Another booking was being made",
   misconfigured: "Action set up incompletely",
   missing_template_value: "A message detail is missing",
   no_amount: "No amount given",
@@ -512,6 +556,9 @@ export const RUN_STATUS_NEXT: Record<string, string> = {
   auth_unavailable: "Run the test again in a minute.",
   sheet_not_shared: "Choose the spreadsheet again in Google's file picker.",
   sheet_column_missing: "Add the column to row 1 of the sheet, spelled as here.",
+  sheet_heading_missing: "Give the heading its name again in row 1, or choose the columns again.",
+  sheet_read_only: "Let this Google account make changes to it, or choose another sheet.",
+  sheet_times_too_many: "Move the days that are over to another tab.",
   sheet_tab_missing: "Name the tab in Google Sheets as it is here, or choose the tab again.",
   sheet_too_large: "Use a smaller sheet, or move older rows to another tab.",
   sheet_busy: "Run the test again in a minute.",

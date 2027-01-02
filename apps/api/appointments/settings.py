@@ -230,7 +230,8 @@ async def _booking_calendar(session: AsyncSession) -> CalendarRef | None:
         await session.execute(
             text(
                 "SELECT credential_id, coalesce(config->>'calendar_id', 'primary') "
-                "FROM action_tools WHERE kind = 'calendar' AND credential_id IS NOT NULL "
+                "FROM action_tools WHERE kind = 'calendar' AND provider IS DISTINCT FROM 'sheet' "
+                "AND credential_id IS NOT NULL "
                 "AND config->>'operation' = 'book' ORDER BY enabled DESC, created_at, id LIMIT 1"
             )
         )

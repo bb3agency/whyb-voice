@@ -8523,7 +8523,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Short-lived link that SAVES the recording — owner-only, audited apart from play */
+        /** The recording as an MP3 to save: owner-only, audited apart from play */
         get: operations["download_recording_v1_calls__call_id__recording_download_get"];
         put?: never;
         post?: never;
@@ -14670,6 +14670,44 @@ export interface paths {
         get: operations["spreadsheet_tabs_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__tabs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The free and taken times kept in a tab of the account's own Google Sheet
+         * @description `day`, `time`, `name`, `phone`: the headings the owner chose. One left out is matched from
+         *     the headings themselves.
+         */
+        get: operations["read_sheet_times_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__times_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/google-sheets/{credential_id}/times-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a sheet of free times in the connected Google account's own Drive */
+        post: operations["make_sheet_of_times_v1_integrations_google_sheets__credential_id__times_sheets_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23685,12 +23723,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged" | "whatsapp_stopped" | "papers_refused" | "booking_needs_you" | "booking_cancelled";
+            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged" | "whatsapp_stopped" | "papers_refused" | "booking_needs_you" | "booking_cancelled" | "few_times";
             /**
              * Occurred At
              * Format: date-time
              */
             occurred_at: string;
+            /** Opens */
+            opens?: string | null;
             /** Rule */
             rule: string | null;
             /** Title */
@@ -24261,6 +24301,23 @@ export interface components {
              * @enum {string}
              */
             state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "paused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
+        };
+        /**
+         * BookingWindow
+         * @description One day's booking hours, India time, in the business profile's shape. `closes` at or
+         *     before `opens` runs past midnight into the next day (`agents/business_hours`), so
+         *     `18:00`-`02:00` is an evening into the night and `00:00`-`00:00` is the whole day. A day
+         *     open twice also gives when it shuts in between (`shut_from`) and when it `opens_again`.
+         */
+        BookingWindow: {
+            /** Closes */
+            closes: string;
+            /** Opens */
+            opens: string;
+            /** Opens Again */
+            opens_again?: string | null;
+            /** Shut From */
+            shut_from?: string | null;
         };
         /** BootstrapConfirmIn */
         BootstrapConfirmIn: {
@@ -40840,6 +40897,27 @@ export interface components {
              */
             step: "not_started" | "business" | "certificate" | "waiting" | "choose" | "confirm" | "line" | "done";
         };
+        /** NewSheetOfTimesIn */
+        NewSheetOfTimesIn: {
+            /** Duration Min */
+            duration_min: number;
+            /** Hours */
+            hours: {
+                [key: string]: components["schemas"]["BookingWindow"] | null;
+            };
+            /** Title */
+            title: string;
+        };
+        /** NewSheetOfTimesOut */
+        NewSheetOfTimesOut: {
+            columns: components["schemas"]["SheetColumnsOut"];
+            /** Spreadsheet Id */
+            spreadsheet_id: string;
+            /** Url */
+            url: string;
+            /** Worksheet */
+            worksheet: string;
+        };
         /** NewSpreadsheetIn */
         NewSpreadsheetIn: {
             /** Title */
@@ -45911,22 +45989,6 @@ export interface components {
             superseded_plan_id: string | null;
         };
         /**
-         * RecordingDownloadOut
-         * @description A short-lived link that SAVES the recording rather than playing it.
-         *
-         *     Signed with `Content-Disposition: attachment` and `filename`, so the browser downloads
-         *     it under a name that carries the business and the IST time of the call and never the
-         *     caller's number. `filename` is repeated here so the screen can say what it saved.
-         */
-        RecordingDownloadOut: {
-            /** Expires In S */
-            expires_in_s: number;
-            /** Filename */
-            filename: string;
-            /** Url */
-            url: string;
-        };
-        /**
          * RecordingLinkOut
          * @description A short-lived link to OUR copy of a call's audio, and what the player needs to
          *     render before a single byte of it has arrived.
@@ -48602,6 +48664,30 @@ export interface components {
             /** Heading */
             heading: string;
         };
+        /**
+         * SheetColumnsOut
+         * @description The heading of each column; null where none is chosen or none seems to be it.
+         */
+        SheetColumnsOut: {
+            /** Day */
+            day: string | null;
+            /** Name */
+            name: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Time */
+            time: string | null;
+        };
+        /** SheetDayOut */
+        SheetDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Times */
+            times: components["schemas"]["SheetTimeOut"][];
+        };
         /** SheetEndpointOut */
         SheetEndpointOut: {
             /** Active */
@@ -48648,6 +48734,36 @@ export interface components {
         SheetTabsOut: {
             /** Tabs */
             tabs: string[];
+        };
+        /** SheetTimeOut */
+        SheetTimeOut: {
+            /** At */
+            at: string;
+            /** Free */
+            free: boolean;
+        };
+        /** SheetTimesOut */
+        SheetTimesOut: {
+            columns: components["schemas"]["SheetColumnsOut"];
+            /** Days */
+            days: components["schemas"]["SheetDayOut"][];
+            /** Free */
+            free: number;
+            /** Headings */
+            headings: string[];
+            /** Made */
+            made: boolean;
+            /** Unread */
+            unread: components["schemas"]["SheetUnreadOut"][];
+            /** Unread Rows */
+            unread_rows: number;
+        };
+        /** SheetUnreadOut */
+        SheetUnreadOut: {
+            /** Holds */
+            holds: string;
+            /** Row */
+            row: number;
         };
         /**
          * SheetsPickerOut
@@ -71910,7 +72026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecordingDownloadOut"];
+                    "audio/mpeg": unknown;
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -83609,6 +83725,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetTabsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_sheet_times_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__times_get: {
+        parameters: {
+            query: {
+                worksheet: string;
+                day?: string | null;
+                time?: string | null;
+                name?: string | null;
+                phone?: string | null;
+            };
+            header?: never;
+            path: {
+                credential_id: string;
+                spreadsheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetTimesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    make_sheet_of_times_v1_integrations_google_sheets__credential_id__times_sheets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                credential_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSheetOfTimesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewSheetOfTimesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

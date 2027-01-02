@@ -207,7 +207,7 @@ PLACEHOLDER_MEANINGS: Final[dict[str, str]] = {
         "words, like 'Take bookings'; an empty string when callers neither book nor order"
     ),
     "booking_job_line": (
-        "one line saying the agent can check the calendar and book callers in or take their "
+        "one line saying the agent can check the free times and book callers in or take their "
         "orders; an empty string when callers neither book nor order"
     ),
     "teach_note": (

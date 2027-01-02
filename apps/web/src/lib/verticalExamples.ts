@@ -129,7 +129,7 @@ const CUSTOM: VerticalExamples = {
     "Never promise anything you have not checked.\nAlways offer a callback if unsure.",
   leadSearch: "a call back on Saturday",
   bookingJobTitle: "Take bookings",
-  bookingJobLine: "Your agent can check your Google Calendar and book callers in.",
+  bookingJobLine: "Your agent offers your free times and books callers in.",
   ...NEUTRAL_UNTIL_GENERATED,
 };
 

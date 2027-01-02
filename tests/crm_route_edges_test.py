@@ -87,7 +87,7 @@ async def test_a_lead_names_its_details_from_any_of_the_account_s_agents_and_its
     assert (by_key["name"]["value"], by_key["name"]["source"]) == ("Priya", "lead")
 
 
-async def test_a_recording_link_that_cannot_be_signed_is_unavailable_and_not_audited(
+async def test_a_recording_that_cannot_be_read_is_unavailable_and_not_audited(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, call_id, _slug, headers = await _telugu_call()
@@ -96,7 +96,11 @@ async def test_a_recording_link_that_cannot_be_signed_is_unavailable_and_not_aud
             text("UPDATE calls SET recording_url = :k WHERE id = :i"),
             {"k": f"recordings/{tenant_id}/{call_id}.mp3", "i": call_id},
         )
-    monkeypatch.setattr("apps.workers.storage.presigned_url", lambda *_a, **_k: None)
+
+    async def gone(_key: str) -> None:
+        return None
+
+    monkeypatch.setattr("apps.workers.storage.read_recording", gone)
 
     async with _client() as http:
         response = await http.get(f"/v1/calls/{call_id}/recording/download", headers=headers)

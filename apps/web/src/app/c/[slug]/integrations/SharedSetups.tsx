@@ -229,7 +229,8 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
           <div className="-my-4 *:border-y-0">
             <Chooser label="Things your agents can do">
               {catalogue.map((job) => {
-                const unavailable = job.id === "booking" && status.data?.google_calendar === false;
+                const unavailable =
+                  job.id === "booking" && status.data?.google_calendar === false && status.data.google_sheets === false;
                 const again = kinds.has(job.kind) && !REPEATABLE_JOBS.includes(job.id);
                 return (
                   <ChooserItem

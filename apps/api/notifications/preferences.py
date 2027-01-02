@@ -86,7 +86,7 @@ class AlertKind:
 #: `workers/new_numbers`, `workers/kyc_notices`), callers put through
 #: (`workers/handoff_messages`), the campaign-finished and
 #: campaign-not-started emails (`workers/notifications`), and the first-round summary
-#: (`workers/campaign_round`).
+#: (`workers/campaign_round`), and few free times left in a sheet (`workers/booking_sheets`).
 KINDS: Final[tuple[AlertKind, ...]] = (
     AlertKind(
         "hot_lead", "A call flagged for you", ("bell", "computer", "phone", "email", "whatsapp")
@@ -111,6 +111,7 @@ KINDS: Final[tuple[AlertKind, ...]] = (
     AlertKind("opt_out", "Someone asked not to be called", ("bell",)),
     AlertKind("reminder", "Reminders to call people", ("bell",)),
     AlertKind("milestone", "Milestones", ("bell",)),
+    AlertKind("few_times", "Few free times left to book", ("bell", "computer", "phone", "email")),
     AlertKind(
         "credit_low",
         "Low credit",
@@ -168,6 +169,7 @@ KIND_BY_KEY: Final[dict[str, AlertKind]] = {k.key: k for k in KINDS}
 ATTENTION_KIND: Final[dict[str, str]] = {
     "lead_hot": "hot_lead",
     "booking_cancelled": "hot_lead",
+    "few_times": "few_times",
     "credit_low": "credit_low",
     "inbound_stopped": "inbound_stopped",
     "call_failed": "call_failed",

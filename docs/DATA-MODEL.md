@@ -935,6 +935,11 @@ form_sheets(id, tenant_id, webhook_id UNIQUE, credential_id NULL, spreadsheet_id
 form_sheet_rows(id, tenant_id, webhook_id, row_key, UNIQUE(webhook_id, row_key))
                                             -- the answers taken, by the time Google stamped on
                                             -- each: nobody's name, number or words
+booking_sheets(id, tenant_id, spreadsheet_id, worksheet, made BOOL, filled_to DATE NULL,
+  next_look_at, name NULL, free INT NULL, low_since NULL, low_times INT NULL,
+  UNIQUE(tenant_id, spreadsheet_id, worksheet))
+                                            -- a tab of free times agents book into (D-1427):
+                                            -- nobody's name, number or time
 outbound_webhooks(id, tenant_id, kind ENUM[webhook,google_sheets], url TEXT,
   secret_ref TEXT, events TEXT[],           -- e.g. {lead.created, lead.updated, call.completed};
                                             -- a webhook's signing secret, sealed as the inbound

@@ -162,30 +162,30 @@ export function useRecordingLink(session: Session, callId: string) {
   });
 }
 
+/** A call of two hours is converted while it is sent. */
+const DOWNLOAD_TIMEOUT_MS = 300_000;
+
 /**
- * Saving the recording — the third audited read on this screen, with its own audit action
- * (`recording.download`) so "who took a copy away" is answerable apart from "who listened".
- *
- * The link is minted on the press, lives five minutes, and is handed to a throwaway anchor
- * that is clicked and removed at once: the server signs it as an attachment with the file's
- * name, so the browser saves it without leaving the page, and the signed URL is never left
- * in the DOM or in history.
+ * Saving the recording, as an MP3 that phone apps take: the third audited read on this screen,
+ * with its own audit action (`recording.download`) so "who took a copy away" is answerable apart
+ * from "who listened". The server names the file; its address in memory is let go at once.
  */
 export function useRecordingDownload(session: Session, callId: string) {
   return useMutation({
     mutationFn: () =>
-      apiRequest<components["schemas"]["RecordingDownloadOut"]>(
-        session,
-        `/v1/calls/${callId}/recording/download`,
-      ),
-    onSuccess: ({ url, filename }) => {
+      apiRequest<Blob>(session, `/v1/calls/${callId}/recording/download`, {
+        responseType: "blob",
+        timeoutMs: DOWNLOAD_TIMEOUT_MS,
+      }),
+    onSuccess: (sound) => {
+      const url = URL.createObjectURL(sound);
       const link = document.createElement("a");
       link.href = url;
-      link.download = filename;
-      link.rel = "noopener";
+      link.download = sound instanceof File ? sound.name : "call.mp3";
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     },
   });
 }

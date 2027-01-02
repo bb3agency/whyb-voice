@@ -7,7 +7,9 @@ number out in Telugu digits and a clubhouse in "chadarapu adugulu" (calls of 2 J
 held to it, before a voice has the text and in what Pip writes.
 
 Which languages, which units and how each is written are data (`spoken_numbers.json`,
-`in_english`). A language that is not there is left as it was written. Small counts and prices are
+`in_english`). A unit already in English is listed too: the figure
+before it may not be ("nalabhai vela square feet"). A language that is not there is left as it was
+written. Small counts and prices are
 not touched: those have rules of their own.
 """
 
@@ -49,7 +51,9 @@ def _units(language: str) -> _Units | None:
     endings = {str(k): str(v) for k, v in held["endings"].items()}
     ends = "|".join(re.escape(end) for end in sorted(endings, key=len, reverse=True))
     return _Units(
-        re.compile(rf"(?P<unit>{forms})(?P<end>{ends})(?!\w|[\u0c00-\u0c7f\u0900-\u097f])"),
+        re.compile(
+            rf"(?<![A-Za-z])(?P<unit>{forms})(?P<end>{ends})(?!\w|[\u0c00-\u0c7f\u0900-\u097f])"
+        ),
         name,
         {str(k): str(v) for k, v in held["one"].items()},
         endings,

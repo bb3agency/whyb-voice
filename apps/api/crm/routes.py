@@ -17,6 +17,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import OutcomeTag
@@ -65,9 +66,10 @@ from apps.api.crm.customer_list import CustomersIn, CustomersOut, add_customers
 from apps.api.crm.lead_dial import call_back_check, place_call_back
 from apps.api.crm.lens import LEAD_ROW_FILTER_FIELDS, lead_filters
 from apps.api.crm.live_calls import MAX_LIVE_IDS, CallLiveOut, read_live_calls
+from apps.api.crm.mp3 import as_mp3
 from apps.api.crm.one_call import OneCallIn, OneCallOut, place_one_call
 from apps.api.crm.performance import performance
-from apps.api.crm.recording_download import DOWNLOAD_LINK_TTL_S, recording_download_for
+from apps.api.crm.recording_download import recording_download_for
 from apps.api.crm.schemas import (
     MAX_BULK_LEADS,
     AttentionOut,
@@ -113,7 +115,6 @@ from apps.api.crm.schemas import (
     NotesLanguageIn,
     NotesLanguageOut,
     PerformanceOut,
-    RecordingDownloadOut,
     RecordingLinkOut,
     SavedViewIn,
     SavedViewListOut,
@@ -121,6 +122,7 @@ from apps.api.crm.schemas import (
     SavedViewUpdateIn,
     UsagePanelOut,
 )
+from apps.api.db.session import tenant_session
 from apps.api.reliability.service import require_idempotency_key
 from apps.api.tenancy.own_words import words_here
 
@@ -614,45 +616,62 @@ async def get_recording(
 
 @router.get(
     "/calls/{call_id}/recording/download",
-    response_model=RecordingDownloadOut,
+    response_class=Response,
+    responses={200: {"content": {"audio/mpeg": {}}}},
     # The same permission as playing it (`get_recording` argues why it is `calls:read_raw`):
     # a saved file is the same audio, and it leaves the audit trail's reach once saved.
     openapi_extra=permission_meta("calls:read_raw"),
-    summary="Short-lived link that SAVES the recording — owner-only, audited apart from play",
+    summary="The recording as an MP3 to save: owner-only, audited apart from play",
 )
 async def download_recording(
     call_id: UUID,
-    session: Session,
     request: Request,
     principal: Principal = Depends(requires("calls:read_raw")),
-) -> RecordingDownloadOut:
-    target = await recording_download_for(session, call_id)
-    # Its own action, not `recording.read`: "who listened" and "who took a copy away" are
-    # different questions in a DPDP enquiry, and only the second leaves our control.
-    await write_audit(
-        session,
-        action="recording.download",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="call",
-        object_id=str(call_id),
-        ip=client_request_ip(request),
+) -> Response:
+    from apps.workers.storage import (
+        StorageUnavailableError,
+        read_recording,
+        sniff_audio_content_type,
     )
-    from apps.workers.storage import presigned_url
 
-    url = presigned_url(
-        target.key,
-        ttl_s=DOWNLOAD_LINK_TTL_S,
-        disposition=f'attachment; filename="{target.filename}"',
-    )
-    if url is None:
+    assert principal.tenant_id is not None
+    # No `Session` of the request's: reading and converting a long call takes seconds, and a
+    # connection held through them is one fewer for everybody else.
+    async with tenant_session(principal.tenant_id) as session:
+        target = await recording_download_for(session, call_id)
+    try:
+        stored = await read_recording(target.key)
+    except StorageUnavailableError:
+        stored = None
+    if stored is None:
         raise ProblemError(
             kind="dependency",
             code="recording_unavailable",
             title="Recording unavailable",
             detail="The recording could not be retrieved right now.",
         )
-    return RecordingDownloadOut(url=url, filename=target.filename, expires_in_s=DOWNLOAD_LINK_TTL_S)
+    sound = as_mp3(stored)
+    kind = "audio/mpeg" if sound is not None else sniff_audio_content_type(stored)
+    async with tenant_session(principal.tenant_id) as session:
+        # Its own action, not `recording.read`: "who listened" and "who took a copy away" are
+        # different questions in a DPDP enquiry, and only the second leaves our control.
+        await write_audit(
+            session,
+            action="recording.download",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="call",
+            object_id=str(call_id),
+            ip=client_request_ip(request),
+        )
+    ending = "mp3" if kind == "audio/mpeg" else "wav"
+    headers = {
+        "Content-Disposition": f'attachment; filename="{target.filename}.{ending}"',
+        "Cache-Control": "no-store",
+    }
+    if sound is None:
+        return Response(content=stored, media_type=kind, headers=headers)
+    return StreamingResponse(sound, media_type=kind, headers=headers)
 
 
 @router.post(

@@ -501,6 +501,12 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "one Google Sheet: at most `ingest/form_sheets._TABS` tabs of `list_table.MAX_COLUMNS` "
         "columns."
     ),
+    "GET /v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times": (
+        BoundedByConstruction(
+            "one tab of a Google Sheet, cut at `sheet_times_routes.MAX_TIMES` times, `MAX_UNREAD` "
+            "rows and `MAX_HEADINGS` headings."
+        )
+    ),
     "GET /v1/campaigns/{campaign_id}/left-out": BoundedByConstruction(
         by="at most `campaigns/controls.MAX_LEAVE_OUT` people, by the LIMIT in its query."
     ),

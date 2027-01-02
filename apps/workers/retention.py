@@ -5022,6 +5022,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # Which of the client's Google Sheets its forms saved to, and when each answer came.
         await session.execute(text("DELETE FROM form_sheet_rows"))
         await session.execute(text("DELETE FROM form_sheets"))
+        # And which its agents booked visits into.
+        await session.execute(text("DELETE FROM booking_sheets"))
         # Its twin, one table along (D-514). Unpaged for the same reason as the line above.
         counts["scheduled_callbacks"] = await _erase_scheduled_callbacks(session)
         # Follow-up runs (D-940): stopped, and their copy of each number anonymized.

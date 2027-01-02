@@ -1,0 +1,7 @@
+{
+  "about": "What sheet_times.py needs to read free times out of a business's own Google Sheet, and how a sheet we make for one is headed. `month_first` and `day_first` are the languages of a file in which 05/01 is the first of May, or the fifth of January (Unicode CLDR 48, short dates, read through ICU 78.3 on 2 Jan 2027); a language in neither list settles nothing. `noon` is how a desk writes twelve in the day. The words that head a sheet somebody else made are in campaigns and appointments/list_headers.json.",
+  "month_first": ["en", "en_US", "en_PH", "en_PR", "es_PR", "es_PA", "fil", "fil_PH", "or", "or_IN", "sd_IN", "zu", "zu_ZA"],
+  "day_first": ["en_IN", "en_GB", "en_AU", "en_NZ", "en_SG", "en_AE", "en_IE", "en_MY", "en_HK", "en_PK", "en_KE", "en_NG", "ar", "ar_AE", "as", "as_IN", "bn", "bn_IN", "bn_BD", "de", "de_DE", "es", "es_ES", "fr", "fr_FR", "gu", "gu_IN", "hi", "hi_IN", "id", "it", "kn", "kn_IN", "ml", "ml_IN", "mr", "mr_IN", "ms", "ms_MY", "nl", "pa", "pa_IN", "pt", "ru", "ta", "ta_IN", "ta_LK", "ta_MY", "ta_SG", "te", "te_IN", "th", "tr", "ur", "ur_IN", "ur_PK"],
+  "noon": ["noon", "12 noon", "12:00 noon", "midday"],
+  "new_sheet": {"tab": "Times", "day": "Day", "time": "Time", "name": "Name", "phone": "Phone"}
+}

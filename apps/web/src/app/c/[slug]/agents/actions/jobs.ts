@@ -50,7 +50,7 @@ export const JOBS: readonly Job[] = [
     id: "booking",
     kind: "calendar",
     title: "Take bookings",
-    line: "Checks your Google Calendar and books callers in.",
+    line: "Checks your free times and books callers in.",
   },
   {
     id: "whatsapp",
@@ -124,11 +124,16 @@ export function jobLogo(job: Job): string | null {
   }
 }
 
+/** Are this booking's times rows of the owner's own sheet, and not a calendar's (D-1427)? */
+export function keptInSheet(tool: Pick<ActionTool, "kind" | "provider">): boolean {
+  return tool.kind === "calendar" && tool.provider === "sheet";
+}
+
 /** The service whose logo stands for one set-up action, from the provider it was saved with. */
 export function toolLogo(tool: Pick<ActionTool, "kind" | "provider">): string | null {
   switch (tool.kind) {
     case "calendar":
-      return "google_calendar";
+      return keptInSheet(tool) ? "google_sheets" : "google_calendar";
     case "whatsapp":
       return "whatsapp";
     case "sheets":
@@ -172,7 +177,7 @@ function nested(config: Record<string, unknown>, key: string): Record<string, un
 
 /** The accounts any one of which lets a job run; empty where it can run with none. */
 const JOB_ACCOUNTS: Record<JobId, readonly string[]> = {
-  booking: ["google_calendar"],
+  booking: ["google_calendar", "google_sheets"],
   caller_lookup: ["zoho_crm", "hubspot", "google_sheets", "custom_api"],
   whatsapp: ["meta_cloud", "aisensy", "interakt"],
   payment_link: ["razorpay"],
@@ -285,7 +290,7 @@ export function toolProblem(
 function accountKind(tool: SetUpAction): string | null {
   switch (tool.kind) {
     case "calendar":
-      return "google_calendar";
+      return keptInSheet(tool) ? "google_sheets" : "google_calendar";
     case "sheets":
       return "google_sheets";
     case "whatsapp":
@@ -622,6 +627,12 @@ export function readHours(description: string): { from: number; to: number } | n
 
 const TIME_FORMAT = "as YYYY-MM-DDTHH:MM in India time";
 
+/** The hours a draft stands for, in the shape the server keeps. */
+export function wireHours(d: BookingDraft): { [day in DayKey]?: OpenTimes } {
+  const windows = draftWindows(d);
+  return Object.fromEntries(WEEKDAYS.filter((w) => windows[w.day] !== undefined).map((w) => [w.key, windows[w.day]]));
+}
+
 /** The two `ToolIn` bodies that make up the booking job. */
 export function bookingTools(
   d: BookingDraft,
@@ -629,14 +640,7 @@ export function bookingTools(
 ): { check: ActionToolInput; book: ActionToolInput } {
   const length = `Each booking is ${lengthLabel(d.durationMin)}.`;
   const hours = hoursSentence(d);
-  const windows = draftWindows(d);
-  const rules = {
-    calendar_id: d.calendarId || "primary",
-    duration_min: d.durationMin,
-    hours: Object.fromEntries(
-      WEEKDAYS.filter((w) => windows[w.day] !== undefined).map((w) => [w.key, windows[w.day]]),
-    ),
-  };
+  const rules = { calendar_id: d.calendarId || "primary", duration_min: d.durationMin, hours: wireHours(d) };
   const base = {
     kind: "calendar" as const,
     provider: "google",
@@ -666,6 +670,100 @@ export function bookingTools(
       ],
       config: { operation: "book", start_param: "start", end_param: null, summary_param: "summary", ...rules },
     },
+  };
+}
+
+/* ---------------------------------------------------- times kept in a sheet ---- */
+
+/** What each column of the sheet is for, in the order an owner reads it. */
+export const SHEET_PARTS = ["day", "time", "name", "phone"] as const;
+export type SheetPart = (typeof SHEET_PARTS)[number];
+/** The heading of each column; empty until one is chosen. */
+export type SheetColumns = Record<SheetPart, string>;
+export const NO_COLUMNS: SheetColumns = { day: "", time: "", name: "", phone: "" };
+
+/** A booking job whose free times are the owner's own sheet: which one, and which column is which. */
+export interface SheetBooking {
+  credentialId: string;
+  spreadsheetId: string;
+  spreadsheetName: string;
+  worksheet: string;
+  columns: SheetColumns;
+}
+
+/** What keeps these four columns from being read, or null. A name is WRITTEN in its column, so that
+ *  one can be no other. */
+export function columnsProblem(c: SheetColumns): string | null {
+  if (SHEET_PARTS.some((part) => !c[part])) return "Choose all four columns.";
+  const apart = c.name !== c.phone && ![c.day, c.time].some((heading) => heading === c.name || heading === c.phone);
+  return apart ? null : "The name and the number each need their own column.";
+}
+
+/**
+ * The two bodies of a booking job kept in a sheet. Neither carries a waiting line: it would be
+ * spoken as written, in English, whatever language the call is in. `filled`: a sheet we made, with
+ * the hours and the length of the days we add to it.
+ */
+export function sheetBookingTools(
+  s: SheetBooking,
+  names: { check: string; book: string },
+  filled: BookingDraft | null = null,
+): { check: ActionToolInput; book: ActionToolInput } {
+  const base = {
+    kind: "calendar" as const,
+    provider: "sheet",
+    trigger: "during_call" as const,
+    credential_id: s.credentialId || null,
+    pre_call_message: null,
+  };
+  const where = {
+    spreadsheet_id: s.spreadsheetId,
+    spreadsheet_name: s.spreadsheetName.slice(0, 200) || null,
+    worksheet: s.worksheet,
+    day_header: s.columns.day,
+    time_header: s.columns.time,
+    name_header: s.columns.name,
+    phone_header: s.columns.phone,
+    start_param: "start",
+    ...(filled ? { hours: wireHours(filled), duration_min: filled.durationMin } : {}),
+  };
+  const ask = (name: string, description: string) => ({
+    name,
+    source: "ai" as const,
+    value: null,
+    lead_var: null,
+    type: "string" as const,
+    required: true,
+    description,
+  });
+  return {
+    check: {
+      ...base,
+      name: names.check,
+      description: "Use this to find free times before offering any to the caller. Offer only the times it gives you.",
+      params: [ask("start", `Start of the time to check, ${TIME_FORMAT}.`), ask("end", `End of the time to check, ${TIME_FORMAT}.`)],
+      config: { operation: "check", ...where, end_param: "end" },
+    },
+    book: {
+      ...base,
+      name: names.book,
+      description: "Use this to book once the caller agrees to one of the free times.",
+      params: [ask("start", `The agreed time, ${TIME_FORMAT}.`), ask("name", "The name of the person the booking is for, and nothing else.")],
+      config: { operation: "book", ...where, summary_param: "name" },
+    },
+  };
+}
+
+/** The same, read back from what is stored; null for a booking kept in a calendar. */
+export function readSheetBooking(half: (BookingHalf & Pick<ActionTool, "kind" | "provider">) | undefined): SheetBooking | null {
+  if (!half || !keptInSheet(half)) return null;
+  const c = half.config;
+  return {
+    credentialId: half.credential_id ?? "",
+    spreadsheetId: str(c, "spreadsheet_id"),
+    spreadsheetName: str(c, "spreadsheet_name"),
+    worksheet: str(c, "worksheet"),
+    columns: { day: str(c, "day_header"), time: str(c, "time_header"), name: str(c, "name_header"), phone: str(c, "phone_header") },
   };
 }
 

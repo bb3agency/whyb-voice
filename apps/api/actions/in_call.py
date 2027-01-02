@@ -52,7 +52,7 @@ from apps.api.actions.execution import (
 )
 from apps.api.actions.jobs import in_call_tool
 from apps.api.actions.schema import CALLER_AGREED_ARG, SheetsConfig
-from apps.api.actions.service import LoadedTool
+from apps.api.actions.service import LoadedTool, kept_in_a_sheet
 from apps.api.actions.whatsapp import (
     SPOKEN_CONSENT_ARGS,
     keep_spoken,
@@ -123,6 +123,14 @@ UNCONFIRMED_SAY: Final = (
     "No answer came back, so it may or may not have gone through. Do NOT say it is done, do NOT "
     "say it failed, and do NOT do it again on this call. Tell the caller you could not confirm "
     "it just now, and offer to note it for the team."
+)
+#: A booking kept in a sheet that could not be read or written in time, or has no free time left
+#: (D-1427). It holds whether or not a write went out unanswered: either way the caller's time is
+#: taken down and a person confirms it.
+TEAM_CONFIRMS_SAY: Final = (
+    "It is NOT booked. Ask the caller which day and time suits them, if they have not said. Tell "
+    "them you have noted it and the team will confirm it. Never say or hint that it is booked or "
+    "confirmed, and do NOT try to book that time again on this call."
 )
 LIMIT_SAY: Final = (
     "Nothing was done: this has already been done as many times as allowed on this call. "
@@ -210,6 +218,11 @@ _REFUSAL_SAY: Final[dict[str, str]] = {
         "That time is no longer free. Do NOT say it is booked. Apologise and offer to check "
         "other times."
     ),
+    "no_such_time": (
+        "Nothing was booked: that is not one of the times the business has. Do NOT say it is "
+        "booked."
+    ),
+    "no_name": "Nothing was booked yet. Ask the caller their name, then call this again.",
     "calendar_busy": (
         "Nothing was booked yet: another booking was being made in this calendar. Do NOT say "
         "it is booked. Ask the caller to hold a moment, then call this once more."
@@ -266,11 +279,35 @@ TIME_REFUSALS: Final = frozenset(
 )
 
 
+#: Beside an answer that carries other times (a booking kept in a sheet, D-1427).
+_FREE_TIMES_SAY: Final = (
+    "Offer the caller the times in 'free_slots' instead, reading each 'say' exactly as written."
+)
+_OTHER_TIMES_SAY: Final = (
+    "Nothing is free then: offer the nearest times in 'other_times' instead, reading each 'say' "
+    "exactly as written."
+)
+
+
+def _said(tool: LoadedTool, result: ExecutionResult) -> str:
+    unanswered = may_have_acted(tool, result.status)
+    unworded = not result.ok and result.status not in _REFUSAL_SAY
+    if kept_in_a_sheet(tool) and (unanswered or unworded):
+        # Whatever stopped the sheet, a caller who wants a time is never sent away.
+        return TEAM_CONFIRMS_SAY
+    return UNCONFIRMED_SAY if unanswered else say_for(result)
+
+
 def say_for(result: ExecutionResult, *, now: datetime | None = None) -> str:
     """The platform sentence for one outcome. An unlisted failure is the honest default."""
+    if result.payload.get("none_left"):
+        return f"No time is free. {TEAM_CONFIRMS_SAY}"
     if result.ok:
-        return _OK_SAY.get(result.status, "Done. Use the answer to reply to the caller.")
+        said = _OK_SAY.get(result.status, "Done. Use the answer to reply to the caller.")
+        return f"{said} {_OTHER_TIMES_SAY}" if result.payload.get("other_times") else said
     said = _REFUSAL_SAY.get(result.status, NOT_AVAILABLE_SAY)
+    if result.payload.get("free_slots"):
+        said = f"{said} {_FREE_TIMES_SAY}"
     hours = result.payload.get("hours")
     if result.status == "outside_hours" and isinstance(hours, str):
         said = f"{said} It takes bookings {hours}."
@@ -386,7 +423,9 @@ async def _tell_the_team(
 
 
 #: Kept for our own records: the agent says the time from `say`.
-_NOT_FOR_THE_AGENT: Final = frozenset({"error", "starts_at", "ends_at", "closed_that_day"})
+_NOT_FOR_THE_AGENT: Final = frozenset(
+    {"error", "starts_at", "ends_at", "closed_that_day", "none_left"}
+)
 
 
 #: Connections no waiting action may take.
@@ -472,7 +511,8 @@ async def _run_in_call_action(
         if not free:
             log.warning("client_action_no_place", extra={**ids, "tool_id": str(tool.id)})
             await _give_back_limit(tool, call)
-            return InCallAnswer("busy", NOT_AVAILABLE_SAY, asks_again=True)
+            said = TEAM_CONFIRMS_SAY if kept_in_a_sheet(tool) else NOT_AVAILABLE_SAY
+            return InCallAnswer("busy", said, asks_again=True)
         async with tenant_session(tenant_id) as session:
             result = await execute_action(
                 session,
@@ -516,8 +556,9 @@ async def _run_in_call_action(
         extra={**ids, "tool_id": str(tool.id), "kind": tool.kind, "status": result.status},
     )
     data = {k: v for k, v in result.payload.items() if k not in _NOT_FOR_THE_AGENT}
-    said = UNCONFIRMED_SAY if may_have_acted(tool, result.status) else say_for(result)
-    return InCallAnswer(result.status, said, data, asks_again=_asks_again(tool, result))
+    return InCallAnswer(
+        result.status, _said(tool, result), data, asks_again=_asks_again(tool, result)
+    )
 
 
 __all__ = [

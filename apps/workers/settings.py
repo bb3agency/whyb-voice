@@ -182,6 +182,17 @@ from apps.workers.balances import (
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
 from apps.workers.billing_address_code import send_billing_address_code
 from apps.workers.booking_messages import send_booking_message
+from apps.workers.booking_sheets import (
+    TICK_MINUTES as BOOKING_SHEET_TICK_MINUTES,
+)
+from apps.workers.booking_sheets import (
+    TICK_SECOND as BOOKING_SHEET_TICK_SECOND,
+)
+from apps.workers.booking_sheets import (
+    booking_sheet_tick,
+    look_at_booking_sheet,
+    notify_few_times_left,
+)
 from apps.workers.business_copy import (
     generate_business_copy,
     queue_upgrade_on_start,
@@ -868,6 +879,8 @@ FUNCTIONS: list[Any] = [
         pull_calendar,
         # D-1416. New answers of a linked Google Form, and the people of a campaign that ended.
         read_form_sheet,
+        look_at_booking_sheet,
+        notify_few_times_left,
         call_form_people,
         # D-23: the client's CRM hears about leads and calls through the same outbox as
         # every other side effect, so a delivery cannot outlive a rolled-back write.
@@ -1819,6 +1832,18 @@ CRON_JOBS = [
         ),
         minute=set(range(2, 60, CALENDAR_TICK_MINUTES)),
         second={CALENDAR_TICK_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1427: the sheets of free times agents book into. Each sheet's own turn is on its row, so a
+    # tick asked twice looks once.
+    _cron(
+        traced_job(booking_sheet_tick),
+        walk=bounded(
+            "one admin read (`booking_sheet_scan`, an in-database loop), then one tenant_session "
+            "per account with an agent that books into a sheet, resuming after the last one"
+        ),
+        minute=set(range(4, 60, BOOKING_SHEET_TICK_MINUTES)),
+        second={BOOKING_SHEET_TICK_SECOND},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1416: the Google Forms whose sheet is due a look, and whoever asked on a form and may no

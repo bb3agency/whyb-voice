@@ -1206,6 +1206,23 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
         {},
     ),
+    (
+        "GET",
+        "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times"
+        "?worksheet=Calls",
+        {},
+        {},
+    ),
+    (
+        "POST",
+        "/v1/integrations/google-sheets/{credential_id}/times-sheets",
+        {
+            "title": "idor sweep",
+            "hours": {"mon": {"opens": "10:00", "closes": "18:00"}},
+            "duration_min": 30,
+        },
+        {},
+    ),
     ("GET", "/v1/inbound-lines/{line_id}/notes", {}, {}),
     ("PUT", "/v1/inbound-lines/{line_id}/notes", {"fields": []}, {}),
     ("GET", "/v1/inbound-lines/{line_id}/lead-suggestions", {}, {}),

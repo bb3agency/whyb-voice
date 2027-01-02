@@ -99,7 +99,7 @@
         "end_call_rules": "Never promise stock or a delivery time without checking.\nAlways offer a call-back if unsure.",
         "lead_search": "green chilli for Saturday",
         "booking_job_title": "Take orders",
-        "booking_job_line": "Your agent can check your Google Calendar and book pickup times for callers."
+        "booking_job_line": "Your agent can check your free times and book pickup times for callers."
       }
     },
     {
@@ -171,7 +171,7 @@
         "end_call_rules": "Never confirm a table that is not free.\nAlways offer a call-back if unsure.",
         "lead_search": "table for 8 on Sunday",
         "booking_job_title": "Book tables",
-        "booking_job_line": "Your agent can check your Google Calendar and book tables for callers."
+        "booking_job_line": "Your agent can check your free times and book tables for callers."
       },
       "facts": [
         {
@@ -297,7 +297,7 @@
         "end_call_rules": "Never promise a technician or a slot without checking.\nAlways offer a call-back if unsure.",
         "lead_search": "AC not cooling",
         "booking_job_title": "Book visits",
-        "booking_job_line": "Your agent can check your Google Calendar and book callers into a free slot."
+        "booking_job_line": "Your agent can check your free times and book callers into a free slot."
       }
     },
     {
@@ -367,7 +367,7 @@
         "end_call_rules": "Never promise a stylist or a slot without checking.\nAlways offer a call-back if unsure.",
         "lead_search": "bridal makeup in December",
         "booking_job_title": "Book slots",
-        "booking_job_line": "Your agent can check your Google Calendar and book callers into a free slot."
+        "booking_job_line": "Your agent can check your free times and book callers into a free slot."
       },
       "facts": [
         {
@@ -493,7 +493,7 @@
         "end_call_rules": "Never quote a repair cost before inspection.\nAlways offer a call-back if unsure.",
         "lead_search": "Activa service on Monday",
         "booking_job_title": "Book service slots",
-        "booking_job_line": "Your agent can check your Google Calendar and book vehicles in."
+        "booking_job_line": "Your agent can check your free times and book vehicles in."
       }
     },
     {
@@ -591,7 +591,7 @@
         "end_call_rules": "Never promise a same-day appointment.\nAlways offer a callback if unsure.",
         "lead_search": "teeth cleaning on Saturday",
         "booking_job_title": "Book appointments",
-        "booking_job_line": "Your agent can check your Google Calendar and book callers in."
+        "booking_job_line": "Your agent can check your free times and book callers in."
       }
     },
     {
@@ -694,7 +694,7 @@
         "end_call_rules": "Never quote a final price on the phone.\nAlways offer a site visit if unsure.",
         "lead_search": "3BHK in Gachibowli",
         "booking_job_title": "Book site visits",
-        "booking_job_line": "Your agent can check your Google Calendar and book site visits for callers."
+        "booking_job_line": "Your agent can check your free times and book site visits for callers."
       }
     },
     {
@@ -786,7 +786,7 @@
         "end_call_rules": "Never confirm a premium without the policy number.\nAlways offer an advisor callback if unsure.",
         "lead_search": "renewal due this month",
         "booking_job_title": "Book meetings",
-        "booking_job_line": "Your agent can check your Google Calendar and book callers a meeting with you."
+        "booking_job_line": "Your agent can check your free times and book callers a meeting with you."
       }
     },
     {
@@ -870,7 +870,7 @@
         "end_call_rules": "Never promise a seat in a batch that is full.\nAlways offer a callback if unsure.",
         "lead_search": "NEET weekend batch",
         "booking_job_title": "Book counselling sessions",
-        "booking_job_line": "Your agent can check your Google Calendar and book counselling sessions for callers."
+        "booking_job_line": "Your agent can check your free times and book counselling sessions for callers."
       }
     },
     {
@@ -936,7 +936,7 @@
         "end_call_rules": "Never recommend a dose or a product without an expert.\nAlways offer a call-back if unsure.",
         "lead_search": "cotton pest problem",
         "booking_job_title": "Book expert calls",
-        "booking_job_line": "Your agent can check your Google Calendar and book callers a call with an expert."
+        "booking_job_line": "Your agent can check your free times and book callers a call with an expert."
       },
       "facts": [
         {
@@ -1034,7 +1034,7 @@
         "end_call_rules": "Never promise a new feature or a fix date.\nAlways offer a call-back if unsure.",
         "lead_search": "signed up but not using",
         "booking_job_title": "Book demos",
-        "booking_job_line": "Your agent can check your Google Calendar and book demos for callers."
+        "booking_job_line": "Your agent can check your free times and book demos for callers."
       },
       "facts": [
         {
@@ -1127,7 +1127,7 @@
         "end_call_rules": "Never confirm a room without checking availability.\nAlways offer a call-back if unsure.",
         "lead_search": "family room for the festival weekend",
         "booking_job_title": "Take reservations",
-        "booking_job_line": "Your agent can check your Google Calendar and book reservations for callers."
+        "booking_job_line": "Your agent can check your free times and book reservations for callers."
       },
       "facts": [
         {
@@ -1236,7 +1236,7 @@
         "end_call_rules": "Never promise a loan approval or an interest rate.\nAlways offer an advisor call-back if unsure.",
         "lead_search": "home loan this month",
         "booking_job_title": "Book advisor calls",
-        "booking_job_line": "Your agent can check your Google Calendar and book callers a call with an advisor."
+        "booking_job_line": "Your agent can check your free times and book callers a call with an advisor."
       },
       "facts": [
         {
@@ -1327,7 +1327,7 @@
         "end_call_rules": "Never give tax or legal advice on the call.\nAlways offer a meeting if unsure.",
         "lead_search": "GST filing this month",
         "booking_job_title": "Book meetings",
-        "booking_job_line": "Your agent can check your Google Calendar and book callers a meeting with you."
+        "booking_job_line": "Your agent can check your free times and book callers a meeting with you."
       },
       "facts": [
         {
@@ -1425,7 +1425,7 @@
         "end_call_rules": "Never promise results or give diet advice.\nAlways offer a trial session if unsure.",
         "lead_search": "morning yoga batch",
         "booking_job_title": "Book trial sessions",
-        "booking_job_line": "Your agent can check your Google Calendar and book trial sessions for callers."
+        "booking_job_line": "Your agent can check your free times and book trial sessions for callers."
       },
       "facts": [
         {

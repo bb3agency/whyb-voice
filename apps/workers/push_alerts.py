@@ -1,7 +1,7 @@
 """Phone alerts (D-1054): finding what a phone should hear about, and sending it.
 
 THE SWEEP (`sweep_phone_alerts`, every minute). The bell is assembled when it is read
-(`notifications/service`), so nothing announces a new item; the sweep reads the four
+(`notifications/service`), so nothing announces a new item; the sweep reads the
 attention sources that reach a phone (`push.PUSH_ATTENTION_KINDS`) for each account holding a
 subscription and hands every item it has not seen before to the alert gate on the `phone`
 channel. The gate's row under `phone:<kind>:<id>` is what "seen before" means, so a retried or
@@ -133,6 +133,7 @@ async def candidates(
     sources = [
         await attention.hot_leads(session, limit=SOURCE_LIMIT),
         await attention.bookings_cancelled(session, limit=SOURCE_LIMIT),
+        await attention.few_times_left(session, limit=SOURCE_LIMIT),
         await attention.failed_calls(session, limit=SOURCE_LIMIT),
         await attention.inbound_stopped(session, limit=SOURCE_LIMIT),
         await attention.low_credit(session),

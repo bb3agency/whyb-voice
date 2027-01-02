@@ -249,6 +249,7 @@ class _Tool:
     def __init__(self, kind: str) -> None:
         self.id = uuid.uuid4()
         self.kind = kind
+        self.provider: str | None = None
         self.config: dict[str, Any] = {}
 
 

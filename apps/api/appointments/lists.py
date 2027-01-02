@@ -243,7 +243,9 @@ def _time_and_rest(text: str, *, known: time | None = None) -> tuple[time | None
     return known or said[0], text
 
 
-def _guess(table: PeopleTable, *, person: str | None) -> dict[Part, int | None]:
+def guess(table: PeopleTable, *, person: str | None) -> dict[Part, int | None]:
+    """Which column holds which, from the headings and, for a phone, from what stands under them.
+    `person`: what this business calls the people it books."""
     roles = guess_roles(table, caller_noun=person)
     found: dict[Part, int | None] = {
         "phone": next((i for i, role in enumerate(roles) if role == "phone"), None),
@@ -279,7 +281,7 @@ def read(
 ) -> Read:
     """`day`: the day the list is for, when neither its rows nor a line over them names one.
     `columns`: as a person set them."""
-    where = dict(columns) if columns is not None else _guess(table, person=person)
+    where = dict(columns) if columns is not None else guess(table, person=person)
     today = ist_wall_clock(now).date()
     bookings: list[Booking] = []
     left: list[Skipped] = []
@@ -366,5 +368,6 @@ __all__ = [
     "Read",
     "Skipped",
     "day_in",
+    "guess",
     "read",
 ]
