@@ -322,7 +322,8 @@ async def test_an_owners_own_opening_is_warned_about_and_kept(
     context = _context(asked_from=base, saved=base)
     result = await write_script(WriteRequest("whole", context, time.monotonic(), base=base))
     assert result.script.opening_line == REQUESTED and not seams.asked
-    assert any(p.part == "opening_line" and "call you place" in p.rule for p in result.left_out)
+    asked = [p.rule for p in result.left_out if p.part == "opening_line"]
+    assert any("People ring this line themselves" in q and q.endswith("?") for q in asked)
 
 
 async def test_a_one_part_ask_is_read_too(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -340,7 +341,7 @@ async def test_a_one_part_ask_is_read_too(monkeypatch: pytest.MonkeyPatch) -> No
 def _edit_seams(monkeypatch: pytest.MonkeyPatch, said: str) -> None:
     """An edit whose map names the opening, which the parts writer answers with `said`."""
 
-    async def edit_map(*_args: Any) -> JsonAnswer[Any]:
+    async def edit_map(*_args: Any, **_kw: Any) -> JsonAnswer[Any]:
         mapped = script_writer.EditMap(parts={"opening_line": "fix it"})
         return JsonAnswer(value=mapped, capability=CAP, model="fake")
 

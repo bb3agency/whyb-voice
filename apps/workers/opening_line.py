@@ -75,6 +75,7 @@ from apps.api.core.logging import get_logger
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.extraction import TenantModelLeg
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
+from apps.workers.step_writer import letters_notes
 
 log = get_logger(__name__)
 
@@ -342,7 +343,8 @@ def opening_request(
         agent_name=brief.agent_name,
         answered=brief.answers_calls() and not placed,
     )
-    return f"{brief.user_message()}\n\nRules for opening_line:\n{rules}\n\n{task}"
+    told = "\n".join((brief.user_message(), *letters_notes(brief.language, brief.description)))
+    return f"{told}\n\nRules for opening_line:\n{rules}\n\n{task}"
 
 
 _QUOTED: Final = re.compile(r"“[^”]*”")

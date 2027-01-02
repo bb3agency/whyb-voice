@@ -96,7 +96,14 @@ async def test_answers_left_in_english_are_written_in_the_calls_language(
         _stage(1, ["आपको किस दिन आना है?"]),
         _stage(2, ["कौन सा समय ठीक है?"], "Yes, we open on Sunday too.", "Yes, you can park here."),
     )
-    after, spent = await script_writer._frame_fixed(_context(), before, time.monotonic())
+    context = _context()
+    after, spent = await script_writer._mended(
+        context,
+        before,
+        time.monotonic(),
+        plan=script_writer.plan_from_script(before),
+        check=lambda s: script_writer.checked(s, context),
+    )
     assert {"stages.1.qa.0.answer", "stages.1.qa.1.answer"} <= set(asked)
     assert [qa.answer for qa in after.stages[1].qa] == [hindi, "Yes, you can park here."]
     assert len(spent) == 1

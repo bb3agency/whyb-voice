@@ -42,6 +42,7 @@ from whyb_shared.call_script import (
     ProcedureStep,
     ScenarioQa,
     StepExamples,
+    guides,
 )
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_guard import (
@@ -50,6 +51,7 @@ from whyb_shared.spoken_guard import (
     has_indic_letters,
     honorific_once,
     in_own_letters,
+    reads_as_romanised,
     said_as_read,
     spoken_swapped,
 )
@@ -63,14 +65,15 @@ from apps.api.agents.call_rules import (
 )
 from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON_FIRST
 from apps.api.agents.owner_plan_text import OwnerAction, says_first
+from apps.api.agents.screen_steps import on_screen
 from apps.api.agents.script_lint import (
     OPENING_FIELDS,
     PLACED_LATER_RULE,
-    names_caller_action,
     split_actions,
 )
 from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.api.agents.turn_checks import without_reaction
+from apps.api.agents.typed_names import names_note, typed_names
 from apps.workers.first_run import fenced_documents
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
 
@@ -105,20 +108,19 @@ STEP_INSTRUCTION: Final = (
     f"You write one step of the phone call script of an AI voice agent for {BUSINESS_FRAME}. "
     "You are given its plan, facts, sources and the steps around it. Return JSON:\n"
     "instruction: one or two plain English sentences, under 200 characters. With a procedure: "
-    "its aim only, never its actions listed again. In a step that only talks: what is worth "
-    "saying or knowing here, why it helps the person, and to leave it if they are not ready.\n"
+    "its aim only, never its actions listed again. In a step that only talks: what to ask or say "
+    "here, left if they are not ready.\n"
     "procedure: when the step walks the person through doing something themselves, the "
     "actions in order, as short English instructions, one thing each, "
     "never two joined; wait_for says what they see, have or say once that "
     "action is done, never that they confirm or tell you, never a question the agent asks. "
-    "Empty in a step that only talks.\n"
+    "Else empty.\n"
     "examples: per call language, as people really say it on the phone, in its own letters, "
     f"English product words as the owner writes them. turns: exactly {MIN_TURNS} different "
     "turns, each with at most ONE action or ONE question, never two joined, then a stop. In a "
     "step with actions every turn gives the first action only and asks nothing. In a step that "
-    "only talks they are three moments: the first raises its point plainly, the second raises "
-    "it from something the person just said, and the third answers them or gives them room, "
-    "with no question. confused: what "
+    "only talks they are three moments, each ending on this step's one short question: at "
+    "once, after something they said, and after a short answer to them. confused: what "
     "the agent says when the person did not follow: the same action again in fewer, simpler "
     "words, or, in a step that only talks, why it asks. stuck: one smaller hint for the same "
     "action when they cannot do it, never a call "
@@ -126,8 +128,7 @@ STEP_INSTRUCTION: Final = (
     "step only, an offer to go on another time, naming no time and never asking them to call; "
     "otherwise empty. Turns are short, and no sentence is said in two parts of the step.\n"
     "Every line belongs to THIS STEP alone: it never names an action, place or thing of "
-    "another step, and never does the job of the step after it. No word is said twice in a "
-    "row.\n"
+    "another step, nor does its job. No word is said twice in a row.\n"
     "qa: up to 3 questions a person may ask at this step, each answered in plain English, "
     "only where a fact answers it.\n"
     "Every turn starts with its own point and never asks them to say when they are done. "
@@ -162,22 +163,46 @@ _DEVICE_WORDS: Final = call_words.LivePattern(
 )
 
 
+_STEP_BY_STEP: Final = call_words.LivePattern(
+    lambda: call_words.say("step_writer._STEP_BY_STEP"), re.IGNORECASE
+)
+
+
 def _business_words(ask: StepAsk) -> str:
     """What the owner wrote for the call and this step, which decides how it is guided."""
     return " ".join((ask.main_task, ask.instruction, ask.owner_words, ask.step.intent))
 
 
+def _step_words(ask: StepAsk) -> str:
+    return ". ".join((ask.step.name, ask.step.intent, ask.owner_words))
+
+
+def _call_words(ask: StepAsk) -> str:
+    return f"{ask.main_task}\n{ask.instruction}"
+
+
 def screen_step(ask: StepAsk) -> bool:
-    """Whether a step walks the person through their own phone, app or website: the owner
-    gave it actions, or what the call is for, the owner's words for it or its intent name a
-    screen. Read from the business's own words, so a business whose calls never touch a
-    screen is never written for one."""
+    """Whether a step has the person do something on their own phone, app or website
+    (`agents/screen_steps.on_screen`): the owner gave it actions, or it is part of what the
+    call walks them through on a screen. A screen only named, where they enquired or what is
+    sent to them later, makes none: a property enquiry from a website was written as taps on
+    "the intent field" (2 Jan 2027)."""
     if ask.owner_actions:
         return True
     text = _business_words(ask)
-    if _SCREEN_WORDS.search(text):
-        return True
-    return has_indic_letters(text) and names_caller_action(text)
+    if not _SCREEN_WORDS.search(text) and text.isascii():
+        return False
+    return on_screen(_step_words(ask), _call_words(ask))
+
+
+def acting_step(ask: StepAsk) -> bool:
+    """Whether the person does something themselves in this step, on a screen or off it ("guide
+    them to reset the meter"). Any other step only talks, and is written with no actions."""
+    return (
+        screen_step(ask)
+        or guides(_step_words(ask))
+        or _STEP_BY_STEP.search(_call_words(ask)) is not None
+    )
 
 
 def screen_note(ask: StepAsk) -> str:
@@ -188,6 +213,45 @@ def screen_note(ask: StepAsk) -> str:
     if _DEVICE_WORDS.search(_business_words(ask)):
         return f"{SCREEN_NOTE} {DEVICE_NOTE}"
     return SCREEN_NOTE
+
+
+#: What a step that only talks is told. The founder's example of the whole rule is one short
+#: reaction, the next question, then stop; the reaction is the live call's, which knows what it
+#: answers, so a written line is the question alone. Stated by meaning, for every language.
+TALK_NOTE: Final = (
+    "This step only talks: procedure and stuck stay empty. Each turn is its one short question, "
+    "then a stop; to tell something, one short fact first. Never praise an answer, repeat it or "
+    "say it is noted."
+)
+#: Left out where the owner wants something said before the question (`SAY_FIRST_NOTE`).
+NO_LEAD_IN_NOTE: Final = "Never announce the call or the step: ask at once."
+#: For an agent with an action that books (`CapabilityManifest.booking_tool`).
+BOOKING_NOTE: Final = (
+    "The agent has an action that books: where it can look up free times, it does so before it "
+    "offers, takes or refuses one, and a line says a time is booked only after it has booked it."
+)
+CHECK_FIRST: Final = (
+    "Look up the free times before you offer or refuse one, where you have a tool for it; say it "
+    "is booked only once a tool has booked it."
+)
+#: For an agent with none.
+NO_BOOKING_NOTE: Final = (
+    "The agent cannot book: no line says a visit, appointment, order or time is booked, fixed, "
+    "noted or confirmed. Only the step that settles the day and time says, once, that the team "
+    "will confirm it."
+)
+#: How days and times are settled with no calendar to hold them to: two example times an owner
+#: typed became the only times, and the agent refused two others (2 Jan 2027).
+ANY_TIME_NOTE: Final = (
+    "A day or time the owner names is an example to offer, never a limit, unless their words say "
+    "it is when they are open: ask which day and time suit them, take the one they say, and "
+    "never refuse one or say that only some are open."
+)
+#: The same as the step's own instruction carries it, for the agent on the call.
+TAKE_ANY_TIME: Final = (
+    "Take the day and time they say; only opening hours in your facts rule one out, never an "
+    "example time."
+)
 
 
 OPENING_NOTE: Final = (
@@ -411,6 +475,30 @@ def register_note(language: str) -> str:
     return note
 
 
+#: An owner types their own language in English letters as often as in its own, and a writer
+#: shown that wrote its lines the same way (2 Jan 2027). Said of any language with letters of its
+#: own, since no list of words tells one owner's spelling from English.
+OWN_LETTERS_NOTE: Final = (
+    "The owner may type {language} in English letters: read it as {language}, and write every "
+    "line the agent says in {language}'s own letters, never that way."
+)
+
+
+def letters_notes(
+    language: str, owner_text: str, *, business_name: str = "", agent_name: str = ""
+) -> list[str]:
+    """What a writer of lines in `language` is told of its letters and of the names that keep
+    theirs; nothing for a call in English."""
+    row = find_language(language)
+    if row is None or row.script.char_class is None:
+        return []
+    names = typed_names(
+        owner_text, business_name=business_name, agent_name=agent_name, language=language
+    )
+    notes = (OWN_LETTERS_NOTE.format(language=row.english_name), names_note(names))
+    return [note for note in notes if note]
+
+
 @dataclass(frozen=True, slots=True)
 class StepAsk:
     """What one step's request is written from."""
@@ -440,6 +528,23 @@ class StepAsk:
     #: The step of the owner's current script that does what this one does, by name, with its
     #: actions (`script_lint.kept_step`); None when there is none.
     kept: tuple[str, tuple[str, ...]] | None = None
+
+
+def booking_notes(brief: ScriptBrief) -> list[str]:
+    """What a writer is told of days and times, by whether the agent has an action that books
+    them; nothing where what it can do is not known."""
+    if brief.capabilities is None:
+        return []
+    if brief.capabilities.booking_tool:
+        return [BOOKING_NOTE]
+    return [NO_BOOKING_NOTE, ANY_TIME_NOTE]
+
+
+def time_rule(brief: ScriptBrief) -> str:
+    """The same for the agent on the call, as a step's instruction carries it; "" as above."""
+    if brief.capabilities is None:
+        return ""
+    return CHECK_FIRST if brief.capabilities.booking_tool else TAKE_ANY_TIME
 
 
 def _after(plan: ScriptPlan, step: PlanStep) -> PlanStep | None:
@@ -472,6 +577,12 @@ def step_request(ask: StepAsk) -> str:
     for tag in dict.fromkeys((brief.language, *ask.languages)):
         if register := register_note(tag):
             lines.append(f"How {language_name(tag)} ({tag}) is spoken on these calls: {register}")
+    lines += letters_notes(
+        next((t for t in ask.languages if not t.casefold().startswith("en")), brief.language),
+        f"{ask.main_task}\n{ask.instruction}",
+        business_name=brief.business_name,
+        agent_name=brief.agent_name,
+    )
     if ask.tone:
         lines.append(f"Tone: {ask.tone}")
     task = " ".join(ask.main_task.split())[:TASK_BUDGET]
@@ -508,7 +619,8 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"{OWNER_PART_NOTE} {' '.join(ask.owner_words.split())}")
     if ask.owner_actions:
         lines.append(OWNER_ACTIONS_NOTE + " " + owner_actions_listed(ask.owner_actions))
-    if ask.kept is not None and not ask.owner_actions:
+    acts = acting_step(ask)
+    if ask.kept is not None and not ask.owner_actions and acts:
         name, actions = ask.kept
         lines.append(KEPT_NOTE.format(name=name) + " " + "; ".join(actions))
     if guided := screen_note(ask):
@@ -517,6 +629,9 @@ def step_request(ask: StepAsk) -> str:
         lines.append(f"Done when: {step.outcome}")
     if step.collect:
         lines.append("Details it asks, one a turn: " + "; ".join(step.collect))
+    elsewhere = [label for s in plan.steps if s.key != step.key for label in s.collect]
+    if elsewhere:
+        lines.append(f"Asked in other steps, so never here: {'; '.join(dict.fromkeys(elsewhere))}")
     if first:
         lines.append(f"This is the first step. {OPENING_NOTE}")
         if brief.places_calls():
@@ -526,9 +641,15 @@ def step_request(ask: StepAsk) -> str:
     if close:
         lines.append(CLOSE_NOTE)
     said_first = says_first(step.intent) or says_first(ask.owner_words)
+    reason_first = first and step.intent.startswith(REASON_FIRST)
+    if not acts and not close:
+        lines.append(TALK_NOTE)
+        if not (said_first or reason_first or step.key == CHECK_KEY):
+            lines.append(NO_LEAD_IN_NOTE)
+    lines += booking_notes(brief)
     if step.key == CHECK_KEY:
         lines.append(CHECK_TURN_NOTE)
-    elif said_first or (first and step.intent.startswith(REASON_FIRST)):
+    elif said_first or reason_first:
         lines.append(SAY_FIRST_NOTE.format(said=said_first or "why this call is made"))
     if step.owners and plan.source == "owner":
         lines.append(OWNERS_NOTE)
@@ -586,11 +707,18 @@ def _text(value: Any, limit: int) -> str:
 
 
 def parsed_step(
-    raw: dict[str, Any], *, languages: Sequence[str], first: bool, close: bool, allowed: str = ""
+    raw: dict[str, Any],
+    *,
+    languages: Sequence[str],
+    first: bool,
+    close: bool,
+    allowed: str = "",
+    talks: bool = False,
 ) -> StepWords:
     """The answer read into a step's words, with the textbook words in every turn swapped for
     their spoken forms by code (`spoken_guard.spoken_swapped`). Refused with what is wrong
-    when it has no English instruction or too few turns in a call language."""
+    when it has no English instruction or too few turns in a call language. `talks`: a step the
+    person does nothing in, whose actions and "stuck" lines are dropped."""
     problems: list[str] = []
     instruction = _text(raw.get("instruction"), STAGE_DETAIL_MAX)
     if not instruction:
@@ -598,7 +726,7 @@ def parsed_step(
     elif (wrong := english_problem("instruction", instruction)) is not None:
         problems.append(wrong)
     procedure = []
-    for row in raw.get("procedure") or []:
+    for row in () if talks else raw.get("procedure") or []:
         if not isinstance(row, dict):
             continue
         action = without_reaction(_text(row.get("action"), PROCEDURE_STEP_MAX))
@@ -652,7 +780,7 @@ def parsed_step(
         examples[tag] = StepExamples(
             turns=turns[:MIN_TURNS],
             confused="" if close else said(block.get("confused")),
-            stuck="" if close else said(block.get("stuck")),
+            stuck="" if close or talks else said(block.get("stuck")),
             busy=said(block.get("busy")) if first else "",
         )
     qa = [
@@ -662,6 +790,7 @@ def parsed_step(
         and (q := _text(row.get("question"), 300))
         and (a := _text(row.get("answer"), 1000))
         and not has_indic_letters(a)
+        and not reads_as_romanised(a)
     ]
     if problems:
         raise UnusableAnswerError("; ".join(problems))
@@ -688,7 +817,14 @@ async def write_step(
     close = plan.close is not None and step.key == plan.close.key
 
     def parse(raw: dict[str, Any]) -> StepWords:
-        return parsed_step(raw, languages=ask.languages, first=first, close=close, allowed=allowed)
+        return parsed_step(
+            raw,
+            languages=ask.languages,
+            first=first,
+            close=close,
+            allowed=allowed,
+            talks=not acting_step(ask),
+        )
 
     return await ask_json(
         step_request(ask),
@@ -796,6 +932,12 @@ def frame_request(
             "The agent places the calls." if brief.places_calls() else "The agent answers calls.",
             f"Call language: {brief.language}",
             f"How it is spoken on these calls: {register}" if register else "",
+            *letters_notes(
+                brief.language,
+                f"{main_task}\n{sources}",
+                business_name=brief.business_name,
+                agent_name=brief.agent_name,
+            ),
             brief.fit.brief_text(),
             f"What the call is for: {task}" if task else "",
             f"The owner's facts: {'; '.join(shown)}" if shown else "",
@@ -806,6 +948,7 @@ def frame_request(
             f"The owner's answers to callers' questions, each an objection: {owners}"
             if owners
             else "",
+            *booking_notes(brief),
             f"{PLACED_LATER_RULE}." if brief.places_calls() else "",
             f"{ANSWERED_CALL_RULE}." if brief.answers_calls() else "",
         )
@@ -896,11 +1039,16 @@ _PARTS_FORMAT: Final[dict[str, object]] = {
 
 
 def parts_request(
-    lines: Sequence[tuple[str, str, Sequence[str]]], language: str, *, answered: bool = False
+    lines: Sequence[tuple[str, str, Sequence[str]]],
+    language: str,
+    *,
+    answered: bool = False,
+    allowed: str = "",
 ) -> str:
     out = [f"Call language: {language}"]
     if register := register_note(language):
         out.append(f"How it is spoken on these calls: {register}")
+    out += letters_notes(language, allowed)
     if answered:
         out.append(f"{ANSWERED_CALL_RULE}.")
         if any(path == "opening_line" for path, _said, _problems in lines):
@@ -944,7 +1092,7 @@ async def write_parts(
     one, in one small request. `answered`: an Inbound line's, told what its calls are."""
     paths = [path for path, _said, _problems in lines]
     return await ask_json(
-        parts_request(lines, language, answered=answered),
+        parts_request(lines, language, answered=answered, allowed=allowed),
         PARTS_INSTRUCTION,
         parse=lambda raw: parsed_parts(raw, paths, language=language, allowed=allowed),
         json_format=_PARTS_FORMAT,
@@ -957,23 +1105,34 @@ async def write_parts(
 
 
 __all__ = [
+    "ANY_TIME_NOTE",
+    "BOOKING_NOTE",
+    "CHECK_FIRST",
     "CLOSE_NOTE",
     "DEVICE_NOTE",
     "DOUBLED_PARTICLES_KEY",
     "FRAME_INSTRUCTION",
     "MIN_TURNS",
+    "NO_BOOKING_NOTE",
+    "NO_LEAD_IN_NOTE",
     "OFFER_RULE",
     "OPENING_NOTE",
+    "OWN_LETTERS_NOTE",
     "PARTS_INSTRUCTION",
     "SCREEN_NOTE",
     "STEP_INSTRUCTION",
+    "TAKE_ANY_TIME",
+    "TALK_NOTE",
     "Frame",
     "StepAsk",
     "StepWords",
+    "acting_step",
+    "booking_notes",
     "document_passages",
     "doubled_particles",
     "everyday",
     "facts_for",
+    "letters_notes",
     "parsed_frame",
     "parsed_parts",
     "parsed_step",
@@ -983,6 +1142,7 @@ __all__ = [
     "screen_step",
     "step_format",
     "step_request",
+    "time_rule",
     "undoubled",
     "write_frame",
     "write_parts",
