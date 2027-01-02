@@ -15,7 +15,7 @@ Tenant-authored configuration only (D-127 G-2); nothing here is logged but ids (
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript, CollectField
 
 from apps.api.agents import script_proposals
+from apps.api.agents.asked_details import AskedRead
 from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.capability_manifest import lint_context_for
 from apps.api.agents.languages import LANGUAGE_LABELS
@@ -111,6 +112,12 @@ class ScriptContext:
     #: The lines of an Inbound line's draft found to fit only a placed call, by their text
     #: (`workers/answered_lines`), set by the writer as it reads them.
     reads_placed: frozenset[str] = frozenset()
+    #: The details the calls note that no part of the goal needs, set by the writer as it reads
+    #: the goal (`workers/goal_reading`): no step asks for one and nobody is asked where to.
+    unneeded: tuple[str, ...] = ()
+    #: Which details to note a model found a step to ask, and of which steps
+    #: (`agents/asked_details`).
+    asked_read: AskedRead = field(default_factory=AskedRead)
     #: The main task's numbered list read as steps by the writer, when that was asked.
     task_plan: OwnerPlan | None = None
 
@@ -285,11 +292,16 @@ class ScriptContext:
             lint,
             promo=False,
             language=self.language,
-            collect=details.labels() if details is not None else (),
+            collect=tuple(
+                label
+                for label in (details.labels() if details is not None else ())
+                if label not in self.unneeded
+            ),
             call_back=details.call_back if details is not None else (),
             judged=details.judged if details is not None else (),
             spoken_elsewhere=self.spoken_elsewhere,
             reads_placed=self.reads_placed,
+            asked_read=self.asked_read,
         )
 
 
@@ -491,6 +503,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
             consent_source=row.consent_source,
         ),
         details=details,
+        asked_read=lint.asked_read,
         tone=tone,
         instruction=instruction,
         owner_said=said,
@@ -561,6 +574,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         words=tuple(words),
         situation=situation_block(agent_name=brief.agent_name, holder_name=line.name, inbound=True),
         details=details,
+        asked_read=lint.asked_read,
         tone=tone,
         instruction=instruction,
         owner_said=said,

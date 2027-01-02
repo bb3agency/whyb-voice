@@ -5,7 +5,7 @@ their note to Pip ("each home is 1,850 square feet"). That text is what Pip writ
 ever hears it (`agents/service.campaign_agent_row` composes the script alone), so a fact left in
 it is one the agent cannot answer with. One small request finds them and words a caller's
 question for each. The answer is the owner's own text: code takes it from where it stands in their
-words (`_as_typed`), so a figure, a unit or a name can be neither changed nor added, in any
+words (`as_typed`), so a figure, a unit or a name can be neither changed nor added, in any
 language they typed.
 """
 
@@ -100,11 +100,16 @@ def _words(text: str) -> list[tuple[str, int, int]]:
     return found
 
 
+def typed_words(text: str) -> list[str]:
+    """Each word of `text`, folded, in its order."""
+    return [word for word, _start, _end in _words(text)]
+
+
 def _plain(text: str) -> str:
-    return " ".join(word for word, _start, _end in _words(text))
+    return " ".join(typed_words(text))
 
 
-def _as_typed(answer: str, owner_text: str) -> str | None:
+def as_typed(answer: str, owner_text: str) -> str | None:
     """The piece of `owner_text` that `answer` copies, as the owner typed it with the signs joined
     to it ("₹", "%"), or None where it copies none: every word and figure must be there, in order
     and side by side."""
@@ -142,7 +147,7 @@ def taken_facts(
         if not isinstance(row, dict):
             continue
         question = " ".join(str(row.get("question") or "").split())[:QUESTION_MAX]
-        answer = _as_typed(str(row.get("answer") or ""), owner_text)
+        answer = as_typed(str(row.get("answer") or ""), owner_text)
         if not question or not answer or len(answer) > ANSWER_MAX:
             continue
         if _TELLS_THE_AGENT.search(answer) or unknown_figure(question, owner_text):
@@ -194,8 +199,10 @@ def with_owner_facts(script: CallScript, facts: Sequence[FaqEntry]) -> CallScrip
 
 __all__ = [
     "FACTS_INSTRUCTION",
+    "as_typed",
     "facts_request",
     "find_facts",
     "taken_facts",
+    "typed_words",
     "with_owner_facts",
 ]

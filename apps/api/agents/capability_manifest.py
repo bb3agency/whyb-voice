@@ -19,6 +19,7 @@ from whyb_shared.call_words import LivePattern, say
 from apps.api.actions import jobs as action_jobs
 from apps.api.actions.service import LoadedTool
 from apps.api.agents import hot_facts, script_builder
+from apps.api.agents.asked_details import AskedRead, asked_read
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 from apps.api.agents.script_lint import CapabilityManifest, LintContext, owner_prohibitions
 from apps.api.agents.starters import TRADES
@@ -139,6 +140,9 @@ async def lint_context_for(
         # Both sentences whatever the switches: one turned on later says its sentence with no
         # new script, and covering its spellings costs one short pronunciation each.
         spoken_elsewhere=tuple(str(line) for line in (row[3], row[4]) if line),
+        asked_read=(
+            await asked_read(session, job.kind, job.id) if job is not None else AskedRead()
+        ),
     )
 
 

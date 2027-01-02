@@ -27,7 +27,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Final
 from uuid import UUID
@@ -41,6 +41,7 @@ from whyb_shared.call_script import (
 )
 
 from apps.api.agents import caller_help, script_proposals
+from apps.api.agents.asked_details import UNNEEDED_KEY, goal_digest, keep_reading
 from apps.api.agents.business_fit_rails import without_unfitting_rails
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_lint import OPENING_FIELDS
@@ -729,6 +730,23 @@ async def _write(holder: _Holder, kind: HolderKind, started: float) -> str:
         return "failed"
 
 
+async def _notes_offered(
+    session: AsyncSession,
+    holder: _Holder,
+    kind: HolderKind,
+    context: ScriptContext,
+    unneeded: Sequence[str],
+) -> None:
+    """The details the calls note that no part of the goal needs, kept with the goal they were
+    read from and offered to be dropped, which only the owner does. A list that came with the
+    trade had the owner asked where to fit a place and a size their goal already settles."""
+    from apps.workers.field_suggestions import offer_request_details
+
+    held = {"of": goal_digest(context.main_task), "labels": list(unneeded)}
+    await keep_reading(session, kind, holder.holder_id, UNNEEDED_KEY, held)
+    await offer_request_details(session, kind, holder.holder_id)
+
+
 async def _write_draft(
     holder: _Holder, kind: HolderKind, started: float, unmetered: list[Any]
 ) -> str:
@@ -783,6 +801,8 @@ async def _write_draft(
     async with tenant_session(tenant_id) as session:
         await _hold(session, holder)
         stored = await _store(session, holder, update)
+        if stored and result.plan is not None and result.plan.traced:
+            await _notes_offered(session, holder, kind, context, result.plan.unneeded)
         if stored:
             await _save_if_asked(session, holder, result.script)
             await _save_if_rewrite(session, holder, result.script, clean=not left_out)

@@ -49,12 +49,14 @@ from whyb_shared.call_words import LivePattern, say
 
 from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.call_outcomes import dump_outcomes
+from apps.api.agents.capability_manifest import manifest_for
 from apps.api.agents.draft_checks import (
     carries_personal_data,
     clip_words,
     normalise,
     too_wordy,
 )
+from apps.api.agents.talk_checks import ending_claims_booked, true_ending
 from apps.api.billing.ai_quota import absorbed_run_refused, new_assist_ref, require_ai_assist
 from apps.api.billing.models import (
     ASSIST_FEATURE_BUSINESS_OUTCOMES,
@@ -137,8 +139,18 @@ def _going_ahead(caps: Capabilities) -> str | None:
     return f"{', '.join(verbs[:-1])} or {verbs[-1]}"
 
 
-def system_prompt(caps: Capabilities) -> str:
-    """The instruction for one business. English: the labels are what the owner reads.
+#: Told where the calls have no action that books (`CapabilityManifest.booking_tool`): "Confirmed
+#: site visit" was drafted for a campaign on which nothing can book (2 Jan 2027).
+_NOTHING_BOOKS: Final = (
+    "Nothing on these calls can book, so no label, meaning or line says a visit, appointment, "
+    "order or time is booked, confirmed, fixed or scheduled: say what the caller agreed to or "
+    "asked for. "
+)
+
+
+def system_prompt(caps: Capabilities, books: bool | None = None) -> str:
+    """The instruction for one business. English: the labels are what the owner reads. `books`:
+    whether these calls have an action that books; None where that is not known.
 
     The positive outcome is phrased from what the business does with its callers: a shop's
     is buying, a free app's is what its agent is for. Forcing "wants to buy" on a business
@@ -170,7 +182,8 @@ def system_prompt(caps: Capabilities) -> str:
             f"hot only for a caller ready to {action} now, interested for a caller who wants "
             "or is considering what the business offers, contacted for everything else. "
         )
-    return _SYSTEM_OUTCOMES + aim + _FORMAT + ladder + _RULES
+    told = _NOTHING_BOOKS if books is False else ""
+    return _SYSTEM_OUTCOMES + aim + told + _FORMAT + ladder + _RULES
 
 
 #: The instruction for a business not judged yet: today's wording.
@@ -200,13 +213,47 @@ _DRAFT_SCHEMA: Final = {
 }
 
 
-def outcomes_from_model(raw: dict[str, Any]) -> list[BusinessOutcome]:
+def outcomes_from_model(raw: dict[str, Any], books: bool | None = None) -> list[BusinessOutcome]:
     """The model's answer as outcomes the extractor accepts, or fewer
     (`draft_outcomes` without the reasons)."""
-    return draft_outcomes(raw)[0]
+    return draft_outcomes(raw, books)[0]
 
 
-def draft_outcomes(raw: dict[str, Any]) -> tuple[list[BusinessOutcome], list[str]]:
+def booked_problems(raw: dict[str, Any], books: bool | None) -> list[str]:
+    """Each ending whose name or meaning says something is booked, on calls that book nothing."""
+    items = raw.get("outcomes")
+    if books is not False or not isinstance(items, list):
+        return []
+    return [
+        f"outcomes[{n}]: says something is booked or confirmed, and nothing on these calls books; "
+        "say what the caller agreed to or asked for"
+        for n, item in enumerate(items)
+        if isinstance(item, dict)
+        and any(
+            ending_claims_booked(str(item.get(part) or ""))
+            for part in ("label", "meaning", "counts_when")
+        )
+    ]
+
+
+def _true_item(item: dict[str, Any]) -> dict[str, Any]:
+    """`item` put right by code where the model was asked again and still says "booked": its name
+    says what was agreed, and a line that claims a booking is left out, since the name stands
+    alone (`BusinessOutcome.meaning`)."""
+    label = str(item.get("label") or "")
+    return {
+        **item,
+        "label": true_ending(label) if ending_claims_booked(label) else label,
+        **{
+            part: "" if ending_claims_booked(str(item.get(part) or "")) else item.get(part)
+            for part in ("meaning", "counts_when")
+        },
+    }
+
+
+def draft_outcomes(
+    raw: dict[str, Any], books: bool | None = None
+) -> tuple[list[BusinessOutcome], list[str]]:
     """The outcomes that can stand, and why each dropped item was dropped, by position and
     rule, never its text.
 
@@ -229,6 +276,8 @@ def draft_outcomes(raw: dict[str, Any]) -> tuple[list[BusinessOutcome], list[str
         if not isinstance(item, dict):
             problems.append(f"outcomes[{n}]: not an object")
             continue
+        if books is False:
+            item = _true_item(item)
         label = clip_words(item.get("label", ""), LABEL_MAX)
         meaning = clip_words(item.get("meaning", ""), MEANING_MAX)
         counts_when = clip_words(item.get("counts_when") or "", CONDITION_MAX)
@@ -279,18 +328,33 @@ def _dropped_because(label: str, move: str, labels: set[str], lines: tuple[str, 
     return None
 
 
-def _drafted(raw: dict[str, Any]) -> list[BusinessOutcome] | None:
+def _drafted(raw: dict[str, Any], books: bool | None = None) -> list[BusinessOutcome] | None:
     """The outcomes, or None so the ladder's next leg gets its chance. When the checks
     dropped some and fewer than `MIN_DRAFTED_OUTCOMES` stand, the model is told which and
-    why, once (`ask_json`'s repair); after that `_salvaged` keeps whatever stood."""
-    kept, problems = draft_outcomes(raw)
+    why, once (`ask_json`'s repair); after that `_salvaged` keeps whatever stood. It is told
+    too of each one that says something is booked on calls that book nothing."""
+    if claimed := booked_problems(raw, books):
+        raise UnusableAnswerError("; ".join(claimed))
+    kept, problems = draft_outcomes(raw, books)
     if problems and len(kept) < MIN_DRAFTED_OUTCOMES:
         raise UnusableAnswerError("; ".join(problems))
     return kept or None
 
 
-def _salvaged(raw: dict[str, Any]) -> list[BusinessOutcome] | None:
-    return outcomes_from_model(raw) or None
+def _salvaged(raw: dict[str, Any], books: bool | None = None) -> list[BusinessOutcome] | None:
+    return outcomes_from_model(raw, books) or None
+
+
+async def _books(tenant_id: UUID, job: Job) -> bool | None:
+    """Whether this job's calls have an action that books; None for a job that is gone."""
+    async with tenant_session(tenant_id) as session:
+        agent = await session.scalar(
+            text(f"SELECT agent_id FROM {job_table(job.kind)} WHERE id = :jid"), {"jid": job.id}
+        )
+        if agent is None:
+            return None
+        found = await manifest_for(session, tenant_id=tenant_id, agent_id=UUID(str(agent)), job=job)
+    return found.booking_tool
 
 
 def _ids(tenant_id: UUID, job: Job) -> dict[str, str]:
@@ -399,12 +463,13 @@ async def _run(tenant_id: UUID, job: Job) -> str:
     async with tenant_session(tenant_id) as session:
         tenant_leg = google_assist_leg()
         caps = await capabilities_for(session, tenant_id)
+    books = await _books(tenant_id, job)
     try:
         answer: JsonAnswer[list[BusinessOutcome]] = await ask_json(
             description,
-            system_prompt(caps),
-            parse=_drafted,
-            salvage=_salvaged,
+            system_prompt(caps, books),
+            parse=lambda raw: _drafted(raw, books),
+            salvage=lambda raw: _salvaged(raw, books),
             json_format={
                 "type": "json_schema",
                 "json_schema": {

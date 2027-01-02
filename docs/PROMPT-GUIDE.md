@@ -338,6 +338,26 @@ script writer reads it with every new draft; a business's own example lines (D-8
 plan's, a person's never are. Step instructions say only the trade's part: the turn rules are
 HOW TO SPEAK's, said once.
 
+**A draft is held to the goal (D-1430).** Before it writes a step, the script writer has the goal
+read into parts (`apps/workers/goal_reading.py`), each with its words copied exactly and one kind:
+who, ask, tell, do, answer (only if they ask), after, rule. Code checks the sorting and the steps
+against it:
+
+- each ask, tell and do part has its step, in the goal's order; an answer part is a quick fact,
+  never a step; a step that is no part of the goal goes, unless the goal lays out no call;
+- one step asks one thing. Things people give together, such as a day and its time, are one
+  step, and its instruction carries `linked_details.GIVEN_RULE`: take what they already said, ask
+  only what is missing. A question is never held back until another is answered;
+- with no action that books, nothing is named as booked or confirmed: a step's name and outcome,
+  a line, or a way the call can end;
+- a detail to note that no part of the goal needs is in no step, and its owner is offered to
+  stop noting it.
+
+The draft is then read once by ear (`apps/workers/draft_review.py`), one request a call language, for
+lines nobody would say on the phone and for anything the owner never asked for. The founder's
+approved examples (`spoken_style.json`, `prompt_examples`) are shown to the writer and to this reader as
+how a turn sounds; a language with none is read without them.
+
 **Selling without promising (D-945, founder, 30 Oct 2026).** Evidence and the turn-by-turn
 structure: `docs/research/reports/Sales call scripts and generation.md`. What the prompt and
 the writer now do:

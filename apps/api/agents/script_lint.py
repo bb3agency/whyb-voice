@@ -38,7 +38,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Final, Literal
 
@@ -101,6 +101,7 @@ from whyb_shared.spoken_moves import (
 )
 from whyb_shared.turn_checks import asks_if_now_suits
 
+from apps.api.agents.asked_details import AskedRead
 from apps.api.compliance.call_purpose import Finding, first_finding
 
 #: The merge field the dial fills with the person's name (`call_script.STANDARD_VARIABLES`); a
@@ -272,6 +273,9 @@ class LintContext:
     #: The script the owner kept, its quick facts too, whose figures are known (`figure_problem`).
     #: Empty for a script Pip saved with nobody reading it. Set only by the writer.
     kept_figures: str = ""
+    #: Which details to note a model read no step to ask, of the steps it read
+    #: (`agents/asked_details`), where no step's own words show it.
+    asked_read: AskedRead = field(default_factory=AskedRead)
 
 
 def on_calls(context: LintContext, *, placed: bool) -> LintContext:
@@ -1433,16 +1437,23 @@ def named_detail(entry: str, labels: Collection[str]) -> str | None:
 
 
 def unasked_problems(
-    script: CallScript, collect: tuple[str, ...], call_back: tuple[str, ...] = ()
+    script: CallScript,
+    collect: tuple[str, ...],
+    call_back: tuple[str, ...] = (),
+    read: AskedRead | None = None,
 ) -> list[str]:
-    """A finding for each detail the job notes and no step asks (`unasked_details`). With no
-    steps there is nowhere to ask; the details list still reaches the call."""
-    if not script.stages:
+    """A finding for each detail the job notes and no step asks. With no steps there is nowhere
+    to ask; the details list still reaches the call. What no step's words show is a finding only
+    where a model read the steps and found none to ask it (`read`): "ask when they plan to buy"
+    asks the timeline and shares no word with it, and a false finding had Pip write an owner's
+    approved lines again (2 Jan 2027)."""
+    if not script.stages or read is None:
         return []
+    unshown = unasked_details(script, collect, call_back)
     return [
         f'script: no step asks for "{label}"; ask it in the step where the call reaches it, '
         "as one question."
-        for label in unasked_details(script, collect, call_back)
+        for label in read.not_asked(script, unshown)
     ]
 
 

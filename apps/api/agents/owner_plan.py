@@ -423,6 +423,8 @@ def opening_folded(plan: OwnerPlan) -> OwnerPlan:
 _CANNOT: Final = LivePattern(lambda: say("owner_plan._CANNOT"), re.IGNORECASE)
 _STILL: Final = re.compile(r"\b(?:still|after)\b", re.IGNORECASE)
 LAST_RESORT_TAIL: Final = " after being guided step by step"
+#: The "still" `last_resort_condition` puts before what they cannot do.
+_LED_STILL: Final = re.compile(r"\bstill\s+", re.IGNORECASE)
 
 
 def last_resort_condition(when: str) -> str:
@@ -442,6 +444,16 @@ def last_resort_condition(when: str) -> str:
     if who:
         return f"{who}still {cannot}{rest}{LAST_RESORT_TAIL}"
     return f"Still {cannot.lower()}{rest}{LAST_RESORT_TAIL}"
+
+
+def unguided(when: str) -> str:
+    """`when` without what `last_resort_condition` added to it, for a step nobody is guided
+    through: "Still cannot come after being guided step by step" is "Cannot come"."""
+    said = " ".join(when.split())
+    if not said.endswith(LAST_RESORT_TAIL):
+        return when
+    bare = _LED_STILL.sub("", said[: -len(LAST_RESORT_TAIL)], count=1).strip()
+    return bare[:1].upper() + bare[1:]
 
 
 def last_resort(branch: PlanBranch) -> str:

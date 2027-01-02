@@ -113,6 +113,8 @@ class PlanStep:
     outcome: str = ""
     ways_out: tuple[WayOut, ...] = ()
     collect: tuple[str, ...] = ()
+    #: Each separate thing its question finds out, in plain English (`workers/goal_reading`).
+    finds: tuple[str, ...] = ()
     side: bool = False
     #: Where a side step goes when none of its ways out holds; "" for the next step.
     otherwise: str = ""
@@ -126,6 +128,12 @@ class ScriptPlan:
     source: PlanSource
     #: The owner's plan this was read from, for `owner_plan.plan_problems` and its pins.
     owner: OwnerPlan | None = field(default=None, compare=False)
+    #: What the goal has the agent say only when asked, as (question, answer in the owner's
+    #: words), and which details to note no part of it needs (`workers/goal_reading`).
+    answers: tuple[tuple[str, str], ...] = field(default=(), compare=False)
+    unneeded: tuple[str, ...] = field(default=(), compare=False)
+    #: Every step was held to a part of the goal, so a step's intent is the goal's.
+    traced: bool = field(default=False, compare=False)
 
     def step(self, key: str) -> PlanStep | None:
         return next((s for s in self.steps if s.key == key), None)

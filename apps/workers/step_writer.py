@@ -55,7 +55,8 @@ from whyb_shared.spoken_guard import (
     said_as_read,
     spoken_swapped,
 )
-from whyb_shared.spoken_style import style_for
+from whyb_shared.spoken_style import prompt_example_line, style_for
+from whyb_shared.turn_checks import without_nothing
 
 from apps.api.agents.call_rules import (
     ANSWERED_CALL_RULE,
@@ -106,7 +107,7 @@ OFFER_RULE: Final = (
 
 STEP_INSTRUCTION: Final = (
     f"You write one step of the phone call script of an AI voice agent for {BUSINESS_FRAME}. "
-    "You are given its plan, facts, sources and the steps around it. Return JSON:\n"
+    "Return JSON:\n"
     "instruction: one or two plain English sentences, under 200 characters. With a procedure: "
     "its aim only, never its actions listed again. In a step that only talks: what to ask or say "
     "here, left if they are not ready.\n"
@@ -124,17 +125,17 @@ STEP_INSTRUCTION: Final = (
     "the agent says when the person did not follow: the same action again in fewer, simpler "
     "words, or, in a step that only talks, why it asks. stuck: one smaller hint for the same "
     "action when they cannot do it, never a call "
-    "back, a later call or a hand over; empty in a step that only talks. busy: on the first "
+    "back, a later call or a hand over. busy: on the first "
     "step only, an offer to go on another time, naming no time and never asking them to call; "
     "otherwise empty. Turns are short, and no sentence is said in two parts of the step.\n"
-    "Every line belongs to THIS STEP alone: it never names an action, place or thing of "
-    "another step, nor does its job. No word is said twice in a row.\n"
+    "Every line is THIS STEP's alone: it names no action, place or thing of another step, nor "
+    "does its job. No word is said twice in a row.\n"
     "qa: up to 3 questions a person may ask at this step, each answered in plain English, "
     "only where a fact answers it.\n"
     "Every turn starts with its own point and never asks them to say when they are done. "
-    "Never tell them anything about them or the business that the step, facts or sources do "
-    "not say, nor that records show something: the agent looks nothing up. Use only the "
-    "facts, figures and names given. "
+    "Tell them nothing of themselves or the business that the step, facts or sources do not "
+    "say, nor that records show it: the agent looks nothing up. Use only the facts, figures "
+    "and names given. "
     f"{OFFER_RULE} No brackets, markdown, symbols, lists or emoji."
 )
 
@@ -215,13 +216,24 @@ def screen_note(ask: StepAsk) -> str:
     return SCREEN_NOTE
 
 
+#: What of an answer is said back, in the sentence every call is given
+#: (`whyb_shared.engine._NUMBER_BULLETS`; a test holds the two to each other), since a call copies
+#: the lines written here.
+READ_BACK_RULE: Final = (
+    "Read back only a phone number or booked time; a range or decimal amount, ask which. Never "
+    "repeat or praise the rest."
+)
 #: What a step that only talks is told. The founder's example of the whole rule is one short
 #: reaction, the next question, then stop; the reaction is the live call's, which knows what it
 #: answers, so a written line is the question alone. Stated by meaning, for every language.
 TALK_NOTE: Final = (
     "This step only talks: procedure and stuck stay empty. Each turn is its one short question, "
-    "then a stop; to tell something, one short fact first. Never praise an answer, repeat it or "
-    "say it is noted."
+    f"then a stop; to tell something, a short fact first. {READ_BACK_RULE}"
+)
+#: For a step that finds out several things people say together (`agents/linked_details`).
+TOGETHER_NOTE: Final = (
+    "It finds out things people often say together: {finds}. Ask for them in one short question, "
+    "or for only the one still missing; never ask one they have given."
 )
 #: Left out where the owner wants something said before the question (`SAY_FIRST_NOTE`).
 NO_LEAD_IN_NOTE: Final = "Never announce the call or the step: ask at once."
@@ -255,9 +267,9 @@ TAKE_ANY_TIME: Final = (
 
 
 OPENING_NOTE: Final = (
-    "The opening line has already greeted the person, said who is calling and why, and asked "
-    "whether now is a good time; this step goes on from their answer and says none of that "
-    "again, nor asks again whether to go ahead: their yes to the opening is the go-ahead."
+    "The opening line has greeted them, said who is calling and why, and asked whether now is a "
+    "good time. Go on from their answer and say none of it again: their yes to the "
+    "opening is the go-ahead."
 )
 CLOSE_NOTE: Final = (
     "This is the last step: one short turn that only thanks them and says goodbye. It offers "
@@ -577,6 +589,9 @@ def step_request(ask: StepAsk) -> str:
     for tag in dict.fromkeys((brief.language, *ask.languages)):
         if register := register_note(tag):
             lines.append(f"How {language_name(tag)} ({tag}) is spoken on these calls: {register}")
+        # The lines the founder has approved as the sound to match; none where none are.
+        if sounds := prompt_example_line(tag):
+            lines.append(sounds)
     lines += letters_notes(
         next((t for t in ask.languages if not t.casefold().startswith("en")), brief.language),
         f"{ask.main_task}\n{ask.instruction}",
@@ -646,6 +661,8 @@ def step_request(ask: StepAsk) -> str:
         lines.append(TALK_NOTE)
         if not (said_first or reason_first or step.key == CHECK_KEY):
             lines.append(NO_LEAD_IN_NOTE)
+    if len(step.finds) > 1:
+        lines.append(TOGETHER_NOTE.format(finds="; ".join(step.finds)))
     lines += booking_notes(brief)
     if step.key == CHECK_KEY:
         lines.append(CHECK_TURN_NOTE)
@@ -755,6 +772,9 @@ def parsed_step(
 
         def said(value: Any, *, tag: str = tag) -> str:
             line = everyday(_text(value, STEP_EXAMPLE_MAX), tag, allowed=allowed)
+            # What the call itself never says (`turn_checks.adds_nothing`): praise, or that an
+            # answer is noted, beside what the line is there for.
+            line = without_nothing(line) or line
             # The close thanks before its goodbye, which is its point (`reacted_line`).
             return line if close else without_reaction(line)
 
@@ -778,7 +798,7 @@ def parsed_step(
                 + ("give one turn" if close else f"give {MIN_TURNS} different turns")
             )
         examples[tag] = StepExamples(
-            turns=turns[:MIN_TURNS],
+            turns=turns[: 1 if close else MIN_TURNS],
             confused="" if close else said(block.get("confused")),
             stuck="" if close or talks else said(block.get("stuck")),
             busy=said(block.get("busy")) if first else "",

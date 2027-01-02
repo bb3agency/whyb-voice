@@ -43,6 +43,8 @@ TASK_STEPS_INSTRUCTION: Final = (
     "Return ONLY JSON."
 )
 TASK_STEPS_MAX_TOKENS: Final = 1_500
+#: An outline's answer holds the goal's parts besides its steps (`goal_reading`).
+OUTLINE_MAX_TOKENS: Final = 3_000
 
 _TASK_WAY: Final[dict[str, object]] = {
     "type": "object",
@@ -95,6 +97,19 @@ STEP_NAME_WORDS: Final = 8
 _NAME_TAIL: Final = LivePattern(lambda: say("campaign_script_ask._NAME_TAIL"), re.I)
 
 
+#: A quote mark in a step's name, with the "s" an apostrophe holds: a name is read back up to its
+#: colon (`owner_plan`), where "The technician's visit" was read as no name and the plan was lost.
+_QUOTE_IN_NAME: Final = re.compile(
+    r"[\N{APOSTROPHE}\N{RIGHT SINGLE QUOTATION MARK}](?:s\b)?|"
+    r"[\N{QUOTATION MARK}\N{LEFT SINGLE QUOTATION MARK}\N{LEFT DOUBLE QUOTATION MARK}"
+    r"\N{RIGHT DOUBLE QUOTATION MARK}]",
+)
+
+
+def _unquoted(name: str) -> str:
+    return " ".join(_QUOTE_IN_NAME.sub("", name).split())
+
+
 def step_name(value: str) -> str:
     """A step's name as the plan keeps it: whole up to `STEP_NAME_WORDS` words, else cut
     there without a dangling "the", "to" or "and"."""
@@ -115,7 +130,7 @@ def task_steps_text(raw: dict[str, Any]) -> str | None:
     for n, step in enumerate(steps, 1):
         if not isinstance(step, dict):
             return None
-        name = step_name(_one_line(step.get("name"), 60))
+        name = step_name(_unquoted(_one_line(step.get("name"), 60)))
         does = _one_line(step.get("does"), 400).rstrip(".")
         outcome = _one_line(step.get("outcome"), 300).rstrip(".")
         if not (name and does and outcome):
@@ -126,7 +141,7 @@ def task_steps_text(raw: dict[str, Any]) -> str | None:
                 continue
             when = _one_line(way.get("when"), 120).rstrip(".")
             # Cut as the names are, so a way out still names the step it goes to.
-            to = step_name(_one_line(way.get("to"), 60).strip("\"' "))
+            to = step_name(_unquoted(_one_line(way.get("to"), 60)))
             if not when or not to:
                 continue
             said = (
@@ -331,6 +346,7 @@ def sourced_in(evidence: str, sources: str) -> bool:
 
 __all__ = [
     "INSTRUCTION_MAX",
+    "OUTLINE_MAX_TOKENS",
     "TASK_STEPS_FORMAT",
     "TASK_STEPS_INSTRUCTION",
     "TASK_STEPS_MAX_TOKENS",

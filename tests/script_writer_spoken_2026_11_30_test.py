@@ -264,8 +264,10 @@ def test_the_writer_stores_its_lines_clean(case: dict[str, Any]) -> None:
     for line in (*stored.turns, stored.confused, stored.stuck):
         assert markdown_in(line) is None and reaction_lead(line) is None
     # The close keeps its thanks: the reaction rule leaves the last step alone.
+    raw["examples"][language]["turns"] = [reaction["true"], *turns]
     closing = parsed_step(raw, languages=(language,), first=False, close=True)
-    assert closing.examples[language].turns[1] == reaction["true"]
+    # One way of saying goodbye, never three of them.
+    assert closing.examples[language].turns == [reaction["true"]]
 
 
 def test_the_frame_and_parts_are_stored_clean() -> None:

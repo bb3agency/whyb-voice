@@ -63,6 +63,7 @@ from whyb_shared.call_script import (
     ScriptPolicies,
     actions_in_step,
     check_wait,
+    guides,
     is_example_led,
 )
 from whyb_shared.call_words import LivePattern, say
@@ -78,6 +79,7 @@ from whyb_shared.spoken_guard import (
     reads_as_romanised,
     said_as_read,
 )
+from whyb_shared.spoken_style import prompt_example_line
 
 from apps.api.agents import script_checks, script_proposals
 from apps.api.agents.business_fit_rails import (
@@ -90,7 +92,15 @@ from apps.api.agents.call_rules import (
     PLACED_FIRST_STAGE_RULE,
     task_first_problem,
 )
-from apps.api.agents.owner_plan import OwnerPlan, numbered_items, opening_folded, owner_plan
+from apps.api.agents.linked_details import GIVEN_RULE, given_rule
+from apps.api.agents.owner_plan import (
+    OwnerPlan,
+    name_key,
+    numbered_items,
+    opening_folded,
+    owner_plan,
+    unguided,
+)
 from apps.api.agents.owner_plan_shapes import (
     ADOPTION_REASON_FIELD,
     adoption_call,
@@ -124,6 +134,7 @@ from apps.api.agents.owner_plan_text import (
 )
 from apps.api.agents.owner_words import named_items, owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
+from apps.api.agents.screen_steps import on_screen
 from apps.api.agents.script_lint import (
     LintContext,
     agent_lines,
@@ -164,6 +175,7 @@ from apps.api.agents.script_shape import (
 )
 from apps.api.agents.script_structure import policies_for_job, settled
 from apps.api.agents.talk_checks import settles_a_time, talk_problems
+from apps.api.agents.turn_checks import asks_question, content_words
 from apps.api.agents.typed_names import script_names_as_typed, typed_names
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.core.errors import ProblemError
@@ -174,7 +186,10 @@ from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.answered_lines import lines_to_read, read_placed
+from apps.workers.asked_details import read_steps
+from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import (
+    OUTLINE_MAX_TOKENS,
     TASK_STEPS_FORMAT,
     TASK_STEPS_INSTRUCTION,
     TASK_STEPS_MAX_TOKENS,
@@ -182,8 +197,18 @@ from apps.workers.campaign_script_ask import (
     task_steps_request,
     task_steps_text,
 )
+from apps.workers.draft_review import LINES_MAX, ReviewAsk, is_guiding, review
 from apps.workers.extraction import ASSIST_LADDER_LEGS, PaidTurn
 from apps.workers.generation import prompt_fingerprint
+from apps.workers.goal_reading import (
+    PARTS_SCHEMA,
+    READING_INSTRUCTION,
+    STEP_SCHEMA,
+    Reading,
+    only_if_asked,
+    reading_problems,
+    settled_reading,
+)
 from apps.workers.opening_line import WrittenOpening, opening_problems, write_opening
 from apps.workers.owner_facts import find_facts, with_owner_facts
 from apps.workers.script_assist import (
@@ -198,10 +223,15 @@ from apps.workers.script_assist import (
 )
 from apps.workers.script_context import ScriptContext
 from apps.workers.step_writer import (
+    CHECK_FIRST,
     STEP_INSTRUCTION,
+    TAKE_ANY_TIME,
     Frame,
     StepAsk,
     StepWords,
+    booking_notes,
+    everyday,
+    register_note,
     time_rule,
     write_frame,
     write_parts,
@@ -709,15 +739,17 @@ OUTLINE_INSTRUCTION: Final = (
     "(a call back only for someone who still cannot after being guided step by step). A call "
     "back, an end or a transfer is never a step of its own. Each separate thing the call asks "
     "the person to do is its own step, in the order the call gives them, and no step does two "
-    "of them. What the call only needs to know is not a step each: up to three such things "
-    "share one step, whose `does` only asks them; no two steps ask the same thing, and no step "
-    "only announces what comes next. A call that walks them through a phone, an app or a website "
+    "of them, nor asks two questions: three things to find out are three steps. No two steps "
+    "ask the same thing, and no step "
+    "only announces what comes next. `name` is what an owner would call the step, never an id. "
+    "A call that walks them through a phone, an app or a website "
     "has such a step before their first action, when there is room: what they want from it and "
     "how far they have got. `tasks` lists the number of the owner's task a step does, "
     "at most one, or [] "
     "for a step that does none. The last step closes the call on the one next thing: it "
     "never asks them to confirm that everything is done and never says that it is, since "
-    "only what they said on the call shows that. Return ONLY JSON."
+    "only what they said on the call shows that. "
+    f"{READING_INSTRUCTION} Return ONLY JSON."
 )
 
 #: The outline's answer: the task-steps shape, each step also naming the owner's task it
@@ -730,6 +762,7 @@ OUTLINE_FORMAT: Final[dict[str, object]] = {
         "schema": {
             "type": "object",
             "properties": {
+                **PARTS_SCHEMA,
                 "steps": {
                     "type": "array",
                     "items": {
@@ -751,13 +784,14 @@ OUTLINE_FORMAT: Final[dict[str, object]] = {
                                 },
                             },
                             "tasks": {"type": "array", "items": {"type": "integer"}},
+                            **STEP_SCHEMA,
                         },
-                        "required": ["name", "does", "outcome", "ways_out", "tasks"],
+                        "required": ["name", "does", "outcome", "ways_out", "tasks", *STEP_SCHEMA],
                         "additionalProperties": False,
                     },
-                }
+                },
             },
-            "required": ["steps"],
+            "required": [*PARTS_SCHEMA, "steps"],
             "additionalProperties": False,
         },
     },
@@ -891,13 +925,14 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
     writes one. Every detail the job notes goes to the step that asks it
     (`with_noted_details`). The owner's own steps keep their words and order."""
     lint = context.lint()
-    # A detail judged from the whole call, or a call back's, is never a step's question.
-    collect = tuple(c for c in lint.collect if c not in lint.judged and c not in lint.call_back)
+    collect = tuple(c for c in details_to_find(context) if c not in plan.unneeded)
     noted = {label.casefold(): label for label in lint.collect}
     reason = noted.get(ADOPTION_REASON_FIELD.label.casefold())
     # A step that asks the device takes the one-device steps after it as its scenarios, the
     # owner's plan too: as numbered steps every caller walked the first device's path.
-    plan = with_finished_plan_outcomes(device_scenarios(plan))
+    plan = with_finished_plan_outcomes(
+        device_scenarios(plan), acts=lambda step: done_by_them(context, step)
+    )
     if plan.source == "owner":
         # Their words and order stay; the reason detail they accepted still needs a step.
         if adopting(context) and reason:
@@ -924,12 +959,27 @@ def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
     return with_noted_details(plan, collect)
 
 
-def with_finished_plan_outcomes(plan: ScriptPlan) -> ScriptPlan:
+def done_by_them(context: ScriptContext, step: PlanStep) -> bool:
+    """Whether the person does `step` themselves, on a screen or step by step, rather than talks
+    about it."""
+    said = f"{step.name}. {step.intent}"
+    return guides(said) or on_screen(said, f"{context.main_task}\n{context.request}")
+
+
+def _always(_step: PlanStep) -> bool:
+    return True
+
+
+def with_finished_plan_outcomes(
+    plan: ScriptPlan, *, acts: Callable[[PlanStep], bool] = _always
+) -> ScriptPlan:
     """`plan` with each numbered step's outcome that names a point on the way ("received the
     OTP" for "Sign in with mobile") set to the finished state its name sets out to reach
     (`script_shape.finished_outcome`), so the step is written to finish its task. An outcome
     the owner wrote in their laid-out steps stays theirs; `finished_outcomes` runs again on the
-    script, after the owner's pins."""
+    script, after the owner's pins. Only a step the person does themselves (`acts`): "Book a
+    visit" that is talked about is not done until the team has confirmed it, and was told to
+    reach "It is booked" by an agent that books nothing (2 Jan 2027)."""
 
     def owners(step: PlanStep) -> bool:
         # An owner's plan is read only where they gave outcomes (`owner_plan.owner_plan`).
@@ -939,6 +989,7 @@ def with_finished_plan_outcomes(plan: ScriptPlan) -> ScriptPlan:
         replace(step, outcome=better)
         if not step.side
         and not owners(step)
+        and acts(step)
         and (better := finished_outcome(step.name, step.outcome)) is not None
         else step
         for step in plan.steps
@@ -990,7 +1041,19 @@ def outline_request(
         )
     if context.situation.strip():
         lines.append(context.situation.strip())
+    lines += booking_notes(context.brief)
+    if noted := details_to_find(context):
+        lines.append(
+            "The details to note:\n" + "\n".join(f"{n}. {d}" for n, d in enumerate(noted, 1))
+        )
     return "\n\n".join(lines)
+
+
+def details_to_find(context: ScriptContext) -> tuple[str, ...]:
+    """The details the owner has these calls note that a step could ask for: not one judged from
+    the whole call, nor one a call back takes."""
+    lint = context.lint()
+    return tuple(c for c in lint.collect if c not in lint.judged and c not in lint.call_back)
 
 
 async def _read_plan(
@@ -999,30 +1062,68 @@ async def _read_plan(
     instruction: str,
     started: float,
     *,
-    expect: int | None,
+    items: Sequence[str] = (),
     tasks: Sequence[str] | None = None,
-) -> tuple[OwnerPlan | None, Spent | None]:
-    """A plan the model laid out in the task-steps shape, read like an owner's own; None
-    when the answer does not hold one (`expect`: the steps it must keep, one per item).
-    `tasks`: an outline, held to the owner's tasks and a close that claims nothing
-    (`outline_task_problems`), repaired once and otherwise taken as it came."""
+    keeps_steps: bool = False,
+) -> tuple[OwnerPlan | None, Spent | None, Reading]:
+    """A plan the model laid out in the task-steps shape, read like an owner's own, with what
+    the reading of the goal found besides; None when the answer does not hold one. `items`: the
+    main task's numbered list, which the answer must keep one for one. `tasks`: an outline, held
+    to the owner's tasks and a close that claims nothing (`outline_task_problems`) and to the
+    goal's parts (`goal_reading`), repaired once and then put right by code. `keeps_steps`: as
+    `goal_reading.settled_reading`."""
+    nothing = Reading([])
     timeout_s = request_timeout(started)
     if timeout_s is None:
-        return None, None
+        return None, None, nothing
     try:
-        answer = await _ask_steps(context, request, instruction, timeout_s, tasks=tasks)
+        answer = await _ask_steps(
+            context,
+            request,
+            instruction,
+            timeout_s,
+            items=items,
+            tasks=tasks,
+            keeps_steps=keeps_steps,
+        )
     except ProblemError as refused:
         log.info("script_plan_refused", extra={"reason": refused.code})
-        return None, refused
+        return None, refused, nothing
     except Exception:
         # The plan falls back to the next source; a failed reading never stops the script.
         log.exception("script_plan_crashed", extra={"kind": context.kind})
-        return None, None
-    plan = owner_plan(answer.value)
-    steps = sum(s.number is not None for s in plan.steps) if plan is not None else 0
-    if plan is None or (expect is not None and steps != expect):
-        return None, answer
-    return (opening_folded(plan) if context.placed else plan), answer
+        return None, None, nothing
+    reading = answer.value
+    plan = owner_plan(task_steps_text({"steps": reading.steps})) if reading is not None else None
+    if plan is None:
+        return None, answer, nothing
+    return (opening_folded(plan) if context.placed else plan), answer, reading
+
+
+def _books(context: ScriptContext) -> bool | None:
+    can = context.brief.capabilities
+    return None if can is None else can.booking_tool
+
+
+def _items_read(
+    context: ScriptContext, raw: dict[str, Any], items: Sequence[str]
+) -> Reading | None:
+    """The numbered list's steps, one an item, as the call takes them: an item said only if they
+    ask is an answer, and one that asks several things is a step for each."""
+    steps = raw.get("steps")
+    if not isinstance(steps, list) or len(steps) != len(items) or task_steps_text(raw) is None:
+        return None
+    answered = [n for n, item in enumerate(items) if only_if_asked(item)]
+    kept = [s for n, s in enumerate(steps) if n not in answered]
+    if len(kept) < MIN_PLAN_STEPS:
+        return Reading(steps)
+    reading = settled_reading(
+        {"steps": kept}, context.main_task, room=MAX_SCRIPT_STAGES, books=_books(context)
+    )
+    return replace(
+        reading,
+        answers=tuple((f"{str(steps[n].get('name')).strip()}?", items[n]) for n in answered),
+    )
 
 
 async def _ask_steps(
@@ -1031,13 +1132,15 @@ async def _ask_steps(
     instruction: str,
     timeout_s: float,
     *,
+    items: Sequence[str] = (),
     tasks: Sequence[str] | None = None,
-) -> JsonAnswer[str]:
+    keeps_steps: bool = False,
+) -> JsonAnswer[Reading]:
     if tasks is None:
         return await ask_json(
             request,
             instruction,
-            parse=task_steps_text,
+            parse=lambda raw: _items_read(context, raw, items),
             json_format=TASK_STEPS_FORMAT,
             tenant_leg=context.tenant_leg,
             quota_exhausted=context.quota_exhausted,
@@ -1047,11 +1150,27 @@ async def _ask_steps(
         )
     owners = tuple(tasks)
 
-    def parse(raw: dict[str, Any]) -> str | None:
-        problems = outline_task_problems(raw, owners)
+    notes = details_to_find(context)
+    # What a request changes of a script, its words lay out as the goal does.
+    goal = "\n".join(p for p in (context.main_task, context.request) if p.strip())
+
+    def settled_outline(raw: dict[str, Any]) -> Reading | None:
+        if task_steps_text(raw) is None:
+            return None
+        return settled_reading(
+            raw,
+            goal,
+            notes,
+            room=MAX_SCRIPT_STAGES,
+            books=_books(context),
+            keeps_steps=keeps_steps,
+        )
+
+    def parse(raw: dict[str, Any]) -> Reading | None:
+        problems = [*outline_task_problems(raw, owners), *reading_problems(raw, goal)]
         if problems:
             raise UnusableAnswerError("; ".join(problems))
-        return task_steps_text(raw)
+        return settled_outline(raw)
 
     # The salvage takes an outline the repair could not fix as it came: a bundled step is
     # still a better plan for this business than the trade's playbook it would fall back to.
@@ -1059,11 +1178,11 @@ async def _ask_steps(
         request,
         instruction,
         parse=parse,
-        salvage=task_steps_text,
+        salvage=settled_outline,
         json_format=OUTLINE_FORMAT,
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,
-        max_tokens=TASK_STEPS_MAX_TOKENS,
+        max_tokens=OUTLINE_MAX_TOKENS,
         task="script_plan",
         timeout_s=timeout_s,
         repair_rounds=get_settings().script_outline_repair_rounds,
@@ -1083,6 +1202,30 @@ def outline_tasks(context: ScriptContext) -> list[str]:
     if len(tasks) <= room:
         return tasks
     return named if len(named) <= room else []
+
+
+#: The fewest steps a list read as a plan has (`owner_plan.owner_plan`).
+MIN_PLAN_STEPS: Final = 2
+
+
+def with_reading(plan: ScriptPlan, reading: Reading) -> ScriptPlan:
+    """`plan` with what the reading of the goal found: the details each step finds out, what is
+    only an answer, and the details no part of the goal needs."""
+    steps = tuple(
+        replace(
+            s,
+            collect=tuple(dict.fromkeys((*s.collect, *reading.notes.get(name_key(s.name), ())))),
+            finds=reading.finds.get(name_key(s.name), s.finds),
+        )
+        for s in plan.steps
+    )
+    return replace(
+        plan,
+        steps=steps,
+        answers=reading.answers,
+        unneeded=reading.unneeded,
+        traced=reading.read,
+    )
 
 
 async def plan_for(
@@ -1106,16 +1249,17 @@ async def plan_for(
         and (items := numbered_items(context.main_task))
         and not owner_reasons(context.main_task)
     ):
-        read, spent = await _read_plan(
+        read, spent, reading = await _read_plan(
             context,
             task_steps_request(context.main_task, items),
             TASK_STEPS_INSTRUCTION,
             started,
-            expect=len(items),
+            items=items,
         )
         spends += [spent] if spent is not None else []
         if read is not None:
-            return plan_from_owner(read, source="task", placed=placed), spends, read
+            plan = plan_from_owner(read, source="task", placed=placed)
+            return with_reading(plan, reading), spends, read
     if base is not None and base.stages and not outline and not context.request.strip():
         return plan_from_script(base), spends, None
     playbook = plan_from_playbook(
@@ -1123,17 +1267,18 @@ async def plan_for(
     )
     if context.main_task.strip() or context.request.strip():
         tasks = outline_tasks(context)
-        read, spent = await _read_plan(
+        read, spent, reading = await _read_plan(
             context,
             outline_request(context, base, playbook, tasks),
             OUTLINE_INSTRUCTION,
             started,
-            expect=None,
             tasks=tasks,
+            keeps_steps=(base is not None and bool(base.stages)) or adopting(context),
         )
         spends += [spent] if spent is not None else []
         if read is not None:
-            proposed = with_base_ids(plan_from_owner(read, source="outline", placed=placed), base)
+            outlined = plan_from_owner(read, source="outline", placed=placed)
+            proposed = with_base_ids(with_reading(outlined, reading), base)
             problems = outline_problems(proposed)
             if not problems:
                 return proposed, spends, None
@@ -1271,6 +1416,39 @@ def _fits_with_actions(step: PlanStep, words: StepWords) -> bool:
     """Whether `words` on `step` leave its engine step room for its own actions."""
     stage = _stage_of(step, words)
     return stage is not None and actions_in_step(stage)
+
+
+def planned_words(
+    context: ScriptContext, plan: ScriptPlan, step: PlanStep, words: StepWords
+) -> StepWords:
+    """`words` with the plan's own sentence as the instruction of a step that only talks, where
+    the plan was held to the goal's parts: the writer's wording of "ask which day and time" had
+    the agent suggest two slots, which the goal never asks for (2 Jan 2027)."""
+    if not plan.traced or not step.intent.strip() or english_problem("instruction", step.intent):
+        return words
+    if done_by_them(context, step) or words.procedure:
+        return words
+    return replace(words, instruction=" ".join(step.intent.split()))
+
+
+def given_rule_laid(
+    context: ScriptContext, plan: ScriptPlan, step: PlanStep, words: StepWords
+) -> StepWords:
+    """`words` of a step whose details people give together, its instruction saying to take what
+    they gave and ask only the rest (`agents/linked_details`). Laid by code: the instruction is
+    what the agent on the call reads, and "only after they give a day, ask the time" had it ask a
+    time it had just been told (2 Jan 2027). Not on a step the person does themselves, nor where
+    the step has no room."""
+    if words.procedure or done_by_them(context, step):
+        return words
+    before = plan.steps[: plan.index(step.key)]
+    told = given_rule(
+        words.instruction,
+        step.finds or step.collect,
+        [d for s in before for d in (*s.finds, *s.collect)],
+    )
+    taken = replace(words, instruction=told)
+    return taken if _stage_of(step, taken) is not None else words
 
 
 def time_rule_laid(context: ScriptContext, step: PlanStep, words: StepWords) -> StepWords:
@@ -1549,6 +1727,7 @@ async def _written(
         if step is None:
             out.words[key] = kept
             continue
+        kept = given_rule_laid(context, plan, step, planned_words(context, plan, step, kept))
         kept = time_rule_laid(context, step, kept)
         part = owners_part(context, step)
         kept = owner_lead_kept(part.text, owner_cases_kept(part.text, kept))
@@ -1828,6 +2007,25 @@ def _answering(brief: ScriptBrief) -> ScriptBrief:
     return replace(brief, direction="inbound") if brief.answers_calls() else brief
 
 
+async def _details_read(
+    context: ScriptContext, script: CallScript, started: float
+) -> tuple[ScriptContext, list[Spent]]:
+    """`context` knowing by meaning whether `script` asks the details no step's words show, so the
+    owner is asked where one fits only when no step asks it (`workers/asked_details`)."""
+    timeout_s = request_timeout(started)
+    if timeout_s is None:
+        return context, []
+    reading, spent = await read_steps(
+        script,
+        context.lint(),
+        context.asked_read,
+        tenant_leg=context.tenant_leg,
+        quota_exhausted=context.quota_exhausted,
+        timeout_s=timeout_s,
+    )
+    return replace(context, asked_read=reading), [spent] if spent is not None else []
+
+
 async def _read_for_placed(
     context: ScriptContext, script: CallScript, started: float, *, fix_opening: bool
 ) -> tuple[ScriptContext, CallScript, list[Spent]]:
@@ -2007,6 +2205,48 @@ def _unread_cleared(script: CallScript) -> CallScript:
     return script.model_copy(update={"example_exchange": []})
 
 
+#: Words two questions share before they ask the same: most of the shorter one's.
+_SAME_ASKED: Final = 0.6
+
+
+def with_goal_answers(script: CallScript, answers: Sequence[tuple[str, str]]) -> CallScript:
+    """`script` with what its goal has the agent say only when asked as quick facts, in the
+    owner's words, unless a quick fact or a push-back answer already takes the question."""
+
+    taken = [
+        content_words(text)
+        for text in (*(f.question for f in script.faqs), *(o.objection for o in script.objections))
+    ]
+
+    def new(question: str) -> bool:
+        asked = content_words(question)
+        return not any(
+            held and len(held & asked) >= _SAME_ASKED * min(len(held), len(asked)) for held in taken
+        )
+
+    new_facts = [FaqEntry(question=q, answer=a) for q, a in answers if new(q)]
+    return with_owner_facts(script, new_facts)
+
+
+def without_screen_help(context: ScriptContext, plan: ScriptPlan, script: CallScript) -> CallScript:
+    """`script` with each way out of a step nobody does on a screen said plainly: "Still cannot
+    come after being guided step by step" is the last resort of a walk-through
+    (`owner_plan.last_resort_condition`), and nothing on a sales call is guided. The owner's own
+    laid-out steps keep their words."""
+    if plan.source == "owner":
+        return script
+    steps = {s.key: s for s in plan.steps}
+    stages = []
+    for stage in script.stages:
+        step = steps.get(stage.id)
+        if step is None or done_by_them(context, step):
+            stages.append(stage)
+            continue
+        ways = [b.model_copy(update={"when": unguided(b.when)}) for b in stage.branches]
+        stages.append(stage.model_copy(update={"branches": ways}))
+    return script.model_copy(update={"stages": stages})
+
+
 async def _facts_found(
     context: ScriptContext, script: CallScript, started: float, *, owner_text: str
 ) -> tuple[tuple[FaqEntry, ...], list[Spent]]:
@@ -2036,6 +2276,7 @@ async def _whole(request: WriteRequest) -> WriteResult:
     if base is not None:
         base = without_unfitting_rails(base, context.brief.fit)
     plan, spends, read = await plan_for(context, base, started, outline=request.outline)
+    context = replace(context, unneeded=plan.unneeded)
     # The adoption shape first: it can put a new step first, and the urgent-help side step
     # hangs off whatever step 1 then is.
     plan = shaped(context, plan)
@@ -2055,7 +2296,7 @@ async def _whole(request: WriteRequest) -> WriteResult:
                 tenant_leg=context.tenant_leg,
                 quota_exhausted=context.quota_exhausted,
                 timeout_s=request_timeout(started) or MIN_REQUEST_S,
-                answers=owner_answers(context.owners_words),
+                answers=(*owner_answers(context.owners_words), *plan.answers),
                 allowed=context.owners_words,
             )
         )
@@ -2082,7 +2323,8 @@ async def _whole(request: WriteRequest) -> WriteResult:
     script = _unread_cleared(laid(script, first.words))
     if frame is not None:
         script = CallScript.model_validate(script.model_copy(update=frame.fields()).model_dump())
-    script = with_owner_facts(script, facts)
+    script = with_owner_facts(with_goal_answers(script, plan.answers), facts)
+    script = without_screen_help(context, plan, script)
     script = with_sensitive_rails(_settled(context, script, base=None), context.brief.fit)
     # After the owner's pins, whose outcomes stay theirs: an acting step held to a point on the
     # way is never repaired to finish its task (30 Nov 2026, a sign-in held to the OTP).
@@ -2105,7 +2347,13 @@ async def _whole(request: WriteRequest) -> WriteResult:
         ]
 
     script, fixed = await _mended(context, done.script, started, plan=plan, check=check)
+    script, heard = await _by_ear(
+        context, script, started, base=None if context.pip_owned else base, check=check
+    )
+    fixed += heard
     script = _policies(context, script, base)
+    context, read_details = await _details_read(context, script, started)
+    fixed += read_details
     left = [
         *_unwritten(context, script),
         *_warnings(context, [p for p in checked(script, context) if by_step([p], script)], script),
@@ -2297,6 +2545,169 @@ async def _mended(
     return _without_faulty_extras(context, script, check), spends
 
 
+#: A better line may be this much longer than the one it replaces.
+_LONGER: Final = 1.3
+
+
+def _better_kept(
+    context: ScriptContext, script: CallScript, path: str, before: str, after: str
+) -> bool:
+    """Whether the reader's `after` may stand for `before`: in the same letters, with the same
+    figures, names and question, no longer to speak of, and, in an opening, still saying each
+    notice in the words kept beside it, which are never this pass's to change."""
+    if not after or len(after) > _LONGER * len(before) + 10:
+        return False
+    if _line_kept(context, path, before, after) is not None or not _same_figures(before, after):
+        return False
+    if is_guiding(path):
+        return True
+    names = typed_names(
+        context.owners_words,
+        business_name=context.brief.business_name,
+        agent_name=context.brief.agent_name,
+        language=context.language,
+    )
+    fields = re.findall(r"\{\{[^}]*\}\}", before)
+    if any(kept in before and kept not in after for kept in (*names, *fields)):
+        return False
+    notices = (script.opening_notices, script.outbound_opening_notices)
+    woven = [said for kept in notices for said in (kept.ai, kept.recording) if said]
+    if any(said in before and said not in after for said in woven):
+        return False
+    return asks_question(after) or not asks_question(before)
+
+
+#: What code lays into a step's instruction (`given_rule_laid`, `time_rule_laid`): ours, so
+#: nobody is asked whether the owner asked for it, and a better instruction keeps it.
+_LAID: Final = (GIVEN_RULE, TAKE_ANY_TIME, CHECK_FIRST)
+
+
+def _bare(instruction: str) -> str:
+    for rule in _LAID:
+        instruction = instruction.replace(rule, "")
+    return " ".join(instruction.split())
+
+
+def _with_laid(instruction: str, before: str) -> str:
+    return " ".join([instruction, *(rule for rule in _LAID if rule in before)])
+
+
+def _heard_lines(
+    context: ScriptContext, script: CallScript, base: CallScript | None, language: str
+) -> list[tuple[str, str]]:
+    """The lines of `script` in `language` that this request wrote: what the agent says, and in
+    the call's own language what each step tells it to do. An answer kept in plain English on a
+    call in another language is said in the agent's own words, so nobody hears it."""
+    english_answers = re.compile(r"^stages\.\d+\.qa\.\d+\.answer$")
+    spoken = [
+        (path, text)
+        for path, text in (
+            *agent_lines(script),
+            *((f"objections.{i}.response", o.response) for i, o in enumerate(script.objections)),
+        )
+        if line_language(path, context.language) == language
+        and (is_english(language) or not english_answers.match(path))
+    ]
+    guiding = (
+        [(f"stages.{i}.instruction", _bare(s.instruction)) for i, s in enumerate(script.stages)]
+        if language == context.language
+        else []
+    )
+    return [
+        (path, text)
+        for path, text in (*spoken, *guiding)
+        if text.strip()
+        and text not in context.owners_words
+        and (base is None or _string_at(base, path) != text)
+    ]
+
+
+async def _by_ear(
+    context: ScriptContext,
+    script: CallScript,
+    started: float,
+    *,
+    base: CallScript | None,
+    check: Callable[[CallScript], list[str]],
+) -> tuple[CallScript, list[Spent]]:
+    """`script` with each line a listener would not say that way said as they would
+    (`workers/draft_review`): one reading of the lines this request wrote, a language at a time,
+    the better line taken where code can stand behind it and the rest asked of the parts writer
+    once. A line is kept only where it brings no fault a check finds. A refused reading leaves
+    the draft as it was."""
+    spends: list[Spent] = []
+    for language in context.languages:
+        written = _heard_lines(context, script, base, language)
+        # A line said in two places is heard once, and changed in both.
+        places: dict[str, list[str]] = {}
+        for path, text in written:
+            places.setdefault(text, []).append(path)
+        lines = [(paths[0], text) for text, paths in places.items()][:LINES_MAX]
+        timeout_s = request_timeout(started)
+        if not lines or timeout_s is None:
+            continue
+        try:
+            answer = await review(
+                ReviewAsk(
+                    lines=lines,
+                    language=language,
+                    register=register_note(language),
+                    sounds=prompt_example_line(language) or "",
+                    asked="\n".join(p for p in (context.main_task, context.request) if p.strip()),
+                    facts=context.brief.facts,
+                ),
+                tenant_leg=context.tenant_leg,
+                quota_exhausted=context.quota_exhausted,
+                timeout_s=timeout_s,
+            )
+        except ProblemError as refused:
+            log.info("script_draft_unheard", extra={"reason": refused.code})
+            return script, [*spends, refused]
+        spends.append(answer)
+        said = dict(lines)
+        better: dict[str, str] = {}
+        again: list[LineToFix] = []
+        for heard in answer.value or ():
+            line = heard.better if is_guiding(heard.path) else everyday(heard.better, language)
+            if _better_kept(context, script, heard.path, said[heard.path], line):
+                better[heard.path] = line
+            elif language == context.language:
+                # The parts writer writes in the call's first language alone.
+                about = _about(script, heard.path)
+                again.append((heard.path, said[heard.path], [*about, heard.problem]))
+        fixed, spent = await _lines_fixed(context, again, started) if again else ({}, [])
+        spends += spent
+        better |= {
+            path: line
+            for path, line in fixed.items()
+            if _better_kept(context, script, path, said[path], line)
+        }
+        everywhere = {
+            path: _with_laid(line, _string_at(script, path) or "") if is_guiding(path) else line
+            for first, line in better.items()
+            for path in places[said[first]]
+        }
+        script = _no_new_faults(script, everywhere, check)
+        log.info(
+            "script_draft_heard",
+            extra={"lines": len(lines), "wrong": len(answer.value or ()), "changed": len(better)},
+        )
+    return script, spends
+
+
+def _no_new_faults(
+    script: CallScript, lines: Mapping[str, str], check: Callable[[CallScript], list[str]]
+) -> CallScript:
+    """`script` with each of `lines` that brings no fault its place did not have."""
+    if not lines:
+        return script
+    had = {(p.partition(": ")[0], p.partition(": ")[2]) for p in check(script)}
+    now = check(with_parts(script, lines))
+    faulty = {p.partition(": ")[0] for p in now if tuple(p.partition(": ")[::2]) not in had}
+    kept = {path: line for path, line in lines.items() if path not in faulty}
+    return with_parts(script, kept) if kept else script
+
+
 #: A line a step does without: one turn of several, what to say at another moment (confused,
 #: stuck, busy), and an answer to a question nobody may ask.
 _EXTRA_LINE: Final = re.compile(
@@ -2416,6 +2827,8 @@ async def _steps(request: WriteRequest) -> WriteResult:
         return [p for p in check(s) if by_step([p], s).keys() & set(keys)]
 
     script, fixed = await _mended(context, done.script, started, plan=plan, check=on_keys)
+    script, heard = await _by_ear(context, script, started, base=base, check=on_keys)
+    fixed += heard
     return WriteResult(
         script,
         [*first.spends, *read_spends, *done.spends, *fixed],
@@ -2485,6 +2898,9 @@ async def _lines(request: WriteRequest) -> WriteResult:
     script = done.script
     if held is not None:
         script = better_steps(context, base, script, list(on_steps), check, asked=request.problems)
+    else:
+        script, heard = await _by_ear(context, script, started, base=base, check=check)
+        spends += heard
     return WriteResult(
         script, [*spends, *done.spends], _warnings(context, check(script), script), plan
     )
@@ -2510,7 +2926,14 @@ async def _opening_only(request: WriteRequest) -> WriteResult:
     _context, written, read_spends = await _read_for_placed(
         request.context, written, request.started, fix_opening=True
     )
-    return WriteResult(written, [*spends, *read_spends])
+    written, heard = await _by_ear(
+        request.context,
+        written,
+        request.started,
+        base=request.base,
+        check=lambda s: checked(s, request.context, before=request.base),
+    )
+    return WriteResult(written, [*spends, *read_spends, *heard])
 
 
 async def _part(request: WriteRequest) -> WriteResult:
@@ -2878,6 +3301,14 @@ async def _edit(request: WriteRequest) -> WriteResult:
         check=lambda s: [p for p in check(s) if _touched(p, s, mapped)],
     )
     spends += mended
+    script, heard = await _by_ear(
+        context,
+        _only_where_mapped(base, script, mapped),
+        started,
+        base=base,
+        check=check,
+    )
+    spends += heard
     script = with_owner_facts(_only_where_mapped(base, script, mapped), facts)
     if script == base:
         raise WriteRefusedError(_nothing_written(), [*spends, *done.spends])

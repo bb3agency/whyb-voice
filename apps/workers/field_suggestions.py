@@ -44,6 +44,7 @@ from whyb_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS, business_only, core_
 from whyb_shared.lead_fields import CORE_LEAD_FIELDS as CORE_FIELDS
 
 from apps.api.agents import agent_pass
+from apps.api.agents.asked_details import UNNEEDED_KEY, unneeded_of
 from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.draft_checks import (
     asks_sensitive,
@@ -79,7 +80,7 @@ from apps.api.agents.field_suggestions import (
 from apps.api.agents.models import MAX_FIELD_SUGGESTIONS
 from apps.api.agents.owner_plan_shapes import adoption_call, adoption_reason_field
 from apps.api.agents.owner_plan_text import NotedDetail, noted_details
-from apps.api.agents.script_builder import recompile_collect
+from apps.api.agents.script_builder import asked_as, recompile_collect
 from apps.api.agents.settled_details import settled_by_goal
 from apps.api.billing.ai_quota import absorbed_run_refused, new_assist_ref, require_ai_assist
 from apps.api.billing.models import (
@@ -236,6 +237,9 @@ class Inputs:
     #: What the owner wrote that it is for (redacted), line by line as typed, without what the
     #: script says of it: what `_settled` reads.
     goal: str = ""
+    #: The labels of the details no part of the goal needs, as Pip read it when it last wrote the
+    #: script (`agents/asked_details.unneeded_of`).
+    unneeded: tuple[str, ...] = ()
     unlisted: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     dismissed: frozenset[str] = frozenset()
@@ -523,6 +527,20 @@ def _settled(fields: list[ExtractionField], goal: str) -> list[Suggestion]:
     return [s for s in found if s is not None]
 
 
+#: The name and reason of the suggestion to stop noting what no part of the goal needs.
+UNNEEDED_LABEL: Final = "Not part of your goal"
+UNNEEDED_WHY: Final = (
+    "Nothing in your goal needs these, so the script does not ask for them. Keep any you still "
+    "want the agent to ask. Calls already made keep what they noted."
+)
+
+
+def _unneeded(fields: list[ExtractionField], labels: tuple[str, ...]) -> Suggestion | None:
+    return _stop_noting(
+        [f.label for f in fields if asked_as(f.label) in labels], UNNEEDED_LABEL, UNNEEDED_WHY
+    )
+
+
 def _stop_noting(gone: list[str], label: str, reason: str) -> Suggestion | None:
     if not gone:
         return None
@@ -575,7 +593,8 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
       with no such list, one to stop noting the job's judgements of the call itself
       (`_restating`), which repeat its goal verdict and step reading;
     * for a campaign whose goal says the one place or size it is about, one to stop noting each
-      such detail (`_settled`), unless the request lists it.
+      such detail (`_settled`), unless the request lists it;
+    * one to stop noting what no part of the goal needs (`_unneeded`), as Pip read the goal.
 
     Offered, never added: the job's list changes only when the owner accepts (D-715). A
     detail the job already notes under its key or label is not offered again. At most
@@ -617,6 +636,9 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
     if kind == "campaign":
         kept = {f.key for f in named} | {f.key for f in fields for s in gone if f.label in s.values}
         gone += _settled([f for f in fields if f.key not in kept], inputs.goal)
+    dropped = {label for s in gone for label in s.values} | {f.label for f in named}
+    rest = _unneeded([f for f in fields if f.label not in dropped], inputs.unneeded)
+    gone += [rest] if rest is not None else []
     # First, so "Accept all" takes the old details away before it adds the new ones.
     return [*gone, *out][:MAX_FIELD_SUGGESTIONS]
 
@@ -760,7 +782,8 @@ async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UU
             text(
                 "SELECT j.script, "
                 f"{_aims(kind)}, j.extraction_fields, j.field_suggestions, "
-                f"j.field_suggestions_dismissed FROM {_table(kind)} j "
+                f"j.field_suggestions_dismissed, j.script_heal_fixed->'{UNNEEDED_KEY}' "
+                f"FROM {_table(kind)} j "
                 "WHERE j.id = :jid AND j.archived_at IS NULL FOR NO KEY UPDATE"
             ),
             {"jid": job_id},
@@ -777,6 +800,7 @@ async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UU
         fields=fields,
         purpose=redact(_purpose_text(aims, row[0])).text,
         goal=_goal_text(aims),
+        unneeded=unneeded_of(row[8], str(row[1] or "")),
     )
     offered = [s for s in shape_suggestions(kind, inputs) if s.id not in turned_down]
     if not noted_details(inputs.purpose):
@@ -819,7 +843,7 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
                     # The job's own script, which its calls speak (D-997); a job with none
                     # yet reads its voice's latest saved script, staged or live.
                     "SELECT COALESCE(j.script, pv.structured_script), "
-                    f"{_aims(kind)} "
+                    f"{_aims(kind)}, j.script_heal_fixed->'{UNNEEDED_KEY}' "
                     f"FROM {_table(kind)} j JOIN agents a ON a.id = j.agent_id "
                     "LEFT JOIN prompt_versions pv "
                     "ON pv.id = COALESCE(a.system_prompt_id, a.live_prompt_id) "
@@ -829,7 +853,8 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
             )
         ).one()
         script = job[0]
-        aims = [str(aim) for aim in job[1:] if aim]
+        aims = [str(aim) for aim in job[1:5] if aim]
+        unneeded = unneeded_of(job[5], str(job[1] or ""))
         facts = await list_pinned(session)
         fields = await current_fields(session, kind, job_id)
         choice_keys = [f.key for f in fields if f.type == "enum"]
@@ -889,6 +914,7 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
         script=body,
         purpose=purpose,
         goal=_goal_text(aims),
+        unneeded=unneeded,
         fields=fields,
         unlisted=unlisted,
         captured=captured,

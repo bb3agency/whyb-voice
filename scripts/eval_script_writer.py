@@ -83,9 +83,10 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from apps.api.agents import script_checks, script_lint, turn_checks
+from apps.api.agents.asked_details import AskedRead, steps_digest
 from apps.api.agents.owner_plan import owner_plan, plan_problems
 from apps.api.agents.script_heal import heal_findings
-from apps.api.agents.script_lint import CapabilityManifest, LintContext
+from apps.api.agents.script_lint import CapabilityManifest, LintContext, unasked_details
 from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
@@ -720,7 +721,12 @@ def structural(rec: Recorded, case: Case) -> tuple[dict[str, list[str]], dict[st
 
 def _context(rec: Recorded, case: Case) -> LintContext:
     # A stand-in's glosses are English: read as Telugu, every line would be "wrong language".
-    return case.lint_context(language="en-IN" if rec.stands_for else None)
+    context = case.lint_context(language="en-IN" if rec.stands_for else None)
+    # Which step asks each detail is a model's reading on a saved script; no model is asked
+    # here, so a detail no step's own words show counts against the recorded answer.
+    unshown = unasked_details(rec.script, context.collect, context.call_back)
+    read = AskedRead(steps_digest(rec.script), tuple((label, False) for label in unshown))
+    return replace(context, asked_read=read)
 
 
 def one_argument_lints() -> dict[str, Callable[[CallScript], list[str]]]:

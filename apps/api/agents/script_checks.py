@@ -568,7 +568,7 @@ def _latin_words(script: CallScript, ctx: CheckContext) -> list[str]:
 
 
 def _unasked(script: CallScript, ctx: CheckContext) -> list[str]:
-    return unasked_problems(script, ctx.lint.collect, ctx.lint.call_back)
+    return unasked_problems(script, ctx.lint.collect, ctx.lint.call_back, ctx.lint.asked_read)
 
 
 def _judged_asks(script: CallScript, ctx: CheckContext) -> list[str]:

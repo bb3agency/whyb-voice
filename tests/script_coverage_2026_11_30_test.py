@@ -212,7 +212,7 @@ async def test_the_plan_is_repaired_until_it_holds_every_named_part(
     monkeypatch.setattr(script_writer, "ask_json", fake_ask)
     plan, _spends, _read = await script_writer.plan_for(context, None, clock.monotonic())
     assert " ".join(case["message"].split()) in asked[0]
-    assert any(s.name == lost[:30] for s in plan.steps)
+    assert any(s.name.casefold() == lost[:30].casefold() for s in plan.steps)
 
 
 # --- one device question, then each device's steps, then the shared steps -----------------

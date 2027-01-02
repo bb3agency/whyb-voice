@@ -292,7 +292,8 @@ async def test_a_refused_reading_leaves_the_script_as_it_would_have_been(
     monkeypatch.setattr(script_writer, "find_facts", refused)
     result = await write_script(WriteRequest("whole", _context()))
     assert result.script.stages and result.script.faqs == []
-    assert sum(isinstance(s, ProblemError) for s in result.spends) == 1
+    refusals = [s for s in result.spends if isinstance(s, ProblemError)]
+    assert [s.code for s in refusals].count("assist_unavailable") == 1
 
 
 async def test_the_quick_facts_part_reads_the_goal_when_it_is_empty(facts: _Facts) -> None:

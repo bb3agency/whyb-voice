@@ -20,10 +20,16 @@ from typing import Final
 
 from whyb_shared.call_script import CallScript, ConversationStage, guides, stage_steps, talk_points
 from whyb_shared.call_words import Live, LivePattern, extend, say, words
+from whyb_shared.turn_checks import adds_nothing
 
 from apps.api.agents.screen_steps import has_them_act
 from apps.api.agents.script_lint import LintContext, instruction_fields, scenario_lines
-from apps.api.agents.turn_checks import asks_question, content_words, is_question, sentences
+from apps.api.agents.turn_checks import (
+    asks_question,
+    content_words,
+    is_question,
+    sentences,
+)
 
 
 def _both(name: str) -> LivePattern:
@@ -32,8 +38,6 @@ def _both(name: str) -> LivePattern:
     return LivePattern(lambda: extend(say(f"{key}.english"), key), re.IGNORECASE)
 
 
-_NOTED: Final = _both("_NOTED")
-_TEAM: Final = _both("_TEAM")
 _BOOKED: Final = _both("_BOOKED")
 _NOT_A_TIME: Final = _both("_NOT_A_TIME")
 _NOT_YET: Final = _both("_NOT_YET")
@@ -43,6 +47,8 @@ _TIME_LIMITS: Final = _both("_TIME_LIMITS")
 _SETTLES_A_TIME: Final = LivePattern(
     lambda: say("talk_checks._SETTLES_A_TIME"), re.IGNORECASE | re.DOTALL
 )
+_BOOKED_NAME: Final = LivePattern(lambda: say("talk_checks._BOOKED_NAME"), re.IGNORECASE)
+_SAID_OF_OTHERS: Final = LivePattern(lambda: say("talk_checks._SAID_OF_OTHERS"), re.IGNORECASE)
 _ASKS: Final = LivePattern(lambda: say("script_shape._ASK_VERB"), re.IGNORECASE)
 
 ONE_QUESTION: Final = "say this step's one short question and stop"
@@ -94,12 +100,12 @@ def questionless_turn_problems(script: CallScript) -> list[str]:
 
 
 def noted_line_problems(script: CallScript) -> list[str]:
-    """A line that says an ordinary answer is noted. Noted for the team to act on is a message
-    taken, and stays."""
+    """A line that only praises an answer or says it is noted: what the call itself never says
+    (`turn_checks.adds_nothing`, the one list of such words)."""
     return [
-        f"{path}: says their answer is noted, which nobody needs to hear; {ONE_QUESTION}."
+        f"{path}: praises or notes their answer, which says nothing to them; {ONE_QUESTION}."
         for path, line in scenario_lines(script)
-        if any(_NOTED.search(s) and not _TEAM.search(s) for s in sentences(line))
+        if any(adds_nothing(s) for s in sentences(line))
     ]
 
 
@@ -113,6 +119,42 @@ def _claims_booked(text: str) -> bool:
     )
 
 
+def true_outcome(outcome: str, books: bool | None) -> str:
+    """`outcome`, a step's, as it can be true of this agent: one with no action that books
+    (`books` False) is never told to reach "It is booked", which nothing on the call can make so;
+    it is there to get the day and the time. None: what it can do is not known."""
+    if books is not False or not _claims_booked(outcome):
+        return outcome
+    return say("talk_checks.TIME_GIVEN")
+
+
+def true_name(name: str, does: str, books: bool | None) -> str:
+    """A step's `name`, as `true_outcome`: "Visit confirmed" on an agent that books nothing is
+    the step that asks the day and time."""
+    about = f"{name}. {does}"
+    if books is not False or _NOT_A_TIME.search(about) or not settles_a_time(about):
+        return name
+    return say("talk_checks.TIME_STEP") if _BOOKED_NAME.search(name) else name
+
+
+def ending_claims_booked(said: str) -> bool:
+    """Whether the name or meaning of a way a call can end says something is booked or confirmed
+    by this call. Not one the call left open ("not confirmed"), nor what the person says of a
+    booking made before or with somebody else."""
+    if _NOT_YET.search(said) or _SAID_OF_OTHERS.search(said):
+        return False
+    return _BOOKED_NAME.search(said) is not None or _BOOKED.search(said) is not None
+
+
+def true_ending(label: str) -> str:
+    """An ending's name as what the caller agreed to: "Confirmed site visit" is "Site visit
+    agreed"; "" when it names nothing besides."""
+    what = " ".join(_BOOKED_NAME.sub(" ", label).split()).strip(" -:,")
+    if not what or not content_words(what):
+        return ""
+    return say("talk_checks.ENDING_AGREED").format(what=what[:1].upper() + what[1:])
+
+
 def _no_calendar(context: LintContext) -> bool:
     return context.manifest is not None and not context.manifest.booking_tool
 
@@ -122,7 +164,16 @@ def booked_claim_problems(script: CallScript, context: LintContext) -> list[str]
     or confirmed, on an agent with no calendar action: nobody has booked it."""
     if not _no_calendar(context):
         return []
-    fields = dict((*scenario_lines(script), *instruction_fields(script)))
+    fields = dict(
+        (
+            *scenario_lines(script),
+            *instruction_fields(script),
+            *(
+                (f"step_outcomes.{i}.outcome", o.outcome)
+                for i, o in enumerate(script.step_outcomes)
+            ),
+        )
+    )
     return [
         f"{path}: says a time is booked or confirmed, and this agent has no calendar; say only "
         "that the team will confirm it."
@@ -267,6 +318,7 @@ def talk_problems(script: CallScript, context: LintContext) -> dict[str, list[st
 
 __all__: Sequence[str] = [
     "booked_claim_problems",
+    "ending_claims_booked",
     "noted_line_problems",
     "only_talks",
     "questionless_turn_problems",
@@ -275,4 +327,7 @@ __all__: Sequence[str] = [
     "settles_a_time",
     "talk_problems",
     "times_limited",
+    "true_ending",
+    "true_name",
+    "true_outcome",
 ]

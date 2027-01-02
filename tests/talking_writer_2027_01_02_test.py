@@ -362,8 +362,9 @@ def test_a_line_that_only_notes_an_answer_is_found(language: str) -> None:
     lines = LINES[language]
     for line in lines["noted"]:
         assert talk_checks.noted_line_problems(_script(language, line)), line
-    for right in (lines["message_taken"], lines["team_confirms"]):
-        assert talk_checks.noted_line_problems(_script(language, right)) == [], right
+    # Noted beside a promise is no better: the promise says it (`turn_checks.without_nothing`).
+    assert talk_checks.noted_line_problems(_script(language, lines["message_taken"]))
+    assert talk_checks.noted_line_problems(_script(language, lines["team_confirms"])) == []
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
