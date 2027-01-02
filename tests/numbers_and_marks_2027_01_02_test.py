@@ -14,6 +14,7 @@ from apps.workers.step_truth import _said_the_close
 from apps.workers.step_writer import everyday
 from whyb_shared.english_figures import in_english_figures
 from whyb_shared.said_aloud import said_aloud
+from whyb_shared.spoken_guard import spoken_swapped
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,25 @@ def test_a_phone_number_is_read_in_english(number: str) -> None:
     """FAILS IF: a Telugu call reads a phone number out in Telugu, whichever way it was written."""
     heard = said_aloud(f"మీ ఫోన్ నంబర్ {number} కదా అండి?", "te-IN")
     assert heard == ("మీ ఫోన్ నంబర్ eight zero zero zero zero, zero zero zero five nine కదా అండి?")
+
+
+@pytest.mark.parametrize(
+    ("written", "heard"),
+    [
+        ("నలభై వేల square feetలు అండి.", "forty thousand square feet అండి."),
+        ("పది acres లో ఉంది.", "ten acres లో ఉంది."),
+        ("rate per square feet ఎంత?", "rate per square feet ఎంత?"),
+    ],
+)
+def test_a_telugu_number_before_an_english_measure_is_said_in_english(
+    written: str, heard: str
+) -> None:
+    """FAILS IF: "nalabhai vela square feet" is said half in each language (6:45 pm call)."""
+    assert in_english_figures(written, "te-IN") == heard
+
+
+def test_and_is_the_word_people_say() -> None:
+    assert spoken_swapped("gym మరియు swimming pool", "te-IN") == "gym ఇంకా swimming pool"
 
 
 def test_a_last_digit_keeps_what_was_joined_to_it() -> None:
