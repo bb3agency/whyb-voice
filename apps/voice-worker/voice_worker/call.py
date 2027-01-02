@@ -177,6 +177,7 @@ class Call:
             leaving=lambda: api.leaving(session.engine_call_id, session.part),
             doing_something=lambda: self._watch.gave_something_to_do(self.ledger.conversation()),
             on_hold=lambda: self._watch.on_hold(self.ledger.conversation()),
+            said_its_close=lambda: self._watch.said_its_close(self.ledger.conversation()),
             line_is_broken=self._line_is_broken,
         )
         self._could_look_up = any(looks_something_up(tool.name) for tool in session.tools)

@@ -13,6 +13,7 @@ import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final
 
+from whyb_shared import call_words
 from whyb_shared.call_script import pronunciations_of
 from whyb_shared.events import TranscriptTurn
 
@@ -117,6 +118,23 @@ def is_self_name(
     return _agent_said_it_first(name, turns)
 
 
+#: The longest name kept: a first name, an initial or two and a family name.
+_NAME_WORDS_MAX: Final = 4
+_SENTENCE_WORDS: Final = call_words.Live(
+    lambda: frozenset(fold(w) for w in call_words.words("caller_name.in_a_sentence"))
+)
+
+
+def is_a_sentence(captured: str) -> bool:
+    """Whether a captured name is something the person said, or something said about them, and no
+    name: "I made an enquiry" became two leads' name on 2 Jan 2027. Told by its length and by the
+    small words no name has; a name of one word is never doubted."""
+    words = fold(captured).split()
+    return len(words) > _NAME_WORDS_MAX or (
+        len(words) > 1 and not _SENTENCE_WORDS().isdisjoint(words)
+    )
+
+
 def without_self_names(
     data: Mapping[str, Any],
     *,
@@ -125,7 +143,8 @@ def without_self_names(
     turns: Sequence[TranscriptTurn],
     caller_names: Iterable[str] = (),
 ) -> tuple[dict[str, Any], bool]:
-    """`data` with any caller-name key that holds a self name removed, and whether one was.
+    """`data` with any caller-name key that holds a self name, or no name at all
+    (`is_a_sentence`), removed, and whether one was.
     Removed rather than blanked so the call reads "Not said", which is what happened."""
     agents, businesses = frozenset(agent_names), frozenset(business_names)
     callers = tuple(caller_names)
@@ -133,16 +152,27 @@ def without_self_names(
     dropped = False
     for key in NAME_KEYS:
         value = cleaned.get(key)
-        if isinstance(value, str) and is_self_name(
-            value,
-            agent_names=agents,
-            business_names=businesses,
-            turns=turns,
-            caller_names=callers,
+        if isinstance(value, str) and (
+            is_a_sentence(value)
+            or is_self_name(
+                value,
+                agent_names=agents,
+                business_names=businesses,
+                turns=turns,
+                caller_names=callers,
+            )
         ):
             del cleaned[key]
             dropped = True
     return cleaned, dropped
 
 
-__all__ = ["NAME_KEYS", "fold", "is_own_name", "is_self_name", "self_names", "without_self_names"]
+__all__ = [
+    "NAME_KEYS",
+    "fold",
+    "is_a_sentence",
+    "is_own_name",
+    "is_self_name",
+    "self_names",
+    "without_self_names",
+]

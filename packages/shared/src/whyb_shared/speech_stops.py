@@ -86,7 +86,7 @@ from whyb_shared.call_moments import (
     says_sorry,
     wants_more,
 )
-from whyb_shared.call_script import compiled_answers
+from whyb_shared.call_script import compiled_answers, compiled_closes
 from whyb_shared.letters import LATIN, script_of
 from whyb_shared.number_reading import names_a_scale
 from whyb_shared.opening_notices import may_ask_about_us, says_ai, says_recorded
@@ -364,6 +364,10 @@ _OFFERED: Final = (
 )
 #: In how many replies one thing may be explained in the same words.
 _MOST_TOLD: Final = 2
+#: A close shares this much of the words the script closes with, of which there are at least this
+#: many: "thank you" alone is said anywhere on a call.
+_CLOSE_SHARE: Final = 0.5
+_CLOSE_WORDS: Final = 3
 #: Two sentences explain one thing when the other has this share of the shorter one's words.
 _TOLD_SHARE: Final = 0.75
 
@@ -564,6 +568,18 @@ def without_brackets(text: str) -> str:
     for mark in ".!?":
         out = out.replace(f",{mark}", mark)
     return out.strip(" ,")
+
+
+def _sounds_of(line: str) -> set[str]:
+    """How the words of `line` sound, so that "call" and "sales team" are the same words in the
+    script's English letters and in the call's own."""
+    keys = map(checks.sound_key, checks.content_words(line))
+    return {key for key in keys if len(key) > 1}
+
+
+def _wants_an_answer(line: str) -> bool:
+    """`line` asks the caller something or gives them something to do."""
+    return checks.gives_action(line) or any(map(checks.is_question, _split(line)))
 
 
 def _since_time_asked(turns: Sequence[tuple[Speaker, str]]) -> int:
@@ -797,6 +813,10 @@ class SpeechWatch:
         self._given = given
         #: What the script answers, by what it answers.
         self.answers = compiled_answers(given)
+        #: The words of each way the script ends a call, where they tell one from any other thanks.
+        self._closes = [
+            keys for line in compiled_closes(given) if len(keys := _sounds_of(line)) >= _CLOSE_WORDS
+        ]
         self._can_search = can_search
         self._speaks = language
         self._can_listen = can_listen
@@ -980,7 +1000,46 @@ class SpeechWatch:
         over = not talk.about_us and (talk.left_before or checks.says_goodbye(talk.previous))
         if over and (talk.going is not None or checks.bare_line(talk.said)):
             return "said"
-        return "goodbye" if talk.going is not None else None
+        if talk.going is not None:
+            return "goodbye"
+        # Our own close, and nothing in their "okay, thank you" but that: one goodbye, and the
+        # line closes unless they go on.
+        done = checks.bare_line(talk.said) and not (talk.about_us or talk.wants_call)
+        return "goodbye" if done and self._over(talk) else None
+
+    def _over(self, talk: _Talk) -> bool:
+        """Our close was the last thing said, or they thank us for an answer given after it."""
+        if self._closed(talk.previous, talk.said):
+            return True
+        return (
+            bool(checks._THANKS.search(talk.said))
+            and not _wants_an_answer(talk.previous)
+            and any(map(self._closed, talk.lines))
+        )
+
+    def said_its_close(self, spoken: Sequence[Spoken]) -> bool:
+        """The agent's last words ended the call, and the caller has not spoken since."""
+        last = next((line for line in reversed(spoken) if line.speaker != "tool"), None)
+        return (
+            self.rules.guesses
+            and last is not None
+            and last.speaker == "agent"
+            and not last.cut
+            and any(line.speaker == "caller" for line in spoken)
+            and (checks.says_goodbye(last.text) or self._closed(last.text))
+            and not _wants_an_answer(last.text)
+        )
+
+    def _closed(self, line: str, answered: str = "") -> bool:
+        """`line` is the script's own close: it thanks them in the words of the closing step, and
+        asks nothing. "Thank you, noted" half way through is not. A script that shows no words for
+        its close is told by both sides saying thanks."""
+        if not checks._THANKS.search(line) or _wants_an_answer(line):
+            return False
+        said = _sounds_of(line)
+        if not self._closes:
+            return len(said) >= _CLOSE_WORDS and bool(checks._THANKS.search(answered))
+        return any(len(close & said) / len(close) >= _CLOSE_SHARE for close in self._closes)
 
     def parting(self, spoken: Sequence[Spoken], ending: Ending | None, language: str) -> str:
         """The founder's last words for a turn that ends the call, said with no model asked. Empty
@@ -989,7 +1048,7 @@ class SpeechWatch:
         if ending == "lost":
             return parting_line("lost", language)
         how = talk.going
-        if ending != "goodbye" or how is None or talk.opening_cut or talk.wish:
+        if ending != "goodbye" or talk.opening_cut or talk.wish:
             return ""
         return parting_line("will_call" if how == "will_call" else "goodbye", language)
 
