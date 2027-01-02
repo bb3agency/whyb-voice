@@ -2017,9 +2017,11 @@ def grounded(
     noted details nobody spoke of (call review of 25 Nov 2026, a comfort level and a usage
     interest on a call that discussed neither). Naming the line costs it a few tokens; a
     value with no line, or only lines that cannot hold it, is dropped here in code."""
-    kept: dict[str, Any] = {}
-    dropped: list[str] = []
-    for key, value in data.items():
+    stands: set[str] = set()
+    #: Each of the agent's questions, and the details that name only it.
+    asked: dict[int, list[str]] = {}
+    told: set[int] = set()
+    for key in data:
         field = spec.field_by_key(key)
         cited = evidence.get(key)
         lines = [
@@ -2028,13 +2030,21 @@ def grounded(
             if n is not None and n in speakers
         ]
         whole = field is not None and call_level_detail(field.key, field.label)
-        # A reading that names the question for the answer under it has named the exchange: on the
-        # call of 2 Jan 2027 six details the caller gave were lost for it.
-        if any(whole or speakers[n] == "caller" or n in answered for n in lines):
-            kept[key] = value
-        else:
-            dropped.append(key)
-    return kept, dropped
+        theirs = [n for n in lines if speakers[n] == "caller"]
+        told.update(theirs)
+        if theirs or (whole and lines):
+            stands.add(key)
+            continue
+        for n in {n for n in lines if n in answered}:
+            asked.setdefault(n, []).append(key)
+    # A reading that names the question for the answer under it has named the exchange: on the call
+    # of 2 Jan 2027 six details the caller gave were lost for it. One answer holds one detail
+    # so: an answer another detail names, or a question two of them do, proves neither.
+    stands.update(keys[0] for n, keys in asked.items() if len(keys) == 1 and n + 1 not in told)
+    return (
+        {key: value for key, value in data.items() if key in stands},
+        [key for key in data if key not in stands],
+    )
 
 
 def _moments_section(spec: ExtractionSchemaSpec, brief: MomentsBrief) -> str:

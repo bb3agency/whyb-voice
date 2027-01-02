@@ -73,6 +73,21 @@ async def test_naming_the_question_names_the_answer_under_it() -> None:
     assert read.data == {"timeline": "two or three months", "purpose": "to live in"}
 
 
+async def test_a_question_whose_answer_is_another_details_proves_nothing() -> None:
+    """FAILS IF: a value nobody said comes in by naming a question that was about something else."""
+    raw = {
+        "timeline": "two or three months",
+        "purpose": "investment",
+        "evidence": {"timeline": [4], "purpose": [3]},
+    }
+    read = await extract_call(SPEC, CALL, extractor=_Answers(raw), moments=MomentsBrief())
+    assert read.data == {"timeline": "two or three months"}
+    both = {**raw, "evidence": {"timeline": [3], "purpose": [3]}}
+    runner = _Answers(both, both)
+    read = await extract_call(SPEC, CALL, extractor=runner, moments=MomentsBrief())
+    assert read.data == {}
+
+
 def test_a_question_with_no_answer_under_it_still_proves_nothing() -> None:
     """FAILS IF: an agent's line counts although they asked back, said nothing, or it asked
     nothing."""
