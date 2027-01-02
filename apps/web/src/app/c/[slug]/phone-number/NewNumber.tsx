@@ -192,7 +192,7 @@ const CERTIFICATE_LEAD: Record<CertificateKind, string> = {
   registration: "We need your company or Udyam certificate.",
 };
 
-function Certificate({ wanted }: { wanted: CertificateKind }) {
+export function Certificate({ wanted }: { wanted: CertificateKind }) {
   const { session } = useClientRealm();
   const upload = useUploadKycDocument(session);
   useActionFeedback(upload, { errorDisplay: "inline", successToast: "Certificate sent" });

@@ -8,11 +8,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Mail, MessageCircle, PhoneCall } from "lucide-react";
 
 import type { AdminAccess } from "@/app/admin/access";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
+import { TintCard } from "@/components/console/lightCards";
 import { CopyButton } from "@/components/interior/copy-button";
 import {
   Disclosure,
@@ -20,10 +22,12 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
+  PRIMARY_BUTTON_SM,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
+  formatPhone,
 } from "@/components/ui";
 import { KycViewerBlockedError, openKycDocument } from "@/lib/api/kycReview";
 import {
@@ -119,6 +123,7 @@ function Papers({
   return (
     <div className="space-y-8">
       {client.application && <Standing application={client.application} to={to} />}
+      {NEEDS_A_CALL.has(client.application?.status ?? "none") && <WhoToCall contact={(detail as unknown as { contact?: Contact }).contact} />}
       {client.application === null && !open && (
         <NoticeBox
           tone="warn"
@@ -181,6 +186,47 @@ function Papers({
         <RecordForm client={client} engine={engine} write={write} onClose={onClose} />
       </Disclosure>
     </div>
+  );
+}
+
+/** Answers only a person can put right: the client is rung, and helped through it. */
+const NEEDS_A_CALL: ReadonlySet<string> = new Set(["rejected", "suspended", "expired"]);
+
+interface Contact {
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
+/** The owner, one press away from a call, a WhatsApp message or an email. */
+function WhoToCall({ contact }: { contact: Contact | undefined }) {
+  if (!contact) return null;
+  const { name, phone, email } = contact;
+  return (
+    <TintCard icon={PhoneCall} place="sunrise" title="Help this client through it">
+      <p className="mt-2.5 text-body font-semibold text-ink [overflow-wrap:anywhere]">{name ?? "The owner"}</p>
+      <p className="text-body text-ink-muted tabular-nums [overflow-wrap:anywhere]">{[phone && formatPhone(phone), email].filter(Boolean).join(", ")}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {phone ? (
+          <>
+            <a href={`tel:${phone}`} className={PRIMARY_BUTTON_SM}>
+              <PhoneCall aria-hidden className="size-3.5" />
+              Call
+            </a>
+            <a href={`https://wa.me/${phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON_SM}>
+              <MessageCircle aria-hidden className="size-3.5" />
+              WhatsApp
+            </a>
+          </>
+        ) : null}
+        {email ? (
+          <a href={`mailto:${email}`} className={SECONDARY_BUTTON_SM}>
+            <Mail aria-hidden className="size-3.5" />
+            Email
+          </a>
+        ) : null}
+      </div>
+    </TintCard>
   );
 }
 

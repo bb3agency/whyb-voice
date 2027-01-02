@@ -33,7 +33,7 @@ import { ConfirmCallingNumber } from "./CallingNumberConfirm";
 import { SPAM_COPY, SpamSteps } from "./SpamLabels";
 import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { ExistingNumberSection } from "./ExistingNumber";
-import { AskForANumber, NewNumberTask, NewNumberWords, doneByBuying } from "./NewNumber";
+import { AskForANumber, Certificate, NewNumberTask, NewNumberWords, doneByBuying } from "./NewNumber";
 import { NumberAssignment } from "./NumberAssignment";
 import { OwnNumbersJourney, ReleaseOwnNumber } from "./OwnNumbers";
 import { StoppedNumbersRow } from "./StoppedNumbers";
@@ -97,7 +97,9 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
   const callLines = useMyCallLines(session);
   const messages = useCallerMessages(session);
   const buying =
-    newNumber.data !== undefined && own.data?.available !== false && doneByBuying(newNumber.data);
+    newNumber.data !== undefined &&
+    own.data?.available !== false &&
+    (doneByBuying(newNumber.data) || newNumber.data.step === "certificate");
   const moving =
     newNumber.data !== undefined && !buying && !["not_started", "done"].includes(newNumber.data.step);
   // Getting a number comes first while there is none or the new one is on its way, and stays where
@@ -123,9 +125,12 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
       />
     </Panel>
   ) : ownNumbers ? (
-    <OwnNumbersJourney status={own.data}>
+    <OwnNumbersJourney
+      status={own.data}
+      certificate={newNumber.data?.step === "certificate" ? <Certificate wanted={newNumber.data.certificate ?? "registration"} /> : undefined}
+    >
       <ReadAgainFailed what="Your number options did not load again." read={own} />
-      {buying && newNumber.data && <NewNumberWords task={newNumber.data} />}
+      {buying && newNumber.data && newNumber.data.step !== "certificate" && <NewNumberWords task={newNumber.data} />}
     </OwnNumbersJourney>
   ) : own.data.trial !== null ? (
     <Panel className="empty:hidden">

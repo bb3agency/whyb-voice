@@ -62,6 +62,7 @@ import {
   type PurchasedOwnNumber,
 } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
+import { useMyAlertOptIn } from "@/lib/api/whatsappAlerts";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { activeTrial, useShellWallet } from "@/lib/api/wallet";
 import { lookup } from "@/lib/lookup";
@@ -71,6 +72,7 @@ import { ASK_OWNER, useCanAddCredit } from "../HeldNumberNotice";
 import { useVoiceOff } from "../inbound/lineStatus";
 import { PutLineLive } from "../inbound/PutLineLive";
 import { PurchaseCallingNumberTick } from "./CallingNumberConfirm";
+import { HowWeTell, NumberPath, PathCard, type PathStop } from "./NumberPath";
 import type { NoticeTone } from "@/components/ui";
 
 /** The refusals this journey can meet, each in the words of what to do next. */
@@ -273,94 +275,126 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
 
 /** The three steps, and the purchase once the server says the account is ready. `children`: what
  *  else this business should know first (our note to it, its old number). */
-export function OwnNumbersJourney({ status, children }: { status: OwnNumbersStatus; children?: ReactNode }) {
+export function OwnNumbersJourney({ status, certificate, children }: { status: OwnNumbersStatus; certificate?: ReactNode; children?: ReactNode }) {
   const stage = numberStage(status);
   if (stage !== "journey") return <CreditFirst status={status} stage={stage} />;
-  return <Journey status={status}>{children}</Journey>;
+  return (
+    <Journey status={status} certificate={certificate}>
+      {children}
+    </Journey>
+  );
 }
 
-function Journey({ status, children }: { status: OwnNumbersStatus; children?: ReactNode }) {
+function Journey({ status, certificate, children }: { status: OwnNumbersStatus; certificate?: ReactNode; children?: ReactNode }) {
   const { session, href } = useClientRealm();
   const write = useOwnAccess(session, "org:manage", "get a phone number");
   const from = useFromHere();
-  const verifyHref = from(href(`/c/${session.orgSlug}/verify-business`));
-
-  const kycDone = status.kyc_status === "verified";
-  // Documents with the review team: nothing for the owner to do, so no "Next step" badge
-  // and no button sending them to a page that says the same.
-  const kycWithUs = status.kyc_status === "submitted" || status.kyc_status === "in_review";
-  const detailsStatus = status.business_status ?? "none";
-  const detailsDone = detailsStatus === "accepted" && status.step !== "business_details";
-  const ready = status.step === "ready";
+  const optIn = useMyAlertOptIn(session);
   const [hasBought, setHasBought] = useState(false);
-  // The details are sent for the owner, so the owner has something to do only when the review needs
-  // a correction; otherwise the step waits on us.
-  const ownerActsOnDetails = status.step === "business_details" && detailsStatus === "rejected";
+  const ready = status.step === "ready";
+  const price = status.inr_per_month === null ? null : `${formatPayableINR(status.inr_per_month)} a month`;
+
+  const kyc = status.kyc_status ?? "not_started";
+  const verified = kyc === "verified";
+  const withUs = kyc === "submitted" || kyc === "in_review";
+  const business: PathStop = verified
+    ? { state: "done", words: "Verified" }
+    : withUs
+      ? { state: "checking", words: "Being checked" }
+      : kyc === "rejected"
+        ? { state: "failed", words: "Not verified" }
+        : { state: "now", words: kyc === "expired" ? "Verify again" : "Verify it" };
+
+  const details = status.business_status ?? "none";
+  const approved = details === "accepted" && status.step !== "business_details";
+  const sent = status.business_submitted_at ? `Sent ${formatIST(status.business_submitted_at)}` : null;
+  const approval: PathStop = !verified
+    ? { state: "locked", words: "Comes next" }
+    : approved
+      ? { state: "done", words: "Approved" }
+      : details === "rejected"
+        ? { state: "failed", words: "Not approved yet", under: sent }
+        : details === "on_hold"
+          ? { state: "held", words: "On hold" }
+          : details === "none"
+            ? { state: "checking", words: "Going out now" }
+            : { state: "checking", words: "Being checked", under: sent };
+
+  const number: PathStop = hasBought
+    ? { state: "done", words: "Yours" }
+    : ready
+      ? { state: "now", words: "Choose it", under: price }
+      : { state: "locked", words: status.step === "price" ? "Not on sale yet" : "Comes last", under: price };
+
+  const tell = (
+    <HowWeTell
+      whatsapp={optIn.data?.status === "granted"}
+      turnOn={
+        <Link href={from(href(`/c/${session.orgSlug}/settings/alerts`))} className={`${SECONDARY_BUTTON_SM} rounded-full`}>
+          Add WhatsApp
+        </Link>
+      }
+    />
+  );
+  const help = (words: string) => (
+    <AskUs session={session} kind="business_details" look="button">
+      {words}
+    </AskUs>
+  );
 
   return (
-    <Section panel title="Get a phone number in your business's name">
+    <Section panel title="Your phone number">
       <div className="space-y-4">
         {children}
-        <ol className="divide-y divide-line">
-          <StepRow
-            index={1}
-            title="Verify your business"
-            state={kycDone ? "done" : kycWithUs ? "waiting" : "now"}
-          >
-            {!kycDone && <p>{lookup(KYC_COPY, status.kyc_status) ?? KYC_COPY.not_started}</p>}
-            {!kycDone && !kycWithUs && (
-              <Link href={verifyHref} className={PRIMARY_BUTTON}>
-                Verify your business
+        <NumberPath stops={[business, approval, number]} />
+        {!verified ? (
+          withUs ? (
+            <PathCard state="checking" title="We are checking your papers">
+              <p>Nothing to do now.</p>
+              {tell}
+            </PathCard>
+          ) : (
+            <PathCard state={business.state} title={kyc === "rejected" ? "We could not verify your business" : "Verify your business"}>
+              <p>{lookup(KYC_COPY, kyc) ?? KYC_COPY.not_started}</p>
+              <Link href={from(href(`/c/${session.orgSlug}/verify-business`))} className={PRIMARY_BUTTON}>
+                {kyc === "rejected" ? "See what to fix" : "Verify your business"}
               </Link>
-            )}
-          </StepRow>
-
-          <StepRow
-            index={2}
-            title="Business details"
-            state={detailsDone ? "done" : detailsStatus === "rejected" ? "refused" : ownerActsOnDetails ? "now" : "waiting"}
-          >
-            {!kycDone ? (
-              <p>Starts after step 1.</p>
-            ) : detailsDone ? null : (
-              <>
-                {detailsStatus !== "rejected" && <p>{detailsSentence(status)}</p>}
-                {status.business_submitted_at && detailsStatus === "submitted" && (
-                  <p className={FIELD_HINT}>Sent {formatIST(status.business_submitted_at)}.</p>
-                )}
-                {/* The details sent are the verified ones, which Verify your business no
-                    longer lets the owner change, so a correction goes through us. */}
-                {detailsStatus === "rejected" && (
-                  <AskUs session={session} kind="business_details" look="button">
-                    Ask us to correct them
-                  </AskUs>
-                )}
-              </>
-            )}
-          </StepRow>
-
-          <StepRow index={3} title="Buy a number" state={hasBought ? "done" : ready ? "now" : "waiting"}>
-            {status.inr_per_month !== null && (
-              <p>{formatPayableINR(status.inr_per_month)} a month per number.</p>
-            )}
-            {status.step === "price" ? (
-              <p>Not on sale yet. We will tell you.</p>
-            ) : !ready ? (
-              <p>Opens after steps 1 and 2.</p>
-            ) : (
-              <>
-                <RestrictionNote reason={write.reason} />
-                <BuyOwnNumber
-                  onBought={() => setHasBought(true)}
-                  canBuy={write.allowed}
-                  unconfirmed={status.unconfirmed_number ?? null}
-                  inrPerMonth={status.inr_per_month}
-                />
-              </>
-            )}
-          </StepRow>
-        </ol>
-
+            </PathCard>
+          )
+        ) : approval.state === "failed" ? (
+          <PathCard state="failed" title="Not approved yet">
+            <p>{certificate ? "Your certificate was not accepted. Send a fresh, clear copy." : "Our team is looking at why, and will contact you."}</p>
+            {certificate}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
+              <span className="text-body text-ink-muted">Our team knows and can help.</span>
+              {help("Talk to us")}
+            </div>
+          </PathCard>
+        ) : approval.state === "held" ? (
+          <PathCard state="held" title="Your approval is on hold">
+            <p>Our team is sorting it out, and will contact you.</p>
+            {help("Talk to us")}
+          </PathCard>
+        ) : !approved ? (
+          <PathCard state="checking" title={details === "none" ? "We are sending your papers" : "Your papers are being checked"}>
+            <p>Nothing to do now. This page changes by itself.</p>
+            {tell}
+          </PathCard>
+        ) : status.step === "price" ? (
+          <PathCard state="done" title="Approved">
+            <p>Numbers are not on sale yet. We will tell you.</p>
+          </PathCard>
+        ) : (
+          <PathCard state="done" title={hasBought ? "Your number is ready" : "Approved. Choose your number"}>
+            <RestrictionNote reason={write.reason} />
+            <BuyOwnNumber
+              onBought={() => setHasBought(true)}
+              canBuy={write.allowed}
+              unconfirmed={status.unconfirmed_number ?? null}
+              inrPerMonth={status.inr_per_month}
+            />
+          </PathCard>
+        )}
         {!ready && <RestrictionNote reason={write.reason} />}
       </div>
     </Section>
