@@ -937,7 +937,8 @@ class CampaignProposalIn(ScriptAskIn):
     """Empty for the whole script. With `part` and `language`: that one part, in that
     language. `tone` and `instruction` say how either is written (D-1004)."""
 
-    #: The part's name as the script editor shows it ("Quick facts", "Opening line when it calls").
+    #: The part's key (`agents/script_proposals.PART_NAMES`, "stages.<id>" for a step), or a name
+    #: the script editor has shown it by ("Quick facts"). One nothing matches is refused.
     part: str | None = Field(default=None, min_length=1, max_length=80)
     language: str | None = Field(default=None, min_length=2, max_length=16)
     #: What of the part Pip writes: "examples" writes only a step's example turns, the rest

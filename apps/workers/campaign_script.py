@@ -25,6 +25,7 @@ replaced is never resurrected; every request is metered, refusals included (hard
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -42,6 +43,7 @@ from whyb_shared.call_script import (
 from apps.api.agents import caller_help, script_proposals
 from apps.api.agents.business_fit_rails import without_unfitting_rails
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
+from apps.api.agents.script_lint import OPENING_FIELDS
 from apps.api.agents.script_plan import EXAMPLE_LIMITS
 from apps.api.campaigns import script_history, workspace
 from apps.api.core.errors import ProblemError
@@ -50,7 +52,7 @@ from apps.api.core.queue import job_try
 from apps.api.db.session import tenant_session
 from apps.api.retrieval.query_terms import words
 from apps.workers.call_language import is_english
-from apps.workers.campaign_script_ask import FLOW_PART, task_steps_note
+from apps.workers.campaign_script_ask import task_steps_note
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, LeftOut
 from apps.workers.script_context import HolderKind, ScriptContext, holder_context, measured
 from apps.workers.script_sim_gate import queue_try
@@ -449,45 +451,47 @@ async def _written(holder: _Holder, kind: HolderKind, ctx: Mapping[str, Any]) ->
     return outcome
 
 
+#: The parts the agent reads as its instructions and never says, in plain English whatever the
+#: call's language (`script_lint.instruction_fields`).
+_GUIDING: Final = re.compile(
+    r"^(?:business_line|identity|goal|outbound_purpose|ending|style\.(?:tone|address_form)|"
+    r"step_outcomes\.\d+\.outcome)$"
+)
+
+
+def _rewrite_rule(path: str, context: ScriptContext) -> str:
+    """What is asked of one line of a one-part rewrite."""
+    rule = (
+        "say it again in plain, simple English; the agent follows it and never says it"
+        if _GUIDING.match(path)
+        else f"rewrite it in {context.part_language or context.language}, as said on the call"
+    )
+    asked = " ".join(context.request.split())
+    return f"{rule}; the owner asks: {asked}" if asked else rule
+
+
 def _part_request(context: ScriptContext, base: CallScript, started: float) -> WriteRequest:
-    """A one-part ask (`focus.part`, the part's name as the review shows it) as a request:
-    the step it names, the opening, or the lines of the part it names; the flow ask is a
-    whole script from a fresh outline."""
-    part = (context.part or "").strip()
-    folded = part.casefold()
-    # The step with exactly this name, else the longest name in the ask: "Book" is inside "Book a
-    # visit", and a step may have "opening" in its own name.
-    names = {s.id: " ".join(s.name.split()).casefold() for s in base.stages if s.name.strip()}
-    asked = " ".join(folded.split())
-    if asked.startswith("step “"):  # as `script_proposals.part_label` names a step
-        asked = asked.removeprefix("step “").removesuffix("”")
-    exact = [step for step, name in names.items() if name == asked]
-    held = sorted((step for step, n in names.items() if n in folded), key=lambda s: -len(names[s]))
-    named = exact or held
-    if context.want == "examples":
-        # "Let Pip write examples": only the example turns, of the step named or of every
-        # step, the instructions and actions kept word for word.
-        return WriteRequest(
-            "steps",
-            context,
-            started,
-            base=base,
-            step_ids=tuple(named[:1] or [s.id for s in base.stages]),
-            fields=EXAMPLES_ONLY,
-        )
-    if part == FLOW_PART:
+    """A one-part ask (`focus.part`) as a request for that part alone: a step, an opening, the
+    lines of any other part, the business's facts, or a part that has no words yet; the flow ask
+    is a whole script from a fresh outline. A part the script does not have is refused
+    (`script_proposals.require_part`), as the ask itself is when it is made."""
+    part = script_proposals.require_part(base, (context.part or "").strip())
+    if part == script_proposals.FLOW_PART:
         return WriteRequest("whole", context, started, base=base, outline=True)
-    if "opening" in folded and not exact:
-        return WriteRequest("opening", context, started, base=base)
-    if named:
-        return WriteRequest("steps", context, started, base=base, step_ids=tuple(named[:1]))
-    paths = script_proposals.part_paths(base, part)
-    if paths:
-        rule = f"rewrite it in {context.part_language or context.language}, as said on the call"
-        return WriteRequest(
-            "lines", context, started, base=base, problems=tuple(f"{p}: {rule}" for p in paths)
-        )
-    return WriteRequest("whole", context, started, base=base)
+    if part.startswith(script_proposals.STEP_KEY):
+        # "Let Pip write examples" takes only the example turns, the instruction and actions kept.
+        fields = EXAMPLES_ONLY if context.want == "examples" else None
+        step = part.removeprefix(script_proposals.STEP_KEY)
+        return WriteRequest("steps", context, started, base=base, step_ids=(step,), fields=fields)
+    if part in OPENING_FIELDS:
+        return WriteRequest("opening", context, started, base=base, parts=(part,))
+    problems = tuple(
+        f"{path}: {_rewrite_rule(path, context)}"
+        for path in script_proposals.part_paths(base, part)
+    )
+    if part == "faqs" or not problems:
+        return WriteRequest("part", context, started, base=base, parts=(part,), problems=problems)
+    return WriteRequest("lines", context, started, base=base, problems=problems)
 
 
 def write_request(context: ScriptContext, started: float) -> WriteRequest:
@@ -738,7 +742,13 @@ async def _write_draft(
     except _DraftStoppedError:
         log.info("holder_script_cancelled", extra={**log_ids, "spends": 0})
         return "cancelled"
-    request = write_request(context, started)
+    try:
+        request = write_request(context, started)
+    except ProblemError as refused:
+        # The part was there when it was asked for and the script has changed since.
+        log.info("holder_script_part_refused", extra={**log_ids, "reason": refused.code})
+        await _fail(holder, _failed_note(refused), reason=refused.code)
+        return "refused"
     try:
         async with metered_if_stopped(tenant_id):
             result = await write_script(request)

@@ -376,6 +376,13 @@ async def request_proposal(
             "Generate the script first",
             "Pip rewrites one part of a script that is already there.",
         )
+    if focus is not None:
+        focus = {
+            **focus,
+            "part": script_proposals.require_part(
+                CallScript.model_validate(row.script), focus["part"]
+            ),
+        }
     if not (row.main_task or "").strip():
         raise _invalid(
             "main_task_required",
