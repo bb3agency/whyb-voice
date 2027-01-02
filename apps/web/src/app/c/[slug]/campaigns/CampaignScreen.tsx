@@ -45,7 +45,7 @@ import { DraftPeople } from "./DraftPeople";
 import { ArmingForms } from "./ArmingForms";
 import { AgentSection, ImproveTab, TestCallSection } from "./CampaignBoosters";
 import { CampaignNotes } from "./CampaignNotes";
-import { campaignRun, nextTryWords } from "./campaignProgress";
+import { campaignRun, nextTryWords, showsSorted } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
 import { CampaignReceipt } from "./CampaignReceipt";
 import { CampaignResults, PlayedFigures, ResultFigures } from "./CampaignResults";
@@ -531,8 +531,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </div>
     ) : (
       <FoldGroup rows>
-        {/* While it still calls, most people are only not reached yet. */}
-        {data.status === "completed" ? <AfterTheCalls slug={slug} campaignId={campaignId} onOpen={(next) => selectTab(next === "interested" ? "leads" : "undecided")} /> : null}
+        {showsSorted(data) ? <AfterTheCalls slug={slug} campaignId={campaignId} onOpen={(next) => selectTab(next === "interested" ? "leads" : "undecided")} /> : null}
         <AfterCutShort slug={slug} campaignId={campaignId}>
           {/* How far it has got and what came of it stand open; what explains them is folded. */}
           <CampaignRun progress={data} campaignId={campaignId} />

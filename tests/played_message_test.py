@@ -513,6 +513,16 @@ async def _blockers(tenant: UUID, campaign: UUID) -> list[str]:
     return [rule for rule, _ in found or ()]
 
 
+async def test_the_campaigns_list_says_which_play_a_message() -> None:
+    """FAILS IF: a screen that counts scripts cannot tell a campaign that says none of its own."""
+    account = await _account()
+    campaign = await _campaign(account)
+    async with tenant_session(account.tenant_id) as session:
+        assert [row["plays_message"] for row in await campaigns.list_campaigns(session)] == [False]
+        await played_message.set_plays(session, campaign_id=campaign, plays_message=True)
+        assert [row["plays_message"] for row in await campaigns.list_campaigns(session)] == [True]
+
+
 async def test_what_holds_a_message_back() -> None:
     account = await _account()
     tenant, campaign = account.tenant_id, await _campaign(account)

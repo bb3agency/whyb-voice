@@ -27111,6 +27111,11 @@ export interface components {
             name: string;
             /** Pause Reason */
             pause_reason?: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap" | "account_reopened") | null;
+            /**
+             * Plays Message
+             * @default false
+             */
+            plays_message: boolean;
             /** Scheduled Start At */
             scheduled_start_at?: string | null;
             /** Status */

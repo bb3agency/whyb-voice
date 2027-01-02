@@ -43,7 +43,7 @@ const CAMPAIGN: CampaignSummary = {
   connected: 0,
   launched_at: null,
   created_at: "2026-08-10T06:00:00Z",
-  unconfirmed: false, waiting_for_people: false,
+  unconfirmed: false, waiting_for_people: false, plays_message: false,
   pause_reason: null,
 };
 

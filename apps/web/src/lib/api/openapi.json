@@ -20475,6 +20475,11 @@
             ],
             "title": "Pause Reason"
           },
+          "plays_message": {
+            "default": false,
+            "title": "Plays Message",
+            "type": "boolean"
+          },
           "scheduled_start_at": {
             "anyOf": [
               {

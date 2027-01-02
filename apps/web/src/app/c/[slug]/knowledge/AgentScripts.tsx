@@ -31,7 +31,8 @@ export function scriptsLine(lines: number | null, campaigns: number | null): str
 export function AgentScripts() {
   const { session, href } = useClientRealm();
   const lines = useInboundLines(session).data?.length ?? null;
-  const campaigns = useCampaigns(session).data?.filter((campaign) => !campaign.archived_at).length ?? null;
+  // One that plays a message says its script on no call.
+  const campaigns = useCampaigns(session).data?.filter((campaign) => !campaign.archived_at && !campaign.plays_message).length ?? null;
   return (
     <div id={ANCHORS.scripts} className="grid min-w-0 scroll-mt-24">
       <TintCard icon={ScrollText} place="sunrise" title="Scripts add to this">

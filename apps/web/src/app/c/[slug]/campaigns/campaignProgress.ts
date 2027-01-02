@@ -64,6 +64,15 @@ export function nextTryWords(progress: CampaignProgress, at: string): string {
   return passed ? "soon" : formatIST(at);
 }
 
+/**
+ * Its people are shown sorted once it calls nobody: finished, stopped (which Stop makes a person's
+ * own pause), or waiting for whoever fills in its form. While it calls, most are only not reached yet.
+ */
+export function showsSorted(progress: Pick<CampaignProgress, "status" | "pause_reason" | "waiting_for_people">): boolean {
+  if (progress.status === "paused") return progress.pause_reason === "person";
+  return progress.status === "completed" || progress.status === "cancelled" || (progress.status === "running" && progress.waiting_for_people);
+}
+
 export function campaignRun(progress: CampaignProgress): CampaignRun {
   const dnc = count(progress, "dnc_blocked");
   const pending = count(progress, "pending");
