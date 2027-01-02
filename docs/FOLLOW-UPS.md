@@ -533,6 +533,11 @@ tick, `check_dispatch` and `dispatch_call`, and every message through `send_lead
   who asked for it on the campaign's own form does not wait for the quiet time, only for a time they
   named. While a call back they asked for is to come, nobody is left out as too late or out of tries
   for the days of their entry: that call rings them.
+* **When that call is called off, moved or ended**, whatever waited for it waits no longer
+  (`standing.let_go`, from `callbacks/on_call.restate`): a Follow-up's step is taken again, its call and
+  a new enquiry's first call are due, and each campaign gives the person the wait that is left (another
+  call they asked for, the quiet time) or their turn. A time somebody chose by hand is kept.
+* A Follow-up's call that waited goes again inside the account's own hours, as the page says.
 * A call back that will not be made holds nothing: its campaign was stopped or archived, or is paused with
   the time gone by.
 * **A new enquiry while they wait for a time they named** (D-1419). The same form again, or a first form
@@ -561,7 +566,7 @@ Times are instants; the page shows India time. Today is the India day.
 | POST | `/v1/follow-ups/people/{lead_id}/next` | `{token, at?, by?: "call"}` → the same plan |
 | POST | `/v1/follow-ups/people/{lead_id}/call-now` | `{token?}` with `Idempotency-Key` → `{status: "moved" \| "queued" \| "blocked", reason, call_id}` |
 | POST | `/v1/follow-ups/people/{lead_id}/stop` | → `{follow_ups, calls, bookings, campaigns}`: Follow-ups ended, waiting calls called off, bookings nothing more is called or sent about (each booking stands), campaigns they were left out of (each campaign's page can put them back). A second press answers four zeros |
-| POST | `/v1/follow-ups/people/{lead_id}/handled` | takes them off Needs you → the plan |
+| POST | `/v1/follow-ups/people/{lead_id}/handled` | takes them off Needs you → the plan. Not one whose booking needs the owner, which is settled in Appointments: the page sends there instead |
 | GET | `/v1/follow-ups/situations` | `{items: [six], others: [...], enquiry_call_days}` |
 | PUT | `/v1/follow-ups/situations/{key}` | `{on?, tries?, retry_minutes?, wait_minutes?, messages?: [{after_days, template_id, values?}]}`; for `booked` and `after` only `{on}` → the situation |
 | GET | `/v1/follow-ups/{id}/try` | `lead_id` → `{person, starts, steps}`; writes nothing |
@@ -595,7 +600,8 @@ line whose rule is off says so with `does: "nothing"`.
 `paused`, `needs` (on or wanted, and something is missing: `needs` lists it) or `not_offered` (the
 console has it off: leave the card out). `steps` is the card's own line; `people` is the length of
 `people?situation=<key>` over `next` and `waiting`. `asked` has no switch: a call back somebody asked
-for is always made, so `can_switch` is false. `new` speaks for, and counts, only people no campaign
+for is always made, so `can_switch` is false. So it is for `booked` while it is off and the console has
+reminders off for every client: its switch turns the reminder on, and there would be none. `new` speaks for, and counts, only people no campaign
 calls: whoever comes through a form linked to a campaign (D-1416) starts no Follow-up for new people, and
 Try it answers `a_campaigns` for them. `booked` and `after` name `managed_in: appointments`.
 
