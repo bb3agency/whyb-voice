@@ -269,6 +269,9 @@ class LintContext:
     #: to. Set only by the writer, which rewrites it; a saved script is not its own source.
     kept: str = ""
     kept_steps: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    #: The script the owner kept, its quick facts too, whose figures are known (`figure_problem`).
+    #: Empty for a script Pip saved with nobody reading it. Set only by the writer.
+    kept_figures: str = ""
 
 
 def on_calls(context: LintContext, *, placed: bool) -> LintContext:
@@ -1726,7 +1729,7 @@ def owner_rule_problem(where: str, text: str, rules: Sequence[OwnerRule]) -> str
 
 
 def figure_problem(where: str, text: str, context: LintContext) -> str | None:
-    figure = unknown_figure(text, context.facts)
+    figure = unknown_figure(text, f"{context.facts} {context.kept_figures}")
     if not figure:
         return None
     return f'{where}: says "{figure}", a figure no fact of the owner gives; leave it out.'
