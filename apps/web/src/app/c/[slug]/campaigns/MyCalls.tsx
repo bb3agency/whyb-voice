@@ -30,6 +30,8 @@ function placeWords(person: MyPerson): string {
       return "Asked a question";
     case "rest":
       return "Undecided";
+    case "not_reached":
+      return "Not reached yet";
   }
 }
 
@@ -52,6 +54,9 @@ export function MyCalls({ campaignId, sorted, onClose }: { campaignId: string; s
   const people = mine.data?.people ?? [];
   // Those passed over come round again after the rest.
   const person = people.find((each) => !passed.includes(each.id)) ?? people[0];
+  const passOver = (id: string) =>
+    // Everybody passed once: start over from the top.
+    setPassed((was) => (was.length + 1 >= people.length ? [] : [...was, id]));
   const next = () => {
     setRang(null);
     setAgain(null);
@@ -71,6 +76,8 @@ export function MyCalls({ campaignId, sorted, onClose }: { campaignId: string; s
     if (!person) return;
     write.reset();
     writing.run({ person: person.id, key: result.key, call_on: callOn });
+    // Still on the list, so the one after them comes first now.
+    if (result.does === "again" || result.does === "no_reply") passOver(person.id);
     next();
   };
   const done = mine.data?.done ?? 0;
@@ -99,8 +106,7 @@ export function MyCalls({ campaignId, sorted, onClose }: { campaignId: string; s
               type="button"
               className={SECONDARY_BUTTON}
               onClick={() => {
-                // Everybody passed once: start over from the top.
-                setPassed((was) => (was.length + 1 >= people.length ? [] : [...was, person.id]));
+                passOver(person.id);
                 next();
               }}
             >

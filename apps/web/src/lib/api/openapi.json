@@ -53352,6 +53352,17 @@
             ],
             "title": "Campaign Name"
           },
+          "campaign_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Status"
+          },
           "chosen_by_follow_ups": {
             "items": {
               "type": "string"
@@ -58613,6 +58624,7 @@
               "interested",
               "question",
               "rest",
+              "not_reached",
               "later"
             ],
             "title": "Place",
@@ -83285,6 +83297,10 @@
             "title": "Said",
             "type": "array"
           },
+          "to_call": {
+            "title": "To Call",
+            "type": "boolean"
+          },
           "tries": {
             "title": "Tries",
             "type": "integer"
@@ -83333,7 +83349,8 @@
           "result_id",
           "call_id",
           "called_at",
-          "said"
+          "said",
+          "to_call"
         ],
         "title": "SortedPersonOut",
         "type": "object"

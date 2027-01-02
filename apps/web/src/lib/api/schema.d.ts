@@ -38779,6 +38779,8 @@ export interface components {
             campaign_id?: string | null;
             /** Campaign Name */
             campaign_name?: string | null;
+            /** Campaign Status */
+            campaign_status?: string | null;
             /** Chosen By Follow Ups */
             chosen_by_follow_ups?: string[];
             /**
@@ -40612,7 +40614,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "asked" | "overdue" | "interested" | "question" | "rest" | "later";
+            place: "asked" | "overdue" | "interested" | "question" | "rest" | "not_reached" | "later";
             /** Points */
             points: string[];
             /** Question */
@@ -49108,6 +49110,8 @@ export interface components {
             result_id: string | null;
             /** Said */
             said: components["schemas"]["apps__api__campaigns__sorted_routes__SaidOut"][];
+            /** To Call */
+            to_call: boolean;
             /** Tries */
             tries: number;
             /** Why */

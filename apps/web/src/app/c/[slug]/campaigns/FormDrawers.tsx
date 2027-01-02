@@ -16,7 +16,7 @@ import { FormReads } from "./FormReads";
 import { formName } from "./formParts";
 
 /** Which field of a linked form is the phone, the name and "May we call?". */
-export function FormFieldsDrawer({ form, onClose }: { campaignId: string; form: LinkedForm; onClose: () => void }) {
+export function FormFieldsDrawer({ form, onClose }: { form: LinkedForm; onClose: () => void }) {
   const { session } = useClientRealm();
   const save = useSetLeadSourceMapping(session);
   const saving = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved" });

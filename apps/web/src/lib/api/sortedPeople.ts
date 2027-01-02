@@ -92,7 +92,8 @@ function useChange<TVars, TData>(session: Session, campaignId: string, send: (va
   return useMutation({
     mutationFn: send,
     onSettled: () => {
-      void client.invalidateQueries({ queryKey: key(session, campaignId) });
+      // The whole campaign: the count on its Interested tab and its results are of these people too.
+      void client.invalidateQueries({ queryKey: ["campaign", session.orgSlug, campaignId] });
       for (const moved of ["leads", "lead-facets", "callbacks"]) void client.invalidateQueries({ queryKey: [moved, session.orgSlug] });
     },
   });

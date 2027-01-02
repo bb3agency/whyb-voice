@@ -136,6 +136,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "call-notes",
     // The Find box's people and calls, read from the leads and their calls.
     "find",
+    // Who has whom to call, on a campaign's Interested and Undecided (`leads.assigned_to`).
+    "campaign",
     "lead-views",
     "lead-captured",
     "lead-calling",
@@ -234,6 +236,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "follow-ups",
     // The call-backs promised, on Improve.
     "account-improve",
+    // Whom a campaign's agent is to call again, which its page counts apart.
+    "campaign",
     "callbacks",
     "callback-check",
     // A call row and a call's page say what its booked call back came to, and a lead says

@@ -2154,13 +2154,20 @@ async def set_source_mapping(
     as at creation."""
     row = (
         await session.execute(
-            text("SELECT mapping, source FROM inbound_webhooks WHERE id = :id FOR UPDATE"),
+            text(
+                "SELECT mapping, source, entry_kind FROM inbound_webhooks WHERE id = :id FOR UPDATE"
+            ),
             {"id": webhook_id},
         )
     ).first()
     if row is None:
         raise ProblemError.not_found("Source")
     cleaned = validate_mapping(mapping or portals.preset_mapping(str(row[1])))
+    if not cleaned and row[2] == "sheet":
+        # A sheet has no "as it comes": without its phone column none of it can be read.
+        raise ProblemError.business_rule(
+            "form_columns_unmatched", "Choose the column that holds the phone number."
+        )
     await session.execute(
         text(
             "UPDATE inbound_webhooks SET mapping = CAST(:mapping AS jsonb), updated_at = now() "

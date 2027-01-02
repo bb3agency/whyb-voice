@@ -12,6 +12,7 @@ import type { LinkedForm } from "@/lib/api/linkedForms";
 import { useClientRealm } from "@/lib/api/session";
 
 import { FIXTURE_CAMPAIGN_ID, progressFixture } from "./campaignFixtures";
+import { LEAD_CALLING_DEFAULT } from "./fixtures/leadCalling";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { problem, renderClientPage } from "./harness";
 
@@ -101,6 +102,41 @@ describe("the forms of a campaign", () => {
     expect(dialog.textContent).toMatch(/“Call new .+” calls whoever fills it in from now on\./);
     fireEvent.click(within(dialog).getByRole("button", { name: "Unlink" }));
     await waitFor(() => expect(calls.some((call) => call.method === "DELETE" && call.path === `${FORMS}/f1`)).toBe(true));
+  });
+});
+
+describe("what a form says after a change", () => {
+  it("shows what was saved when its fields are opened again", async () => {
+    let saved = form().mapping;
+    await show({
+      [FORMS]: () => ({ forms: [form({ mapping: saved })], refusal: null }),
+      "PUT /v1/lead-sources/f1/mapping": (call: { body: string | null }) => {
+        saved = JSON.parse(call.body!).mapping;
+        return { id: "f1", mapping: saved };
+      },
+    });
+    const fields = async () => {
+      fireEvent.pointerDown(await screen.findByRole("button", { name: /More actions for Farm visit/ }), { button: 0 });
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Change what it reads" }));
+      return (await screen.findByLabelText("Name")) as HTMLSelectElement;
+    };
+    fireEvent.change(await fields(), { target: { value: "Village" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByLabelText("Name")).toBeNull());
+    await waitFor(async () => expect((await fields()).value).toBe("Village"));
+  });
+
+  it("says that nobody calls them once it is unlinked, while the account's own calls are off", async () => {
+    await show({ "/v1/lead-calling": { ...LEAD_CALLING_DEFAULT, new_leads_follow_up: { id: "u1", name: "Call new leads", status: "paused" } } });
+    fireEvent.pointerDown(await screen.findByRole("button", { name: /More actions for Farm visit/ }), { button: 0 });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Unlink" }));
+    expect(await screen.findByText(/is paused, so whoever fills it in from now on is saved and not called\./)).toBeTruthy();
+  });
+
+  it("says why its campaign takes nobody from it, where it does not", async () => {
+    await show({ [FORMS]: { forms: [form()], refusal: "This campaign plays a message, so it cannot talk to somebody who asks for a call." } });
+    expect(await screen.findByText(/^This campaign plays a message/)).toBeTruthy();
+    expect(screen.queryByText("Fill one in, get a call.")).toBeNull();
   });
 });
 
