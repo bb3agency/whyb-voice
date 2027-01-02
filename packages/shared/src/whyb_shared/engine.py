@@ -2135,8 +2135,8 @@ _NUMBER_BULLETS: Final = (
     ' A time or amount they said goes back in their words ("six" stays "six").\n'
     '- Under ten digits of a mobile? Ask for the rest ("six more digits?"); never read back, '
     "confirm, act or end on part of one.\n"
-    "- Read back a number, name, date or amount and wait for a yes; an amount that could be a "
-    "range or a decimal as which one.\n"
+    "- Read back only a phone number or booked time; a range or decimal amount, ask which. Never "
+    "repeat or praise the rest.\n"
     "- Any number or code, first time too: digit by digit, a mobile five, a comma, five; offer "
     "to repeat.\n"
 )

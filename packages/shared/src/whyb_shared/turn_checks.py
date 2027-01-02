@@ -1492,6 +1492,61 @@ def only_reaction(reply: str) -> bool:
     )
 
 
+#: Sentences that say nothing to an ordinary answer, by language (`call_words.json`).
+_ADDS_NOTHING: Final = _Live(lambda: table("turn_checks.adds_nothing"))
+
+
+def _nothing_said(part: str) -> str:
+    return _phrases([phrase for listed in _ADDS_NOTHING().values() for phrase in listed[part]])
+
+
+#: Delight or a note of what they said, anywhere in a sentence; praise only as all of it.
+_DELIGHT_OR_NOTED: Final = _Live(
+    lambda: _compiled(
+        rf"{_whole_words(_nothing_said('delight'))}|(?<![^{_WORD_EDGE}-])(?:{_nothing_said('noted')})",
+        re.IGNORECASE,
+    )
+)
+_PRAISE: Final = _Live(lambda: _compiled(_nothing_said("praise"), re.IGNORECASE))
+#: This many digits are a phone number or a code, which is read back like a booked time
+#: (`engine._NUMBER_BULLETS`).
+_READ_BACK_DIGITS: Final = 4
+
+
+def adds_nothing(text: str) -> bool:
+    """A sentence that only praises, is glad of, or notes what the caller just said."""
+    booked = _digit_count(text) >= _READ_BACK_DIGITS or names_an_hour(text)
+    if booked or _GOODBYE.search(text):
+        return False
+    if _DELIGHT_OR_NOTED().search(text.replace(chr(0x2019), "'")) is not None:
+        return True
+    words = [word for word in _words(text.replace(chr(0x2019), "'")) if not honorific_count(word)]
+    return _PRAISE().fullmatch(" ".join(words)) is not None
+
+
+#: Where one clause of a sentence ends and the next begins: never inside "4:30" or "1,50,000".
+_CLAUSE_END: Final = re.compile(r"(?<=[,;\u0964\uff0c])\s+")
+
+
+def without_nothing(text: str) -> str | None:
+    """`text` without its clauses that `adds_nothing`, or None when it has none, or nothing else:
+    "Very happy, what is your budget?" is its question, and "the team will call you tomorrow, I
+    have noted it" its promise."""
+    clauses = _CLAUSE_END.split(" ".join(text.split()))
+    kept = [clause for clause in clauses if not adds_nothing(clause)]
+    if not kept or len(kept) == len(clauses):
+        return None
+    rest = " ".join(kept)
+    if clauses[-1] not in kept[-1:]:
+        rest = rest.rstrip(",;") + "."
+    return rest[0].upper() + rest[1:]
+
+
+def invites_a_note(said: str) -> bool:
+    """A caller line "noted" or "my pleasure" answers: a question, a request, or thanks."""
+    return _asks_or_requests(said) or bool(_THANKS.search(said))
+
+
 def asks_yes_or_no(said: str) -> bool:
     """Whether the last word of a caller's sentence makes it a Telugu yes/no question. The
     recogniser leaves the mark out, and most of them are two words long ("do you take cards", "is

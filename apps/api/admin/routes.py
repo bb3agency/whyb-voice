@@ -50,6 +50,7 @@ from apps.api.admin import onboarding, service
 from apps.api.admin.business_type import queue_apply as queue_business_type_apply
 from apps.api.admin.find_client import accounts_of_person
 from apps.api.agents import service as agents_service
+from apps.api.agents.lifecycle import follow_business_rename
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.authn.service import enqueue_invitation_email, find_subject_for_session
 from apps.api.billing import credit_packs
@@ -690,9 +691,12 @@ async def edit_tenant(
             await queue_business_type_apply(scoped, tenant_id=tenant_id)
         # The type is the starting answer to whether the business may call out (D-1181).
         await republish_if_changed(scoped, tenant_id=tenant_id, before=offered)
-        if any(edit.field == "name" for edit in edits):
+        for renamed in (edit for edit in edits if edit.field == "name"):
             # Every agent's prompt names the business in its role sentence
-            # (`whyb_shared.engine.role_sentence`).
+            # (`whyb_shared.engine.role_sentence`), and so does its AI sentence.
+            await follow_business_rename(
+                scoped, tenant_id=tenant_id, old_business=renamed.before or ""
+            )
             await queue_live_apply(
                 scoped,
                 scope="tenant",

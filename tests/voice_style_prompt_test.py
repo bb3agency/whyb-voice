@@ -93,7 +93,7 @@ def test_the_style_layer_states_the_directives_the_guide_specifies() -> None:
     # saved as 120 rather than 200; an amount that could be a range or a decimal is read
     # back as the one meant, inside the read-back bullet.
     read_back = next(line for line in block.splitlines() if line.startswith("- read back"))
-    assert "could be a range or a decimal" in read_back
+    assert "a range or decimal amount, ask which" in read_back
     # The language's own register moved to the SPOKEN REGISTER section (D-714), which names
     # each language the agent speaks; this block says to mirror the caller's register.
     assert "caller's language and register" in block

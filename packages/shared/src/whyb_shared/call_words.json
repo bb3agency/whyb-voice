@@ -2,6 +2,7 @@
   "about": "FOUNDER-OWNED. The words the call checks listen for in Indian languages, moved out of code on 5 Nov 2026 unchanged (founder rule: no Telugu or Hindi written in code). Read by whyb_shared/call_words.py. Keys are <module>.<name in that module>: turn_checks = the checks behind 'Mistakes on real calls' (apps/api/agents/turn_checks.py); detection = the 'Questions to answer' detector (apps/api/insights/detection.py); call_language = the test for a summary written in romanised Telugu or Hindi (apps/workers/call_language.py); offline_extractor = the no-network extractor (apps/workers/extraction.py); optout = the do-not-call detector (apps/api/compliance/optout.py), whose two entries are tables by language and have their use written under notes; opening_notices = the AI and recording words (whyb_shared/opening_notices.py); script_lint = the script checks (apps/api/agents/script_lint.py); teach_questions = the opening-hours and address detectors (apps/api/teach/questions.py); test_conversations = the price and put-through detectors of practice runs (apps/api/agents/test_conversations.py); call_purpose = the promotional-wording check that can block a campaign launch (apps/api/compliance/call_purpose.py), whose rules entry is a table keyed '<language> <category> <severity>' with its use written under notes; spoken_guard = the greeting at the start of a line (whyb_shared/spoken_guard.py); query_terms = the question words knowledge search widens into English words (apps/api/retrieval/query_terms.py); step_writer = the particles the script writer says once where a line doubles them, and the small words that rank the facts sent with a step (apps/workers/step_writer.py). ENGLISH WORDS LIVE HERE TOO (founder, 30 Nov 2026: 'please dont hardcode anything at all'): the checks added in 0.9.0 and 0.9.1 read their English vocabularies from this file, keyed the same way: draft_checks = the checks on lead-detail and outcome drafts (apps/api/agents/draft_checks.py); owner_words = the parts an owner's request names (apps/api/agents/owner_words.py); owner_plan_shapes = the one-device step names (apps/api/agents/owner_plan_shapes.py); script_shape = the writer's device, coverage and unfinished-step checks (apps/api/agents/script_shape.py); script_lint._LEFT_TO_TEAM and _ANSWER_FILLER = the unsupported-answer check; business_outcomes_draft = outcomes the system records itself (apps/workers/business_outcomes_draft.py); insight_check = numbers in words in a weekly summary (apps/workers/insight_check.py); reading_truth = booking, call-back and hand-over claims in a call's summary (apps/workers/reading_truth.py); redaction = a repeated digit read aloud (apps/workers/redaction.py); script_writer = the outline's close (apps/workers/script_writer.py); query_terms.CONCEPTS = the English each question-word thing widens into; routing = which of a caller's questions are answered from the business's own facts and which are searched for (apps/api/retrieval/routing.py); owner_plan and owner_plan_text = the steps in an owner's request; fix_guard = what an automatic fix may never do; extraction, lead_fields and moments = lead details and key moments; step_truth = claims that a step was done; structured_text and compiled_facts = documents and facts; first_run_questions = setup; business_copy and copilot_owner_words = the companies a client never reads about (apps/api/tenancy/business_copy.py, apps/api/copilot/owner_words.py). Device, browser and app-store names are in device_paths.json. Where a check reads English and the call languages, its English is its own entry ending in '.english' and the other languages are the entry of the same name without it, so emptying one never switches off the other. The checks that hear a caller's do-not-call request, promotional wording and the AI and recording notices keep their English in code on purpose and hold only their Indian-language words here. The masking of one-time codes and payment addresses (apps/workers/redaction.py) stays in code on purpose: an edit here must never unmask a caller's details. A string value is a regular-expression fragment: alternatives separated by |, (?: ) groups, \\s for a space, \\S* for 'any ending'; English alternatives that sat in the same pattern moved with it. A list value is a list of words. Emptying a value switches that check's words off (it then finds nothing). Every value was written by engineers, not native speakers: each is needs_native_review. Words the founder is asked to supply are listed under 'missing' with what they are for.",
   "review": "needs_native_review",
   "missing": {
+    "turn_checks.adds_nothing": "Written for eleven call languages and heard on a real call in Telugu only; the other ten need a native reader. A call language without a list is held to the same rule by the agent's own instructions.",
     "mailbox.announcements": "The recordings Indian phone companies play, in Telugu, Hindi, Tamil, Kannada, Malayalam and Marathi: 'switched off', 'not reachable', 'busy on another call', 'does not exist', 'leave a message after the beep'. Only one has been heard on a call of ours, in English; the Hindi ones here were written from how such recordings are worded and not from a call, so correct them from the first one heard. Where a language has none, the agent's model alone tells them from a person.",
     "opening_notices.ASKS_WHAT_WE_ARE": "In every call language but Telugu, Hindi and English: the words a caller uses to ask whether they are talking to a robot, a machine or a real person, and 'recording'. Words heard here go to the agent itself, which must answer them truthfully. Until a language has them, such a question is heard only by the word AI or by how it is asked.",
     "opening_notices.AI_DENIALS": "An agent DENYING that it is an AI, in Telugu letters: 'I am not an AI', 'I am a human', 'I am a real person'. English and Hindi are heard today, so a Telugu practice run in which the agent uses the word AI to deny being one still passes the 'are you an AI?' test.",
@@ -25,6 +26,206 @@
     "turn_taking.*": "The same three lists in Tamil, Kannada, Malayalam and Marathi, as callers say them: the words that only show they are listening, the words that tell the agent to stop, and the words a sentence cannot end on. Until then calls in those languages hear the English ones alone. The Telugu and Hindi lists were drafted by a machine from words already in this file and need your corrections."
   },
   "entries": {
+    "turn_checks.adds_nothing": {
+      "ta": {
+        "delight": [
+          "ரொம்ப சந்தோஷம்",
+          "மிக்க மகிழ்ச்சி",
+          "ரொம்ப மகிழ்ச்சி"
+        ],
+        "praise": [
+          "ரொம்ப நல்லது",
+          "மிகவும் நல்லது",
+          "அருமை",
+          "சூப்பர்"
+        ],
+        "noted": [
+          "நோட் பண்ணிக்கிட்ட",
+          "நோட் பண்ணிட்ட",
+          "குறித்துக்கொண்ட",
+          "குறிச்சுக்கிட்ட"
+        ]
+      },
+      "kn": {
+        "delight": [
+          "ತುಂಬಾ ಸಂತೋಷ",
+          "ಬಹಳ ಸಂತೋಷ"
+        ],
+        "praise": [
+          "ತುಂಬಾ ಒಳ್ಳೆಯದು",
+          "ತುಂಬಾ ಚೆನ್ನಾಗಿದೆ"
+        ],
+        "noted": [
+          "ನೋಟ್ ಮಾಡಿಕೊಂಡ",
+          "ಬರೆದುಕೊಂಡ"
+        ]
+      },
+      "ml": {
+        "delight": [
+          "വളരെ സന്തോഷം",
+          "ഒരുപാട് സന്തോഷം"
+        ],
+        "praise": [
+          "വളരെ നല്ലത്",
+          "വളരെ നല്ല കാര്യം"
+        ],
+        "noted": [
+          "നോട്ട് ചെയ്തു",
+          "കുറിച്ചെടുത്തു"
+        ]
+      },
+      "mr": {
+        "delight": [
+          "खूप आनंद झाला",
+          "आनंद झाला"
+        ],
+        "praise": [
+          "खूप छान",
+          "खूप चांगलं"
+        ],
+        "noted": [
+          "नोंद केली",
+          "नोट केल",
+          "लिहून घेतल"
+        ]
+      },
+      "bn": {
+        "delight": [
+          "খুব খুশি হলাম",
+          "খুশি হলাম",
+          "ভালো লাগলো শুনে"
+        ],
+        "praise": [
+          "খুব ভালো",
+          "দারুণ"
+        ],
+        "noted": [
+          "নোট করে নিলাম",
+          "লিখে নিলাম"
+        ]
+      },
+      "gu": {
+        "delight": [
+          "ખૂબ આનંદ થયો",
+          "આનંદ થયો"
+        ],
+        "praise": [
+          "ખૂબ સરસ",
+          "બહુ સરસ"
+        ],
+        "noted": [
+          "નોંધ કરી લીધ",
+          "નોટ કરી લીધ"
+        ]
+      },
+      "pa": {
+        "delight": [
+          "ਬਹੁਤ ਖੁਸ਼ੀ ਹੋਈ",
+          "ਖੁਸ਼ੀ ਹੋਈ"
+        ],
+        "praise": [
+          "ਬਹੁਤ ਵਧੀਆ",
+          "ਬਹੁਤ ਚੰਗਾ"
+        ],
+        "noted": [
+          "ਨੋਟ ਕਰ ਲਿਆ",
+          "ਲਿਖ ਲਿਆ"
+        ]
+      },
+      "or": {
+        "delight": [
+          "ବହୁତ ଖୁସି ହେଲି",
+          "ଖୁସି ହେଲି"
+        ],
+        "praise": [
+          "ବହୁତ ଭଲ"
+        ],
+        "noted": [
+          "ନୋଟ କରିନେଲି",
+          "ଲେଖିନେଲି"
+        ]
+      },
+      "te": {
+        "delight": [
+          "సంతోషం",
+          "సంతోషమండి",
+          "సంతోషంగా ఉంది",
+          "సంతోషంగా ఉందండి",
+          "ఆనందంగా ఉంది",
+          "ఆనందంగా ఉందండి"
+        ],
+        "praise": [
+          "చాలా మంచిది",
+          "చాలా మంచిదండి",
+          "చాలా బాగుంది",
+          "చాలా బాగుందండి",
+          "అద్భుతం"
+        ],
+        "noted": [
+          "నోట్ చేసుకున్నా",
+          "నోట్ చేసుకుంటున్నా",
+          "నోట్ చేశా",
+          "రాసుకున్నా"
+        ]
+      },
+      "hi": {
+        "delight": [
+          "खुशी हुई",
+          "ख़ुशी हुई",
+          "खुशी है",
+          "बहुत खुशी"
+        ],
+        "praise": [
+          "बहुत अच्छा",
+          "बहुत अच्छे",
+          "बहुत अच्छी बात है",
+          "बहुत बढ़िया",
+          "बढ़िया",
+          "शानदार"
+        ],
+        "noted": [
+          "नोट कर लिया",
+          "नोट कर ली",
+          "नोट कर रह",
+          "लिख लिया"
+        ]
+      },
+      "en": {
+        "delight": [
+          "very happy",
+          "so happy",
+          "happy to hear",
+          "glad to hear",
+          "great to hear",
+          "good to hear",
+          "lovely to hear",
+          "delighted"
+        ],
+        "praise": [
+          "very good",
+          "great",
+          "perfect",
+          "wonderful",
+          "excellent",
+          "awesome",
+          "amazing",
+          "fantastic",
+          "that's great",
+          "that is great",
+          "chala santosham",
+          "chala manchidi",
+          "bahut accha",
+          "bahut badhiya"
+        ],
+        "noted": [
+          "noted",
+          "made a note",
+          "written it down",
+          "note chesukunna",
+          "note kar liya"
+        ]
+      }
+    },
     "turn_checks.word_languages": [
       "te",
       "hi"
@@ -1493,7 +1694,25 @@
     "number_reading.point": ["point", "పాయింట్", "पॉइंट", "दशमलव", "प्वाइंट", "प्वॉइंट", "पॉइन्ट", "dashamlav"],
     "number_reading.and": ["and", "a", "an"],
     "number_reading.rupees": ["rupee", "rupees", "rs", "inr", "రూపాయలు", "రూపాయల", "రూపాయి", "రూపాయిలు", "రూ", "rupayalu", "रुपये", "रुपए", "रुपया", "रूपये", "रु", "rupaye", "rupay", "रुपीज", "रुपीस", "रुपैया", "रूपए", "रूपया", "रुपयों", "rupaiya", "rupaya", "rupiya"],
-    "number_reading.around_a_number": ["a", "an", "about", "around", "approx", "approximately", "roughly", "nearly", "almost", "only", "just", "upto", "per", "month", "months", "year", "years", "day", "days", "acre", "acres", "people", "persons", "person", "members", "member", "guests", "guest", "adults", "kg", "kgs", "bhk", "percent", "సుమారు", "దాదాపు", "వరకు", "మంది", "ఎకరాలు", "ఎకరాల", "సంవత్సరాలు", "నెలలు", "రోజులు", "mandi", "लगभग", "करीब", "तक", "लोग", "एकड़", "साल", "महीने", "दिन", "log", "जने", "जन", "जनों", "लोगों", "व्यक्ति", "आदमी", "मेहमान", "सालों", "महीनों", "दिनों", "हफ्ते", "किलो", "तकरीबन", "सिर्फ", "केवल", "प्रति", "हर", "परसेंट", "प्रतिशत", "बीएचके", "karib", "kareeb", "lagbhag", "tak", "sirf", "saal", "mahine", "din", "hafte", "kilo", "aadmi", "jane"],
+    "number_reading.sounds_like": {
+      "too": "two"
+    },
+    "number_reading.around_a_number": ["a", "an", "about", "around", "approx", "approximately", "roughly", "nearly", "almost", "only", "just", "upto", "per", "month", "months", "year", "years", "day", "days", "acre", "acres", "people", "persons", "person", "members", "member", "guests", "guest", "adults", "kg", "kgs", "bhk", "percent", "సుమారు", "దాదాపు", "వరకు", "మంది", "ఎకరాలు", "ఎకరాల", "సంవత్సరాలు", "నెలలు", "రోజులు", "mandi", "लगभग", "करीब", "तक", "लोग", "एकड़", "साल", "महीने", "दिन", "log", "जने", "जन", "जनों", "लोगों", "व्यक्ति", "आदमी", "मेहमान", "सालों", "महीनों", "दिनों", "हफ्ते", "किलो", "तकरीबन", "सिर्फ", "केवल", "प्रति", "हर", "परसेंट", "प्रतिशत", "बीएचके", "karib", "kareeb", "lagbhag", "tak", "sirf", "saal", "mahine", "din", "hafte", "kilo", "aadmi", "jane",
+      "అండి",
+      "andi",
+      "గారు",
+      "garu",
+      "సార్",
+      "మేడమ్",
+      "మేడం",
+      "जी",
+      "ji",
+      "सर",
+      "मैडम",
+      "sir",
+      "madam",
+      "sar"
+    ],
     "number_reading.not_read": ["dozen", "dozens", "couple", "double", "triple", "quarter", "quarters", "gross", "minus", "negative", "mn", "lpa", "డజను", "డజన్", "దర్జన్", "दर्जन", "डबल", "ट्रिपल", "दर्ज़न", "darjan", "जोड़ी", "माइनस"],
     "number_reading.only_beside_rupees": ["l"],
     "number_reading.also_english_words": ["do", "teen", "tin", "char", "che", "bis"],
@@ -3707,6 +3926,7 @@
     }
   },
   "notes": {
+    "turn_checks.adds_nothing": "Sentences that answer an ordinary answer with nothing: delight ('very happy'), praise of what they said ('very good'), and 'I have noted that' (founder, 2 Jan 2027: no human would say it). Our call loop leaves such a sentence out the first time, and goes on with the next question. By language; whole words, and noted matches the start of a word so its endings are heard. Kept when the caller asked, thanked, or told them to write it down. Sorrow and 'congratulations' are not here: they are for news. NEEDS NATIVE REVIEW.",
     "spoken_guard.first_person": "How a verb ends when the speaker is a woman and when he is a man, as [woman, man], where the language says it. The agent's own voice decides which is said, so a man's voice never says a woman's verb. Grammar, not wording.",
     "call_moments.asks_number_source.english": "English words of somebody who asks how we have their number. The agent is told to say only what it really knows of it. The other languages' words are under \"asks number source\".",
     "call_moments.asks_number_source": "The same in Telugu and Hindi. Heard, never spoken. Written by a machine (30 Dec 2026): each language needs a native speaker's check.",
@@ -3749,6 +3969,7 @@
     "number_reading.point": "The decimal point, said: \"one point two crore\".",
     "number_reading.and": "Words that may stand inside one number in words: \"two hundred and fifty\", \"two and a half\".",
     "number_reading.rupees": "Words for rupees beside a figure.",
+    "number_reading.sounds_like": "Ordinary words that speech-to-text writes for a number that sounds the same, read as that number only right before a scale: 'too crores' is two crores, 'too late' is not a number (call of 2 Jan 2027). 'To' and 'for' are left out: '5 to 10 lakhs' holds one.",
     "number_reading.around_a_number": "Words that may stand beside a number said in words without changing it. A number in words with any other word beside it is left empty for the owner to check.",
     "number_reading.not_read": "Words that change a number in a way we do not work out (\"2 dozen\"). The detail is left empty.",
     "number_reading.only_beside_rupees": "Short forms that are a scale only beside a rupee mark: \"₹5 L\" is five lakh, \"5 L\" may be litres.",

@@ -1744,6 +1744,9 @@ class ReplyGate:
             return _Judged("leave", text, "asked_again")
         if self._told_enough(text):
             return _Judged("skip", text, "said_again")
+        nothing = self._adds_nothing(text)
+        if nothing is not None:
+            return nothing
         if first:
             reaction = self._stock_reaction(text)
             if reaction is not None:
@@ -1811,6 +1814,18 @@ class ReplyGate:
         if any(ch.isalnum() for ch in rest):
             return _Judged("say", rest, "opened_again")
         return _Judged("react", text, "opened_again")
+
+    def _adds_nothing(self, text: str) -> _Judged | None:
+        """Praise, delight or "noted" after an ordinary answer is left out the first time, and the
+        question behind it is asked (founder, 2 Jan 2027). A short "okay andi" is not one."""
+        if checks.invites_a_note(self._talk.said):
+            return None
+        rest = checks.without_nothing(text)
+        if rest is not None:
+            return _Judged("say", rest, "same_opening")
+        if not checks.adds_nothing(text) or checks.is_question(text) or _gives_step(text):
+            return None
+        return _Judged("react", text, "same_opening")
 
     def _stock_reaction(self, text: str) -> _Judged | None:
         """A reaction is dropped where one more would make it a habit, never sooner: people do
