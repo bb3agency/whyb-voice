@@ -208,6 +208,15 @@ describe("a saved script, edited one part at a time", () => {
     expect(onGenerate).toHaveBeenLastCalledWith(key, "te-IN", "shorter");
   });
 
+  it("asks Pip for a step by its id, whatever it is called", () => {
+    const onGenerate = vi.fn();
+    const generatePart = { languages: [{ tag: "hi-IN", name: "Hindi" }], initial: "hi-IN", onGenerate };
+    render(<ScriptPartsEditor script={FULL} generatePart={generatePart} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.click(toggle("1. Greet"));
+    fireEvent.click(screen.getByRole("button", { name: "Write Greet in Hindi" }));
+    expect(onGenerate).toHaveBeenCalledWith("stages.greet", "hi-IN");
+  });
+
   it("offers no rewrite of a choice that holds no words", () => {
     const generatePart = { languages: [{ tag: "te-IN", name: "Telugu" }], initial: "te-IN", onGenerate: vi.fn() };
     render(<ScriptPartsEditor script={FULL} steps={false} generatePart={generatePart} onSave={() => {}} onClose={() => {}} />);

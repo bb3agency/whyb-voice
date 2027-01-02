@@ -70,6 +70,7 @@ import { ScriptVersions } from "./ScriptVersions";
 import { BesidePanel, PanelHost } from "./StepPanel";
 import { ChooseAgentPrompt, useFlowAgent } from "./FlowAgentBar";
 import { addScenario, placed, withPipOutcomes, type Placed } from "./scenarioModel";
+import { stepKey } from "../agents/[agentId]/script/scriptDiff";
 import { examplesAsk } from "../agents/[agentId]/script/stepExamples";
 import { languageName } from "./ScriptLanguages";
 
@@ -121,7 +122,7 @@ export function CampaignFlow({
   ask?: FlowAsk | null;
   /** Whether steps are changed and not saved, so the page keeps them on screen. */
   onDirty?: (dirty: boolean) => void;
-  /** Pip rewrites one part (its name as the part, a language, what to change): a scenario's
+  /** Pip rewrites one part (its key, a language, what to change): a scenario's
    *  examples, or the opening line. The draft comes back for review like any part Pip
    *  rewrites. Absent while it cannot. */
   onWriteExamples?: (part: string, language: string, instruction?: string) => void;
@@ -333,7 +334,7 @@ export function CampaignFlow({
   // Pip writes from the saved script, so a scenario changed here is saved first.
   const writeExamples = onWriteExamples
     ? (item: Placed, language: string) => ({
-        run: () => onWriteExamples(item.section.name, language, examplesAsk(item.step === 1)),
+        run: () => onWriteExamples(stepKey(item.section.id), language, examplesAsk(item.step === 1)),
         wait: readOnly ? (refusal ?? null) : dirty ? "Save your changes first." : null,
         pending: mapping,
       })

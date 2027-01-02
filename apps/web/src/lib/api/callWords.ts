@@ -133,6 +133,7 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   structured_text: "Reading a business's documents",
   compiled_facts: "Finding a fact",
   first_run_questions: "Setup on the first visit",
+  settled_details: "What a goal already says",
   call_rules: "Rules the agent keeps on a call",
   call_script: "Orders about how to end a reply",
   call_scorecard: "Scores of practice calls",

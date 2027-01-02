@@ -21,7 +21,7 @@ import { FIELD, FIELD_HINT, FIELD_LABEL, QUIET_ICON_BUTTON } from "@/components/
 import { languageLabel, languageName } from "@/lib/languageNames";
 import { OPENING_LINE_MAX, type CallScript, type ExampleLine, type SpeakingStyle } from "@/lib/api/script";
 
-import { CODE_MIX_WORDS, type PartKey } from "./scriptDiff";
+import { CODE_MIX_WORDS, stepKey, type PartKey } from "./scriptDiff";
 import { saysInstruction, type Issue, type Limits, type Section } from "./scriptModel";
 import { examplesAsk, exampleLanguages, type LineWarning } from "./stepExamples";
 import { StepActions } from "./StepActions";
@@ -490,7 +490,7 @@ export function SectionFields({
             pip={
               generate
                 ? {
-                    run: () => generate.onGenerate(section.name, tag, examplesAsk(first)),
+                    run: () => generate.onGenerate(stepKey(section.id), tag, examplesAsk(first)),
                     wait: generate.reason ?? null,
                   }
                 : undefined

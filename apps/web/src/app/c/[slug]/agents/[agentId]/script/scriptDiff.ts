@@ -52,6 +52,9 @@ export const PARTS: { key: PartKey; label: string; noWords?: true }[] = [
   { key: "adherence", label: "Stick to the steps", noWords: true },
 ];
 
+/** What Pip is asked for a step by: its id, since a step can be renamed, or share a part's name. */
+export const stepKey = (id: string): string => `stages.${id}`;
+
 export type Change =
   | { id: string; kind: "part"; part: PartKey; label: string; before: string; after: string }
   | { id: string; kind: "section-added"; label: string; after: Section; index: number }

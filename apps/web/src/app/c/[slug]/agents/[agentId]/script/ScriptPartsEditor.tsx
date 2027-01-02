@@ -33,7 +33,7 @@ import { PART_OF_FIELD, PartEditor, SectionFields, partShows, sectionShows, unsh
 import { WarningLines } from "./StepExamplesEditor";
 import { partWarnings, stageWarnings, type LineWarning } from "./stepExamples";
 import { GeneratePart, type GeneratePartProps } from "./GeneratePart";
-import { PARTS, partText, type PartKey } from "./scriptDiff";
+import { PARTS, partText, stepKey, type PartKey } from "./scriptDiff";
 import { DEFAULT_LIMITS, sectionsOf, validate, withoutBlankOutcomes, type Issue, type Limits, type Section } from "./scriptModel";
 
 /** Parts whose editor has no way to add an entry: listed only while they hold something. */
@@ -336,7 +336,7 @@ export function ScriptPartsEditor({
                         <GeneratePart
                           {...generatePart}
                           what={row.label}
-                          part={row.kind === "part" ? row.part : row.label}
+                          part={row.kind === "part" ? row.part : stepKey(row.stageId)}
                           held={dirty ? "Save or cancel your edits first." : undefined}
                         />
                       )}

@@ -15,6 +15,7 @@ from typing import Final
 from uuid import uuid4
 
 import pytest
+from apps.api.core.errors import ProblemError
 from apps.workers.campaign_script import write_request
 from apps.workers.script_assist import ScriptBrief
 from apps.workers.script_context import ScriptContext
@@ -100,7 +101,8 @@ def test_a_section_asked_for_by_its_key_is_rewritten_alone(key: str) -> None:
         assert request.mode == "opening"
         return
     assert request.step_ids == ()
-    if key == "step_outcomes" and request.mode == "outcomes":
+    if request.mode == "part":
+        assert request.parts == (key,)
         return
     assert request.mode == "lines"
     assert request.problems
@@ -108,7 +110,15 @@ def test_a_section_asked_for_by_its_key_is_rewritten_alone(key: str) -> None:
 
 
 @pytest.mark.parametrize("step", SCRIPT.stages, ids=lambda s: s.name)
-def test_a_step_is_still_asked_for_by_its_own_name(step: ConversationStage) -> None:
-    """Steps are asked for by name ("Goal"), sections by key ("goal")."""
-    request = write_request(_context(step.name), time.monotonic())
-    assert (request.mode, request.step_ids) == ("steps", (step.id,))
+def test_a_step_is_asked_for_by_its_id_whatever_it_is_called(step: ConversationStage) -> None:
+    """`scriptDiff.ts` `stepKey`; a page opened before it still sends the step's name."""
+    for asked in (f"stages.{step.id}", step.name):
+        request = write_request(_context(asked), time.monotonic())
+        assert (request.mode, request.step_ids) == ("steps", (step.id,))
+
+
+def test_a_choice_with_no_words_is_never_the_whole_script() -> None:
+    """The page offers Pip nothing for it; a request that comes all the same is refused."""
+    for key in [key for key, _label, offered in PARTS if not offered]:
+        with pytest.raises(ProblemError):
+            write_request(_context(key), time.monotonic())
