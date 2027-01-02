@@ -30,6 +30,7 @@ from apps.workers.goal_tries import (
     BUSY,
     INSISTS,
     NOT_ASKED,
+    REFUSES,
     REPEATS,
     Goal,
     GoalFinding,
@@ -86,11 +87,13 @@ def _call(persona: str, language: str, *turns: str) -> Recording:
 def test_the_callers_are_the_goals_own(name: str, language: str) -> None:
     goal = _read(name, language, gives=False)
     people = {p.key: p for p in callers(goal)}
-    assert set(people) == {AGREES, ASKS, BUSY, INSISTS}
+    assert set(people) == {AGREES, ASKS, BUSY, INSISTS, REFUSES}
     case = GOALS[name]
     assert case["question"] in people[ASKS].brief and case["question"] in people[INSISTS].brief
     assert all(case["parts"][0][language] in p.brief for p in people.values())
     assert "the day and the time together" in people[AGREES].brief
+    assert "who is calling" in people[ASKS].brief and "something else" in people[INSISTS].brief
+    assert "annoyed" in people[REFUSES].brief and "not asked yet" in people[AGREES].brief
     assert "busy" in people[BUSY].brief and "forgotten" in people[BUSY].brief
     # What the goal gives an answer to is no good to insist on.
     told = {p.key: p for p in callers(_read(name, language))}
@@ -158,9 +161,7 @@ DRAFT = CallScript(
     schema_version=2,
     opening_line="Hello, can we talk now?",
     stages=[
-        ConversationStage(
-            id="budget", name="Budget", instruction="Ask their budget for it, please."
-        ),
+        ConversationStage(id="budget", name="Budget", instruction="Ask their family budget."),
         ConversationStage(id="close", name="Close", instruction="Thank them and end the call."),
     ],
 )
@@ -195,7 +196,7 @@ async def _rehearsed(
 
     async def tried(_agent: Any, people: Any, *_a: Any) -> list[Recording]:
         return [
-            _call(p.key, language, "Hello.", "Budget?", "Yes.", "Your budget please, for it?")
+            _call(p.key, language, "Hello.", "Budget?", "Yes.", "Your family budget?")
             for p in people
         ]
 
@@ -233,7 +234,11 @@ async def _rehearsed(
     monkeypatch.setattr(gate, "google_leg_for", lambda _m: leg)
     able = SimpleNamespace(available=True, provider=gate.GOOGLE_PROVIDER)
     monkeypatch.setattr(gate, "assist_capability", lambda **_k: able)
-    settings = SimpleNamespace(gemini_api_key="k", in_call_model_default="m")
+    settings = SimpleNamespace(
+        gemini_api_key="k",
+        in_call_model_default="m",
+        script_draft_shown_after_try=status == "drafting",
+    )
     monkeypatch.setattr(gate, "get_settings", lambda: settings)
     payload = {
         "tenant_id": str(tenant_id),
@@ -260,7 +265,7 @@ async def test_a_part_nobody_was_asked_is_put_in_and_tried_again(
     assert len(draft["script"]["stages"]) == 3
     assert draft["script"]["stages"][-1]["id"] == "close"
     assert draft["left_out"] == [] and draft["tried"]["problems"] == 0
-    assert draft["tried"]["tries"] == 8
+    assert draft["tried"]["tries"] == 10
 
 
 async def test_a_draft_that_never_gets_better_is_mended_twice_and_no_more(
@@ -290,6 +295,21 @@ async def test_a_draft_kept_back_is_ready_once_tried(monkeypatch: pytest.MonkeyP
     """`script_draft_shown_after_try`: the owner's page says checking until the tries are over."""
     draft, _, _ = await _rehearsed(monkeypatch, "en-IN", lambda _n: [], status="drafting")
     assert draft["status"] == "ready" and draft["tried"]["state"] == "done"
+
+
+async def test_what_could_not_be_mended_is_said_plainly_where_only_tried_drafts_are_shown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    left = [
+        GoalFinding(AGREES, 0, NOT_ASKED, 0),
+        GoalFinding(ASKS, 4, "claimed"),
+        GoalFinding(ASKS, 4, REPEATS),
+    ]
+    draft, _, _ = await _rehearsed(monkeypatch, "en-IN", lambda _n: left, status="drafting")
+    told = [row["rule"] for row in draft["left_out"]]
+    assert len(told) == 2, "how a line was said is not the owner's to settle"
+    assert GOALS["property"]["parts"][1]["en-IN"] in told[0]
+    assert not any("turn" in rule or "caller who" in rule for rule in told)
 
 
 async def test_a_reading_that_is_no_json_finds_nothing() -> None:

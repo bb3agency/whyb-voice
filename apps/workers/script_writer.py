@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCENARIO_QA,
+    MAX_SCRIPT_OBJECTIONS,
     MAX_SCRIPT_STAGES,
     MAX_STAGE_BRANCHES,
     PROCEDURE_STEP_MAX,
@@ -58,6 +59,7 @@ from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     FaqEntry,
+    Objection,
     ProcedureStep,
     ScenarioQa,
     ScriptPolicies,
@@ -82,6 +84,7 @@ from whyb_shared.spoken_guard import (
 from whyb_shared.spoken_style import prompt_example_line
 
 from apps.api.agents import script_checks, script_proposals
+from apps.api.agents.asked_things import asked_in
 from apps.api.agents.business_fit_rails import (
     with_sensitive_rails,
     with_sensitive_steps,
@@ -92,7 +95,12 @@ from apps.api.agents.call_rules import (
     PLACED_FIRST_STAGE_RULE,
     task_first_problem,
 )
-from apps.api.agents.linked_details import GIVEN_RULE, given_rule
+from apps.api.agents.linked_details import (
+    ASKED_FIRST,
+    GIVEN_RULE,
+    given_rule,
+    unhurried,
+)
 from apps.api.agents.owner_plan import (
     OwnerPlan,
     name_key,
@@ -210,6 +218,7 @@ from apps.workers.goal_reading import (
     reading_problems,
     settled_reading,
 )
+from apps.workers.honest_answers import HonestAsk, honest_answers
 from apps.workers.judged_steps import rebuilt, without_same
 from apps.workers.judged_steps import with_parts as with_goal_parts
 from apps.workers.opening_line import WrittenOpening, opening_problems, write_opening
@@ -1035,7 +1044,7 @@ def outline_request(
     if base is not None and base.stages:
         lines.append(
             "The steps the script has now:\n"
-            + "\n".join(f"- {s.name}: {s.instruction}" for s in base.stages)
+            + "\n".join(f"- {s.name}: {unhurried(_bare(s.instruction))}" for s in base.stages)
         )
     elif hint.steps:
         lines.append(
@@ -1447,10 +1456,12 @@ def given_rule_laid(
         return words
     before = plan.steps[: plan.index(step.key)]
     told = given_rule(
-        words.instruction,
+        unhurried(words.instruction),
         step.finds or step.collect,
         [d for s in before for d in (*s.finds, *s.collect)],
     )
+    if plan.traced and ASKED_FIRST not in told and asked_in(told).things:
+        told = f"{told.rstrip(' .')}. {ASKED_FIRST}"
     taken = replace(words, instruction=told)
     return taken if _stage_of(step, taken) is not None else words
 
@@ -2246,6 +2257,65 @@ def with_goal_answers(script: CallScript, answers: Sequence[tuple[str, str]]) ->
     return with_owner_facts(once, [FaqEntry(question=q, answer=a) for q, a in answers])
 
 
+def with_honest(script: CallScript, honest: Sequence[Objection]) -> CallScript:
+    """`script` with the honest answers (`workers/honest_answers`) first among its push-back
+    answers, and nowhere else an answer to the same question."""
+    if not honest:
+        return script
+    asked = [o.objection for o in honest]
+
+    def other(question: str) -> bool:
+        return not any(_same_question(question, a) for a in asked)
+
+    return script.model_copy(
+        update={
+            "objections": [*honest, *(o for o in script.objections if other(o.objection))][
+                :MAX_SCRIPT_OBJECTIONS
+            ],
+            "faqs": [f for f in script.faqs if other(f.question)],
+            "stages": [
+                s.model_copy(update={"qa": [q for q in s.qa if other(q.question)]})
+                for s in script.stages
+            ],
+        }
+    )
+
+
+async def _honest(
+    context: ScriptContext, plan: ScriptPlan, started: float
+) -> tuple[tuple[Objection, ...], list[Spent]]:
+    """What the script says to a question nobody has answered for it, and what the reading cost.
+    None where it was refused: a goal's own answer then stays a quick fact."""
+    timeout_s = request_timeout(started)
+    if not _goal_words(context) or timeout_s is None:
+        return (), []
+    ask = HonestAsk(
+        business=context.brief.business_name or "not given",
+        language=context.language,
+        goal=_goal_words(context),
+        facts=context.brief.facts,
+        documents=context.documents,
+        told_by=[
+            (p.asked or p.plain, p.say or p.words)
+            for p in plan.parts
+            if p.kind == "answer" and not p.gives
+        ],
+        can=context.brief.capabilities,
+        allowed=context.owners_words,
+    )
+    try:
+        answer = await honest_answers(
+            ask,
+            tenant_leg=context.tenant_leg,
+            quota_exhausted=context.quota_exhausted,
+            timeout_s=timeout_s,
+        )
+    except ProblemError as refused:
+        log.info("script_honest_answers_unwritten", extra={"reason": refused.code})
+        return (), [refused]
+    return answer.value, [answer]
+
+
 def without_screen_help(context: ScriptContext, plan: ScriptPlan, script: CallScript) -> CallScript:
     """`script` with each way out of a step nobody does on a screen said plainly: "Still cannot
     come after being guided step by step" is the last resort of a walk-through
@@ -2548,8 +2618,11 @@ async def _whole(request: WriteRequest) -> WriteResult:
     facts_task = asyncio.create_task(
         _facts_found(context, script, started, owner_text=context.owners_typed)
     )
+    honest_task = asyncio.create_task(_honest(context, plan, started))
     first = await _written(context, plan, script, keys, started)
     spends += first.spends
+    honest, honest_spent = await honest_task
+    spends += honest_spent
     facts, facts_spent = await facts_task
     spends += facts_spent
     frame: Frame | None = None
@@ -2565,7 +2638,12 @@ async def _whole(request: WriteRequest) -> WriteResult:
     script = _unread_cleared(laid(script, first.words))
     if frame is not None:
         script = CallScript.model_validate(script.model_copy(update=frame.fields()).model_dump())
-    script = with_owner_facts(with_goal_answers(script, plan.answers), facts)
+    told = [
+        (asked, said)
+        for asked, said in plan.answers
+        if not any(_same_question(asked, o.objection) for o in honest)
+    ]
+    script = with_owner_facts(with_honest(with_goal_answers(script, told), honest), facts)
     script = without_screen_help(context, plan, script)
     script = with_sensitive_rails(_settled(context, script, base=None), context.brief.fit)
     # After the owner's pins, whose outcomes stay theirs: an acting step held to a point on the
@@ -2831,7 +2909,7 @@ def _better_kept(
 
 #: What code lays into a step's instruction (`given_rule_laid`, `time_rule_laid`): ours, so
 #: nobody is asked whether the owner asked for it, and a better instruction keeps it.
-_LAID: Final = (GIVEN_RULE, TAKE_ANY_TIME, CHECK_FIRST)
+_LAID: Final = (GIVEN_RULE, ASKED_FIRST, TAKE_ANY_TIME, CHECK_FIRST)
 
 
 def _bare(instruction: str) -> str:

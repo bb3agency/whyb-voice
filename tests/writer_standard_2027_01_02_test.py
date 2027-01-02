@@ -37,6 +37,7 @@ from apps.workers import (
     draft_judge,
     draft_review,
     goal_reading,
+    honest_answers,
     owner_facts,
     script_writer,
     step_outcomes,
@@ -140,6 +141,7 @@ class _Model:
         self.case, self.language = case, language
         self.lines = _lines(case["says"], language)
         self.faults: list[dict[str, Any]] = []
+        self.honest: dict[str, Any] = {"gaps": [], "other": {"has": "", "line": "", "again": ""}}
         #: What its judge answers, a round at a time; then that nothing is wrong.
         self.verdicts: list[dict[str, Any]] = []
         self.plan_problems = ""
@@ -163,6 +165,8 @@ class _Model:
             raw = _bad_plan(self.case, self.language)
         elif instruction == step_writer.STEP_INSTRUCTION:
             raw = self._step()
+        elif instruction == honest_answers.INSTRUCTION:
+            raw = self.honest
         elif instruction == draft_judge.JUDGE_INSTRUCTION:
             raw = self.verdicts.pop(0) if self.verdicts else nothing_wrong(description)
         elif instruction == draft_review.REVIEW_INSTRUCTION:
@@ -205,8 +209,18 @@ def _draft_context(
     )
 
 
+_ASKERS = (
+    script_writer,
+    step_writer,
+    owner_facts,
+    draft_review,
+    draft_judge,
+    honest_answers,
+)
+
+
 def _fakes(monkeypatch: pytest.MonkeyPatch, model: _Model) -> None:
-    for module in (script_writer, step_writer, owner_facts, draft_review, draft_judge):
+    for module in _ASKERS:
         monkeypatch.setattr(module, "ask_json", model)
 
     async def opening(*_a: Any, **_kw: Any) -> JsonAnswer[WrittenOpening]:
@@ -586,7 +600,7 @@ async def test_a_line_nobody_would_say_is_said_as_they_would(
         }
         return JsonAnswer(value=kw["parse"](raw), capability=CAP, model="fake")
 
-    for module in (script_writer, step_writer, owner_facts, draft_review, draft_judge):
+    for module in _ASKERS:
         monkeypatch.setattr(module, "ask_json", heard)
     result = await write_script(WriteRequest("whole", _draft_context(case, language), outline=True))
     said = [t for s in result.script.stages for e in s.examples.values() for t in e.turns]

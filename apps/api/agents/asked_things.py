@@ -16,7 +16,7 @@ from typing import Any, Final
 
 from whyb_shared.call_words import LivePattern, say
 
-from apps.api.agents.linked_details import GIVEN_RULE, waits_for_one, without_waiting
+from apps.api.agents.linked_details import ASKED_FIRST, GIVEN_RULE, waits_for_one, without_waiting
 from apps.api.agents.turn_checks import content_words
 
 #: An asking verb ("ask", "find out"), with who is asked.
@@ -83,8 +83,9 @@ def asked_in(does: str) -> Asked:
     question, and what follows the asking stays with it. One that waits for what was just asked
     ("only after they give a day, ask the time") asks more of the same thing, which people give
     in one breath, so the two are one (`linked_details`)."""
-    # Our own rule on what was given is no question, where a script's words are read as a plan.
-    sentences = _SENTENCE.split(" ".join(does.replace(GIVEN_RULE, "").split()))
+    # Our own rules in a step are no question, where a script's words are read as a plan.
+    plain = does.replace(GIVEN_RULE, "").replace(ASKED_FIRST, "")
+    sentences = _SENTENCE.split(" ".join(plain.split()))
     before: list[str] = []
     after: list[str] = []
     things: list[str] = []

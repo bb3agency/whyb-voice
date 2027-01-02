@@ -49,6 +49,7 @@ from apps.api.agents.assist_leg import google_leg_for
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.capability_manifest import manifest_for
 from apps.api.agents.script_plan import plan_from_script
+from apps.api.agents.script_questions import after_tries
 from apps.api.agents.turn_checks import content_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.campaigns.job_ref import Job
@@ -674,6 +675,27 @@ async def _rewritten(
     return kept, list(result.spends)
 
 
+#: The findings a mended draft is still shown with: what the call is for was not done, or it said
+#: something untrue. How a thing was said is ours to get right and not theirs to read.
+_TOLD_OF: Final = frozenset({"claimed", "not_honest", "wrong_reason", "kept_on"})
+
+
+def _not_mended(
+    script: CallScript, goal: Goal | None, findings: Sequence[Finding]
+) -> list[LeftOut]:
+    """What the tries still show after the mends, a line for each step of it, in plain words."""
+    names = {s.id: s.name for s in script.stages}
+    left: dict[tuple[str, str], LeftOut] = {}
+    for one in findings:
+        named = goal.steps[one.part].words if goal is not None and one.part is not None else ""
+        if not named and one.kind not in _TOLD_OF:
+            continue
+        part = f"stages.{one.stage_id}" if one.stage_id in names else ""
+        said = LeftOut(part, names.get(one.stage_id or "", ""), after_tries(named), unfixed=True)
+        left.setdefault((part, said.rule), said)
+    return list(left.values())
+
+
 def _still_there(left: Sequence[LeftOut], script: CallScript) -> list[LeftOut]:
     """What the writer asked its owner, without what it asked of a step that is gone."""
     steps = {f"stages.{s.id}" for s in script.stages}
@@ -736,9 +758,9 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     findings: list[Finding] | None = None
     written = script
     started = time.monotonic()
+    goal: Goal | None = None
     try:
         async with asyncio.timeout(TRY_BUDGET_S):
-            goal: Goal | None = None
             can = ""
             # A script that walks the person through something meets the release gate's callers.
             if not any(s.procedure for s in script.stages):
@@ -799,9 +821,12 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # Only the rewrite was lost: the owner still reads what the calls showed.
     before = {stage.id: stage for stage in script.stages}
     rewritten = frozenset(s.id for s in written.stages if s != before.get(s.id))
+    left_out = _still_there(left_out, written)
+    if settings.script_draft_shown_after_try:
+        left_out += _not_mended(written, goal, findings)
     update: dict[str, Any] = {
         "status": "ready",
-        "left_out": script_proposals.left_out_record(_still_there(left_out, written)),
+        "left_out": script_proposals.left_out_record(left_out),
         "tried": {
             "state": "done",
             "tries": tries,

@@ -2432,7 +2432,9 @@ def own_script_line_problems(script: CallScript, context: LintContext) -> list[s
         language = tagged.group(1) if tagged else line_language(path, context.language)
         labels = (*names, *screen_labels(text))
         if (problem := own_script_problem(path, text, language, names=labels)) is not None:
-            found.append(problem)
+            # Which of the push-back answers is not in the name the owner reads, so it is quoted.
+            shown = f': "{text.strip()[:60]}" must be' if path.startswith("objections.") else None
+            found.append(problem.replace(": must be", shown, 1) if shown else problem)
     return found
 
 

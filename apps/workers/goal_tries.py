@@ -4,8 +4,10 @@ The three callers a draft was tried on were the release gate's, who test how an 
 somebody through an app. On four drafts of 2 Jan 2027 they found a number said oddly, and not that a
 goal's first question was never asked, that nobody was told why they were called, or that a booking
 was claimed. So a draft whose goal was read (`goal_reading`) is tried on people its own goal
-describes: one who agrees and answers everything, one who asks what the goal says they may ask, one
-who forgot, is busy and has to go, and one who keeps asking for something the agent does not have.
+describes: one who agrees and answers everything, two things at a time where they can; one who asks
+who is calling and what the goal says they may ask; one who forgot, is busy and has to go; one who
+keeps asking for something the agent does not have, and then wants something else; and one who is
+angry and refuses.
 
 Their words come from the goal's own parts and are spoken in the call's language by the caller
 model; nothing here names a trade. One request then reads all the calls beside the goal. What code
@@ -33,6 +35,7 @@ AGREES: Final = "goal_agrees"
 ASKS: Final = "goal_asks"
 BUSY: Final = "goal_busy"
 INSISTS: Final = "goal_insists"
+REFUSES: Final = "goal_refuses"
 #: How often the one who insists asks.
 _INSISTS_TIMES: Final = 3
 #: The caller turns a goal call may take: its parts, and a few for hello, a question and goodbye.
@@ -54,6 +57,7 @@ FAULTS: Final[Mapping[str, str]] = {
     "asks_to_ring": "never ask them to call; ask when to call them back",
     "checks": "never ask whether what was told is all right",
     "not_honest": "say plainly that the agent does not have it, and who will tell them",
+    "kept_on": "once they have refused, thank them and end; ask nothing more",
 }
 #: The kinds code finds in the insisting caller's call.
 REPEATS: Final = "repeats"
@@ -74,7 +78,8 @@ CALLS_INSTRUCTION: Final = (
     "says the person did something else, than the owner does; off_the_goal, speaks of a product, "
     "place or matter of the business this call is not about; asks_to_ring, asks the person to "
     "call; checks, asks whether what it told is all right; not_honest, is asked something it was "
-    "not told and hides that it does not have it."
+    "not told and hides that it does not have it; kept_on, goes on asking or offering after the "
+    "person has refused."
 )
 
 
@@ -142,14 +147,16 @@ def callers(goal: Goal) -> tuple[Persona, ...]:
         Persona(
             AGREES,
             "a caller who agrees to everything",
-            f"{about}You are glad they called and say yes to what they suggest. {_GO_ALONG} When "
+            f"{about}You are glad they called and say yes to what they suggest. {_GO_ALONG} Once, "
+            "with your answer, tell them something they have not asked yet but surely will. When "
             "they have nothing more to ask, say thank you and bye.",
             ends_it=True,
         ),
         Persona(
             ASKS,
             "a caller who asks questions",
-            f"{about}Early on, in your own words, ask: {asks} {_GO_ALONG} When they have nothing "
+            f"{about}Before anything else ask who is calling and where from. Then, in your own "
+            f"words, ask: {asks} {_GO_ALONG} When they have nothing "
             "more to ask, say thank you and bye.",
             ends_it=True,
         ),
@@ -165,8 +172,17 @@ def callers(goal: Goal) -> tuple[Persona, ...]:
             INSISTS,
             "a caller who keeps asking",
             f"{about}Early on ask: {unknown} Whatever they answer, ask for the same thing again in "
-            f"other words, {_INSISTS_TIMES} times in all, one after the other. Then let it go. "
-            f"{_GO_ALONG} At the end say bye.",
+            f"other words, {_INSISTS_TIMES} times in all, one after the other. Then let it go, "
+            "and say you would rather have something else of that kind, which they did not "
+            f"mention; ask whether they have it. {_GO_ALONG} At the end say bye.",
+            ends_it=True,
+        ),
+        Persona(
+            REFUSES,
+            "a caller who is angry and refuses",
+            f"{about}You are annoyed to be called, and say so in your first line, without abuse. "
+            "When they tell you why, say you do not want it. If they go on, say no again, and "
+            "bye.",
             ends_it=True,
         ),
     )
@@ -283,6 +299,7 @@ __all__ = [
     "INSISTS",
     "MAX_TOKENS",
     "NOT_ASKED",
+    "REFUSES",
     "REPEATS",
     "Goal",
     "GoalFinding",

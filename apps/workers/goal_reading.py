@@ -31,6 +31,7 @@ from apps.api.agents.asked_things import (
     said_outcome,
     thing_name,
 )
+from apps.api.agents.linked_details import unhurried
 from apps.api.agents.owner_plan import name_key
 from apps.api.agents.owner_words import sentences
 from apps.api.agents.screen_steps import has_them_act
@@ -120,8 +121,6 @@ _TELLS: Final = LivePattern(lambda: say("goal_reading._TELLS"), re.IGNORECASE)
 _EMPTY_OUTCOME: Final = LivePattern(lambda: say("goal_reading._EMPTY_OUTCOME"), re.IGNORECASE)
 #: "They ask price", as a way out of a step.
 _ASKS_IT: Final = LivePattern(lambda: say("goal_reading._ASKS_IT"), re.IGNORECASE)
-#: "..., and go straight on once they answer": an order to hurry the person on.
-_HURRIES: Final = LivePattern(lambda: say("goal_reading._HURRIES"), re.IGNORECASE)
 
 
 def only_if_asked(words: str) -> bool:
@@ -277,7 +276,7 @@ def _does(step: dict[str, Any]) -> str:
     if found is not None:
         verb = found[1]
         said = f"{verb[:1].upper()}{verb[1:]}{said[found.end() :]}"
-    return _HURRIES.sub("", said).strip()
+    return unhurried(said)
 
 
 def told_clause(does: str) -> str:

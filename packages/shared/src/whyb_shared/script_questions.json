@@ -33,5 +33,10 @@
     "line": "Does this sound right to you: “{line}”? If not, change it or take it out.",
     "step": "Is “{step}” right as it is written?",
     "script": "Do the steps come in the order you want?"
-  }
+  },
+ "after_tries_about": "What an owner is told of a draft once its rehearsal and two mends could not put it right, where a draft is shown only after its rehearsal (Settings.script_draft_shown_after_try, off until the founder approves these words). {named} is the owner's own words for the part.",
+ "after_tries": {
+  "not_asked": "In a trial call the agent did not get to this: “{named}”. Try a call yourself before you keep it.",
+  "other": "In a trial call the agent did not always say this right. Try a call yourself before you keep it."
+ }
 }

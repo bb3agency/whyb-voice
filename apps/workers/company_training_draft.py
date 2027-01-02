@@ -107,7 +107,9 @@ TRAINING_ASK: Final = (
     "words and the sources below say: never add a price, place, offer, time, product, "
     "process, promise or reassurance they do not state. Keep names, figures and the owner's "
     "own phrases exactly as they wrote them, and add nothing to an answer the owner gave: no "
-    "place, limit or condition they did not say. No markdown, no emoji. "
+    "place, limit or condition they did not say. Where the sources do not answer something a "
+    "caller may ask, leave it out, and who would tell them too: each piece of work's own script "
+    "says that, once. No markdown, no emoji. "
 ) + FIELDS_ASK
 EDIT_TAIL: Final = (
     " A training exists already, under CURRENT TRAINING: keep its wording wherever the "

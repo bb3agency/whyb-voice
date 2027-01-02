@@ -52,6 +52,7 @@ from whyb_shared.spoken_guard import (
     has_indic_letters,
     honorific_once,
     in_own_letters,
+    own_script_problem,
     reads_as_romanised,
     said_as_read,
     spoken_swapped,
@@ -78,7 +79,6 @@ from apps.api.agents.script_plan import EXAMPLE_LIMITS, PlanStep, ScriptPlan
 from apps.api.agents.turn_checks import is_question, sentences, without_reaction
 from apps.api.agents.typed_names import names_note, typed_names
 from apps.workers.first_run import fenced_documents
-from apps.workers.owner_facts import as_typed
 from apps.workers.script_assist import (
     GOAL_ONLY_NOTE,
     JsonAnswer,
@@ -254,6 +254,12 @@ BOOKING_NOTE: Final = (
 CHECK_FIRST: Final = (
     "Look up the free times before you offer or refuse one, where you have a tool for it; say it "
     "is booked only once a tool has booked it."
+)
+#: For an account that cannot keep a call back: told nothing of it, Pip wrote "ask when to call
+#: back" and then warned the owner of its own words (2 Jan 2027).
+NO_CALL_BACK_NOTE: Final = (
+    "The agent cannot call anybody back: no line or instruction offers or asks about it; a busy "
+    "person is only thanked and let go."
 )
 #: For an agent with none.
 NO_BOOKING_NOTE: Final = (
@@ -575,11 +581,13 @@ def only_tells(step: PlanStep) -> bool:
 def booking_notes(brief: ScriptBrief) -> list[str]:
     """What a writer is told of days and times, by whether the agent has an action that books
     them; nothing where what it can do is not known."""
-    if brief.capabilities is None:
+    can = brief.capabilities
+    if can is None:
         return []
-    if brief.capabilities.booking_tool:
-        return [BOOKING_NOTE]
-    return [NO_BOOKING_NOTE, ANY_TIME_NOTE]
+    calls = [] if can.call_backs else [NO_CALL_BACK_NOTE]
+    if can.booking_tool:
+        return [BOOKING_NOTE, *calls]
+    return [NO_BOOKING_NOTE, ANY_TIME_NOTE, *calls]
 
 
 def time_rule(brief: ScriptBrief) -> str:
@@ -948,11 +956,7 @@ FRAME_INSTRUCTION: Final = (
     "says goodbye, offering nothing and asking nobody to call. Never a discount or figure the "
     f"facts do not give. {OFFER_RULE} A place fact says only where the business is, never "
     "that a team there helps. Where the owner gives an answer, that answer is the response, "
-    "in its meaning. only_has: only where the facts or what the call is for make plain what "
-    "this business has for this person, has: those words, copied exactly; line: one short line "
-    "in the call language for somebody who asks for something else, saying at once that it does "
-    "not have that and what it does have; both empty where the facts leave it open. Return ONLY "
-    "JSON."
+    "in its meaning. Return ONLY JSON."
 )
 
 _FRAME_FORMAT: Final[dict[str, object]] = {
@@ -973,7 +977,6 @@ _FRAME_FORMAT: Final[dict[str, object]] = {
                         {"objection": {"type": "string"}, "response": {"type": "string"}}
                     ),
                 },
-                "only_has": _object({"has": {"type": "string"}, "line": {"type": "string"}}),
             }
         ),
     },
@@ -1053,9 +1056,9 @@ def parsed_frame(
     placed: bool,
     language: str | None = None,
     allowed: str = "",
-    known: str = "",
 ) -> Frame:
-    """`known`: the facts and the owner's words, which what the business has must be copied from."""
+    """A push-back answer that came back in English on a call in another language is left out: it
+    is said as it is written, and the owner was warned of it and not told which one it was."""
     texts = {
         key: _text(raw.get(key), 200 if key == "business_line" else 1000)
         for key in ("identity", "goal", "business_line", "outbound_purpose", "ending")
@@ -1070,9 +1073,8 @@ def parsed_frame(
         and (o := _text(row.get("objection"), 300))
         # Said to the caller as written, and no check of a script reads its words.
         and (r := everyday(_text(row.get("response"), 1000), language, allowed=allowed))
+        and own_script_problem("response", r, language) is None
     )
-    if (other := _asks_for_another(raw.get("only_has"), language, allowed, known)) is not None:
-        objections = (*objections[:4], other)
     return Frame(
         identity=texts["identity"],
         goal=texts["goal"],
@@ -1081,22 +1083,6 @@ def parsed_frame(
         ending=texts["ending"],
         objections=objections[:5],
     )
-
-
-def _asks_for_another(raw: Any, language: str | None, allowed: str, known: str) -> Objection | None:
-    """What the agent says to a person who asks for something the business does not have: a
-    caller asked for a flat, the business sold only villas, and nothing told the agent it could say
-    so (2 Jan 2027). Kept only where what it has is in the facts word for word, and the line is in
-    the call's letters and asks nothing."""
-    if not isinstance(raw, dict):
-        return None
-    has = as_typed(str(raw.get("has") or ""), known)
-    line = told_only(everyday(_text(raw.get("line"), 300), language, allowed=allowed))
-    if not has or not line or is_question(line):
-        return None
-    if language and not in_own_letters(line, language):
-        return None
-    return Objection(objection=call_words.say("step_writer.ASKS_FOR_ANOTHER"), response=line)
 
 
 async def write_frame(
@@ -1121,7 +1107,6 @@ async def write_frame(
             placed=placed,
             language=brief.language,
             allowed=allowed,
-            known="\n".join((*brief.facts, main_task, sources)),
         ),
         json_format=_FRAME_FORMAT,
         tenant_leg=tenant_leg,

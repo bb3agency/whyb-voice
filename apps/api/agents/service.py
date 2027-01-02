@@ -189,6 +189,7 @@ from apps.api.agents.models import (
     number_on_hold_sql,
     series_for_e164,
 )
+from apps.api.agents.one_answer import settled, without_holding
 from apps.api.agents.opening_notices import queue_line_placed_opening, queue_opening_notices
 from apps.api.agents.own_model import (
     own_model_for,
@@ -4130,8 +4131,9 @@ def _line_agent_row(agent: AgentRow, script: CallScript, body: str) -> AgentRow:
     script's own quick facts stay, before the pinned ones: the owner sees and edits them in the
     script, and nothing else carries them to a call."""
     line_agent: dict[str, Any] = dict(agent)
+    known = with_knowledge_of(agent["prompt"], body, identity=f"{agent['name']}.")
     line_agent["prompt"] = with_script_facts(
-        with_knowledge_of(agent["prompt"], body, identity=f"{agent['name']}."),
+        without_holding(known, script),
         [] if script.is_raw else [(f.question, f.answer) for f in script.faqs],
     )
     line_agent["structured_script"] = script.model_dump(mode="json")
@@ -4145,7 +4147,7 @@ async def _line_script_row(
     from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
 
     collect = await line_collect_fields(session, line_id)
-    script = asking_only_noted(script, collect)
+    script = settled(asking_only_noted(script, collect), agent["prompt"])
     body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
     return _line_agent_row(agent, script, body), script
 
@@ -4671,7 +4673,7 @@ async def campaign_agent_row(
         script = CallScript.model_validate(own)
     if script is not None:
         collect = await campaign_collect_fields(session, campaign_id)
-        script = asking_only_noted(script, collect)
+        script = settled(asking_only_noted(script, collect), agent["prompt"])
         # The campaign's languages, not the agent's: the compile keeps only the step examples
         # in the call's languages, so a campaign set to speak another language would lose
         # the examples written in it.

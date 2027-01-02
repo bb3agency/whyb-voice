@@ -138,6 +138,10 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
             "hears a draft's lines as a person who takes such calls; a wrong one makes an agent "
             "sound like a book, or changes a line that was right",
         ),
+        "honest_answers": _judge(
+            "what these callers will ask that nobody answered; a wrong one tells a caller the "
+            "agent does not know what it does",
+        ),
         "owner_facts": _draft("finds the facts an owner typed, copied as they stand", 0.1),
         "step_frame": _draft("the frame around a script's steps", 0.3),
         "step_parts": _draft("fixes lines outside the steps one by one", 0.3),

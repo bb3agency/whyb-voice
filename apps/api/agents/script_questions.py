@@ -28,6 +28,15 @@ def _questions() -> dict[str, str]:
     return questions
 
 
+def after_tries(named: str = "") -> str:
+    """What is said of a draft its rehearsal could not put right: of one part of the goal by its
+    own words, else of the step."""
+    raw = json.loads(
+        resources.files("whyb_shared").joinpath("script_questions.json").read_text("utf-8")
+    )["after_tries"]
+    return str(raw["not_asked"]).format(named=_shown(named)) if named else str(raw["other"])
+
+
 def _shown(text: str) -> str:
     flat = " ".join(text.split())
     return flat if len(flat) <= _SHOWN else f"{flat[: _SHOWN - 1].rstrip()}…"
@@ -53,4 +62,4 @@ def owner_question(check: str | None, problem: str, *, line: str = "", step: str
     return questions["script"]
 
 
-__all__ = ["owner_question"]
+__all__ = ["after_tries", "owner_question"]

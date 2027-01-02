@@ -498,7 +498,11 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
     monkeypatch.setattr(
         gate,
         "get_settings",
-        lambda: SimpleNamespace(gemini_api_key="k", in_call_model_default="gemini-test"),
+        lambda: SimpleNamespace(
+            gemini_api_key="k",
+            in_call_model_default="gemini-test",
+            script_draft_shown_after_try=False,
+        ),
     )
     import apps.workers.call_sim.simulate as simulate
 
@@ -528,9 +532,7 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
     assert draft["left_out"] == [], "what a try shows is Pip's to mend, and told to nobody"
     # Mended, then tried again; the words the fault was traced by are gone, so it is not sent back.
     assert len(rewrites) == 1 and set(rewrites[0]) == {"install"}
-    assert (
-        len(metered) == 1 and metered[0][0]["gemini-test"][0] > 0 and metered[0][1] == ["spent"] * 2
-    )
+    assert len(metered) == 1 and metered[0][0]["gemini-test"][0] > 0 and metered[0][1] == ["spent"]
 
 
 @pytest.mark.parametrize("ended", ["too_slow", "deploy"])
@@ -563,7 +565,11 @@ async def test_a_try_that_is_cut_off_does_not_say_trying_for_ever(
     monkeypatch.setattr(
         gate,
         "get_settings",
-        lambda: SimpleNamespace(gemini_api_key="k", in_call_model_default="gemini-test"),
+        lambda: SimpleNamespace(
+            gemini_api_key="k",
+            in_call_model_default="gemini-test",
+            script_draft_shown_after_try=False,
+        ),
     )
     payload = {
         "tenant_id": str(tenant_id),

@@ -26,6 +26,15 @@ GIVEN_RULE: Final = (
     "Take whatever part they have already said and ask only for the part still missing."
 )
 
+#: The same for a step that asks, before its question: a step's wording had agents put the next
+#: question to a person still waiting for an answer (2 Jan 2027).
+ASKED_FIRST: Final = (
+    "Answer what they asked first; ask this only when they have nothing more to ask."
+)
+#: "..., and go straight on once they answer": an order to hurry the person on, which a script
+#: written again must not take from the one it had.
+_HURRIES: Final = LivePattern(lambda: say("linked_details._HURRIES"), re.IGNORECASE)
+
 #: "Only after they give a day, ask the time": the condition, before or after what is asked. Read
 #: only to take out the one that names a detail, so "after they agree, ask the day" stays.
 _LED: Final = LivePattern(
@@ -36,6 +45,10 @@ _TRAILED: Final = LivePattern(
     lambda: rf",?\s*(?:but\s+)?(?:{say('linked_details._ONLY_THEN')})\b[^,.;]*(?=[.;,]|$)",
     re.IGNORECASE,
 )
+
+
+def unhurried(text: str) -> str:
+    return _HURRIES.sub("", text).strip()
 
 
 def _names_one(clause: str, details: Sequence[str]) -> bool:
@@ -73,4 +86,11 @@ def given_rule(instruction: str, finds: Sequence[str], earlier: Sequence[str]) -
     return f"{said.rstrip(' .')}. {GIVEN_RULE}"
 
 
-__all__ = ["GIVEN_RULE", "given_rule", "waits_for_one", "without_waiting"]
+__all__ = [
+    "ASKED_FIRST",
+    "GIVEN_RULE",
+    "given_rule",
+    "unhurried",
+    "waits_for_one",
+    "without_waiting",
+]
