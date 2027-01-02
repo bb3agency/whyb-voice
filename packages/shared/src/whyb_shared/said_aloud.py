@@ -15,6 +15,7 @@ import unicodedata
 from collections.abc import Callable, Sequence
 from typing import Final
 
+from whyb_shared.english_figures import in_english_figures
 from whyb_shared.letters import language_of
 from whyb_shared.spoken_guard import as_said_by, honorific_once, said_as_read, spoken_swapped
 from whyb_shared.spoken_names import Names, SaidName
@@ -43,7 +44,7 @@ class Wording:
         told when a textbook word was in it."""
         language = language_of(text, self._language, self._others)
         out = self._names.hold(honorific_once(said_as_read(text)))
-        out = spoken_figures(out, language)
+        out = in_english_figures(spoken_figures(out, language), language)
         # Pictures and leftover marks: the voice names them or stumbles on them.
         out = "".join(
             " " if unicodedata.category(ch) == "So" or ch in "*#`~|<>_\\" else ch
@@ -63,7 +64,8 @@ class Wording:
 
     def line(self, text: str) -> str:
         language = language_of(text, self._language, self._others)
-        return self._names.put_back(spoken_figures(self._names.hold(text), language))
+        figures = spoken_figures(self._names.hold(text), language)
+        return self._names.put_back(in_english_figures(figures, language))
 
 
 def said_aloud(text: str, language: str, *, on_swap: Callable[[], None] = lambda: None) -> str:

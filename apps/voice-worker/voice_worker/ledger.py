@@ -168,9 +168,12 @@ class CallLedger:
 
     # -- the caller --------------------------------------------------
 
-    def caller_started(self) -> None:
+    def caller_started(self, ago_s: float = 0.0) -> None:
+        """The recogniser says speech began. `ago_s`: how long before that the line says it did,
+        never before the caller's last words were over."""
         self._wordless += self._speech_began_ms is not None
-        self._speech_began_ms = self.now_ms()
+        began = self.now_ms() - int(ago_s * 1000)
+        self._speech_began_ms = max(began, self._heard[-1].end_ms if self._heard else 0)
 
     def own_voice(self) -> None:
         """What the recogniser heard was the agent, coming back down the line."""
@@ -185,8 +188,16 @@ class CallLedger:
         """The recogniser's final words for what the caller said have arrived."""
         self._final_at = self.now_ms()
 
-    def caller_said(self, text: str, ended_ms: int) -> None:
-        start = self._speech_began_ms if self._speech_began_ms is not None else ended_ms
+    def caller_said(self, text: str, ended_ms: int, loud_ms: tuple[int, int] | None = None) -> None:
+        """`loud_ms`: from when until when the line was last loud, which is when words were said
+        that the recogniser gave no start of. Placed at their end, or at the end of the words
+        before them, "okay" stood after the reply to it."""
+        start = self._speech_began_ms
+        if start is None:
+            start = ended_ms
+            before = self._heard[-1].end_ms if self._heard else 0
+            if loud_ms is not None and before <= loud_ms[0] <= loud_ms[1]:
+                start, ended_ms = loud_ms
         self._speech_began_ms = None
         self._heard.append(_Heard(text, max(0, min(start, ended_ms)), max(0, ended_ms)))
         self.progressed.set()

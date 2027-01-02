@@ -209,15 +209,14 @@ class Ear(FrameProcessor):
             return
         if isinstance(frame, ProposedUserStartedSpeakingFrame):
             self._speaking, self._over_agent = True, self._conductor.agent_speaking
-            ago_s = self._waited_s()
-            self._from_pick_up = self._conductor.began_before_opening(
-                self._began_ago_s() if ago_s is None else ago_s
-            )
+            waited_s = self._waited_s()
+            ago_s = self._began_ago_s() if waited_s is None else waited_s
+            self._from_pick_up = self._conductor.began_before_opening(ago_s)
             self._partial, self._let_by, self._answered = "", False, ""
             self._asked, self._loudest = "", 0
             self._began_at = self._ledger.now_ms()
             self._loud_before_ms = self._ledger.caller_loud_ms
-            self._ledger.caller_started()
+            self._ledger.caller_started(ago_s)
             self._conductor.caller_started()
             self._start_told = not self._conductor.opening_unheard
             if not self._start_told:
@@ -445,7 +444,8 @@ class Ear(FrameProcessor):
     async def _heard(self, text: str, *, kept: bool = False, held_back: bool = False) -> None:
         """`kept`: the words must outlast the interruption their own turn makes (`keypad`).
         `held_back`: they were said over the agent, which may have stopped since."""
-        self._ledger.caller_said(text, self.stopped_ms or self._ledger.now_ms())
+        ended_ms = self.stopped_ms or self._ledger.now_ms()
+        self._ledger.caller_said(text, ended_ms, (self._loud_from_ms, self._loud_to_ms))
         self._conductor.caller_said()
         if self._conductor.comes_after_screening():
             if self._conductor.agent_speaking:

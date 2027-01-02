@@ -41,9 +41,9 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, Protocol
 
 from whyb_shared.announcements import recorded_lines
-from whyb_shared.call_clock import read_when
+from whyb_shared.call_clock import names_a_wait_or_day, read_when
 from whyb_shared.call_moments import says_it_breaks_up, will_call_us
-from whyb_shared.call_words import Live, table, words
+from whyb_shared.call_words import Live, LivePattern, table, words
 from whyb_shared.devanagari import one_spelling
 from whyb_shared.ends_call import asks_another_call, asks_to_end_call
 from whyb_shared.extraction import (
@@ -55,7 +55,7 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.languages import LANGUAGES
 from whyb_shared.spoken_guard import reads_as_romanised
-from whyb_shared.turn_checks import asks_yes_or_no, names_an_hour, states_a_figure
+from whyb_shared.turn_checks import asks_yes_or_no, names_an_hour, says_no, states_a_figure
 
 from apps.api.crm.review_words import field_said
 from apps.api.insights.detection import Line, left_open
@@ -550,6 +550,30 @@ def _booking_spoken_of(lines: Sequence[Line]) -> bool:
     )
 
 
+#: A day or a time, in any call language, by the opt-out reader's own list.
+_ANOTHER_TIME: Final = LivePattern(
+    lambda: "|".join(
+        row[letters]
+        for row in table("optout.another_time").values()
+        for letters in ("latin", "native")
+        if row.get(letters)
+    ),
+    re.IGNORECASE,
+)
+_CANNOT_COME: Final = LivePattern(lambda: "|".join(table("moments.cannot_come").values()), re.I)
+
+
+def _turned_down(lines: Sequence[Line], at: int) -> bool:
+    """The caller's last words by then turn it down and name no other time. "A visit won't work
+    for me, tell me on the phone" was marked as a booking agreed (2 Jan 2027)."""
+    said = next((each.text for each in reversed(lines[: at + 1]) if each.speaker == "caller"), "")
+    refused = [found.end() for found in _CANNOT_COME.finditer(said)]
+    if not refused:
+        return says_no(said)
+    rest = said[refused[-1] :]
+    return not (_ANOTHER_TIME.search(rest) or names_a_wait_or_day(rest) or names_an_hour(rest))
+
+
 def contradicted(kind: str, at: int, lines: Sequence[Line]) -> bool:
     """Whether the words of the call show that no moment of `kind` happened on the line at `at`.
     The model names a kind and a line, and on two calls of 27 Dec 2026 "enough, hang up" was a
@@ -569,8 +593,10 @@ def contradicted(kind: str, at: int, lines: Sequence[Line]) -> bool:
     if kind == "could_not_answer":
         return not left_open(lines, at)
     if kind == "booking_agreed":
-        return only_ends_the_call(line.speaker, line.text) or not _booking_spoken_of(
-            lines[max(0, at - _BOOKING_LOOKBACK) : at + 1]
+        return (
+            only_ends_the_call(line.speaker, line.text)
+            or _turned_down(lines, at)
+            or not _booking_spoken_of(lines[max(0, at - _BOOKING_LOOKBACK) : at + 1])
         )
     return False
 

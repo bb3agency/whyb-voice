@@ -44,6 +44,7 @@ from whyb_shared.call_script import (
     StepExamples,
     guides,
 )
+from whyb_shared.english_figures import in_english_figures
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_guard import (
     MARKDOWN_RULE,
@@ -712,8 +713,10 @@ def undoubled(line: str) -> str:
 
 def everyday(line: str, language: str | None, *, allowed: str = "") -> str:
     """A line the agent says as every writer's answer is kept: the approved swaps carried out
-    (`spoken_guard.spoken_swapped`; a word in `allowed` is the owner's own), nothing doubled."""
-    return undoubled(spoken_swapped(line, language, allowed=allowed))
+    (`spoken_guard.spoken_swapped`; a word in `allowed` is the owner's own), a measure said in one
+    language (`english_figures`), nothing doubled."""
+    swapped = spoken_swapped(line, language, allowed=allowed)
+    return undoubled(in_english_figures(swapped, language) if language else swapped)
 
 
 def _text(value: Any, limit: int) -> str:
