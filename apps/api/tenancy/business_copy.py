@@ -1032,6 +1032,28 @@ async def queue_on_change(
     return queued is not None
 
 
+async def change_pending(
+    session: AsyncSession, tenant_id: UUID, *, now: datetime | None = None
+) -> bool:
+    """Whether the business's details changed after its copy last read them, and the run that reads
+    them again has not ended: until it has, the copy's examples are of the business as it was (a
+    shop that had just become a consultancy was given the shop's push-backs, 2 Jan 2027)."""
+    index, _due = change_bucket(now or datetime.now(UTC))
+    keys = [f"business-copy-changed:{tenant_id}:{at}" for at in (index, index - 1)]
+    return bool(
+        (
+            await session.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM outbox_messages o "
+                    "WHERE o.dedupe_key = ANY(:keys) AND o.created_at > COALESCE((SELECT "
+                    "last_attempt_at FROM business_copies WHERE tenant_id = :t), '-infinity'))"
+                ),
+                {"keys": keys, "t": tenant_id},
+            )
+        ).scalar()
+    )
+
+
 #: What a person reads about the last run that wrote nothing. Plain words, no provider.
 STOP_MESSAGES: Final[dict[str, str]] = {
     "allowance_used_up": (

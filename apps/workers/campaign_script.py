@@ -51,6 +51,7 @@ from apps.api.agents.business_fit_rails import without_unfitting_rails
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_lint import OPENING_FIELDS
 from apps.api.agents.script_plan import EXAMPLE_LIMITS
+from apps.api.agents.script_questions import still_stands
 from apps.api.campaigns import script_history, workspace
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -794,7 +795,10 @@ async def _write_draft(
         log.info("holder_script_cancelled", extra={**log_ids, "spends": len(result.spends)})
         return "cancelled"
     result.script, _size = await fitted_to_target(context, result.script)
-    left_out = [*result.left_out, *over_plan_left(context)]
+    # Cut to its length, a script may have lost the very line its owner would be asked about.
+    words = script_history.words_of(result.script.model_dump(mode="json"))
+    asked = [one for one in result.left_out if not one.unfixed or still_stands(one.rule, words)]
+    left_out = [*asked, *over_plan_left(context)]
     why = {"step_outcomes": task_steps_note(result.task_plan)} if result.task_plan else {}
     why.update(result.changed)
     # Until it has been tried a draft may still change, so where that is asked for its owner goes

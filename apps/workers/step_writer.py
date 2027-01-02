@@ -1028,6 +1028,14 @@ class Frame:
         }
 
 
+#: The questions the goal has the agent answer without saying how, in the frame's request.
+DOUBTS_NOTE: Final = (
+    "Callers will ask these, each an objection of its own: {asked} Say first what the facts say "
+    "of it, all of it that helps them, then plainly what they do not say. Never only that "
+    "somebody will tell them later."
+)
+
+
 def frame_request(
     brief: ScriptBrief,
     plan: ScriptPlan,
@@ -1035,10 +1043,11 @@ def frame_request(
     sources: str,
     answers: Sequence[tuple[str, str]] = (),
     documents: Sequence[tuple[str, str]] = (),
+    doubts: Sequence[str] = (),
 ) -> str:
     steps = "\n".join(f"{i}. {s.name}: {s.intent}" for i, s in enumerate(plan.steps, 1))
     owners = "; ".join(f'"{asked}": {said}' for asked, said in answers)
-    shown = facts_for(brief.facts, f"{main_task} {steps} {owners}")
+    shown = facts_for(brief.facts, f"{main_task} {steps} {owners} {' '.join(doubts)}")
     task = " ".join(main_task.split())[:TASK_BUDGET]
     about = f"{main_task} {steps}"
     found = passages(sources, about, shown=f"{task} {' '.join(steps.split())}")
@@ -1067,6 +1076,7 @@ def frame_request(
             f"The owner's answers to callers' questions, each an objection: {owners}"
             if owners
             else "",
+            DOUBTS_NOTE.format(asked=" ".join(doubts)) if doubts else "",
             *booking_notes(brief),
             f"{PLACED_LATER_RULE}." if brief.places_calls() else "",
             f"{ANSWERED_CALL_RULE}." if brief.answers_calls() else "",
@@ -1123,12 +1133,13 @@ async def write_frame(
     quota_exhausted: bool,
     timeout_s: float,
     answers: Sequence[tuple[str, str]] = (),
+    doubts: Sequence[str] = (),
     documents: Sequence[tuple[str, str]] = (),
     allowed: str = "",
 ) -> JsonAnswer[Frame]:
     placed = brief.places_calls()
     return await ask_json(
-        frame_request(brief, plan, main_task, sources, answers, documents),
+        frame_request(brief, plan, main_task, sources, answers, documents, doubts=doubts),
         FRAME_INSTRUCTION,
         parse=lambda raw: parsed_frame(
             raw, placed=placed, language=brief.language, allowed=allowed

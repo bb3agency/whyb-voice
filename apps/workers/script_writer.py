@@ -42,7 +42,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Callable, Collection, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
@@ -170,7 +170,7 @@ from apps.api.agents.script_plan import (
     with_base_ids,
     with_required_ways,
 )
-from apps.api.agents.script_questions import owner_question
+from apps.api.agents.script_questions import named_language, owner_question
 from apps.api.agents.script_shape import (
     coverage_problems,
     covers,
@@ -194,6 +194,7 @@ from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.answered_lines import lines_to_read, read_placed
+from apps.workers.answers_first import answered_or_out, in_their_language, without_promises
 from apps.workers.asked_details import read_steps
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import (
@@ -210,19 +211,26 @@ from apps.workers.draft_review import LINES_MAX, ReviewAsk, is_guiding, review
 from apps.workers.extraction import ASSIST_LADDER_LEGS, PaidTurn
 from apps.workers.generation import prompt_fingerprint
 from apps.workers.goal_reading import (
+    PARTS_READING,
     PARTS_SCHEMA,
     READING_INSTRUCTION,
     STEP_SCHEMA,
+    Part,
     Reading,
+    code_parts,
+    is_remark,
     only_if_asked,
+    parts_of,
+    read_parts,
     reading_problems,
     settled_reading,
+    unread,
 )
-from apps.workers.honest_answers import HonestAsk, honest_answers
+from apps.workers.honest_answers import GAPS_MAX, HonestAsk, honest_answers
 from apps.workers.judged_steps import rebuilt, without_same
 from apps.workers.judged_steps import with_parts as with_goal_parts
 from apps.workers.opening_line import WrittenOpening, opening_problems, write_opening
-from apps.workers.owner_facts import find_facts, with_owner_facts
+from apps.workers.owner_facts import find_facts, typed_words, with_owner_facts
 from apps.workers.script_assist import (
     ANSWER_UNUSABLE_CODE,
     JsonAnswer,
@@ -1097,7 +1105,7 @@ async def _read_plan(
             keeps_steps=keeps_steps,
         )
     except ProblemError as refused:
-        log.info("script_plan_refused", extra={"reason": refused.code})
+        log.warning("script_plan_refused", extra={"reason": refused.code})
         return None, refused, nothing
     except Exception:
         # The plan falls back to the next source; a failed reading never stops the script.
@@ -1106,6 +1114,7 @@ async def _read_plan(
     reading = answer.value
     plan = owner_plan(task_steps_text({"steps": reading.steps})) if reading is not None else None
     if plan is None:
+        log.warning("script_plan_unreadable", extra={"read": reading is not None})
         return None, answer, nothing
     return (opening_folded(plan) if context.placed else plan), answer, reading
 
@@ -1164,20 +1173,25 @@ async def _ask_steps(
     # What a request changes of a script, its words lay out as the goal does.
     goal = "\n".join(p for p in (context.main_task, context.request) if p.strip())
 
+    # Read sentence by sentence only where the owner wrote a paragraph: a list, a laid-out request
+    # or the adoption shape says by its own order what the steps are.
+    plain = not (keeps_steps or owners or owner_sections(context.owners_words))
+
     def settled_outline(raw: dict[str, Any]) -> Reading | None:
-        if task_steps_text(raw) is None:
-            return None
-        return settled_reading(
+        reading = settled_reading(
             raw,
             goal,
             notes,
             room=MAX_SCRIPT_STAGES,
             books=_books(context),
             keeps_steps=keeps_steps,
+            fills=plain,
         )
+        # Read after it was put right: one step that came without its outcome lost the whole plan.
+        return reading if task_steps_text({"steps": reading.steps}) is not None else None
 
     def parse(raw: dict[str, Any]) -> Reading | None:
-        problems = [*outline_task_problems(raw, owners), *reading_problems(raw, goal)]
+        problems = [*outline_task_problems(raw, owners), *reading_problems(raw, goal, plain=plain)]
         if problems:
             raise UnusableAnswerError("; ".join(problems))
         return settled_outline(raw)
@@ -1234,6 +1248,7 @@ def with_reading(plan: ScriptPlan, reading: Reading) -> ScriptPlan:
         plan,
         steps=steps,
         answers=reading.answers,
+        doubts=reading.doubts,
         unneeded=reading.unneeded,
         parts=reading.parts,
         why=reading.why,
@@ -1295,10 +1310,93 @@ async def plan_for(
             problems = outline_problems(proposed)
             if not problems:
                 return proposed, spends, None
-            log.info("script_outline_refused", extra={"problems": len(problems)})
+            log.warning("script_outline_refused", extra={"problems": len(problems)})
     if base is not None and base.stages:
         return plan_from_script(base), spends, None
+    laid_out = adopting(context) or outline_tasks(context) or owner_sections(context.owners_words)
+    if not laid_out and (own := await _plan_from_goal(context, started, spends)):
+        return with_base_ids(own, base), spends, None
+    if _goal_words(context):
+        log.warning("script_plan_not_from_the_goal", extra={"kind": context.kind})
     return playbook, spends, None
+
+
+PARTS_INSTRUCTION_ALONE: Final = (
+    f"You read what a phone call by an AI voice agent is for. {PARTS_READING}Leave step empty. "
+    "Return ONLY JSON."
+)
+_PARTS_ALONE_FORMAT: Final[dict[str, object]] = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "goal_parts",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": PARTS_SCHEMA,
+            "required": list(PARTS_SCHEMA),
+            "additionalProperties": False,
+        },
+    },
+}
+_LAST_STEP: Final = {
+    "name": "Close",
+    "does": "Thank them and end the call.",
+    "outcome": "They have been thanked.",
+}
+
+
+async def _parts_asked(
+    context: ScriptContext, words: str, started: float, spends: list[Spent]
+) -> list[Part]:
+    """The parts of the goal, or of a piece of it, that code cannot read, in one small request."""
+    timeout_s = request_timeout(started)
+    if timeout_s is None:
+        return []
+    try:
+        answer = await ask_json(
+            f"What the call is for:\n{words}",
+            PARTS_INSTRUCTION_ALONE,
+            parse=lambda raw: parts_of(raw, words) or None,
+            json_format=_PARTS_ALONE_FORMAT,
+            tenant_leg=context.tenant_leg,
+            quota_exhausted=context.quota_exhausted,
+            max_tokens=TASK_STEPS_MAX_TOKENS,
+            task="script_plan",
+            timeout_s=timeout_s,
+        )
+    except ProblemError as refused:
+        spends.append(refused)
+        return []
+    spends.append(answer)
+    return answer.value
+
+
+async def _plan_from_goal(
+    context: ScriptContext, started: float, spends: list[Spent]
+) -> ScriptPlan | None:
+    """The plan the goal itself is, where no outline came back that could be used: a step for each
+    part that is one, in the owner's order, and a close. Read by code where code can read every
+    sentence of it, else by one small request; None where the goal gives no step. Until 2 Jan 2027
+    the trade's ready-made call stood in its place and nobody was told."""
+    goal = _goal_words(context)
+    parts, by = code_parts(goal), "code"
+    if unread(parts, goal) and (theirs := await _parts_asked(context, goal, started, spends)):
+        parts, by = read_parts(theirs, goal), "model"
+    log.warning(
+        "script_plan_from_goal_parts",
+        extra={"by": by, "parts": len(parts), "unread": len(unread(parts, goal))},
+    )
+    if not any(p.is_step for p in parts):
+        return None
+    rows = [asdict(replace(p, step="")) for p in parts]
+    reading = settled_reading(
+        {"parts": rows, "steps": [_LAST_STEP]}, goal, room=MAX_SCRIPT_STAGES, books=_books(context)
+    )
+    plan = owner_plan(task_steps_text({"steps": reading.steps}))
+    if plan is None:
+        return None
+    plan = opening_folded(plan) if context.placed else plan
+    return with_reading(plan_from_owner(plan, source="outline", placed=context.placed), reading)
 
 
 # --- writing the steps -------------------------------------------------------------------
@@ -2195,6 +2293,7 @@ def _warnings(context: ScriptContext, problems: Sequence[str], script: CallScrip
         question = owner_question(
             by.get(problem), rest, line=_string_at(script, path) or "", step=part.name
         )
+        question = named_language(question, line_language(path, context.language), context.language)
         left.setdefault((part.part, question), replace(part, rule=question))
     return list(left.values())
 
@@ -2282,7 +2381,7 @@ def with_honest(script: CallScript, honest: Sequence[Objection]) -> CallScript:
 
 
 async def _honest(
-    context: ScriptContext, plan: ScriptPlan, started: float
+    context: ScriptContext, plan: ScriptPlan, started: float, asked: Sequence[str] = ()
 ) -> tuple[tuple[Objection, ...], list[Spent]]:
     """What the script says to a question nobody has answered for it, and what the reading cost.
     None where it was refused: a goal's own answer then stays a quick fact."""
@@ -2300,6 +2399,7 @@ async def _honest(
             for p in plan.parts
             if p.kind == "answer" and not p.gives
         ],
+        callers_asked=list(dict.fromkeys(asked))[:GAPS_MAX],
         can=context.brief.capabilities,
         allowed=context.owners_words,
     )
@@ -2478,7 +2578,13 @@ async def _mend_judged(
     has_step = {
         plan.parts[n]: s.key for s in plan.steps for n in s.parts if plan.parts[n] in undone
     }
-    lost = [p for p in (*undone, *verdict.missing) if p not in has_step]
+    read = [
+        p
+        for words in verdict.unread
+        for p in await _parts_asked(context, words, started, out.spends)
+        if p.is_step
+    ]
+    lost = [p for p in (*undone, *verdict.missing, *read) if p not in has_step]
     plan, added = with_goal_parts(plan, lost, ask.goal)
     told = {s.key: s.intent for s in plan.steps if s.key in both}
     script = rebuilt(script, plan, told) if plan is not out.plan else script
@@ -2530,6 +2636,15 @@ def _told_by_instruction(script: CallScript, plan: ScriptPlan, keys: Collection[
     return script.model_copy(update={"stages": stages})
 
 
+#: The share of a better line's words that are the line's it replaces, or the goal's.
+_ITS_OWN: Final = 0.8
+
+
+def _from_these(line: str, words: str) -> bool:
+    mine, theirs = typed_words(line), set(typed_words(words))
+    return bool(mine) and sum(w in theirs for w in mine) >= _ITS_OWN * len(mine)
+
+
 _OPENING_PATHS: Final = frozenset({"opening_line", "outbound_opening_line"})
 
 
@@ -2547,6 +2662,8 @@ def _judged_lines(
     for fault in verdict.lines:
         said = _string_at(script, fault.path) or ""
         line = everyday(fault.better, context.language, allowed=context.owners_words)
+        # A judge may cut a line or give it the owner's own words, and write nothing of its own.
+        line = line if _from_these(line, f"{said} {_goal_words(context)}") else ""
         if fault.path in _OPENING_PATHS:
             # Its notices are kept by their own words, and it is never left empty.
             if _better_kept(context, script, fault.path, said, line):
@@ -2618,6 +2735,7 @@ async def _whole(request: WriteRequest) -> WriteResult:
                     for asked, said in owner_answers(context.owners_words)
                     if not any(_same_question(asked, q) for q, _a in plan.answers)
                 ],
+                doubts=plan.doubts,
                 allowed=context.owners_words,
             )
         )
@@ -2627,11 +2745,8 @@ async def _whole(request: WriteRequest) -> WriteResult:
     facts_task = asyncio.create_task(
         _facts_found(context, script, started, owner_text=context.owners_typed)
     )
-    honest_task = asyncio.create_task(_honest(context, plan, started))
     first = await _written(context, plan, script, keys, started)
     spends += first.spends
-    honest, honest_spent = await honest_task
-    spends += honest_spent
     facts, facts_spent = await facts_task
     spends += facts_spent
     frame: Frame | None = None
@@ -2647,6 +2762,15 @@ async def _whole(request: WriteRequest) -> WriteResult:
     script = _unread_cleared(laid(script, first.words))
     if frame is not None:
         script = CallScript.model_validate(script.model_copy(update=frame.fields()).model_dump())
+    # A question the steps or the frame only asked back has its honest answer written instead.
+    script, unanswered = answered_or_out(script, context.owners_words)
+    unanswered += [
+        asked
+        for asked in plan.doubts
+        if not any(_same_question(asked, o.objection) for o in script.objections)
+    ]
+    honest, honest_spent = await _honest(context, plan, started, unanswered)
+    spends += honest_spent
     told = [
         (asked, said)
         for asked, said in plan.answers
@@ -2690,6 +2814,10 @@ async def _whole(request: WriteRequest) -> WriteResult:
         context, script, started, base=None if context.pip_owned else base, check=check
     )
     fixed += heard
+    # What the last mends wrote is held to the same, now that nothing will write it again.
+    script, _lost = answered_or_out(script, context.owners_words)
+    script = without_promises(script, context.brief.capabilities, context.owners_words)
+    script = in_their_language(script, context.language, context.owners_words)
     script = _policies(context, script, base)
     context, read_details = await _details_read(context, script, started)
     fixed += read_details
@@ -2776,6 +2904,8 @@ def _same_figures(before: str, after: str) -> bool:
 
 def _line_kept(context: ScriptContext, path: str, before: str, after: str) -> str | None:
     """Why a fixed line may not replace `before`, or None."""
+    if is_remark(after, f"{before} {context.owners_words}"):
+        return f"{path}: speaks of the script; give only what is said on the call"
     if _FACT_ANSWER.match(path) and not _same_figures(before, after):
         return f"{path}: changes a figure of the owner's fact; keep every figure as it was"
     return _letters_problem(context, path, after)

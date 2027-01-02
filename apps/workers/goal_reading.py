@@ -11,13 +11,17 @@ one for each (`agents/asked_things`).
 
 The parts are copied from the owner's text, in any language, so code can find them there. What a
 step does is plain English whatever the call's language, as every plan is.
+
+What no model read is read by code (`code_parts`): a goal whose parts came back empty was planned
+from the trade's ready-made call, its judge had nothing to hold the draft to and its rehearsal no
+goal, and nobody was told (2 Jan 2027).
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from whyb_shared.call_script import guides
@@ -37,6 +41,7 @@ from apps.api.agents.owner_words import sentences
 from apps.api.agents.screen_steps import has_them_act
 from apps.api.agents.talk_checks import true_name, true_outcome
 from apps.api.agents.turn_checks import content_words
+from apps.api.teach.holding import holding_answer
 from apps.workers.campaign_script_ask import step_name
 from apps.workers.owner_facts import as_typed, typed_words
 
@@ -53,7 +58,8 @@ _LAID_OUT: Final = 2
 #: The share of a sentence's words its parts must hold for it to count as read.
 _READ_SHARE: Final = 0.6
 
-READING_INSTRUCTION: Final = (
+#: How a goal is read into its parts: for an outline, and by itself where an outline was lost.
+PARTS_READING: Final = (
     "First read what the call is for into parts: every piece of it, in order, its words copied "
     "exactly, one thing a part, so a sentence that asks three things is three parts. kind: who, "
     "whom it calls and why; ask, one thing the agent finds out; tell, one thing it says to "
@@ -65,8 +71,11 @@ READING_INSTRUCTION: Final = (
     "asked: for answer, the question as a person would ask it, in plain English; for end, what "
     "they say; else empty. say: for answer, the words to answer with, copied from the part; "
     "else empty. gives: false where those words only say who will tell them, or where or when; "
-    "else true. Every ask, tell and do part has its step, in the goal's order; an answer or end "
-    "part is never a step. An invitation and the day and time it is for are one step. What is "
+    "else true. "
+)
+READING_INSTRUCTION: Final = (
+    f"{PARTS_READING}Every ask, tell and do part has its step, in the goal's order; an answer or "
+    "end part is never a step. An invitation and the day and time it is for are one step. What is "
     "told after the last question belongs to the step that closes the call. A step asks one "
     "question, a day with its time counting as one. `does` begins with what the agent does "
     '("Ask when they plan to buy") and says only what its parts say: no offer, choice, time, '
@@ -123,6 +132,21 @@ _EMPTY_OUTCOME: Final = LivePattern(lambda: say("goal_reading._EMPTY_OUTCOME"), 
 _ASKS_IT: Final = LivePattern(lambda: say("goal_reading._ASKS_IT"), re.IGNORECASE)
 
 
+_CALLS: Final = LivePattern(lambda: say("goal_reading._CALLS"), re.IGNORECASE)
+_HAS_THEM: Final = LivePattern(lambda: say("goal_reading._HAS_THEM"), re.IGNORECASE)
+_AFTER_THE_CALL: Final = LivePattern(lambda: say("goal_reading._AFTER_THE_CALL"), re.IGNORECASE)
+_SAY: Final = LivePattern(lambda: say("goal_reading._SAY"), re.IGNORECASE)
+_OF_THE_WORK: Final = LivePattern(lambda: say("goal_reading._OF_THE_WORK"), re.IGNORECASE)
+_ORDERS_AN_ANSWER: Final = LivePattern(lambda: say("goal_reading._ORDERS_AN_ANSWER"), re.IGNORECASE)
+_ASKED_ABOUT: Final = LivePattern(lambda: say("goal_reading._ASKED_ABOUT"), re.IGNORECASE)
+_ABOUT_WHAT: Final = LivePattern(lambda: say("goal_reading._ABOUT"), re.IGNORECASE)
+_HOW: Final = LivePattern(lambda: say("goal_reading._HOW"), re.IGNORECASE)
+#: The share of a part's plain words that must be the owner's for them to stand, and the most words
+#: they may be where the owner wrote in another language and nothing can be compared.
+_PROVED: Final = 0.5
+_PLAIN_WORDS: Final = 18
+
+
 def only_if_asked(words: str) -> bool:
     return _ONLY_IF_ASKED.search(words) is not None
 
@@ -155,6 +179,8 @@ class Reading:
 
     steps: list[dict[str, Any]]
     answers: tuple[tuple[str, str], ...] = ()
+    #: What it must answer that the goal gives no words for.
+    doubts: tuple[str, ...] = ()
     notes: dict[str, tuple[str, ...]] = field(default_factory=dict)
     #: Each separate thing a step's question finds out, by the step's name.
     finds: dict[str, tuple[str, ...]] = field(default_factory=dict)
@@ -190,12 +216,130 @@ def part_from(row: dict[str, Any], goal: str) -> Part | None:
     return Part(
         words,
         kind,
-        _flat(row.get("plain")).strip(" ."),
+        _proved_plain(_flat(row.get("plain")).strip(" ."), words),
         step=_plain_name(_flat(row.get("step"))) if kind in STEP_KINDS else "",
         asked=_flat(row.get("asked")),
         say=as_typed(_flat(row.get("say")), words) or "",
         gives=row.get("gives") is not False,
     )
+
+
+def is_remark(said: str, of: str = "") -> bool:
+    """Whether `said` speaks of the script or its owner, which nothing said on a call does. Words
+    that `of`, the owner's own, holds too are theirs."""
+    return _OF_THE_WORK.search(said) is not None and _OF_THE_WORK.search(of) is None
+
+
+def _proved_plain(plain: str, words: str) -> str:
+    """A part's plain English where it says what the part does, else the part's own words."""
+    remarks = is_remark(plain, words)
+    if not words.isascii():
+        return "" if remarks or len(plain.split()) > _PLAIN_WORDS else plain
+    said = _stems(plain)
+    if said and not remarks and len(said & _stems(words)) >= _PROVED * len(said):
+        return plain
+    things = asked_in(f"Ask {words.strip(' .')}.").things if not _ASKED.search(words) else ()
+    found = things or asked_in(words).things
+    own = " and ".join(found) if found else words.strip(" .")
+    return own[:1].lower() + own[1:]
+
+
+#: A part whose own words hold the asking ("Find out which ...").
+_ASKED: Final = LivePattern(lambda: rf"\b(?:{say('asked_things._ASKS')})\b", re.IGNORECASE)
+
+
+def each_asked(part: Part) -> list[Part]:
+    """`part` as one for each thing its own words ask, as its sentence was copied whole."""
+    things = asked_in(part.words).things if part.kind == "ask" and part.words.isascii() else ()
+    if len(things) < 2:
+        return [part]
+    return [
+        Part(as_typed(thing, part.words) or part.words, "ask", thing, step=part.step)
+        for thing in things
+    ]
+
+
+def code_parts(goal: str) -> list[Part]:
+    """The goal's parts as code can read them, a sentence at a time: what it asks, tells, invites
+    to and answers, by how English says each. A sentence it cannot place is left out, never
+    guessed at (`unread`)."""
+    out: list[Part] = []
+    for sentence in sentences(goal):
+        if sentence.isascii():
+            out += _parts_of(sentence.strip(" ."), first=not out)
+    return out
+
+
+def _parts_of(said: str, *, first: bool) -> list[Part]:
+    """One sentence's parts, in its order; none where code cannot tell what it is."""
+
+    def part(kind: str, plain: str = "", **more: Any) -> list[Part]:
+        return [Part(said, kind, plain or said[:1].lower() + said[1:], **more)]
+
+    if only_if_asked(said):
+        case, _, answer = said.partition(",")
+        words = _SAY.sub("", answer.strip()).strip()
+        about = _ASKED_ABOUT.sub("", _ONLY_IF_ASKED.sub("", case)).strip()
+        if not words or not about:
+            return []
+        question = say("goal_reading.WHAT_ABOUT").format(thing=about)
+        return part("answer", about, asked=question, say=words, gives=not holding_answer(words))
+    if _ORDERS_AN_ANSWER.search(said):
+        return part("answer")
+    found = asked_in(f"{said}.")
+    if found.things:
+        # "Invite them to a visit and ask which day suits them" is the two of them.
+        lead = [p for s in sentences(found.before) for p in _parts_of(s.strip(" ."), first=first)]
+        lead = [replace(p, words=as_typed(p.words, said) or said) for p in lead]
+        return [*lead, *(Part(as_typed(t, said) or said, "ask", t) for t in found.things)]
+    if told := told_clause(said):
+        return part("tell", told)
+    if _AFTER_THE_CALL.search(said):
+        return part("after")
+    if first and _CALLS.search(said):
+        return part("who")
+    return part("do") if _HAS_THEM.search(said) else []
+
+
+def read_parts(parts: Sequence[Part], goal: str) -> list[Part]:
+    """The goal's parts, a sentence at a time: what code reads of it, else what the model did. An
+    English sentence says by its own words whether it asks, tells or orders an answer, and a model
+    has called an invitation an answer and the owner's order to the agent its words (2 Jan 2027).
+    What the model knows besides, the step that does a part, is kept."""
+    out: list[Part] = []
+    for sentence in sentences(goal):
+        said = sentence.strip(" .")
+        mine = [p for p in parts if as_typed(p.words, said) is not None and p not in out]
+        own = _parts_of(said, first=not out) if said.isascii() else []
+        out += [_with_what_is_known(p, mine) for p in own] or mine
+    return out
+
+
+def _with_what_is_known(part: Part, theirs: Sequence[Part]) -> Part:
+    """`part` with what only the model gives it: the step that does it, by the part of its own
+    nearest to it in words, and the question an answer answers, as a person would ask it."""
+    if part.kind == "answer" and not _orders(part):
+        asked = next((p for p in theirs if p.kind == "answer" and p.asked), None)
+        if asked is None:
+            return part
+        if _orders(asked):
+            return replace(part, asked=asked.asked)
+        return replace(part, asked=asked.asked, say=asked.say, gives=asked.gives)
+    mine = set(typed_words(part.words))
+
+    def near(other: Part) -> float:
+        words = set(typed_words(other.words))
+        return len(mine & words) / len(mine | words)
+
+    best = max((p for p in theirs if p.is_step and p.step), key=near, default=None)
+    if not part.is_step or best is None or near(best) < _ABOUT:
+        return part
+    return replace(part, step=best.step)
+
+
+def unread(parts: Sequence[Part], goal: str) -> list[str]:
+    """The goal's sentences that none of `parts` holds."""
+    return _unread(parts, goal)
 
 
 def _unread(parts: Sequence[Part], goal: str) -> list[str]:
@@ -220,18 +364,57 @@ def _done_by(steps: Sequence[dict[str, Any]], parts: Sequence[Part]) -> list[tup
     ]
 
 
+#: The share of what a step asks that a part's words hold for the step to be the part's.
+_ABOUT: Final = 0.5
+
+
+def _by_meaning(
+    steps: Sequence[dict[str, Any]], parts: Sequence[Part], named: Sequence[tuple[int, ...]]
+) -> list[tuple[int, ...]]:
+    """Which parts each step does by the words the two share, and by the name the part gives only
+    for a step whose words say none of them: a model that put each name one step off lost nothing
+    by it, and parts read by code name no step at all."""
+    out: list[tuple[int, ...]] = [()] * len(steps)
+    for i, step in enumerate(steps):
+        said = f"{_flat(step.get('name'))} {_does(step)}"
+        mine = _stems(" ".join(asked_in(said).things) or said)
+        near = [
+            (len(mine & _stems(f"{p.plain} {p.words}")), -n)
+            for n, p in enumerate(parts)
+            if p.is_step
+        ]
+        most, place = max(near, default=(0, 0))
+        if mine and most > _ABOUT * min(len(mine), len(_stems(parts[-place].plain)) or 1):
+            out[i] = (-place,)
+    held = {n for one in out for n in one}
+    for i, theirs in enumerate(named):
+        more = tuple(n for n in theirs if n not in held)
+        # The close takes only what a part told it: what it asks is a step's.
+        if not out[i] and more:
+            out[i] = more
+            held |= set(more)
+    return out
+
+
 def _things(part: Part) -> int:
     """How many things an `ask` part finds out, as its own words or its plain ones show."""
     said = [f"Ask {part.plain}."] + ([part.words] if part.words.isascii() else [])
     return max(len(asked_in(s).things) for s in said)
 
 
-def reading_problems(raw: dict[str, Any], goal: str) -> list[str]:
-    """What the sorting gets wrong, as the repair is told it; nothing for an answer that sorted
-    no parts, which is an older outline's."""
+#: What an answer without any parts is sent back with.
+NO_PARTS: Final = (
+    "parts: none given; first read what the call is for into its parts, its words copied exactly, "
+    "and name under step the step that does each"
+)
+
+
+def reading_problems(raw: dict[str, Any], goal: str, *, plain: bool = False) -> list[str]:
+    """What the sorting gets wrong, as the repair is told it. `plain`: the goal is a paragraph and
+    lays out no steps of its own, so an answer that sorted none of it has lost it."""
     parts = parts_of(raw, goal)
     if not _rows(raw, "parts"):
-        return []
+        return [NO_PARTS] if plain and goal.strip() else []
     problems = [
         f'parts: "{_flat(row.get("words"))}" is not in what the call is for; copy its words exactly'
         for row in _rows(raw, "parts")
@@ -347,15 +530,23 @@ def _outcome(step: dict[str, Any], parts: Sequence[Part]) -> str:
     they now know for one that tells. The model's own where it says more than that it was done."""
     does, mine = str(step["does"]), [parts[n] for n in step["parts"]]
     things = asked_in(does).things
+    own = _flat(step.get("outcome"))
+    # A day that books something is done when it is booked, or as near to it as this agent comes.
+    if own and true_outcome(own, False) != own:
+        return own
     if len(things) == 1 and (any(p.kind == "ask" for p in mine) or not mine):
         return said_outcome(things[0])
-    own = _flat(step.get("outcome"))
     if own and not _EMPTY_OUTCOME.search(own):
         return own
+    if things:
+        return said_outcome(" and ".join(things))
     told = told_clause(does) or next((_clause_of(p) for p in mine if p.kind == "tell"), "")
     if told and told.isascii():
         return f"They know {told}."
-    return say("goal_reading.SAID_YES_OR_NO") if any(p.kind == "do" for p in mine) else own
+    if any(p.kind == "do" for p in mine):
+        return say("goal_reading.SAID_YES_OR_NO")
+    # Never none: a plan with one step that had no outcome was thrown away whole.
+    return own or say("goal_reading.SAID_YES_OR_NO")
 
 
 def _with_every_part(steps: list[dict[str, Any]], parts: Sequence[Part]) -> list[dict[str, Any]]:
@@ -373,6 +564,24 @@ def _with_every_part(steps: list[dict[str, Any]], parts: Sequence[Part]) -> list
         )
         out.insert(at, step)
     return out
+
+
+def _one_asked_each(step: dict[str, Any], parts: Sequence[Part]) -> list[dict[str, Any]]:
+    """`step`, or a step for each thing it is to find out where its own words do not ask each: one
+    that "understands their plans" held four questions and asked them in a breath (2 Jan 2027)."""
+    asks = [n for n in step["parts"] if parts[n].kind == "ask"]
+    if not asks or len(asked_in(step["does"]).things) >= len(asks):
+        return [step]
+    made = [one for n in asks if (one := _step_for(parts[n], n)) is not None]
+    if len(made) < len(asks):
+        return [step]
+    made[0] = {**made[0], "ways_out": step.get("ways_out") or [], "cut_from": step["name"]}
+    for one in made:
+        about = _stems(one["does"])
+        one["notes"] = [n for n in step["notes"] if about & _stems(n)]
+    rest = tuple(n for n in step["parts"] if n not in asks)
+    kept = [{**step, "parts": rest, "notes": [], "finds": []}] if rest else []
+    return [*kept, *made]
 
 
 def _acts(does: str) -> bool:
@@ -496,6 +705,22 @@ def _listed(step: dict[str, Any], key: str) -> list[str]:
     return list(dict.fromkeys(f for f in said if f))
 
 
+def _named_apart(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`steps`, no two under one name: a way out goes to a step by it."""
+    taken: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for step in steps:
+        name = str(step["name"])
+        if name_key(name) in taken:
+            things = asked_in(step["does"]).things
+            name = thing_name(things[0]) if things else name
+        if name_key(name) in taken:
+            name = f"{name} {len(out) + 1}"
+        taken.add(name_key(name))
+        out.append({**step, "name": name})
+    return out
+
+
 def _retargeted(steps: list[dict[str, Any]], names: dict[str, str]) -> list[dict[str, Any]]:
     """`steps` with each way out to a step that was renamed or cut going to what it is now."""
     return [
@@ -511,19 +736,51 @@ def _retargeted(steps: list[dict[str, Any]], names: dict[str, str]) -> list[dict
     ]
 
 
+def _said_for(part: Part) -> str:
+    """The owner's words for an answer, without the "if they ask" that stands before them; "" where
+    they gave none."""
+    if not _orders(part):
+        return part.say
+    if not (only_if_asked(part.words) and part.words.isascii()):
+        return ""
+    return next((p.say for p in _parts_of(part.words, first=False) if p.kind == "answer"), "")
+
+
+def _orders(part: Part) -> bool:
+    """An `answer` part that gives no words to answer with: it tells the agent to answer, and was
+    once read out to callers as the answer."""
+    return not part.say or name_key(part.say) == name_key(part.words)
+
+
+def _doubts(parts: Sequence[Part]) -> tuple[str, ...]:
+    """What the goal has the agent answer without saying how: a question for each thing named, to
+    be answered from the facts or honestly."""
+    out: list[str] = []
+    for part in parts:
+        if part.kind != "answer" or _said_for(part):
+            continue
+        found = _ABOUT_WHAT.search(_HOW.sub("", part.words)) if part.words.isascii() else None
+        if part.asked.endswith("?") and only_if_asked(part.words):
+            out.append(part.asked)
+            continue
+        named = re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", found[1]) if found else [part.plain]
+        out += [say("goal_reading.WHAT_ABOUT").format(thing=t) for t in named if t and t.isascii()]
+    return tuple(dict.fromkeys(out))
+
+
 def _answers(parts: Sequence[Part]) -> tuple[tuple[str, str], ...]:
     """What the agent answers when asked, in the owner's words. Where those only say who will
     tell them, it says first that it does not have it: "our team will share it" alone was heard
     as a way round the question."""
     out = []
     for part in parts:
-        if part.kind != "answer":
+        if part.kind != "answer" or not _said_for(part):
             continue
         asked = part.asked or part.plain
         if asked and not asked.endswith("?"):
             asked = f"{say('goal_reading.WHAT_ABOUT').format(thing=asked)}"
-        said = part.say or part.words
-        if part.say and not part.gives:
+        said = _said_for(part)
+        if not part.gives:
             said = f"{say('goal_reading.NOT_WITH_ME')} {said[:1].upper()}{said[1:]}"
         if asked and said:
             out.append((asked, said))
@@ -577,13 +834,24 @@ def settled_reading(
     room: int,
     books: bool | None,
     keeps_steps: bool = False,
+    fills: bool = False,
 ) -> Reading:
     """The outline `raw` with what its repair left wrong put right by code. `notes`: the details
     the owner has the calls note. `books`: whether the agent has an action that books, None where
     that is not known. `keeps_steps`: the steps are not only the goal's (the script's own, or a
-    shape code lays), so one that is no part of it stays."""
-    parts = parts_of(raw, goal)
-    given = _rows(raw, "steps")
+    shape code lays), so one that is no part of it stays. `fills`: what the
+    answer did not read of the goal is read by code."""
+    parts = [one for part in parts_of(raw, goal) for one in each_asked(part)]
+    if fills:
+        parts = read_parts(parts, goal)
+    given = [
+        {**s, "name": _flat(s.get("name")) or thing_name(_does(s))}
+        for s in _rows(raw, "steps")
+        if _does(s)
+    ]
+    linked = _done_by(given, parts)
+    if fills:
+        linked = _by_meaning(given, parts, linked)
     labels = {label.casefold(): label for label in notes}
     steps = [
         {
@@ -596,7 +864,7 @@ def settled_reading(
             ],
             "finds": [f for f in _listed(step, "finds") if f.isascii()][:_FINDS_MAX],
         }
-        for step, done in zip(given, _done_by(given, parts), strict=True)
+        for step, done in zip(given, linked, strict=True)
     ]
     names = {name_key(_flat(g.get("name"))): s["name"] for g, s in zip(given, steps, strict=True)}
     read = bool(parts) and bool(steps)
@@ -607,13 +875,15 @@ def settled_reading(
         # Parts and steps that do not name each other may still be each other: then nothing is
         # taken out or added here, and the draft's judge, who reads what each step asks, settles
         # it (`workers/draft_judge`).
-        settled = not (missing and loose)
+        settled = fills or not (missing and loose)
         laid_out = sum(p.is_step for p in parts) >= _LAID_OUT and not keeps_steps
         if settled and laid_out:
             steps = [s for i, s in enumerate(steps) if i not in loose]
         if settled:
             steps = _with_every_part(steps, parts)
         steps = [{**s, "does": _own_does(s, parts)} for s in steps]
+        if settled and not keeps_steps:
+            steps = [one for s in steps for one in _one_asked_each(s, parts)]
         if not keeps_steps:
             steps = _told_first(_invited_once(steps, parts), parts)
         if settled and not keeps_steps:
@@ -625,12 +895,15 @@ def settled_reading(
         for was in (s.get("cut_from"), s.get("told")):
             if was:
                 names[name_key(str(was))] = str(s["name"])
-    steps = _retargeted(steps, names)
+    steps = _retargeted(_named_apart(steps), names)
     told = [
         {
             **s,
             "name": true_name(str(s["name"]), s["does"], books),
-            "outcome": true_outcome(_outcome(s, parts) if read else _flat(s["outcome"]), books),
+            "outcome": true_outcome(
+                _outcome(s, parts) if read or not _flat(s["outcome"]) else _flat(s["outcome"]),
+                books,
+            ),
             "finds": _found_out(s),
         }
         for s in steps
@@ -642,6 +915,7 @@ def settled_reading(
     return Reading(
         told,
         answers=_answers(parts),
+        doubts=_doubts(parts),
         notes=by_name("notes"),
         finds=by_name("finds"),
         parts=tuple(parts),
@@ -673,17 +947,24 @@ def _own_does(step: dict[str, Any], parts: Sequence[Part]) -> str:
 
 __all__ = [
     "KINDS",
+    "NO_PARTS",
+    "PARTS_READING",
     "PARTS_SCHEMA",
     "READING_INSTRUCTION",
     "STEP_KINDS",
     "STEP_SCHEMA",
     "Part",
     "Reading",
+    "code_parts",
+    "each_asked",
+    "is_remark",
     "only_if_asked",
     "part_from",
     "parts_of",
+    "read_parts",
     "reading_problems",
     "settled_reading",
     "step_of",
     "told_clause",
+    "unread",
 ]

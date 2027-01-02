@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Collection
 from functools import cache
 from importlib import resources
 from typing import Final
+
+from whyb_shared.languages import find_language
 
 #: The most of a line or a name a question shows.
 _SHOWN: Final = 90
@@ -62,4 +65,53 @@ def owner_question(check: str | None, problem: str, *, line: str = "", step: str
     return questions["script"]
 
 
-__all__ = ["after_tries", "owner_question"]
+def _in_language() -> str:
+    return str(
+        json.loads(
+            resources.files("whyb_shared").joinpath("script_questions.json").read_text("utf-8")
+        )["in_language"]
+    )
+
+
+def named_language(question: str, language: str, main: str) -> str:
+    """`question`, saying which language its line is in where that is not the call's own."""
+    row = find_language(language)
+    if language == main or row is None:
+        return question
+    return f"{question} {_in_language().format(language=row.english_name)}"
+
+
+@cache
+def _asked_by() -> tuple[tuple[str, str, re.Pattern[str]], ...]:
+    """(check, template, the question it makes), the plain ones about a line or a step last."""
+    made = []
+    for key, template in _questions().items():
+        parts = re.split(r"\{(\w+)\}", template)
+        pattern = "".join(
+            re.escape(part) if n % 2 == 0 else f"(?P<{part}>.+)" for n, part in enumerate(parts)
+        )
+        made.append((key, template, re.compile(f"^{pattern}$")))
+    plain = ("line", "step", "script")
+    return tuple(sorted(made, key=lambda one: one[0] in plain))
+
+
+def still_stands(
+    question: str, words: Collection[str], found: Collection[str] | None = None
+) -> bool:
+    """Whether a question asked of a draft still holds of the script its owner sees, whose texts
+    are `words` and whose checks now find `found`, None where they were not run again. One about a
+    line that was written again since, or about a fault that is gone, names something they cannot
+    find."""
+    head = _in_language().partition("{")[0]
+    question = question.partition(f" {head}")[0]
+    asked = [(k, m) for k, _t, p in _asked_by() if (m := p.match(question)) is not None]
+    if not asked:
+        return True
+    line = asked[0][1].groupdict().get("line") or asked[0][1].groupdict().get("step")
+    if line is not None and not any(line.rstrip("\u2026 ") in said for said in words):
+        return False
+    checks = {k for k, _m in asked} - {"line", "step", "script"}
+    return found is None or not checks or bool(checks & set(found))
+
+
+__all__ = ["after_tries", "named_language", "owner_question", "still_stands"]

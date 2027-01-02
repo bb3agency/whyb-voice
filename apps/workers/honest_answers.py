@@ -35,6 +35,7 @@ from apps.api.agents.one_answer import asked_again
 from apps.api.agents.script_lint import CapabilityManifest, unknown_figure
 from apps.api.agents.turn_checks import content_words, is_question
 from apps.api.teach.holding import HOLDING_RULE
+from apps.workers.answers_first import only_does_not_know
 from apps.workers.owner_facts import as_typed
 from apps.workers.script_assist import JsonAnswer, ask_json
 from apps.workers.step_writer import everyday, register_note, respect_note, told_only
@@ -53,14 +54,16 @@ _SAME: Final = 0.8
 INSTRUCTION: Final = (
     f"You prepare an AI phone agent of {BUSINESS_FRAME} for what its callers will ask and it "
     "cannot answer. Return JSON. gaps: first each question listed under ONLY WHO WILL TELL THEM, "
-    "its words copied, then the questions the people on THIS call will surely ask that nothing "
-    f"below answers, the one that matters most first, at most {GAPS_MAX} in all and none when "
-    f"nothing is missing. {HOLDING_RULE} Leave out what only the caller can know. asked: the "
-    "question in plain English. line: what the agent says, in the call language, in one or two "
-    "short everyday sentences: that it does not have it, then who will tell them and how, only "
-    "where the owner's words or what the agent can do say so; where nothing does, only that it "
-    "does not have it. again: a different line for a person who asks the same thing again, as "
-    "true and as short, in other words. No line asks anything, offers anything, gives a figure, "
+    "its words copied, then each under CALLERS ASKED that nothing below answers, its words "
+    "copied, then the questions the people on THIS call will surely ask that nothing "
+    f"below answers, the one that matters most first, at most {GAPS_MAX} besides those listed and "
+    f"none when nothing is missing. {HOLDING_RULE} Leave out what only the caller can know. "
+    "asked: the question in plain English. line: what the agent says, in the call language, in "
+    "one or two short everyday sentences: that it does not have it, naming what it is and never "
+    "only that it does not know, then who will tell them and how, only where the owner's words or "
+    "what the agent can do say so; where nothing does, only that it does not have it. again: a "
+    "different line for a person who asks the same thing again, as true and as short, in other "
+    "words. No line asks anything, offers anything, gives a figure, "
     "a time or a reason nobody gave, or leads back to what the call wants of them. "
     "other: for a person who asks for something this business does not have. has: the words below "
     "that say plainly what it has, copied exactly, everything it has for these callers and not "
@@ -109,6 +112,8 @@ class HonestAsk:
     facts: Sequence[str] = ()
     documents: str = ""
     told_by: Sequence[tuple[str, str]] = ()
+    #: What a caller will ask that the draft had no answer to (`workers/answers_first`).
+    callers_asked: Sequence[str] = ()
     can: CapabilityManifest | None = None
     allowed: str = ""
 
@@ -130,6 +135,7 @@ class HonestAsk:
             ("", self.documents),
             ("", self.can.brief_lines() if self.can is not None else ""),
             ("ONLY WHO WILL TELL THEM", told),
+            ("CALLERS ASKED", "\n".join(f"- {asked}" for asked in self.callers_asked)),
         )
         return "\n\n".join(
             f"{title}: {body}" if title else body for title, body in parts if body.strip()
@@ -141,7 +147,9 @@ def _line(value: Any, ask: HonestAsk) -> str:
     nobody gave and no promise this agent cannot keep."""
     said = " ".join(said_as_read(value).split())[:LINE_MAX] if isinstance(value, str) else ""
     line = told_only(everyday(said, ask.language, allowed=ask.allowed))
-    if not line or is_question(line) or unknown_figure(line, ask.known) is not None:
+    if not line or is_question(line) or only_does_not_know(line):
+        return ""
+    if unknown_figure(line, ask.known) is not None:
         return ""
     if not ask.language.casefold().startswith("en") and not in_own_letters(line, ask.language):
         return ""
@@ -179,7 +187,7 @@ def answers_from(raw: dict[str, Any], ask: HonestAsk) -> tuple[Objection, ...] |
         if not asked or not asked.isascii() or len(asked) > LINE_MAX - 20 or words in seen:
             continue
         line, again = _two(row, ask)
-        if line and len(seen) < GAPS_MAX:
+        if line and len(seen) < GAPS_MAX + len(ask.callers_asked):
             seen.append(words)
             add(asked, line, again)
     other = raw.get("other")

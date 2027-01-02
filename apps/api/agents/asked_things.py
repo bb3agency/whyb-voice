@@ -33,6 +33,8 @@ _DAY_OR_TIME: Final = LivePattern(
 _NAME_HEAD: Final = LivePattern(
     lambda: rf"^(?:{say('asked_things._NAME_HEAD')})\b\s*", re.IGNORECASE
 )
+#: Two choices by themselves, which a list of things to ask gives without "whether".
+_CHOICE: Final = LivePattern(lambda: say("asked_things._CHOICE"), re.IGNORECASE)
 _SENTENCE: Final = re.compile(r"(?<=[.!?])\s+")
 _JOIN: Final = re.compile(r"\s*[,;]\s*(?:and\s+(?:also\s+)?)?|\s+and\s+(?:also\s+)?", re.IGNORECASE)
 #: The most words of a thing asked that stand as its step's name, and what a cut name never ends
@@ -66,11 +68,12 @@ def _both_time(one: str, other: str) -> bool:
 
 def _things(said: str) -> list[str]:
     out: list[str] = []
+    chosen = {c.strip() for c in said.split(",")[1:] if _CHOICE.search(c.strip()) is not None}
     for piece in _JOIN.split(said.strip(" .?!")):
         part = _ASKS.sub("", piece, count=1).strip() if _ASKS.match(piece) else piece.strip()
         if not part:
             continue
-        opens = _LEAD.match(part) is not None or _ASKS.match(piece) is not None
+        opens = _LEAD.match(part) is not None or _ASKS.match(piece) is not None or part in chosen
         if out and (not opens or _both_time(out[-1], part)):
             out[-1] = f"{out[-1]} and {part}"
         else:

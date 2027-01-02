@@ -40,6 +40,7 @@ from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.people_read import fit_for_campaign
 from apps.api.core.errors import ProblemError
 from apps.api.engine import engine_capabilities
+from apps.api.tenancy.business_copy import change_pending
 from apps.workers.script_assist import LeftOut, ScriptBrief
 
 #: The job's own fallback when the failure is not one of the AI refusals.
@@ -281,6 +282,10 @@ async def brief_for(
     )
     capabilities = await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id, job=job)
     fit = await business_fit(session, tenant_id)
+    # Written for the business as it was: what it may not say stays, its examples do not.
+    old = await change_pending(session, tenant_id)
+    if old:
+        fit = fit.rails_alone()
     if job is not None and job.kind == "campaign":
         fit = await fit_for_campaign(session, fit, job.id)
     return ScriptBrief(
@@ -300,7 +305,9 @@ async def brief_for(
         ),
         capabilities=capabilities,
         facts=await owner_facts(session, tenant_id=tenant_id, agent_id=agent_id),
-        step_plans=tuple(
+        step_plans=()
+        if old
+        else tuple(
             (await stored_plans(session, tenant_id=tenant_id, shapes=JOB_STEP_COUNTS)).items()
         ),
         # The agent's own job, as the switches the owner is editing say it (G1-2): the

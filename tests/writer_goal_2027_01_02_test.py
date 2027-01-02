@@ -336,7 +336,7 @@ def test_a_judge_is_held_to_what_it_was_shown() -> None:
     same = [{"step": 2, "other": 1}, {"step": 1, "other": 1}, {"step": 1, "other": 8}]
     found = judged(_verdict(lines=lines, missing=missing, same=same, why_said=False), ASK)
     assert [f.better for f in found.lines] == ["When?"]
-    assert [p.words for p in found.missing] == ["ask the day"]
+    assert [p.words for p in found.missing] == ["the day"]
     assert found.same == ((0, 1),) and not found.why_said and not found.clean
 
 
@@ -345,10 +345,11 @@ def _asked_of(request: str, **changes: Any) -> dict[str, Any]:
 
 
 @every_language
-async def test_a_part_no_step_does_is_put_in_and_judged_again(
+async def test_a_part_the_plan_left_out_is_put_in_once(
     language: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The plan read the goal without its first question, and only the judge can tell."""
+    """A plan that read the goal without its first question is given it before a word is written,
+    and the judge's word that it is missing adds nothing twice."""
     short = {"parts": _parts(*NAMES)[2:], "steps": STEPS[1:]}
     lost = {
         "words": "Ask if it is to live in or to invest",
@@ -361,7 +362,8 @@ async def test_a_part_no_step_does_is_put_in_and_judged_again(
     )
     assert "live in" in _told(result)[0]
     rounds = [d for i, d in model.asked if i == draft_judge.JUDGE_INSTRUCTION]
-    assert len(rounds) == 2 and "live in or to invest" in rounds[1].partition("The steps:")[2]
+    assert "live in or to invest" in rounds[0].partition("The steps:")[2]
+    assert sum("live in" in told for told in _told(result)) == 1
 
 
 @every_language

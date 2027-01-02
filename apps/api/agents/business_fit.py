@@ -95,6 +95,20 @@ class BusinessFit:
             return self
         return replace(self, sensitive=self.sensitive - PUBLIC_RAILS)
 
+    def rails_alone(self) -> BusinessFit:
+        """This fit without what its copy says the business does and meets, for a copy written
+        before the business changed. The owner's own word and the rails that protect callers
+        stay."""
+        return replace(
+            UNKNOWN,
+            caller_noun=self.caller_noun if self.noun_is_owners else None,
+            noun_is_owners=self.noun_is_owners,
+            sensitive=self.sensitive,
+            calls_the_public=self.calls_the_public,
+            rings_the_public=self.rings_the_public,
+            connects_urgent=self.connects_urgent,
+        )
+
     def own_trade(self, vertical: str | None) -> str | None:
         """`vertical` where its words fit the people on the calls. A company that sells to clinics
         is rightly filed under them, and a clinic's words are not for its own calls (D-1350)."""

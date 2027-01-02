@@ -398,7 +398,7 @@ def test_a_step_of_pips_stays_where_the_goal_lays_out_no_call() -> None:
     assert [s["name"] for s in read.steps] == ["Need", "Visit", "Close"]
 
 
-def test_an_answer_with_no_words_of_the_owners_is_asked_again_then_kept_whole() -> None:
+def test_an_answer_with_no_words_of_the_owners_is_asked_again_then_taken_from_theirs() -> None:
     goal = "Ask their budget. If they ask the price, say it is on the website."
     raw = {
         "parts": [
@@ -415,7 +415,8 @@ def test_an_answer_with_no_words_of_the_owners_is_asked_again_then_kept_whole() 
     }
     assert [p for p in reading_problems(raw, goal) if "needs its question under asked" in p]
     read = settled_reading(raw, goal, room=12, books=None)
-    assert read.answers == (("What is the price?", raw["parts"][1]["words"]),)
+    # The model's words are nowhere in the goal, and "if they ask" is no answer to read out.
+    assert read.answers == (("What is the price?", "it is on the website"),)
     assert [s["name"] for s in read.steps] == ["Budget", "Close"]
 
 

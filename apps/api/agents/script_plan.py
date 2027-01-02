@@ -139,6 +139,8 @@ class ScriptPlan:
     parts: tuple[Part, ...] = field(default=(), compare=False)
     why: str = field(default="", compare=False)
     #: Every step was held to a part of the goal, so a step's intent is the goal's.
+    #: Questions the goal has the agent answer without saying how (`goal_reading`).
+    doubts: tuple[str, ...] = field(default=(), compare=False)
     traced: bool = field(default=False, compare=False)
 
     def step(self, key: str) -> PlanStep | None:
@@ -390,29 +392,37 @@ def plan_from_playbook(
     plans: Mapping[str, Plan] | None = None,
     fit: BusinessFit = UNKNOWN,
 ) -> ScriptPlan:
-    """The trade's step plan (`trade_playbooks.playbook_for`), the business's own step titles
-    where it has them. On a placed call the steps the opening already does (a good time, who
-    is calling and why) are left out: the first step starts from their yes."""
+    """The trade's step plan (`trade_playbooks.playbook_for`), the business's own steps where it
+    has them: each its title with what it is about, never the trade's instruction under another
+    name ("About the preferred course" asked for the country, 2 Jan 2027). On a placed call the
+    steps the opening already does (a good time, who is calling and why) are left out: the first
+    step starts from their yes."""
     from apps.api.agents.starters import trade_for, vertical_of
 
     job = "call_leads" if placed else "answer_calls"
     book = playbook_for(job, trade_for(vertical_of(trade), fit), fit)
     mine = (plans or {}).get(job)
-    titles = (
-        [own.title for own in mine]
-        if mine is not None and len(mine) == len(book.steps)
-        else [step.title for step in book.steps]
+    own = mine if mine is not None and len(mine) == len(book.steps) else None
+    titled = (
+        [
+            (theirs.title, f"{theirs.title}. {theirs.focus}")
+            if theirs.focus
+            else (step.title, step.instruction)
+            for theirs, step in zip(own, book.steps, strict=True)
+        ]
+        if own is not None
+        else [(step.title, step.instruction) for step in book.steps]
     )
     taken: set[str] = set()
     built: list[PlanStep] = []
-    for step, title in zip(book.steps, titles, strict=True):
+    for step, (title, intent) in zip(book.steps, titled, strict=True):
         if placed and step.title in OPENING_STEP_TITLES:
             continue
         built.append(
             PlanStep(
                 key=step_key(title, taken),
                 name=title[:STAGE_TITLE_MAX],
-                intent=step.instruction,
+                intent=intent,
                 number=len(built) + 1,
                 outcome=step.exit_when,
             )

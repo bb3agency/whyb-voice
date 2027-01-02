@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING, Any, Final
 
 from whyb_shared.business_frame import BUSINESS_FRAME
 
-from apps.workers.goal_reading import KINDS, Part, part_from
+from apps.workers.goal_reading import Part, code_parts
+from apps.workers.owner_facts import as_typed, typed_words
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 
 if TYPE_CHECKING:
@@ -55,8 +56,9 @@ JUDGE_INSTRUCTION: Final = (
     "number. Return JSON. did: for every part listed, the number of the step whose own lines ask "
     "it or say it, or 0 when none does: a step that only comes near it, or asks a part of it, "
     "does not. missing: what the owner's words ask the agent to find out, tell or do that no "
-    "part listed holds, their words copied exactly; most often none. same: each pair of steps "
-    "that ask or say the same thing, or ask for one day or time twice. why_said: whether the "
+    "part listed holds, their words copied exactly and nothing of yours; most often none. same: "
+    "each pair of steps that ask or say the same thing, or ask for one day or time twice. "
+    "why_said: whether the "
     "opening or the first step says why this person is called, as the owner gives it; true when "
     "they give no reason. lines: one per line that is wrong, most having none. fault: added, a "
     "time, month, place, choice, price or offer that neither the owner nor the facts give; "
@@ -88,9 +90,7 @@ _TEXT: Final[dict[str, object]] = {"type": "string"}
 _NUMBER: Final[dict[str, object]] = {"type": "integer"}
 _PROPERTIES: Final[dict[str, object]] = {
     "did": _rows_of({"part": _NUMBER, "step": _NUMBER}),
-    "missing": _rows_of(
-        {"words": _TEXT, "kind": {"type": "string", "enum": list(KINDS)}, "plain": _TEXT}
-    ),
+    "missing": _rows_of({"words": _TEXT}),
     "same": _rows_of({"step": _NUMBER, "other": _NUMBER}),
     "why_said": {"type": "boolean"},
     "lines": _rows_of(
@@ -171,6 +171,8 @@ class Verdict:
 
     undone: tuple[int, ...] = ()
     missing: tuple[Part, ...] = ()
+    #: Words of the goal it points at that code cannot read: another language's, mostly.
+    unread: tuple[str, ...] = ()
     same: tuple[tuple[int, int], ...] = ()
     why_said: bool = True
     lines: tuple[LineFault, ...] = ()
@@ -182,7 +184,7 @@ class Verdict:
     @property
     def faults(self) -> int:
         """How much is wrong, a thing of the goal that is not there above all else."""
-        lost = len(self.undone) + len(self.missing)
+        lost = len(self.undone) + len(self.missing) + len(self.unread)
         return 100 * lost + 10 * (len(self.same) + (not self.why_said)) + len(self.lines)
 
 
@@ -208,13 +210,23 @@ def judged(raw: dict[str, Any], ask: JudgeAsk, *, lenient: bool = False) -> Verd
             did[part] = step
     if not lenient and set(did) != set(range(1, len(ask.parts) + 1)):
         raise UnusableAnswerError("did: give every part listed its step, or 0")
-    known = {" ".join(p.words.casefold().split()) for p in ask.parts}
+    known = [set(typed_words(p.words)) for p in ask.parts]
+
+    def new(words: str) -> bool:
+        return not any(set(typed_words(words)) <= held for held in known)
+
     missing = [
         lost
         for row in _listed(raw, "missing")
-        if (lost := part_from(row, ask.goal)) is not None
-        and lost.is_step
-        and " ".join(lost.words.casefold().split()) not in known
+        for lost in _pointed_at(str(row.get("words") or ""), ask.goal)
+        if new(lost.words)
+    ]
+    unread = [
+        said
+        for row in _listed(raw, "missing")
+        if (said := as_typed(str(row.get("words") or ""), ask.goal)) is not None
+        and new(said)
+        and not code_parts(said)
     ]
     same = set()
     for row in _listed(raw, "same"):
@@ -225,10 +237,19 @@ def judged(raw: dict[str, Any], ask: JudgeAsk, *, lenient: bool = False) -> Verd
     return Verdict(
         undone=tuple(sorted(part - 1 for part, step in did.items() if step == 0)),
         missing=tuple(missing),
+        unread=tuple(unread),
         same=tuple(sorted(same)),
         why_said=raw.get("why_said") is not False,
         lines=_line_faults(raw, ask),
     )
+
+
+def _pointed_at(words: str, goal: str) -> list[Part]:
+    """The parts of the goal a judge points at by copying their words. The goal alone is read for
+    what they are: whatever else a judge writes is its opinion of a script, and a step named
+    "Script does not provide a section to address" was once made of one (2 Jan 2027)."""
+    said = as_typed(words, goal)
+    return [p for p in code_parts(said) if p.is_step] if said else []
 
 
 def _line_faults(raw: dict[str, Any], ask: JudgeAsk) -> tuple[LineFault, ...]:

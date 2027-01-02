@@ -35,6 +35,8 @@
     "script": "Do the steps come in the order you want?"
   },
  "after_tries_about": "What an owner is told of a draft once its rehearsal and two mends could not put it right, where a draft is shown only after its rehearsal (Settings.script_draft_shown_after_try, off until the founder approves these words). {named} is the owner's own words for the part.",
+ "in_language_about": "Said after a question about a line in another of the call's languages than its own, so that its owner looks for it there. {language} is the language's English name.",
+ "in_language": "This is the {language} line.",
  "after_tries": {
   "not_asked": "In a trial call the agent did not get to this: “{named}”. Try a call yourself before you keep it.",
   "other": "In a trial call the agent did not always say this right. Try a call yourself before you keep it."

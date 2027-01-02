@@ -34,26 +34,27 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import STAGE_DETAIL_MAX, CallScript, ConversationStage
 
-from apps.api.agents import script_proposals
+from apps.api.agents import script_checks, script_gate, script_proposals
 from apps.api.agents.asked_details import GOAL_KEY, goal_digest, table_of
 from apps.api.agents.assist_leg import google_leg_for
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.capability_manifest import manifest_for
 from apps.api.agents.script_plan import plan_from_script
-from apps.api.agents.script_questions import after_tries
+from apps.api.agents.script_questions import after_tries, still_stands
 from apps.api.agents.turn_checks import content_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.people_read import fit_for_campaign
+from apps.api.campaigns.script_history import words_of
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.settings import get_settings
@@ -64,10 +65,12 @@ from apps.api.reliability.service import enqueue_outbox
 from apps.workers.call_language import is_english
 from apps.workers.chat import ChatMessage, TokenUsage
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, assist_capability
+from apps.workers.goal_reading import Part, step_of
 from apps.workers.goal_tries import (
     CALLS_INSTRUCTION,
     INSISTS,
     MAX_TOKENS,
+    NOT_ASKED,
     Goal,
     GoalFinding,
     caller_turns,
@@ -673,6 +676,39 @@ def _with_lost_parts(
     return out, dict.fromkeys(added, "Write it for the first time, as its plan says.")
 
 
+def _put_right(script: CallScript, goal: Goal, findings: Sequence[Finding]) -> CallScript:
+    """`script` after its last try, with what the calls still never got to settled by code, so that
+    no owner is shown a draft that leaves out a part of their goal. A part with no step gets one
+    told to do it in the owner's words; a step that was told and never did it loses the example
+    lines the agent copied in its place, and is told the part plainly."""
+    script, _notes = _with_lost_parts(script, goal, findings)
+    missed = {
+        f.stage_id: goal.steps[f.part]
+        for f in findings
+        if f.part is not None and f.stage_id is not None and f.kind == NOT_ASKED
+    }
+
+    def told(stage: ConversationStage, part: Part) -> ConversationStage:
+        made = step_of(part)
+        plain = made.does if made is not None else ""
+        have = content_words(stage.instruction)
+        instruction = (
+            stage.instruction
+            if not plain or content_words(part.plain) <= have
+            else f"{plain} {stage.instruction}"[:STAGE_DETAIL_MAX]
+        )
+        return stage.model_copy(
+            update={"instruction": instruction, "examples": {}, "sounds_like": ""}
+        )
+
+    if not missed:
+        return script
+    log.info("script_draft_put_right_by_code", extra={"steps": len(missed)})
+    return script.model_copy(
+        update={"stages": [told(s, missed[s.id]) if s.id in missed else s for s in script.stages]}
+    )
+
+
 async def _rewritten(
     tenant_id: UUID, kind: HolderKind, holder_id: UUID, script: CallScript, notes: dict[str, str]
 ) -> tuple[CallScript, list[Any]]:
@@ -722,10 +758,19 @@ def _not_mended(
     return list(left.values())
 
 
-def _still_there(left: Sequence[LeftOut], script: CallScript) -> list[LeftOut]:
-    """What the writer asked its owner, without what it asked of a step that is gone."""
+def _still_there(
+    left: Sequence[LeftOut], script: CallScript, found: Collection[str]
+) -> list[LeftOut]:
+    """What the writer asked its owner, without what it asked of a step, a line or a fault that is
+    gone. `found`: the checks that find something in `script`."""
     steps = {f"stages.{s.id}" for s in script.stages}
-    return [one for one in left if not one.part.startswith("stages.") or one.part in steps]
+    words = words_of(script.model_dump(mode="json"))
+    return [
+        one
+        for one in left
+        if (not one.part.startswith("stages.") or one.part in steps)
+        and (not one.unfixed or still_stands(one.rule, words, found))
+    ]
 
 
 async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -868,9 +913,15 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     finally:
         await prompts.close()
     shown_last = findings or []
+    if goal is not None and shown_last:
+        written = _put_right(written, goal, shown_last)
     before = {stage.id: stage for stage in script.stages}
     rewritten = frozenset(s.id for s in written.stages if s != before.get(s.id))
-    left_out = _still_there(left_out, written)
+    if written != script:
+        async with tenant_session(tenant_id) as session:
+            lint = await script_gate.lint_context_of(session, kind, holder_id)
+        now_found = {f.check for f in script_checks.run(written, lint)}
+        left_out = _still_there(left_out, written, now_found)
     if settings.script_draft_shown_after_try:
         left_out += _not_mended(written, goal, shown_last)
     update: dict[str, Any] = {
