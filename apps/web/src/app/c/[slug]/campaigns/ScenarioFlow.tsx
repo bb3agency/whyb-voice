@@ -72,6 +72,7 @@ import { NOT_WRITTEN } from "./ScriptHead";
 import { StepPanel, flowBox } from "./StepPanel";
 import { POINTER_FINE, useMedia } from "../agents/[agentId]/script/useMedia";
 import { GeneratePart, type GeneratePartProps } from "../agents/[agentId]/script/GeneratePart";
+import { StepActions } from "../agents/[agentId]/script/StepActions";
 import { StepExamplesEditor, WarningLines, type ExamplesAsk } from "../agents/[agentId]/script/StepExamplesEditor";
 import { isExamplePath, partWarnings, stageWarnings, type LineWarning } from "../agents/[agentId]/script/stepExamples";
 
@@ -1571,7 +1572,7 @@ function OpeningEditor({
         {language && <HearLine agent={agent} access={hear} language={language} line={value} />}
       </div>
       {rewrite && !readOnly && (
-        <GeneratePart {...rewrite} what={label} sendAs={placedCall ? "Opening line when it calls" : "Opening line"} />
+        <GeneratePart {...rewrite} what={label} part={key} />
       )}
       {stacked ? (
         <ul aria-label="If now does not suit" className="flex">
@@ -1791,7 +1792,7 @@ function ScenarioEditor({
       />
       {/* The checks' findings on this part that belong to no one box below. */}
       <WarningLines
-        warnings={stageWarnings(warnings, id, null, null, ["instruction", `scripts.${shownTag}`]).filter((w) => partOf(w) === part)}
+        warnings={stageWarnings(warnings, id, null, null, ["instruction", ...s.procedure.map((_, i) => `procedure.${i}`), `scripts.${shownTag}`]).filter((w) => partOf(w) === part)}
         idBase={`sc-${id}-warn`}
       />
       <div {...shown("does")} className="space-y-3">
@@ -1862,6 +1863,18 @@ function ScenarioEditor({
                 idBase={`sc-desc-${id}-warn`}
               />
             </div>
+            <div className="mt-4 empty:hidden">
+              <StepActions
+                idBase={`sc-${id}`}
+                stageId={id}
+                actions={s.procedure}
+                limits={limits}
+                issues={issues}
+                warnings={warnings}
+                readOnly={readOnly}
+                onChange={(procedure) => patch({ procedure })}
+              />
+            </div>
           </div>
 
           <div {...shown("does")} data-place="rose" className={`${SECTION} bg-(--place-tint)/60`}>
@@ -1885,7 +1898,7 @@ function ScenarioEditor({
               </div>
             ) : null}
             {scriptBox(shownTag)}
-            {/* The ways the agent says it, in the language the switch above shows (script
+            {/* The lines the agent says here, in the language the switch above shows (script
                 rebuild §2.3). The old line is in the script box above while that box has no
                 line of its own, so it is not repeated here then. */}
             <div className="mt-4 border-t border-line pt-4">
@@ -1896,6 +1909,7 @@ function ScenarioEditor({
                 tag={shownTag}
                 languageLabel={languageName(shownTag)}
                 first={item.step === 1}
+                hasActions={s.procedure.length > 0}
                 legacy={s.sounds_like}
                 showLegacy={!(shownTag === main && legacy)}
                 readOnly={readOnly}

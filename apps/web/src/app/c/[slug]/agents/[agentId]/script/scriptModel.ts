@@ -74,6 +74,17 @@ export type Section = Required<Omit<ConversationStage, "position" | "otherwise_v
   otherwise_via?: { x: number; y: number } | null;
 };
 
+/** One of a step's actions (D-908), every field filled. */
+export type StepAction = Section["procedure"][number];
+
+/** The actions with one moved, the rest in order; out of range changes nothing. */
+export function moveAction(actions: readonly StepAction[], from: number, to: number): StepAction[] {
+  const next = [...actions];
+  if (from < 0 || to < 0 || from >= next.length || to >= next.length) return next;
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
 export function asSection(stage: ConversationStage): Section {
   return {
     id: stage.id,
@@ -348,10 +359,10 @@ export function validate(script: CallScript, limits: Limits = DEFAULT_LIMITS): I
       add(s.id, "collect", `At most ${limits.maxCollect} details in one step.`);
     }
     if (s.procedure.length > limits.maxProcedureSteps) {
-      add(s.id, "procedure", `At most ${limits.maxProcedureSteps} small steps in one step.`);
+      add(s.id, "procedure", `At most ${limits.maxProcedureSteps} actions in one step.`);
     }
     s.procedure.forEach((p, j) => {
-      if (!p.action.trim()) add(s.id, `procedure-${j}`, "Say what they do here, or remove this small step.");
+      if (!p.action.trim()) add(s.id, `procedure-${j}`, "Say what is done here, or remove this action.");
       else if (chars(collapse(p.action)) > limits.procedureStepMax) {
         add(s.id, `procedure-${j}`, `Keep this under ${limits.procedureStepMax} letters.`);
       }

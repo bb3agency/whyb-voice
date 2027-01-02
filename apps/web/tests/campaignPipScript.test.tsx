@@ -260,7 +260,7 @@ describe("Pip writing a campaign's script", () => {
     fireEvent.change(box, { target: { value: "Make it warmer." } });
     fireEvent.click(rewrite);
     await waitFor(() =>
-      expect(posted(rendered.calls)).toEqual([{ part: "The goal", language: "te-IN", instruction: "Make it warmer." }]),
+      expect(posted(rendered.calls)).toEqual([{ part: "goal", language: "te-IN", instruction: "Make it warmer." }]),
     );
   });
 
@@ -283,6 +283,6 @@ describe("Pip writing a campaign's script", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Rewrite" }));
     expect(await screen.findByText("Pip is still writing this campaign's script.")).toBeTruthy();
-    expect(posted(rendered.calls)).toEqual([{ part: "The goal", language: "te-IN", instruction: "Make it warmer." }]);
+    expect(posted(rendered.calls)).toEqual([{ part: "goal", language: "te-IN", instruction: "Make it warmer." }]);
   });
 });

@@ -1,9 +1,9 @@
 import type { StepExamples } from "@/lib/api/script";
 
 /**
- * A STEP'S EXAMPLES (script rebuild §2.3, §3.2): per call language, 3 to 5 ways the agent
- * says the step, and one line for each hard moment. They replace the single `sounds_like`
- * line, which a step written before them still carries and the editor shows read-only.
+ * A STEP'S EXAMPLES (script rebuild §2.3, §3.2): per call language, 3 to 5 lines the agent says
+ * in the step (`turnLabel`), and one line for each hard moment. They replace the single
+ * `sounds_like` line, which a step written before them still carries and the editor shows read-only.
  *
  * Pure functions, like `scriptModel`: a value in, a value out.
  */
@@ -27,6 +27,21 @@ export const MOMENT_LABEL: Record<Moment, string> = {
   stuck: "If they're stuck",
   busy: "If they're busy",
 };
+
+/** The first three lines of a step that only talks are three moments of it, not one line said three
+ * ways (`step_writer.STEP_INSTRUCTION`); rewritten as versions of one question, the agent loses its
+ * answer. */
+const TALK_TURNS = ["To bring it up", "To bring it up from what they said", "To answer them"] as const;
+
+/** What one line is for. In a step with actions (`procedure`) every line asks for the first action,
+ * so there they are ways of saying one thing. */
+export function turnLabel(at: number, hasActions: boolean): string {
+  return hasActions ? `Way ${at + 1}` : (TALK_TURNS[at] ?? `Line ${at + 1}`);
+}
+
+export function turnsTitle(hasActions: boolean): string {
+  return hasActions ? "Ways it asks for the first action" : "What the agent says here";
+}
 
 /** Says which moment it is, in place of a sample line (the line is in the call's language). */
 export const MOMENT_PLACEHOLDER: Record<Moment, string> = {
@@ -117,7 +132,7 @@ export function exampleProblems(
     const ex = examplesIn(all, tag);
     if (!ex) continue;
     if (ex.turns.filter((t) => t.trim()).length > TURNS_MAX) {
-      out.push({ field: exampleField.list(tag), message: `At most ${TURNS_MAX} ways.` });
+      out.push({ field: exampleField.list(tag), message: `At most ${TURNS_MAX} lines.` });
     }
     ex.turns.forEach((turn, i) => {
       if (length(turn) > max) out.push({ field: exampleField.turn(tag, i), message: `Keep it under ${max} letters.` });
@@ -215,7 +230,7 @@ export function partWarnings(warnings: readonly LineWarning[], part: string): Li
 export function examplesAsk(first: boolean): string {
   const moments = first ? "confused, stuck or busy" : "confused or stuck";
   return (
-    `Write this step's examples: ${TURNS_MIN} to ${TURNS_MAX} different ways the agent says it, ` +
-    `each one action, and one line each for when the caller is ${moments}. Keep the step as it is.`
+    `Write this step's example lines again, and one line each for when the caller is ${moments}. ` +
+    "Keep the step as it is."
   );
 }

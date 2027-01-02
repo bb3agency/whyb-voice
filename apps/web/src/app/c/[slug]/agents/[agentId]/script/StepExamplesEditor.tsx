@@ -24,6 +24,8 @@ import {
   removeTurn,
   setTurn,
   startExamples,
+  turnLabel,
+  turnsTitle,
   warningsAt,
   withExamples,
   type Examples,
@@ -56,6 +58,7 @@ export function StepExamplesEditor({
   tag,
   languageLabel,
   first,
+  hasActions,
   legacy,
   showLegacy = true,
   readOnly = false,
@@ -72,6 +75,8 @@ export function StepExamplesEditor({
   languageLabel: string;
   /** The call's first step, which also has "If they're busy". */
   first: boolean;
+  /** The step has actions (`procedure`), which is what its lines then ask for (`turnLabel`). */
+  hasActions: boolean;
   /** The step's old single example line (`sounds_like`). */
   legacy: string;
   /** False where the old line is already shown in an editable box beside this one. */
@@ -93,7 +98,7 @@ export function StepExamplesEditor({
   if (!held) {
     return (
       <div className="space-y-2" data-testid="examples-empty">
-        <p className={FIELD_LABEL}>Ways the agent says it</p>
+        <p className={FIELD_LABEL}>{turnsTitle(hasActions)}</p>
         {legacyShown && (
           <div className="border-l-2 border-line pl-3">
             <p className="text-meta text-ink-muted">Old example line</p>
@@ -142,23 +147,26 @@ export function StepExamplesEditor({
     <div className="max-w-prose space-y-4 text-body" data-testid="examples">
       <fieldset className="min-w-0">
         <legend className="flex w-full flex-wrap items-baseline justify-between gap-x-2">
-          <span className={FIELD_LABEL}>Ways the agent says it</span>
+          <span className={FIELD_LABEL}>{turnsTitle(hasActions)}</span>
           <span className="text-meta tabular-nums text-ink-muted">
             {written} of {TURNS_MAX}
           </span>
         </legend>
-        <span className={FIELD_HINT}>In {languageLabel}. Each one a little different.</span>
+        <span className={FIELD_HINT}>In {languageLabel}. {hasActions ? "Each one a little different." : "One line for each moment."}</span>
         <WarningLines warnings={blockWarnings} idBase={id("all")} />
         <ol className="mt-2 space-y-2">
           {held.turns.map((turn, i) => {
             const problems = on(exampleField.turn(tag, i));
             const lineWarnings = warningsAt(warnings, stageId, tag, { turn: i }, turn);
+            const name = turnLabel(i, hasActions);
             return (
               <li key={i}>
+                <label className="text-meta text-ink-muted" htmlFor={id(`turn-${i}`)}>
+                  {name}
+                </label>
                 <div className="flex items-start gap-2">
                   <ExampleInput
                     id={id(`turn-${i}`)}
-                    label={`Way ${i + 1}`}
                     value={turn}
                     maxLength={maxLength}
                     readOnly={readOnly}
@@ -170,7 +178,7 @@ export function StepExamplesEditor({
                     <button
                       type="button"
                       className={QUIET_ICON_BUTTON}
-                      aria-label={`Remove way ${i + 1}`}
+                      aria-label={`Remove: ${name}`}
                       disabled={held.turns.length <= TURNS_MIN}
                       title={held.turns.length <= TURNS_MIN ? `Keep at least ${TURNS_MIN}.` : undefined}
                       onClick={() => set(removeTurn(held, i))}
@@ -191,7 +199,7 @@ export function StepExamplesEditor({
               onClick={() => set(addTurn(held))}
             >
               <Plus aria-hidden className="h-3.5 w-3.5" />
-              Add another way
+              {hasActions ? "Add another way" : "Add another line"}
             </button>
           ) : (
             <p className="mt-1 text-meta text-ink-muted">{TURNS_MAX} is the most.</p>
@@ -260,7 +268,6 @@ function MomentField({
 
 function ExampleInput({
   id,
-  label,
   value,
   placeholder,
   maxLength,
@@ -270,8 +277,6 @@ function ExampleInput({
   onChange,
 }: {
   id: string;
-  /** For a screen reader, where no visible label names the box. */
-  label?: string;
   value: string;
   placeholder?: string;
   maxLength: number;
@@ -285,12 +290,11 @@ function ExampleInput({
     .join(" ");
   return (
     <div className="min-w-0 flex-1">
-      {/* Grows with its line where the browser can (`field-sizing`), so a long way is read whole. */}
+      {/* Grows with its line where the browser can (`field-sizing`), so a long one is read whole. */}
       <textarea
         id={id}
         rows={1}
         className={`${FIELD} mt-0.5 field-sizing-content min-h-10 resize-none touch:min-h-11`}
-        aria-label={label}
         value={value}
         placeholder={placeholder}
         maxLength={maxLength}
@@ -355,13 +359,14 @@ function WarningLine({ id, warning }: { id: string; warning: LineWarning }) {
 
 /**
  * A step's examples as written, for reading on a review row: each language Pip wrote, its
- * ways and its moments, with any warning under its line.
+ * lines and its moments, with any warning under its line.
  */
 export function ExamplesReadout({
   stageId,
   examples,
   languages,
   first,
+  hasActions,
   warnings = [],
 }: {
   stageId: string;
@@ -369,6 +374,7 @@ export function ExamplesReadout({
   /** Each tag with its name, in the order to show them. */
   languages: { tag: string; name: string }[];
   first: boolean;
+  hasActions: boolean;
   warnings?: readonly LineWarning[];
 }) {
   const shown = languages.flatMap(({ tag, name }) => {
@@ -382,11 +388,12 @@ export function ExamplesReadout({
         const turns = ex.turns.map((t, i) => ({ t, i })).filter(({ t }) => t.trim());
         return (
           <div key={tag} className="text-meta">
-            <p className="font-semibold text-ink-muted">Ways the agent says it{shown.length > 1 || languages.length > 1 ? ` · ${name}` : ""}</p>
+            <p className="font-semibold text-ink-muted">{turnsTitle(hasActions)}{shown.length > 1 || languages.length > 1 ? ` · ${name}` : ""}</p>
             <ul className="mt-0.5 space-y-0.5">
               {turns.map(({ t, i }) => (
                 <li key={i} className="text-ink [overflow-wrap:anywhere]">
-                  {t}
+                  {hasActions ? null : <span className="text-ink-muted">{turnLabel(i, hasActions)}: </span>}
+                  <span>{t}</span>
                   <WarningLines warnings={warningsAt(warnings, stageId, tag, { turn: i }, t)} idBase={`${stageId}-${tag}-turn-${i}-w`} />
                 </li>
               ))}
