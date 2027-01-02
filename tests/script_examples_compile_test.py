@@ -299,3 +299,11 @@ def test_the_example_led_rules_move_the_platform_revision(monkeypatch: pytest.Mo
         with monkeypatch.context() as patch:
             patch.setattr(module, name, getattr(module, name) + " x")
             assert platform_prompt_revision() != before, name
+
+
+def test_both_forms_of_how_to_speak_forbid_asking_what_was_said() -> None:
+    """FAILS IF: a script with example turns loses the rule the longer form has: told "tomorrow,
+    around three", the agent asked for the time (call of 2 Jan 2027)."""
+    rule = "Never re-ask what they said."
+    assert rule in VOICE_STYLE_GUIDANCE
+    assert rule in EXAMPLE_LED_GUIDANCE
