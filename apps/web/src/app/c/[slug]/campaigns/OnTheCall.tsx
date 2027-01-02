@@ -43,7 +43,8 @@ export function OnTheCall({
   const { session } = useClientRealm();
   // A form's people are for an agent to talk to: a campaign that plays a message takes none.
   const linked = useLinkedForms(session, campaignId);
-  const forms = linked.data?.forms.filter((form) => form.active) ?? [];
+  // Not read: it may have some, so it is asked about all the same.
+  const forms = linked.isError || linked.isPending ? null : linked.data.forms.filter((form) => form.active);
   const [asking, setAsking] = useState(false);
   const switching = useActionFeedback(set, { errorDisplay: "inline" });
   // Held until the forms are read, or a quick press would switch without saying what it stops.
@@ -80,7 +81,7 @@ export function OnTheCall({
                   name={name}
                   checked={on}
                   disabled={held}
-                  onChange={() => (value && forms.length > 0 ? setAsking(true) : set.mutate(value))}
+                  onChange={() => (value && forms?.length !== 0 ? setAsking(true) : set.mutate(value))}
                   className="sr-only"
                 />
                 <Icon aria-hidden className="size-3.75 shrink-0" />
@@ -102,7 +103,12 @@ export function OnTheCall({
           onConfirm={() => set.mutate(true, { onSuccess: () => setAsking(false) })}
         >
           <span className="block">
-            {forms.length === 1 ? `${formName(forms[0]!)} stops` : `Your ${forms.length} linked forms stop`} bringing people here.
+            {forms === null
+              ? "Any form linked to this campaign stops"
+              : forms.length === 1
+                ? `${formName(forms[0]!)} stops`
+                : `Your ${forms.length} linked forms stop`}{" "}
+            bringing people here.
           </span>
           <CalledInstead />
         </ConfirmDialog>

@@ -1,6 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { afterEach, expect, vi } from "vitest";
 
 import { pageMemory } from "@/lib/pageMemory";
 
@@ -68,35 +68,6 @@ afterEach(() => {
 afterEach(cleanup);
 // One test is one visit: the console remembers these only while its page is open.
 afterEach(pageMemory.clear);
-
-/**
- * From 2027 on, every test file begins on 30 December 2026, the end of the year its fixtures are of.
- * A day of another year says its year (`ofAnotherYear`), so on 1 January every "13 Dec" a test looks
- * for would read "13 Dec 2026" with nothing in the product changed. The clock runs from there, and a
- * test that sets its own keeps it.
- */
-const RealDate = Date;
-const behindMs = Math.max(0, RealDate.now() - RealDate.UTC(2026, 11, 30, 6));
-
-class FixtureDate extends RealDate {
-  constructor(...given: [] | [number | string | Date]) {
-    super(...((given.length === 0 ? [FixtureDate.now()] : given) as [number]));
-  }
-  static override now() {
-    return RealDate.now() - behindMs;
-  }
-  static override [Symbol.hasInstance](value: unknown) {
-    return value instanceof RealDate;
-  }
-}
-
-const keepTheYear = () => {
-  if (new RealDate().getFullYear() > 2026 && Date === RealDate) globalThis.Date = FixtureDate as unknown as DateConstructor;
-};
-// For what a test file works out as it loads, and before each test, because `vi.useRealTimers` puts
-// the machine's own clock back.
-keepTheYear();
-beforeEach(keepTheYear);
 
 /**
  * The App Router's client hooks, stubbed at the FRAMEWORK boundary and nowhere else.

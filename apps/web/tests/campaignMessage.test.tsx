@@ -142,6 +142,19 @@ describe("what the call does", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("asks all the same where the linked forms could not be read", async () => {
+    await renderClientPage(
+      campaignPage(),
+      routes(messageView(), {
+        [`/v1/campaigns/${ID}/forms`]: problem(500, { title: "Error", detail: "It broke." }),
+        ...LEAD_CALLING_ROUTES,
+      }),
+    );
+    await waitFor(() => expect(choice("Plays a message").disabled).toBe(false));
+    fireEvent.click(choice("Plays a message"));
+    expect((await screen.findByRole("dialog")).textContent).toContain("Any form linked to this campaign stops bringing people here.");
+  });
+
   it("goes back with the server's words when the choice is refused", async () => {
     await renderClientPage(
       campaignPage(),

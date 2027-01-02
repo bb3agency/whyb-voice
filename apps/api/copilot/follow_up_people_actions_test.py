@@ -247,7 +247,7 @@ async def test_done_twice_marks_once() -> None:
     first = await _propose(tenant_id, "follow_up_person_done", lead_id)
     second = await _propose(tenant_id, "follow_up_person_done", lead_id)
     assert (await _done(tenant_id, first)).applied
-    with pytest.raises(WriteRefusedError, match="not on Needs you"):
+    with pytest.raises(ProblemError, match="not on Needs you"):
         await _done(tenant_id, second)
 
 
@@ -258,7 +258,7 @@ async def test_a_call_that_came_after_the_card_is_never_marked_unseen() -> None:
     later = await s.talk(
         tenant_id, agent_id, lead_id, number, outcome="needs_you", next_step="Ring them"
     )
-    with pytest.raises(WriteRefusedError, match="something new"):
+    with pytest.raises(ProblemError, match="Something new came"):
         await _done(tenant_id, card)
     async with tenant_session(tenant_id) as session:
         state = await session.scalar(

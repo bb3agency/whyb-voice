@@ -8,8 +8,11 @@ import { beforeEach } from "vitest";
 export const SUITE_STARTS_AT = "2026-12-31T06:30:00Z";
 
 const RealDate = globalThis.Date;
-const shift = RealDate.parse(SUITE_STARTS_AT) - RealDate.now();
-const now = () => RealDate.now() + shift;
+const machineNow = RealDate.now;
+const shift = RealDate.parse(SUITE_STARTS_AT) - machineNow();
+/** A test's own `vi.spyOn(Date, "now")` lands on the real date, and is the time as it says it: moved
+ *  by `shift` too, it drifts a day further every day. */
+const now = (): number => (RealDate.now === machineNow || RealDate.now === now ? machineNow() + shift : RealDate.now());
 
 /** A proxy, not a subclass: `Date()` without `new` and `instanceof` go on working. */
 const SuiteDate: DateConstructor = new Proxy(RealDate, {
