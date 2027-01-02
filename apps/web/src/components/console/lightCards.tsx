@@ -134,9 +134,11 @@ export function PlainCard({
   return (
     <section aria-label={title} className={`flex min-w-0 flex-col rounded-[1.125rem] border border-line bg-surface p-4 sm:p-4.5 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <CardName icon={icon} place={place} heading={heading}>
-          {title}
-        </CardName>
+        <div className="min-w-0 flex-1 basis-28">
+          <CardName icon={icon} place={place} heading={heading}>
+            {title}
+          </CardName>
+        </div>
         {end}
       </div>
       {children}

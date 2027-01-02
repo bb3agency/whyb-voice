@@ -6,7 +6,7 @@ import { AfterTheCalls, PeopleOfGroup } from "@/app/c/[slug]/campaigns/SortedPeo
 import type { MyPerson, SortedPerson } from "@/lib/api/sortedPeople";
 
 import { FIXTURE_CAMPAIGN_ID as CAMPAIGN, sortedFixture } from "./campaignFixtures";
-import { renderClientPage, type ApiCall, type Routes } from "./harness";
+import { problem, renderClientPage, type ApiCall, type Routes } from "./harness";
 
 /** A campaign's people after its calls, and what is done with them (D-1413). */
 
@@ -38,6 +38,7 @@ const person = (over: Partial<SortedPerson> = {}): SortedPerson => ({
   call_id: "call-1",
   called_at: "2026-12-30T05:00:00Z",
   said: [{ words: "I have to ask my son first.", at_ms: 42_000 }],
+  to_call: true,
   ...over,
 });
 const REASONS = [
@@ -126,6 +127,54 @@ describe("the undecided of a campaign", () => {
     expect(sent(calls, `${BASE}/sorted/aim`)[0]).toEqual({ group: "undecided" });
   });
 
+  it("opens for the next people once these are booked, with nobody picked any more", async () => {
+    const { calls } = await open({
+      [`POST ${BASE}/sorted/aim`]: { state: "ready", aim: "Ask what they decided.", examples: [] },
+      [`POST ${BASE}/sorted/again`]: { people: 1, left_out: 6, first_day: "2027-01-02", last_day: "2027-01-02" },
+    });
+    const tick = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Pick Lakshmi Devi" });
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole("button", { name: /Agent calls these 1/ }));
+    const dialog = await screen.findByRole("dialog");
+    // The group's days are not those of the one who was ticked.
+    expect(within(dialog).getByText("On the day they gave, or as soon as your calling hours allow.")).toBeTruthy();
+    await within(dialog).findByDisplayValue("Ask what they decided.");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Call them/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent(calls, `${BASE}/sorted/again`)).toHaveLength(1);
+    expect(tick.checked).toBe(false);
+    expect(screen.queryByText(/left out/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Agent calls these 2/ }));
+    expect(await screen.findByRole("dialog", { name: /calls 2 people again/ })).toBeTruthy();
+  });
+
+  it("offers no call with somebody the server would leave out, and no tick", async () => {
+    await open({ [page("undecided")]: { items: [person({ to_call: false })], total: 3 } });
+    expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Pick Lakshmi Devi" })).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Lakshmi Devi" }));
+    const dialog = await screen.findByRole("dialog", { name: "Lakshmi Devi" });
+    expect(within(dialog).queryByRole("button", { name: /Agent calls|My team calls/ })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Interested" })).toBeTruthy();
+  });
+
+  it("says who is reminded, when a colleague has them", async () => {
+    await open({ [page("undecided")]: { items: [person({ with_id: "u3", with_name: "Kiran Teja", to_call: false })], total: 3 } });
+    fireEvent.click(await screen.findByRole("button", { name: "Add result" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Call another day/ }));
+    expect(await screen.findByText(/^Kiran is reminded on /)).toBeTruthy();
+  });
+
+  it("shows only what is under it for a campaign that plays a message, and no failure", async () => {
+    const { container } = await renderClientPage(
+      <PeopleOfGroup slug="acme" campaignId={CAMPAIGN} group="interested">
+        <p>The list</p>
+      </PeopleOfGroup>,
+      { ...routes(), [`${BASE}/sorted`]: problem(422, { type: "https://whybvoice.com/problems/campaign_plays_a_message", kind: "business_rule", title: "No", detail: "This campaign plays a message, so nobody was asked anything." }) },
+    );
+    expect(await screen.findByText("The list")).toBeTruthy();
+    await waitFor(() => expect(container.textContent).toBe("The list"));
+  });
+
   it("leaves the box to the owner when there is nothing to suggest, and calls nobody without words", async () => {
     await open({ [`POST ${BASE}/sorted/aim`]: { state: "none", aim: null, examples: [] } });
     fireEvent.click(await screen.findByRole("button", { name: /Agent calls these 2/ }));
@@ -199,6 +248,22 @@ describe("an owner with nobody else on the account", () => {
     expect(container.textContent).not.toMatch(/team/i);
   });
 
+  it("goes on to the next person when one did not pick up, and says who was never reached", async () => {
+    const results = [...RESULTS, { key: "no_answer", label: "No answer", does: "no_reply" as const }];
+    const { calls } = await open({
+      ...alone,
+      [`${BASE}/sorted`]: sortedFixture({ called: 20, results, groups: { undecided: { ...undecided, given: 0, to_call: 3 } } }),
+      [`${BASE}/my-calls`]: { done: 0, waiting: 2, left_out: 0, people: [mine({}), mine({ id: "p2", name: "Sunitha Rao", place: "not_reached", call_on: null, call_at: null, called_at: null })] },
+      [`POST ${BASE}/sorted/people/p1/result`]: { mark_id: "m3", does: "no_reply", call_on: null },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /I call all 3/ }));
+    const dialog = await screen.findByRole("dialog", { name: "My calls" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /No answer/ }));
+    expect(await within(dialog).findByText("Sunitha Rao")).toBeTruthy();
+    expect(within(dialog).getByText("Not reached yet")).toBeTruthy();
+    await waitFor(() => expect(sent(calls, `${BASE}/sorted/people/p1/result`)).toHaveLength(1));
+  });
+
   it("saves a result with one press, asks for the day first when there is another call, and can take it back", async () => {
     const { calls } = await open({ ...alone, [`POST ${BASE}/sorted/people/p1/result`]: { mark_id: "m2", does: "done", call_on: null }, [`POST ${BASE}/sorted/marks/m2/undo`]: {} });
     fireEvent.click(await screen.findByRole("button", { name: /I call all 3/ }));
@@ -226,6 +291,25 @@ describe("the groups on the progress page", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Not reached/ }));
     expect(await screen.findByRole("button", { name: /Try 7 once more/ })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Lakshmi Devi" })).toBeTruthy();
+  });
+
+  it("calls one who was never reached with the campaign's own script", async () => {
+    const { calls } = await renderClientPage(
+      <ToastProvider>
+        <AfterTheCalls slug="acme" campaignId={CAMPAIGN} onOpen={() => {}} />
+      </ToastProvider>,
+      {
+        ...routes(),
+        [`${BASE}/sorted`]: sortedFixture({ called: 9, team: TEAM, groups: { not_reached: { count: 9, to_call: 7 } } }),
+        [page("not_reached")]: { items: [person({ why: "Busy", reason: "busy", said: [], call_id: null })], total: 9 },
+        [`POST ${BASE}/sorted/again`]: { people: 1, left_out: 0, first_day: "2027-01-03", last_day: "2027-01-03" },
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^Not reached/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Lakshmi Devi" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Agent calls" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Call them" }));
+    await waitFor(() => expect(sent(calls, `${BASE}/sorted/again`)[0]).toMatchObject({ contact_ids: ["p1"], aim: null, when: "day" }));
   });
 
   it("says nothing where nobody was called", async () => {

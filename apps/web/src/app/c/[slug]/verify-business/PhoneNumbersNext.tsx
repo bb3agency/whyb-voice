@@ -21,7 +21,17 @@ export function PhoneNumbersNext({ status }: { status: OwnNumbersStatus }) {
   const sentence =
     numberStage(status) !== "journey"
       ? "Add credit first to get your own number."
-      : step === "ready"
+      : status.business_status === "on_hold"
+        ? "On hold. Our team will contact you."
+        : status.business_status === "rejected"
+          ? "Not approved yet. See what to do."
+          : !status.available
+            ? status.kyc_status !== "verified"
+              ? "Verify your business first."
+              : status.business_status === "accepted"
+                ? "Approved. We are getting your number."
+                : "Next: approval of your business details."
+            : step === "ready"
         ? "Approved. You can pick a number now."
         : step === "business_details"
           ? "Next: approval of your business details."

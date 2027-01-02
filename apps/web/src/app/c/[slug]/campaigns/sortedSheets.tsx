@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Bot, ChevronLeft, ChevronRight, PhoneCall, Quote, Users } from "lucide-react";
 
 import { DatePicker } from "@/components/arc/calendar";
@@ -32,6 +32,16 @@ import { lightGround } from "@/lib/light/palettes";
 import type { Place } from "@/lib/places";
 
 import { AgainOn, HearAt, ResultTiles, SECTION, WideAction, calledName, firstName, useHearing } from "./personParts";
+
+/** Tells once that the action went through. The panel closes by it: one that only drew nothing stayed
+ *  in its place, and the next press opened nothing. */
+function useDone(succeeded: boolean, onDone: () => void) {
+  const tell = useRef(onDone);
+  tell.current = onDone;
+  useEffect(() => {
+    if (succeeded) tell.current();
+  }, [succeeded]);
+}
 
 /** Whom a press takes, and how many they are. */
 export type Taken = { chosen: Chosen; count: number };
@@ -76,7 +86,7 @@ function NextCall({ sorted, examples }: { sorted: SortedPeople; examples: { cont
 }
 
 /** A second call by the agent, which is told what was said on the first and what to do now. */
-export function AgentCallsAgain({ campaignId, sorted, group, taken, onClose }: { campaignId: string; sorted: SortedPeople; group: PeopleGroup; taken: Taken; onClose: () => void }) {
+export function AgentCallsAgain({ campaignId, sorted, group, taken, onClose, onDone }: { campaignId: string; sorted: SortedPeople; group: PeopleGroup; taken: Taken; onClose: () => void; onDone: () => void }) {
   const { session } = useClientRealm();
   // Nobody has spoken with those not reached: the campaign's own goal is the whole of it.
   const spoken = group !== "not_reached";
@@ -88,16 +98,22 @@ export function AgentCallsAgain({ campaignId, sorted, group, taken, onClose }: {
   const [when, setWhen] = useState<"asked" | "day">(spoken ? "asked" : "day");
   const [day, setDay] = useState(addDays(today, 1));
   const book = useCallAgainSorted(session, campaignId);
+  useDone(book.isSuccess, onDone);
+  const { count } = taken;
   const booking = useActionFeedback(book, {
     errorTitle: "Could not book these calls",
     errorDisplay: "inline",
     successToast: (data) =>
       `${formatCountOf(data.people, "person", "people")} will be called${data.first_day === data.last_day ? ` on ${formatDayShort(data.first_day)}` : `, ${formatDayShort(data.first_day)} to ${formatDayShort(data.last_day)}`}`,
-    successDescription: (data) => (data.left_out ? `${formatCount(data.left_out)} were left out: on your do-not-call list, or already to be called.` : undefined),
+    // Out of those the button named: the server's own count is out of everybody in the group.
+    successDescription: (data) => {
+      const out = count - data.people;
+      return out > 0 ? `${formatCount(out)} ${out === 1 ? "was" : "were"} left out: on your do-not-call list, or already to be called.` : undefined;
+    },
   });
-  const { count } = taken;
   const name = sorted.agent.name;
-  const days = sorted.groups[group]?.days;
+  // The days are those of everybody in the group.
+  const days = "group" in taken.chosen && !taken.chosen.reason ? sorted.groups[group]?.days : undefined;
   const making = aims && own === null && (suggested.isPending || suggested.data?.state === "making");
   if (book.isSuccess) return null;
   return (
@@ -172,17 +188,20 @@ export function AgentCallsAgain({ campaignId, sorted, group, taken, onClose }: {
 const MEMBER_PLACES: readonly Place[] = ["rose", "sea", "evening", "festival", "garden", "sunrise"];
 
 /** People shared out evenly among the team, each of whom is told. */
-export function ShareOut({ campaignId, sorted, taken, onClose }: { campaignId: string; sorted: SortedPeople; taken: Taken; onClose: () => void }) {
+export function ShareOut({ campaignId, sorted, taken, onClose, onDone }: { campaignId: string; sorted: SortedPeople; taken: Taken; onClose: () => void; onDone: () => void }) {
   const { session } = useClientRealm();
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(sorted.team.filter((member) => !member.you).map((member) => member.id)));
   const share = useSharePeople(session, campaignId);
+  useDone(share.isSuccess, onDone);
+  const chosen = sorted.team.filter((member) => on.has(member.id));
+  // Nobody is told of what they gave themselves.
+  const toTell = chosen.filter((member) => !member.you).length;
   const sharing = useActionFeedback(share, {
     errorTitle: "Could not share them",
     errorDisplay: "inline",
-    successToast: (data) => `${formatCountOf(data.people, "person", "people")} shared. Each was told.`,
+    successToast: (data) => `${formatCountOf(data.people, "person", "people")} ${toTell ? "shared. Each was told." : data.people === 1 ? "is yours to call" : "are yours to call"}`,
   });
   const { count } = taken;
-  const chosen = sorted.team.filter((member) => on.has(member.id));
   const each = (id: string) => {
     const at = chosen.findIndex((member) => member.id === id);
     return Math.floor(count / chosen.length) + (at < count % chosen.length ? 1 : 0);
@@ -200,7 +219,7 @@ export function ShareOut({ campaignId, sorted, taken, onClose }: { campaignId: s
       description={count === 1 ? "They call from their own phone." : "Shared evenly. They call from their own phones."}
       footer={
         <div className="flex grow flex-wrap items-center justify-between gap-3">
-          <p className="text-meta text-ink-muted">Each is told now, by notification and email</p>
+          <p className="text-meta text-ink-muted">{chosen.length && !toTell ? "They go on your own list" : "Each is told now, by notification and email"}</p>
           <ActionButton type="button" status={sharing.status} retryable={sharing.retryable} disabled={!chosen.length} onClick={() => sharing.run({ ...taken.chosen, user_ids: chosen.map((member) => member.id) })}>
             <Users aria-hidden className="h-4 w-4" /> Share {formatCountOf(count, "person", "people")}
           </ActionButton>
@@ -363,7 +382,7 @@ export function TheirWords({
               Add result
             </ActionButton>
           </div>
-        ) : mayDecide && !held ? (
+        ) : mayDecide && !held && person.to_call ? (
           <div className="grid grow grid-cols-2 gap-2">
             <WideAction icon={Bot} label="Agent calls" main={group !== "interested"} onPress={onAgent} />
             <WideAction icon={alone ? PhoneCall : Users} label={alone ? "I call" : "My team calls"} main={group === "interested"} onPress={onTeam} />
@@ -432,7 +451,7 @@ export function TheirWords({
 }
 
 /** What came of a call somebody of the team made on their own phone. */
-export function HowItWent({ campaignId, sorted, person, onClose }: { campaignId: string; sorted: SortedPeople; person: SortedPerson; onClose: () => void }) {
+export function HowItWent({ campaignId, sorted, person, onClose, onDone }: { campaignId: string; sorted: SortedPeople; person: SortedPerson; onClose: () => void; onDone: () => void }) {
   const { session } = useClientRealm();
   const [chosen, setChosen] = useState<OwnResult | null>(null);
   const [day, setDay] = useState<string | null>(null);
@@ -440,6 +459,10 @@ export function HowItWent({ campaignId, sorted, person, onClose }: { campaignId:
   const undo = useUndoMark(session, campaignId);
   const undoing = useActionFeedback(undo, { errorTitle: "Could not take it back" });
   const write = useWriteResult(session, campaignId);
+  useDone(write.isSuccess, onDone);
+  // Whoever has them is reminded, which may be somebody else than the owner who writes this.
+  const holder = sorted.team.find((member) => member.id === person.with_id);
+  const reminded = !holder || holder.you ? "You are" : `${holder.name.split(" ")[0]} is`;
   const writing = useActionFeedback(write, {
     errorTitle: "Could not save how it went",
     errorDisplay: "inline",
@@ -461,7 +484,7 @@ export function HowItWent({ campaignId, sorted, person, onClose }: { campaignId:
       title={`How did it go with ${calledName(person)}?`}
       footer={
         <div className="flex grow flex-wrap items-center justify-between gap-3">
-          <p className="text-meta text-ink-muted">{!chosen ? "Choose what came of it" : again ? `You are reminded on ${formatDayShort(on)}` : chosen.does === "done" ? "Counted as a result of this campaign" : chosen.does === "stop" ? "Taken off the list" : "Stays on the list"}</p>
+          <p className="text-meta text-ink-muted">{!chosen ? "Choose what came of it" : again ? `${reminded} reminded on ${formatDayShort(on)}` : chosen.does === "done" ? "Counted as a result of this campaign" : chosen.does === "stop" ? "Taken off the list" : "Stays on the list"}</p>
           <ActionButton type="button" status={writing.status} retryable={writing.retryable} disabled={!chosen} onClick={() => chosen && writing.run({ person: person.id, key: chosen.key, call_on: again ? on : null, note: note.trim() || null })}>
             Save
           </ActionButton>

@@ -54,6 +54,7 @@ from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.papers_news import whatsapp_answer
 from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resolve_destination
 
 log = get_logger(__name__)
@@ -118,8 +119,29 @@ def whatsapp_variables(journey: Journey) -> tuple[str, str]:
     return journey.client, WHATSAPP_STEP[journey.step]
 
 
+def turned_down(journey: Journey) -> bool:
+    """Is a fresh certificate asked for because the last one was not accepted?"""
+    return (
+        journey.step == "certificate"
+        and journey.application is not None
+        and journey.application.status == "rejected"
+    )
+
+
 async def _whatsapp(tenant_id: UUID, journey: Journey) -> bool:
-    """To an owner who agreed to WhatsApp, once the approved template is named in the console."""
+    """To an owner who agreed to WhatsApp. The phone company's answer has a message of its own; the
+    other steps go once their approved template is named in the console."""
+    if journey.step == "number":
+        return await whatsapp_answer(
+            tenant_id, passed=True, business=journey.client, do="Choose your number"
+        )
+    if turned_down(journey):
+        return await whatsapp_answer(
+            tenant_id,
+            passed=False,
+            business=journey.client,
+            do="Send a fresh, clear copy of your certificate",
+        )
     settings = get_settings()
     template = settings.whatsapp_template_new_number
     if not settings.whatsapp_enabled or not template:
@@ -153,14 +175,26 @@ def compose(journey: Journey) -> tuple[str, list[str], str] | None:
         case "certificate":
             assert journey.task is not None and journey.task.certificate_wanted is not None
             paper = CERTIFICATE_WORDS[journey.task.certificate_wanted]
+            if turned_down(journey):
+                return (
+                    "Your phone number is not approved yet",
+                    [
+                        "We sent your certificate for approval, and it was not accepted.",
+                        "Send a fresh, clear copy. We send it again for you at once.",
+                    ],
+                    "Send it again",
+                )
             return (
                 "One more paper for your phone number",
                 [f"To rent your new number we need your {paper}.", "A clear PDF is best."],
                 "Send it",
             )
         case "number" if journey.buys_for_itself:
-            lines = ["Your business is approved for a phone number.", "Choose the one you want."]
-            return "Choose your phone number", lines, "Choose a number"
+            lines = [
+                "You can now have a phone number in your business's own name.",
+                "Choose the one you want.",
+            ]
+            return "Your business is approved", lines, "Choose your number"
         case "confirm":
             lines = [
                 f"Your new number is {number}.",
@@ -185,6 +219,9 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         if composed is None:
             return "superseded"
         subject, lines, button = composed
+        approved = journey.step == "number" and not payload.get("approved_before")
+        if journey.step == "number" and not approved:
+            subject = "Choose your phone number"
         task = journey.task
         assert task is not None and task.told_at is not None
         await post_bell(
@@ -200,15 +237,25 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     if not recipients:
         alert("WORKER_DELIVERY", "new_number_notice_no_address", tenant_id=str(tenant_id))
         return "no_address"
+    refused = turned_down(journey)
     message = product_email(
-        look="number",
+        look="check" if refused else "number",
+        tag=("Approved", "brand")
+        if approved
+        else ("Not approved yet", "warn")
+        if refused
+        else None,
+        facts=[("What to send", CERTIFICATE_WORDS[task.certificate_wanted])]
+        if refused and task.certificate_wanted
+        else (),
         subject=subject,
         preheader=lines[0],
         heading=subject,
         lines=lines,
         cta=button,
         url=f"{CONSOLE_BASE}/c/{journey.slug}/phone-number",
-        note=task.ask_note or None,
+        # Refused, the words above already say what our own note to the client says.
+        note="Our team has been told and can help you." if refused else task.ask_note or None,
         reason=account_reason(journey.client),
     )
     transport = get_transport(EmailPurpose.NOTIFICATIONS)

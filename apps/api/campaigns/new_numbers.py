@@ -390,10 +390,12 @@ async def tell_client(
     engine: EngineName | None = None,
     certificate: CertificateKind | None = None,
     note: str | None = None,
+    approved_before: bool = False,
 ) -> Journey:
     """Write to the client about the one thing that is its turn, starting its journey if it has
     none. `certificate` asks for a further certificate, which makes that its turn. `engine` is the
-    platform to plan for where none was chosen: a client that has its own stays on it."""
+    platform to plan for where none was chosen: a client that has its own stays on it.
+    `approved_before`: it has heard of its approval, and only the choosing is new."""
     planned = (await read_journey(session, tenant_id=tenant_id, prefer=engine)).engine
     await start(session, tenant_id=tenant_id, engine=planned)
     if certificate is not None:
@@ -432,7 +434,11 @@ async def tell_client(
     await enqueue_outbox(
         session,
         job="notify_new_number",
-        payload={"tenant_id": str(tenant_id), "step": journey.step},
+        payload={
+            "tenant_id": str(tenant_id),
+            "step": journey.step,
+            "approved_before": approved_before,
+        },
     )
     return await read_journey(session, tenant_id=tenant_id)
 

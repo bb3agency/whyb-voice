@@ -26,6 +26,7 @@ from apps.api.campaigns import new_number_papers, new_numbers
 from apps.api.campaigns.carrier_accounts import read_carrier_account
 from apps.api.campaigns.new_numbers import Journey, Step, Turn
 from apps.api.campaigns.number_pricing import attested_price_inr
+from apps.api.campaigns.papers_news import owner_contact
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.kyc_documents import KycDocumentRow
 from apps.api.compliance.trial_access import refuse_trial_numbers
@@ -245,8 +246,18 @@ class CarrierAccountOut(Strict):
     closed_at: datetime | None
 
 
+class ContactOut(Strict):
+    """The client's owner: whom to ring when its documents are not taken. Operators only."""
+
+    name: str | None
+    phone: str | None
+    email: str | None
+
+
 class JourneyDetailOut(Strict):
     journey: JourneyOut
+    #: None for a client with no owner who can sign in.
+    contact: ContactOut | None = None
     #: None until the client's first payment, or its first filing, makes one.
     carrier_account: CarrierAccountOut | None = None
     #: Exactly what is sent.
@@ -434,6 +445,7 @@ async def read_one_new_number(
         )
         rows = await new_numbers.certificates(scoped, tenant_id=tenant_id)
         own = await read_carrier_account(scoped, tenant_id=tenant_id)
+        owner = await owner_contact(scoped, tenant_id=tenant_id)
     await record_admin_tenant_read(
         session, request=request, principal=principal, tenant_id=tenant_id
     )
@@ -443,6 +455,9 @@ async def read_one_new_number(
             wanted = await number_papers().wanted()
     return JourneyDetailOut(
         journey=_journey_out(journey),
+        contact=ContactOut(name=owner.name, phone=owner.phone, email=owner.email)
+        if owner is not None
+        else None,
         legal_name=journey.kyc.legal_business_name,
         papers=[
             PaperOut(id=row.id, kind=row.kind, filename=row.filename, content_type=row.content_type)

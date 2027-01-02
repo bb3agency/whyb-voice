@@ -75,13 +75,9 @@ export function NewNumberWords({ task }: { task: NewNumber }) {
   return <FromUs note={task.note} />;
 }
 
-/**
- * Is getting the number done on the buying screen (`OwnNumbersJourney`) now? Where a business buys
- * its own, its papers being checked and its choice of number are steps of that screen, so the task
- * is not drawn beside it saying less.
- */
-export function doneByBuying(task: NewNumber): boolean {
-  return task.e164 === null && (task.step === "waiting" || task.step === "choose");
+/** Still on the way to a number, which `NumberPath` draws: what is left here begins with one. */
+export function onTheWay(task: NewNumber): boolean {
+  return task.e164 === null && ["business", "certificate", "waiting", "choose"].includes(task.step);
 }
 
 function Body({ task }: { task: NewNumber }) {
@@ -192,7 +188,7 @@ const CERTIFICATE_LEAD: Record<CertificateKind, string> = {
   registration: "We need your company or Udyam certificate.",
 };
 
-function Certificate({ wanted }: { wanted: CertificateKind }) {
+export function Certificate({ wanted }: { wanted: CertificateKind }) {
   const { session } = useClientRealm();
   const upload = useUploadKycDocument(session);
   useActionFeedback(upload, { errorDisplay: "inline", successToast: "Certificate sent" });

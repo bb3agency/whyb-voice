@@ -1,7 +1,8 @@
 """What our own team is told as it happens (D-1301): a client signed up, a client paid (D-1308),
-and how a payment dispute ended. Promised through the outbox in the transaction that did it, written
-and sent by `workers/team_news.tell_our_team`. News only: what somebody must act on is an alarm
-(`core/alerting.alert`), which has its own mail and its own list."""
+how a payment dispute ended, and a client whose documents the phone company did not take (D-1421).
+Promised through the outbox in the transaction that did it, written and sent by
+`workers/team_news.tell_our_team`. The documents are an alarm too (`core/alerting.alert`), which
+lists them until they are settled; this is the message that says whom to ring."""
 
 from __future__ import annotations
 
@@ -52,6 +53,19 @@ async def owe_client_paid(
     )
 
 
+async def owe_papers_trouble(
+    session: AsyncSession, *, tenant_id: UUID, status: str, dedupe_key: str
+) -> None:
+    """A client's documents were turned down, suspended or have lapsed where its phone number is
+    rented. `dedupe_key` names the change, so each is told once."""
+    await enqueue_outbox_once(
+        session,
+        job=TEAM_NEWS_JOB,
+        payload={"kind": "papers_trouble", "tenant_id": str(tenant_id), "status": status},
+        dedupe_key=f"team-news:papers:{dedupe_key}",
+    )
+
+
 async def owe_dispute_ended(
     session: AsyncSession, *, tenant_id: UUID, outcome: str, amount_inr: Decimal, dedupe_key: str
 ) -> None:
@@ -69,4 +83,10 @@ async def owe_dispute_ended(
     )
 
 
-__all__ = ["TEAM_NEWS_JOB", "owe_client_paid", "owe_dispute_ended", "owe_signed_up"]
+__all__ = [
+    "TEAM_NEWS_JOB",
+    "owe_client_paid",
+    "owe_dispute_ended",
+    "owe_papers_trouble",
+    "owe_signed_up",
+]

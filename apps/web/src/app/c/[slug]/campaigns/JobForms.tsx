@@ -12,6 +12,7 @@ import { FIELD, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, forma
 import type { CampaignProgress } from "@/lib/api/campaigns";
 import { useCampaigns } from "@/lib/api/campaigns";
 import { useOwnAccess } from "@/lib/api/hooks";
+import { useLeadCalling } from "@/lib/api/leadCalling";
 import { useLinkSource, useLinkedForms, useUnlinkSource, type LinkedForm } from "@/lib/api/linkedForms";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
@@ -44,7 +45,7 @@ export function JobForms({ campaignId, status }: { campaignId: string; status: C
               <h3 id="job-forms" className="text-body font-semibold text-ink">
                 Linked forms
               </h3>
-              <p className="text-meta text-ink-muted">Fill one in, get a call.</p>
+              <p className="text-meta text-ink-muted">{refusal ?? "Fill one in, get a call."}</p>
             </div>
             <button
               type="button"
@@ -144,7 +145,7 @@ function FormRow({
           </Link>
         </p>
       ) : null}
-      {doing === "fields" ? <FormFieldsDrawer campaignId={campaignId} form={form} onClose={close} /> : null}
+      {doing === "fields" ? <FormFieldsDrawer form={form} onClose={close} /> : null}
       {doing === "address" ? <NewAddressDrawer form={form} onClose={close} /> : null}
       {doing === "move" ? <MoveForm campaignId={campaignId} form={form} onClose={close} /> : null}
       {doing === "unlink" ? <UnlinkForm campaignId={campaignId} form={form} onClose={close} /> : null}
@@ -174,6 +175,8 @@ function UnlinkForm({ campaignId, form, onClose }: { campaignId: string; form: L
   const own = useOwnWords();
   const unlink = useUnlinkSource(session, campaignId);
   const unlinking = useActionFeedback(unlink, { errorDisplay: "inline", successToast: "Form unlinked" });
+  const followUp = useLeadCalling(session).data?.new_leads_follow_up;
+  const taker = `“${followUp?.name ?? `Call new ${own.people}`}”`;
   return (
     <ConfirmDialog
       title={`Unlink ${formName(form)}?`}
@@ -184,7 +187,11 @@ function UnlinkForm({ campaignId, form, onClose }: { campaignId: string; form: L
       onCancel={onClose}
       onConfirm={() => unlink.mutate(form.id, { onSuccess: onClose })}
     >
-      <span className="block">“Call new {own.people}” calls whoever fills it in from now on.</span>
+      <span className="block">
+        {followUp && followUp.status !== "live"
+          ? `${taker} is ${followUp.status === "paused" ? "paused" : "off"}, so whoever fills it in from now on is saved and not called.`
+          : `${taker} calls whoever fills it in from now on.`}
+      </span>
       {form.waiting > 0 ? (
         <span className="block">
           {people(form.waiting)} it brought {form.waiting === 1 ? "stays" : "stay"} on this campaign.

@@ -252,7 +252,8 @@ async def calls_again(session: AsyncSession, *, user_id: UUID | None) -> list[Be
             kind="reminder",
             title=f"{counted(int(people), 'person', 'people')} to call again today",
             detail=None,
-            href=f"/campaigns/{campaign_id}",
+            # The tab with the button that starts their calls (`campaigns/people_moves.mine_href`).
+            href=f"/campaigns/{campaign_id}?tab=undecided",
             occurred_at=datetime.combine(day, DEFAULT_WINDOW[0], tzinfo=IST),
             tone="warning",
         )

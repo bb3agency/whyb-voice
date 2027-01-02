@@ -7,12 +7,12 @@ import type { LeadSource } from "@/lib/api/leadSources";
 
 import { formName } from "../campaigns/formParts";
 import { CopyRow } from "./IssuedSecretNotice";
-import { secretInAddress } from "./sourceKinds";
+import { META_SOURCE, secretInAddress } from "./sourceKinds";
 
 /**
  * What whoever sets the form up asks for: where it posts, and which secret we hold. An address that
  * carries its secret was shown once and is refused without it, so there is a new one to issue and
- * nothing here to copy.
+ * nothing here to copy. Meta signs what it sends with its app's secret and sends no header of ours.
  */
 export function SourceAddress({
   source,
@@ -53,7 +53,7 @@ export function SourceAddress({
           <>
             <p className="text-ink">Send these to whoever looks after your form.</p>
             <CopyRow label="Address" value={`${API_BASE}${source.ingest_path}`} copyLabel="Copy the address" />
-            {header ? <CopyRow label="Name of the header" value={header} copyLabel="Copy header name" hint="Your form sends the secret under this name, every time." /> : null}
+            {header && source.source !== META_SOURCE ? <CopyRow label="Name of the header" value={header} copyLabel="Copy header name" hint="Your form sends the secret under this name, every time." /> : null}
           </>
         )}
         {/* The fingerprint, never the secret: enough to tell which key we hold. */}

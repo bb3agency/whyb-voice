@@ -35,7 +35,7 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
 
 /** The day they were taken, in their address: a browser keeps a picture for hours, and would show the
  *  screens as they were. Change it with the pictures. */
-const TAKEN = "2026-12-29";
+const TAKEN = "2027-01-02";
 
 export function Screens() {
   const [chosen, setChosen] = useState(0);

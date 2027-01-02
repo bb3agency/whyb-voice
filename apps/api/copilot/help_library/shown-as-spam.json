@@ -16,7 +16,7 @@
   "steps": [
     "Ask the people you call to save your number.",
     "If they blocked it, ask them to take it off their blocked list.",
-    "Open [[Inbound]], then [[Phone numbers]]. Beside [[Shown as spam?]], press [[See them]], then use [[Register with Hiya]]. It is free.",
+    "Open [[Phone numbers]]. Beside [[Shown as spam?]], press [[See them]], then use [[Register with Hiya]]. It is free.",
     "Pause calls from that number until the label goes."
   ],
   "notes": [

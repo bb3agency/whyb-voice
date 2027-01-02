@@ -100,7 +100,10 @@ function FileOrSite({ sourceId, write }: { sourceId: string; write: WriteAccess 
       />
     );
   }
-  if (left || uploads.isPending || sites.isPending) return <RecordLoading list="knowledge" />;
+  // A list kept from another page may be older than this source (a link to one just added): what is not in
+  // it is called gone only once it has been read again.
+  const looking = [uploads, sites].some((read) => read.isPending || (read.isFetching && !read.isFetchedAfterMount));
+  if (left || looking) return <RecordLoading list="knowledge" />;
   const failed = uploads.error ?? sites.error;
   return (
     <Top back={home} title={failed ? "Did not load" : "Not here any more"}>

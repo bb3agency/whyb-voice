@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ToastProvider } from "@/components/arc/toast";
@@ -21,7 +21,7 @@ import {
   type ApiCall,
   type Routes,
 } from "./harness";
-import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES } from "./fixtures/forwarding";
+import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES, WHATSAPP_ALERTS_ON } from "./fixtures/forwarding";
 import { newNumber } from "./fixtures/newNumbers";
 
 /**
@@ -194,14 +194,14 @@ describe("what the page shows for the account's state", () => {
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
 
-  it("once paid: shows the three steps with the server's step marked next", async () => {
+  it("once paid: shows the whole way, with the one thing to do now", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
       routes(status({ step: "verify_business", kyc_status: "not_started", business_status: null })),
     );
-    const next = await screen.findByText("Next step");
-    expect(next.closest("li")?.textContent).toContain("Verify your business");
-    expect(screen.getAllByText("Next step")).toHaveLength(1);
+    const now = await screen.findByText("Verify it");
+    expect(now.closest("li")?.getAttribute("aria-current")).toBe("step");
+    expect(document.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "Add credit" })).toBeNull();
   });
 
@@ -212,75 +212,62 @@ describe("what the page shows for the account's state", () => {
   });
 });
 
-describe("the three steps, as the server names them", () => {
-  it("sends an unverified business to verify first, with the later steps waiting", async () => {
+/** What each of the three stops says: its name and its state. */
+async function stops(): Promise<string[]> {
+  const list = await screen.findByRole("list", { name: "The way to your number" });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((stop) => stop.textContent ?? "");
+}
+
+describe("the way to a number, as the server says it", () => {
+  it.each<[string, Partial<OwnNumbersStatus>, [string, string, string], string]>([
+    ["not verified", { step: "verify_business", kyc_status: "not_started", business_status: null }, ["Verify it", "Comes next", "Comes last"], "Needs your certificate and the owner's ID."],
+    ["with our reviewer", { step: "verify_business", kyc_status: "in_review", business_status: null }, ["Being checked", "Comes next", "Comes last"], "We are checking your papers"],
+    ["turned down by us", { step: "verify_business", kyc_status: "rejected", business_status: null }, ["Not verified", "Comes next", "Comes last"], "We could not verify your business"],
+    ["papers going out", { step: "business_details", business_status: "none" }, ["Verified", "Going out now", "Comes last"], "We are sending your papers"],
+    ["papers being checked", { step: "business_details", business_status: "submitted" }, ["Verified", "Being checked", "Comes last"], "Your papers are being checked"],
+    ["not paid", { paid: false, step: "business_details", business_status: "none" }, ["Verified", "After you add credit", "Comes last"], "Add credit to go on"],
+    ["turned down", { step: "business_details", business_status: "rejected" }, ["Verified", "Not approved yet", "Comes last"], "Our team is looking at why, and will contact you."],
+    ["on hold", { step: "business_details", business_status: "on_hold" }, ["Verified", "On hold", "Comes last"], "Our team is sorting it out, and will contact you."],
+    ["approved, no price yet", { step: "price", inr_per_month: null }, ["Verified", "Approved", "Not on sale yet"], "Numbers are not on sale yet. We will tell you."],
+    ["approved", {}, ["Verified", "Approved", "Choose it"], "Approved. Choose your number"],
+  ])("%s", async (_name, over, [business, approval, number], said) => {
+    await renderClientPage(<PhoneNumberPage />, routes(status(over)));
+    const shown = await stops();
+    expect(shown).toHaveLength(3);
+    [business, approval, number].forEach((words, i) => expect(shown[i]).toContain(words));
+    expect(screen.getByText(said)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Show numbers" }) !== null).toBe(number === "Choose it");
+    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+  });
+
+  it("sends an unverified business to verify", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
       routes(status({ step: "verify_business", kyc_status: "not_started", business_status: null })),
     );
     const link = await screen.findByRole("link", { name: "Verify your business" });
     expect(link.getAttribute("href")).toContain("/c/acme/verify-business");
-    expect(screen.getAllByText("Waiting")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
 
-  it("asks nothing of the owner while the documents are with the review team", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "verify_business", kyc_status: "in_review", business_status: null })),
-    );
-    expect(await screen.findByText("Your documents are with our review team.")).toBeTruthy();
+  it("gives a refusal a way to reach us, and no way to edit what was sent", async () => {
+    await renderClientPage(<PhoneNumberPage />, routes(status({ step: "business_details", business_status: "rejected" })));
+    expect(await screen.findByRole("button", { name: "Talk to us" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Verify your business" })).toBeNull();
-    expect(screen.queryByText("Next step")).toBeNull();
   });
 
-  it("says the business details are sent for the owner and offers no send", async () => {
+  it("promises WhatsApp only to those who agreed to it", async () => {
+    const waiting = status({ step: "business_details", business_status: "submitted" });
+    await renderClientPage(<PhoneNumberPage />, routes(waiting));
+    expect(await screen.findByText("WhatsApp")).toBeTruthy();
+    cleanup();
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "none" })),
+      routes(waiting, { "/v1/compliance/whatsapp-alerts": { ...WHATSAPP_ALERTS_ON, status: "none" } }),
     );
-    expect(await screen.findByText("We send them for approval. Nothing for you to do.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
-    // Nothing for the owner to do, so the step waits rather than reading as theirs.
-    expect(screen.queryByText("Next step")).toBeNull();
-  });
-
-  it("says the details are being checked", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "submitted" })),
-    );
-    expect(await screen.findByText("Being checked.")).toBeTruthy();
-  });
-
-  it("tells a business that has not paid that its details go once it does", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ paid: false, step: "business_details", business_status: "none" })),
-    );
-    expect(await screen.findByText("We send them once you add credit.")).toBeTruthy();
-  });
-
-  it("gives a rejection a way to have it corrected", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(
-        status({
-          step: "business_details",
-          business_status: "rejected",
-        }),
-      ),
-    );
-    // The details sent are the verified ones, which the owner can no longer edit.
-    expect(await screen.findByRole("button", { name: "Ask us to correct them" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Verify your business" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
-  });
-
-  it("says numbers are not on sale yet while no price is set", async () => {
-    await renderClientPage(<PhoneNumberPage />, routes(status({ step: "price", inr_per_month: null })));
-    expect(await screen.findByText("Not on sale yet. We will tell you.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Show numbers" })).toBeNull();
+    expect((await screen.findByRole("link", { name: "Add WhatsApp" })).getAttribute("href")).toContain("/settings/alerts");
+    expect(screen.queryByText("WhatsApp")).toBeNull();
   });
 });
 
@@ -889,9 +876,9 @@ describe("what stands under the numbers (D-1229)", () => {
       }),
     );
     const get = await enabledButton("Get a number");
-    expect(screen.queryByText("Get a phone number in your business's name")).toBeNull();
+    expect(screen.queryByText("Your new phone number")).toBeNull();
     fireEvent.click(get);
-    expect(screen.getByText("Get a phone number in your business's name")).toBeTruthy();
+    expect(screen.getByText("Your new phone number")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Change: Calls at the same time" }));
     expect(screen.getByText("2 are always yours, the rest when lines are free.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Need more? Ask us." })).toBeTruthy();
@@ -906,7 +893,7 @@ describe("what stands under the numbers (D-1229)", () => {
       <PhoneNumberPage />,
       routes(status({ unconfirmed_number: "+918012345672" }), { "/v1/campaigns/numbers": [number] }),
     );
-    expect(await screen.findByText("Get a phone number in your business's name")).toBeTruthy();
+    expect(await screen.findByText("Your new phone number")).toBeTruthy();
   });
 });
 
@@ -973,7 +960,7 @@ describe("white label", () => {
       status({ step: "price", inr_per_month: null }),
     ]) {
       const { unmount } = await renderClientPage(<PhoneNumberPage />, routes(own));
-      await screen.findByText("Get a phone number in your business's name");
+      await screen.findByText("Your new phone number");
       expect(document.body.textContent ?? "").not.toMatch(/bolna/i);
       unmount();
     }
@@ -997,7 +984,7 @@ describe("accessibility", () => {
         }),
       ),
     );
-    await screen.findByRole("button", { name: "Ask us to correct them" });
+    await screen.findByRole("button", { name: "Talk to us" });
     await expectNoA11yViolations(container, "phone-number: business details rejected");
   });
 });

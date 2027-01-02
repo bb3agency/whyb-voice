@@ -203,6 +203,24 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         ),
     ),
     Screen(
+        route="/c/{slug}/phone-number",
+        name="Phone numbers",
+        group=None,
+        summary=(
+            "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
+            "it, calls at once, the save-our-number message), and the business's existing "
+            "number forwarded to one of them (phone codes, the forwarding test)."
+        ),
+        aliases=(
+            "phone number",
+            "forwarding",
+            "existing number",
+            "call forwarding",
+            "forward my number",
+            "test forwarding",
+        ),
+    ),
+    Screen(
         route="/c/{slug}/knowledge",
         name="Knowledge",
         group=KNOWLEDGE,
@@ -261,24 +279,6 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         group=INBOUND,
         summary="What each number says when called, and in whose voice.",
         aliases=("incoming calls",),
-    ),
-    Screen(
-        route="/c/{slug}/phone-number",
-        name="Phone numbers",
-        group=INBOUND,
-        summary=(
-            "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
-            "it, calls at once, the save-our-number message), and the business's existing "
-            "number forwarded to one of them (phone codes, the forwarding test)."
-        ),
-        aliases=(
-            "phone number",
-            "forwarding",
-            "existing number",
-            "call forwarding",
-            "forward my number",
-            "test forwarding",
-        ),
     ),
     Screen(
         route="/c/{slug}/settings/line-protection",
@@ -800,7 +800,7 @@ def render_directory() -> str:
         "\n"
         "HOW TO USE THIS LIST:\n"
         '- Asked WHERE something is, name it and where it sits: "Call-backs, under Calls '
-        'in the left sidebar". Under Settings it is a row; elsewhere, a tab.\n'
+        'in the left sidebar". Under Settings it is a card; elsewhere, a tab.\n'
         '- THEY WILL NOT USE OUR NAME FOR IT. Match their words against "Also asked for '
         "as\" (to pay, top up or recharge, or for an invoice or this month's cost, means "
         "Billing), then say our name and theirs. Never invent a screen name, "

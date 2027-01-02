@@ -1,0 +1,36 @@
+{
+  "phrases": {
+    "the day after tomorrow": { "days": 2 },
+    "day after tomorrow": { "days": 2 },
+    "tomorrow": { "days": 1 },
+    "the day before yesterday": { "days": -2 },
+    "day before yesterday": { "days": -2 },
+    "yesterday": { "days": -1 },
+    "today": { "days": 0 },
+    "tonight": { "days": 0, "part": "night" },
+    "this morning": { "days": 0, "part": "morning" },
+    "this afternoon": { "days": 0, "part": "afternoon" },
+    "this evening": { "days": 0, "part": "evening" },
+    "last night": { "days": -1, "part": "night" },
+    "this week": { "weeks": 0 },
+    "next week": { "weeks": 1 },
+    "last week": { "weeks": -1 },
+    "this month": { "months": 0 },
+    "next month": { "months": 1 },
+    "last month": { "months": -1 },
+    "this year": { "years": 0 },
+    "next year": { "years": 1 },
+    "last year": { "years": -1 }
+  },
+  "parts": ["morning", "afternoon", "evening", "night"],
+  "leading": ["by", "from", "until", "till", "before", "after", "since", "for", "on", "in", "during", "around", "of", "about", "than", "to", "through"],
+  "spoken_of_by": ["is", "was", "works", "suits", "would"],
+  "leading_wide": ["early", "late", "mid", "all"],
+  "said": {
+    "day": ["on {day}", "{day}"],
+    "part": ["on the {part} of {day}", "the {part} of {day}"],
+    "week": ["in the week of {day}", "the week of {day}"],
+    "month": ["in {month}", "{month}"],
+    "year": ["in {year}", "{year}"]
+  }
+}

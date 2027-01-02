@@ -965,6 +965,9 @@ async def test_the_test_says_whatsapp_is_waiting_for_meta(
         "payment_received": "approved",
         "campaign_round": "approved",
         "system_alarm": "approved",
+        "check_passed": "approved",
+        "check_failed": "approved",
+        "client_kyc_failed": "approved",
     }
     assert screen["told_by_whatsapp"] == 0
 

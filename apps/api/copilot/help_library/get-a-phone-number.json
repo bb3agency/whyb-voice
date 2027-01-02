@@ -19,7 +19,7 @@
   ],
   "answer": "Get it on the Phone numbers screen, once you have added credit and your business is verified. It is registered to your business, not to us.",
   "steps": [
-    "Open [[Inbound]], then [[Phone numbers]]. If you already have a number, press [[Get a number]].",
+    "Open [[Phone numbers]]. If you already have a number, press [[Get a number]].",
     "If it says [[Ask for a number]], press it. We get the number for you and show each step here.",
     "If you can choose one yourself, pick a city and press [[Show numbers]]. Press [[Buy]] beside the one you like.",
     "Check the price. Tick the box if your agents will call out from it, then press [[Buy this number]]. We may email you a code to enter.",
@@ -30,7 +30,8 @@
   ],
   "notes": [
     "The first month's rent is taken from your credit when you buy, then each month you keep it.",
-    "On a free trial, test calls ring from a shared number."
+    "On a free trial, test calls ring from a shared number.",
+    "Your papers are checked before you get a number. We tell you the answer by email, and on WhatsApp if you turned it on. If they are not accepted, our team is told too and helps you."
   ],
   "screen": "/c/{slug}/phone-number",
   "permission": "org:manage",

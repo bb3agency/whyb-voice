@@ -223,6 +223,11 @@ def admin_client_link(tenant_id: object) -> str:
     return f"{ADMIN_CONSOLE_BASE}/admin/tenants/{tenant_id}"
 
 
+def admin_new_numbers_link(tenant_id: object) -> str:
+    """One client's documents on the New numbers page."""
+    return f"{ADMIN_CONSOLE_BASE}/admin/new-numbers?client={tenant_id}"
+
+
 #: Where an operator answers what clients asked for (`tenancy/client_requests`).
 ADMIN_CLIENT_REQUESTS_PATH = "/admin/client-requests"
 
@@ -298,6 +303,7 @@ __all__ = [
     "admin_client_link",
     "admin_client_requests_link",
     "admin_healer_link",
+    "admin_new_numbers_link",
     "client_console_redirect",
     "console_base",
     "forgot_password_link",

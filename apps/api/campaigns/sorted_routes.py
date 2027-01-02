@@ -148,6 +148,8 @@ class SortedPersonOut(Strict):
     call_id: UUID | None
     called_at: datetime | None
     said: list[SaidOut]
+    #: They alone may be called again or given to somebody now.
+    to_call: bool
 
 
 class SortedGroupOut(Strict):
@@ -161,7 +163,7 @@ class MyPersonOut(Strict):
     name: str | None
     phone_e164: str
     #: Why they stand here: `asked` for today, `overdue`, `interested`, a `question` nobody
-    #: answered, the `rest`, or `later`, on a day still to come.
+    #: answered, the `rest`, `not_reached`, whom no call reached, or `later`, on a day to come.
     place: my_calls.Place
     call_on: date | None
     call_at: datetime | None
@@ -385,6 +387,7 @@ async def sorted_group(
                 call_id=p.call_id,
                 called_at=p.called_at,
                 said=[SaidOut(words=line.words, at_ms=line.at_ms) for line in p.said],
+                to_call=p.to_call,
             )
             for p in people
         ],

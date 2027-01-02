@@ -68,7 +68,8 @@ function useAnswered(items: HeldItem[], failure: { id: string; error: unknown } 
 }
 
 /**
- * Leads that arrived after hours on a "Hold them for me" plan (D-716). "Call now" books the
+ * Leads that arrived after hours on a "Hold them for me" plan (D-716), and those a form of the
+ * account brought past its people for one day (D-1416). "Call now" books the
  * call for now (or the plan's next opening); the compliance check runs when it is placed.
  * "Don't call" takes the lead off this list and keeps it in Leads.
  */
@@ -102,7 +103,7 @@ export function HeldLeads({
     <Section
       panel
       title="Waiting for you"
-      info="They came after hours. Nobody is called until you choose."
+      info="They came after hours, or after their form had brought its most people for that day. Nobody is called until you choose."
       action={
         items.length > 0 ? (
           <StatusPill tone="warn">{`${formatCount(items.length)} to decide`}</StatusPill>

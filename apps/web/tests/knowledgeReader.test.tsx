@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +8,7 @@ import type { Me } from "@/lib/api/client";
 import type { KbUpload, KbUploadText } from "@/lib/api/kb";
 
 import { expectNoA11yViolations } from "./a11y";
-import { problem, renderClientPage, type Routes } from "./harness";
+import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
  * ONE SOURCE'S OWN PAGE (D-893 L8): the words we hold for a file or link, a page at a time, whether the
@@ -170,6 +171,24 @@ describe("one source's page", () => {
     await openSource(OWNER, { "/v1/kb/uploads": problem(503) });
     expect(await screen.findByText("Your files and websites did not load.")).toBeTruthy();
     expect(screen.queryByText(/It was removed/)).toBeNull();
+  });
+
+  it("calls nothing gone from a list read before it was added", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["kb-uploads", "acme"], [MENU]);
+    client.setQueryData(["kb-sites", "acme"], []);
+    await renderClientPage(<SourceScreen sourceId="just-added" />, { "/v1/me": OWNER, "/v1/kb/uploads": stillLoading(), "/v1/kb/sites": [] }, "acme", client);
+    expect(await screen.findByRole("status")).toBeTruthy();
+    expect(screen.queryByText(/It was removed/)).toBeNull();
+  });
+
+  it("offers to read again one we could not read, and no yes to words that are not there", async () => {
+    const unread: KbUpload = { ...MENU, ingest_status: "received", review_state: "pending_approval", is_live: false, read_state: "failed", read_detail: "We could not read it just now." };
+    await openSource(OWNER, { "/v1/kb/uploads": [unread] });
+    expect(await screen.findByRole("button", { name: "Read again" })).toBeTruthy();
+    expect(screen.getByLabelText("The new file for Menu.pdf")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Yes, this is right" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Progress of Menu.pdf" })).toBeNull();
   });
 
   it("lists every thing its figure counts", async () => {

@@ -29,6 +29,15 @@ export function arrivesUncalled(source: LeadSource): boolean {
   return source.active && (!source.caller.called || !source.caller.agent_name || savesWithoutCalling(source));
 }
 
+/** What the linked campaign does with them, as it stands now: only a running one calls anybody. */
+function campaignCalls(source: LeadSource): string {
+  const agent = source.caller.agent_name;
+  if (!source.active) return `${agent} calls them when it is on`;
+  if (source.campaign_status === "draft" || source.campaign_status === "scheduled") return `${agent} calls them once it starts`;
+  if (source.campaign_status === "paused") return "Stopped for now, so they wait";
+  return `${agent} calls them`;
+}
+
 const SIDE = "flex min-w-0 items-center gap-2.5";
 
 /**
@@ -39,7 +48,9 @@ const SIDE = "flex min-w-0 items-center gap-2.5";
 function WhoCalls({ source, onFields }: { source: LeadSource; onFields?: (source: LeadSource) => void }) {
   const own = useOwnWords();
   const { session, href } = useClientRealm();
-  const { caller, campaign_id: campaignId } = source;
+  const { caller } = source;
+  // Linked to a campaign that takes nobody from a form now, its people are the account's to call.
+  const campaignId = caller.chosen_by === "campaign" ? source.campaign_id : null;
   const face = (mark: ReactNode, name: string, under: string, warn = false) => (
     <>
       {mark}
@@ -83,7 +94,7 @@ function WhoCalls({ source, onFields }: { source: LeadSource; onFields?: (source
       {!called
         ? face(nobody, "Nobody calls them", action, true)
         : campaignId
-          ? face(agent, source.campaign_name ?? "One campaign", `${caller.agent_name} calls them`)
+          ? face(agent, source.campaign_name ?? "One campaign", campaignCalls(source))
           : face(agent, caller.agent_name ?? "", source.active ? "Calls them" : "Calls them when it is on")}
     </Link>
   );
@@ -99,7 +110,8 @@ function Came({ source, arrivals }: { source: LeadSource; arrivals: Arrivals | n
       {more ? <p className="text-meta font-semibold text-brand-strong">{more}</p> : null}
     </>
   );
-  if (!source.active) return say("Off", `New ${own.people} turned away`);
+  // Nobody is turned away from a sheet: what came meanwhile is read once it is on.
+  if (!source.active) return say("Off", readFromSheet(source) ? "Not read for now" : `New ${own.people} turned away`);
   if (!arrivals) return say("—", "Not counted yet");
   if ("last" in arrivals) return say("Last", arrivals.last);
   return say(formatCount(arrivals.week), "This week", arrivals.today > 0 ? `${formatCount(arrivals.today)} today` : undefined);

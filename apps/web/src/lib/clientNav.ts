@@ -38,12 +38,12 @@ import {
   DoorOpen,
   FileSignature,
   GitMerge,
-  Hash,
   LayoutDashboard,
   LifeBuoy,
   Logs,
   Megaphone,
   MessageSquare,
+  Phone,
   PhoneIncoming,
   PhoneOff,
   PhoneOutgoing,
@@ -124,6 +124,10 @@ export function clientNavigation(slug: string): NavGroup[] {
       divider: true,
       items: [
         { href: `/c/${slug}/agents`, label: "Agents", icon: Bot },
+        // An entry of its own (founder, 2 Jan 2027): a number is the first thing a business needs,
+        // for calls in and out. WHYB Voice's numbers and the client's existing one forwarded to
+        // them, as two sections of one screen; the path keeps its old segment so links land.
+        { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Phone },
       ],
     },
     {
@@ -147,9 +151,6 @@ export function clientNavigation(slug: string): NavGroup[] {
       items: [
         // D-997: what each of the business's numbers says when called, in one agent's voice.
         { href: `/c/${slug}/inbound`, label: "Inbound", icon: PhoneIncoming },
-        // WHYB Voice's numbers and the client's existing one forwarded to them, as two
-        // sections of one screen. The path keeps its old segment so existing links land.
-        { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Hash },
         // What happens to callers if an agent cannot take calls (D-701).
         { href: `/c/${slug}/settings/line-protection`, label: "If a line fails", icon: LifeBuoy },
       ],

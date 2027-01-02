@@ -1160,9 +1160,9 @@ Also include:
 - "next_step": one short English sentence, or "" when nothing is left to do. The business
   owner reads it. When the business must act, write it as an instruction to the owner that
   starts with the verb ("Answer their question about <what they asked>.", "Call them back
-  tomorrow evening."), never "The business needs to ...". When only the caller must act,
+  once the price is ready."), never "The business needs to ...". When only the caller must act,
   say what they will do ("They will get in touch once they have decided.").
-- "next_step_by": who must act on next_step. One of:
+{_dated_notes_rule(called_at)}- "next_step_by": who must act on next_step. One of:
     business  the business or its team must do something: call the caller back, send
               what was promised, answer a question the agent could not, confirm what was agreed;
     caller    only the caller has something to do (decide, send something, reach out
@@ -1211,7 +1211,7 @@ Also include:
   Never invent a day or a time the caller did not give. When the time changed
   during the call, the last one the caller asked for or agreed to, never one they turned down.
   A wait ("in ten minutes") counts from when they said it.
-- When callback_requested is true, next_step is "Call them back", with the day or time
+- When callback_requested is true, next_step is "Call them back", with the date or time
   they gave, and next_step_by is business.{theirs}
 {_unlisted_section(spec) if unlisted else ""}{_in_english_section(spec) if in_english else ""}
 WHO SPOKE DECIDES WHAT IS A FACT.
@@ -1410,6 +1410,18 @@ def _call_day_line(called_at: datetime | None) -> str:
     if called_at is None:
         return ""
     return f"The call took place on this date. {today_in_india(called_at)}\n"
+
+
+def _dated_notes_rule(called_at: datetime | None) -> str:
+    """Notes are read for weeks, when "tomorrow" is long past. `dated_words.dated` puts right
+    what a model still counts from the call; only the model can settle a weekday."""
+    if called_at is None:
+        return ""
+    return (
+        "- In summary, headline and next_step a day, week, month or year is written as its date,\n"
+        "  worked out from the call's date given above: day and month, a month or a year. Never\n"
+        '  "tomorrow", "next Friday", "next week" or "next year": the note is read days later.\n'
+    )
 
 
 def _date_field_rule(spec: ExtractionSchemaSpec, called_at: datetime | None) -> str:

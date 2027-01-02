@@ -556,12 +556,28 @@ async def call_new_leads(session: AsyncSession) -> tuple[UUID, str] | None:
 
 
 async def _campaign_agents(session: AsyncSession, campaign_ids: list[UUID]) -> dict[UUID, UUID]:
+    """The agent of each of these campaigns that takes a form's people, as `forms.owner_of` asks it:
+    the people of the rest are the account's own to call."""
     if not campaign_ids:
         return {}
     rows = await session.execute(
-        text("SELECT id, agent_id FROM campaigns WHERE id = ANY(:ids)"), {"ids": campaign_ids}
+        text(
+            "SELECT id, agent_id, status, classification, plays_message, archived_at IS NOT NULL "
+            "FROM campaigns WHERE id = ANY(:ids)"
+        ),
+        {"ids": campaign_ids},
     )
-    return {UUID(str(row[0])): UUID(str(row[1])) for row in rows.all()}
+    return {
+        UUID(str(row[0])): UUID(str(row[1]))
+        for row in rows.all()
+        if campaign_forms.why_not_linkable(
+            status=str(row[2]),
+            classification=str(row[3]),
+            plays=bool(row[4]),
+            archived=bool(row[5]),
+        )
+        is None
+    }
 
 
 async def source_callers(
@@ -585,8 +601,8 @@ async def source_callers(
     found: dict[UUID, tuple[NewLeadCaller, bool, UUID | None, str | None]] = {}
     linked = await _campaign_agents(session, [s.campaign_id for s in sources if s.campaign_id])
     for source in sources:
-        if source.campaign_id is not None:
-            agent = linked.get(source.campaign_id)
+        if source.campaign_id in linked:
+            agent = linked[source.campaign_id]
             found[source.id] = (NewLeadCaller(agent, "campaign", True), True, None, None)
             continue
         follow_up = follow_up_runner.matching_new_lead_follow_up(live, source.id)
@@ -1799,6 +1815,7 @@ class LeadSourceSummary:
     #: The one campaign that calls its people; None is the account's own calls (D-1416).
     campaign_id: UUID | None = None
     campaign_name: str | None = None
+    campaign_status: str | None = None
     entry_kind: str = "signed"
 
 
@@ -1985,7 +2002,7 @@ async def list_lead_sources(session: AsyncSession, *, limit: int = 200) -> list[
                 "SELECT w.id, w.source, w.agent_id, w.active, w.mapping, w.secret_ref, "
                 "w.previous_secret_ref, w.previous_secret_expires_at, w.created_at, "
                 "w.updated_at, w.tenant_id, w.consent_basis, w.name, w.campaign_id, c.name, "
-                "w.entry_kind FROM inbound_webhooks w "
+                "w.entry_kind, c.status FROM inbound_webhooks w "
                 "LEFT JOIN campaigns c ON c.id = w.campaign_id "
                 "ORDER BY w.created_at DESC LIMIT :limit"
             ),
@@ -2015,6 +2032,7 @@ async def list_lead_sources(session: AsyncSession, *, limit: int = 200) -> list[
             campaign_id=row[13],
             campaign_name=row[14],
             entry_kind=str(row[15]),
+            campaign_status=row[16],
         )
         for row in rows
     ]
@@ -2136,13 +2154,20 @@ async def set_source_mapping(
     as at creation."""
     row = (
         await session.execute(
-            text("SELECT mapping, source FROM inbound_webhooks WHERE id = :id FOR UPDATE"),
+            text(
+                "SELECT mapping, source, entry_kind FROM inbound_webhooks WHERE id = :id FOR UPDATE"
+            ),
             {"id": webhook_id},
         )
     ).first()
     if row is None:
         raise ProblemError.not_found("Source")
     cleaned = validate_mapping(mapping or portals.preset_mapping(str(row[1])))
+    if not cleaned and row[2] == "sheet":
+        # A sheet has no "as it comes": without its phone column none of it can be read.
+        raise ProblemError.business_rule(
+            "form_columns_unmatched", "Choose the column that holds the phone number."
+        )
     await session.execute(
         text(
             "UPDATE inbound_webhooks SET mapping = CAST(:mapping AS jsonb), updated_at = now() "

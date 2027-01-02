@@ -234,6 +234,8 @@ export function CallerCards({ profile, query, canChange }: { profile: BusinessPr
               icon={look.icon}
               place={look.place}
               title={step.title}
+              // What stands at the end of a phone's row has room of its own, clear of the question.
+              className={searching ? "" : told ? "max-sm:pr-10" : canChange ? "max-sm:pr-28" : ""}
               end={
                 needed.has(asked) && !told ? (
                   <span className="shrink-0 rounded-full bg-surface px-3 py-1 text-meta font-semibold text-ink max-sm:hidden">Needed for calls</span>
@@ -242,7 +244,7 @@ export function CallerCards({ profile, query, canChange }: { profile: BusinessPr
             >
               {/* On a phone the card is a row: its question, the answer in a few words, and the way in. */}
               {searching ? null : (
-                <p className={`truncate pl-10.5 pr-8 text-body text-ink sm:hidden ${told ? "" : canChange ? "pr-20" : ""}`}>
+                <p className={"truncate pl-10.5 text-body text-ink sm:hidden"}>
                   {told ? answer.line : needed.has(asked) ? "Needed for calls" : "Not told yet"}
                 </p>
               )}

@@ -57,6 +57,12 @@ describe("leads held after hours", () => {
     />
   );
 
+  it("says both reasons somebody waits here: after hours, and a form's most people for a day", () => {
+    render(list(LEADS));
+    fireEvent.click(screen.getByRole("button", { name: /about waiting for you/i }));
+    expect(screen.getByText(/after hours, or after their form had brought its most people for that day/)).toBeTruthy();
+  });
+
   it("opens each lead's own page, which has the number of one who gave no name", () => {
     render(list([{ ...LEADS[0], lead_name: "" }]));
     expect(screen.getByRole("link", { name: "No name given" }).getAttribute("href")).toBe("/c/acme/leads/lead-0");

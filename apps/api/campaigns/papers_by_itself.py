@@ -29,6 +29,7 @@ from apps.api.campaigns.new_numbers import (
     certificate_owed,
     certificates,
     read_journey,
+    tell_client,
 )
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.kyc_documents import KycDocumentRow
@@ -68,11 +69,13 @@ async def owe_papers(session: AsyncSession, *, tenant_id: UUID) -> None:
 
 async def owe_missed_papers(session: AsyncSession, *, tenant_id: UUID) -> bool:
     """Promise the filing of a client that could be filed and is not: verified before this
-    existed, or whose job was lost. At most once a day each, so papers that cannot get through
-    are not tried all day."""
+    existed, whose job was lost, or with no certificate, which the job asks for. At most once a
+    day each, so papers that cannot get through are not tried all day."""
     if not files_itself() or await session.scalar(text(_FILED_SQL), {"tid": tenant_id}):
         return False
-    if await read_verdict(session, tenant_id=tenant_id) != "send":
+    verdict = await read_verdict(session, tenant_id=tenant_id)
+    asks = verdict == "no_certificate" and not await certificates(session, tenant_id=tenant_id)
+    if verdict != "send" and not asks:
         return False
     promised = await enqueue_outbox_once(
         session,
@@ -110,11 +113,11 @@ async def read_verdict(session: AsyncSession, *, tenant_id: UUID) -> Verdict:
         return "planned_elsewhere"
     if not journey.kyc.is_verified:
         return "not_verified"
+    if await certificate_owed(session, tenant_id=tenant_id, task=journey.task):
+        return "certificate_asked_for"
     rows = await certificates(session, tenant_id=tenant_id)
     if not rows or not journey.kyc.legal_business_name:
         return "no_certificate"
-    if await certificate_owed(session, tenant_id=tenant_id, task=journey.task):
-        return "certificate_asked_for"
     return _of_application(journey.application, newest=rows[0])
 
 
@@ -138,6 +141,8 @@ async def file_by_itself(tenant_id: UUID) -> Verdict:
     if verdict == "unanswered":
         await check_papers(tenant_id, account="plivo", keep_suspension=True)
         verdict = await _verdict(tenant_id)
+    if verdict == "no_certificate":
+        await _ask_for_certificate(tenant_id)
     if verdict != "send":
         return verdict
     async with tenant_session(tenant_id) as session:
@@ -149,6 +154,22 @@ async def file_by_itself(tenant_id: UUID) -> Verdict:
 
     await send_papers(tenant_id, engine="pipecat", audit=sent, by_itself=True)
     return "send"
+
+
+async def _ask_for_certificate(tenant_id: UUID) -> None:
+    """An owner verified through DigiLocker alone has sent no certificate, and the phone company
+    takes nobody without one: ask, once, or the client waits for an approval nobody asked for."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"number-papers:{tenant_id}"},
+        )
+        if await read_verdict(session, tenant_id=tenant_id) != "no_certificate" or (
+            await certificates(session, tenant_id=tenant_id)
+        ):
+            # Asked for or sent meanwhile; or only the business's name is missing, which is ours.
+            return
+        await tell_client(session, tenant_id=tenant_id, certificate="registration")
 
 
 async def _verdict(tenant_id: UUID) -> Verdict:
