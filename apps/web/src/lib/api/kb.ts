@@ -222,6 +222,12 @@ export function invalidateKnowledge(client: ReturnType<typeof useQueryClient>, s
   void client.invalidateQueries({ queryKey: knowsKey(session.orgSlug) });
 }
 
+/** The one just sent, in the list at once: its own page opens before the list is read again, and a
+ *  list without it would call it removed. */
+function holdUpload(client: ReturnType<typeof useQueryClient>, session: Session, sent: KbUpload): void {
+  client.setQueryData<KbUpload[]>(["kb-uploads", session.orgSlug], (rows) => rows && [sent, ...rows.filter((row) => row.id !== sent.id)]);
+}
+
 export function useUploadDocument(session: Session) {
   const client = useQueryClient();
   return useMutation({
@@ -244,7 +250,10 @@ export function useUploadDocument(session: Session) {
       if (name) form.set("name", name);
       return apiUpload<KbUpload>(session, "/v1/kb/uploads", form, { onProgress });
     },
-    onSuccess: () => invalidateKnowledge(client, session),
+    onSuccess: (sent) => {
+      holdUpload(client, session, sent);
+      invalidateKnowledge(client, session);
+    },
   });
 }
 

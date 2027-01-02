@@ -66,14 +66,15 @@ export function isMachineRead(upload: KbUpload): boolean {
  * Has the text been extracted and left for a person to confirm?
  *
  * See the module header: `received` plus a provenance is the resting state of a
- * photograph nobody has confirmed yet.
+ * photograph nobody has confirmed yet. A PDF or a page we could not read has no words to
+ * confirm: it is read again or sent again, like any other that failed.
  */
 export function awaitsConfirmation(upload: KbUpload): boolean {
   return (
     (upload.ingest_status === "received" &&
       Boolean(upload.text_provenance) &&
       upload.review_state === "pending_approval") ||
-    readCopyAwaitsReview(upload)
+    (readCopyAwaitsReview(upload) && upload.read_state !== "failed")
   );
 }
 
@@ -317,8 +318,8 @@ export function uploadState(upload: KbUpload): UploadState {
 export function uploadSteps(
   upload: KbUpload,
 ): { steps: { id: string; label: string }[]; current: number } | null {
-  // While a PDF's pages are being read the status chip says so; the steps resume after.
-  if (upload.is_live || (isReadCopy(upload) && upload.read_state === "reading")) {
+  // While a PDF's pages are being read, or once they could not be, the status chip says so.
+  if (upload.is_live || (isReadCopy(upload) && (upload.read_state === "reading" || upload.read_state === "failed"))) {
     return null;
   }
   if (awaitsConfirmation(upload)) {
