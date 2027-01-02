@@ -447,8 +447,8 @@ def agreements_upcoming(accepted: dict[str, legal_service.Acceptance]) -> Readin
         rule=legal_service.AGREEMENTS_RULE,
         title=f"Accept the updated agreements by {ist_day(min(days))}",
         reason=(
-            "We have updated them. Nothing stops before that day. After it, new outgoing calls "
-            "wait until they are accepted."
+            "We have updated them. Your calls are not stopped before that day. After it, new "
+            "outgoing calls wait until they are accepted."
         ),
         actor="client",
         next_step="The account owner reads what changed and accepts it on this screen.",

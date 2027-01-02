@@ -5,7 +5,7 @@ import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
 import type { LegalReadiness } from "@/lib/api/agreements";
 
 import { LEGAL_READY } from "./fixtures/sharedReads";
-import { renderClientPage, type ApiCall } from "./harness";
+import { renderClientPage, type ApiCall, type Routes } from "./harness";
 
 /**
  * When the agreements change, the owner is asked to accept them as they open their account, with
@@ -28,8 +28,9 @@ function due(
   } satisfies LegalReadiness;
 }
 
-const page = (readiness: LegalReadiness) =>
+const page = (readiness: LegalReadiness, more: Routes = {}) =>
   renderClientPage(<UpdatedAgreements />, {
+    ...more,
     "/v1/legal/readiness": readiness,
     "POST /v1/legal/acceptances": LEGAL_READY,
   });
@@ -44,12 +45,30 @@ describe("agreements that changed", () => {
   it("asks the owner on opening the account, and accepts in place", async () => {
     const { calls } = await page(due("reacceptance_required"));
     const dialog = await screen.findByRole("dialog", { name: TITLE });
-    expect(dialog.textContent).toContain("Please accept by 25 Jan 2027. Nothing stops before then.");
+    expect(dialog.textContent).toContain("Please accept by 25 Jan 2027. Your calls are not stopped before then.");
+    expect(dialog.textContent).not.toContain("Pip starts");
     fireEvent.click(await within(dialog).findByRole("checkbox"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const sent = calls.filter((call) => call.method === "POST");
     expect(sent.map((call) => (JSON.parse(call.body ?? "{}") as { slug: string }).slug)).toEqual([LEGAL_READY.documents[0].slug]);
+  });
+
+  it("says that Pip waits, for an account whose accepted terms do not let it read the account", async () => {
+    await page(due("reacceptance_required"), {
+      "/v1/copilot/consent": { status: "terms_due", accepted_at: null, withdrawn_at: null, can_accept: true },
+    });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    await waitFor(() =>
+      expect(dialog.textContent).toContain("Please accept by 25 Jan 2027. Your calls are not stopped before then. Pip starts once you accept."),
+    );
+  });
+
+  it("does not say calls wait because of a page whose change stops nothing", async () => {
+    const readiness = due("reacceptance_required");
+    await page({ ...readiness, documents: readiness.documents.map((doc, at) => (at === 1 ? { ...doc, state: "changed" as const } : doc)) });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    expect(dialog.textContent).toContain("Please accept by 25 Jan 2027.");
   });
 
   it("says what waits once the last day has passed", async () => {

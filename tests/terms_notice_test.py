@@ -139,7 +139,7 @@ async def test_every_client_that_agreed_is_mailed_once(
         (sent,) = post.sent
         assert sent["subject"] == "We have updated our Terms of Service"
         assert "We answer within one day." in sent["body"]
-        assert "Nothing stops before then." in sent["body"]
+        assert "Your calls are not stopped before then." in sent["body"]
         assert "refund what you have paid and not used" in sent["body"]
 
         (other,) = await _promised(newcomer["tenant_id"])
@@ -168,7 +168,7 @@ def test_a_client_that_owes_every_version_since_is_told_each_change() -> None:
     mail = terms_notice.compose(owed, by=TODAY, business="Sunrise", slug="sunrise")
     for change in changes:
         assert mail.text.count(str(change)) == 1
-    assert "What changed" in mail.html and "Nothing stops before then." in mail.text
+    assert "What changed" in mail.html and "Your calls are not stopped before then." in mail.text
 
 
 async def test_one_that_has_accepted_meanwhile_is_not_mailed(
