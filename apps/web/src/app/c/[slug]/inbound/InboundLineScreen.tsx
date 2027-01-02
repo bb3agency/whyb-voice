@@ -822,6 +822,8 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
                 script={script}
                 // A line may be answered by a "both" agent, whose placed-call line is real (D-920).
                 openings={script.outbound_opening_line?.trim() ? OPENS_BOTH_WAYS : OPENS_ANSWERING}
+                heard={checks.data?.heard}
+                noticesHref={`/c/${session.orgSlug}/settings/call-notices`}
                 onOpening={canWrite ? openPart : undefined}
                 onGoal={canWrite ? () => openPart("goal") : undefined}
                 onFacts={canWrite ? () => openPart("faqs") : undefined}

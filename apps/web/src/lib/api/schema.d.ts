@@ -35945,6 +35945,20 @@ export interface components {
             duplicate: boolean;
         };
         /**
+         * HeardOpeningOut
+         * @description One opening with the notices switched on, where they make it other words than were typed.
+         */
+        HeardOpeningOut: {
+            /** Ai */
+            ai: boolean;
+            /** Opening */
+            opening: string;
+            /** Recording */
+            recording: boolean;
+            /** Words */
+            words: string;
+        };
+        /**
          * HeardOut
          * @description On how many of the calls read agents used the words. For a swap, `calls` is the formal
          *     word and `instead` the spoken one that should replace it.
@@ -47669,6 +47683,11 @@ export interface components {
             blocks_live: boolean;
             /** Findings */
             findings: components["schemas"]["ScriptCheckOut"][];
+            /**
+             * Heard
+             * @default []
+             */
+            heard: components["schemas"]["HeardOpeningOut"][];
             size?: components["schemas"]["ScriptSizeOut"] | null;
         };
         /**

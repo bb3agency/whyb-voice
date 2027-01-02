@@ -45397,6 +45397,36 @@
         "title": "HeardAckOut",
         "type": "object"
       },
+      "HeardOpeningOut": {
+        "additionalProperties": false,
+        "description": "One opening with the notices switched on, where they make it other words than were typed.",
+        "properties": {
+          "ai": {
+            "title": "Ai",
+            "type": "boolean"
+          },
+          "opening": {
+            "title": "Opening",
+            "type": "string"
+          },
+          "recording": {
+            "title": "Recording",
+            "type": "boolean"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening",
+          "words",
+          "ai",
+          "recording"
+        ],
+        "title": "HeardOpeningOut",
+        "type": "object"
+      },
       "HeardOut": {
         "additionalProperties": false,
         "description": "On how many of the calls read agents used the words. For a swap, `calls` is the formal\nword and `instead` the spoken one that should replace it.",
@@ -79027,6 +79057,14 @@
               "$ref": "#/components/schemas/ScriptCheckOut"
             },
             "title": "Findings",
+            "type": "array"
+          },
+          "heard": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HeardOpeningOut"
+            },
+            "title": "Heard",
             "type": "array"
           },
           "size": {

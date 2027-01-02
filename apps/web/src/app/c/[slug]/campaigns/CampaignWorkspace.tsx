@@ -751,6 +751,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
                 script={script}
                 // A campaign only places calls, and they open on `opening_line` (`openingOf`).
                 openings={OPENS_WITH}
+                heard={checks.data?.heard}
+                noticesHref={`/c/${session.orgSlug}/settings/call-notices`}
                 onOpening={canWrite ? () => setFlowAsk({ at: "opening" }) : undefined}
                 onGoal={canWrite ? () => openPart("goal") : undefined}
                 onSteps={() => setFlowAsk({ at: "steps" })}

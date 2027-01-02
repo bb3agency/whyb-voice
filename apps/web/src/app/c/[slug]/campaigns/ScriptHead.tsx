@@ -7,11 +7,14 @@
  */
 
 import { BookOpen, ChevronRight, Flag, ListChecks, MessageCircleQuestion, Pencil, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
 import { AgentMark } from "@/components/console/agentMark";
 import { LightBand, LightTile, TintCard } from "@/components/console/lightCards";
+import { TEXT_ACTION } from "@/components/console/section";
 import type { CallScript } from "@/lib/api/script";
+import type { HeardOpening } from "@/lib/api/scriptChecks";
 import type { Place } from "@/lib/places";
 
 import { sectionsOf } from "../agents/[agentId]/script/scriptModel";
@@ -23,6 +26,12 @@ const OPENING_LABEL: Record<OpeningKey, string> = {
   opening_line: "First thing it says",
   outbound_opening_line: "First thing it says when it calls",
 };
+
+/** Why an opening is heard in other words than were typed. */
+function noticesSay({ ai, recording }: HeardOpening): string {
+  if (ai && recording) return "Your notices are on, so it says it is an AI assistant and that the call is recorded.";
+  return ai ? "Your AI notice is on, so it says it is an AI assistant." : "Your recording notice is on, so it says the call is recorded.";
+}
 
 /** How many steps the script has, by the numbers its boxes carry. */
 export function stepCount(script: CallScript): number {
@@ -110,6 +119,8 @@ export function ScriptHead({
   agent,
   script,
   openings,
+  heard,
+  noticesHref,
   onOpening,
   onGoal,
   onSteps,
@@ -122,6 +133,11 @@ export function ScriptHead({
   script: CallScript;
   /** The lines its calls open with, in the order they are shown. */
   openings: readonly OpeningKey[];
+  /** The openings a caller hears in other words than were typed, a notice being on: those words are
+   *  shown, and the pencil opens the line as it was typed. */
+  heard?: readonly HeardOpening[];
+  /** Where the notices are switched. */
+  noticesHref: string;
   /** Each left out for a person who may not change that part. */
   onOpening?: (key: OpeningKey) => void;
   onGoal?: () => void;
@@ -144,7 +160,9 @@ export function ScriptHead({
     <div className="space-y-3">
       <LightBand light="evening">
         {openings.map((key, at) => {
-          const line = (script[key] ?? "").trim();
+          const typed = (script[key] ?? "").trim();
+          const spoken = typed ? heard?.find((each) => each.opening === key) : undefined;
+          const line = spoken?.words ?? typed;
           const label = OPENING_LABEL[key];
           return (
             <LightTile key={key}>
@@ -157,6 +175,14 @@ export function ScriptHead({
                 <p className={`mt-2.5 text-body leading-relaxed [overflow-wrap:anywhere] sm:text-[1.0625rem] ${line ? "text-ink" : "text-ink-muted"}`}>
                   {line || NOT_WRITTEN}
                 </p>
+                {spoken ? (
+                  <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line pt-2.5 text-meta text-ink-muted">
+                    <span>{noticesSay(spoken)}</span>
+                    <Link href={noticesHref} className={TEXT_ACTION}>
+                      Notices
+                    </Link>
+                  </p>
+                ) : null}
               </section>
             </LightTile>
           );

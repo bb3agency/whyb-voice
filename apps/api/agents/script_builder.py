@@ -41,6 +41,7 @@ from whyb_shared.call_script import (
     compile_call_script,
 )
 from whyb_shared.call_words import LivePattern, say
+from whyb_shared.engine import AgentConfig
 from whyb_shared.extraction import ExtractionField, whole_call_detail
 from whyb_shared.lead_fields import CORE_KEYS, core_fields
 from whyb_shared.number_reading import names_a_scale, scale_named_in
@@ -520,6 +521,13 @@ async def save_agent_script(
 _NOTHING_TO_MEASURE: Final = frozenset({"line_has_no_script", "agent_has_no_script"})
 
 
+@dataclass(frozen=True, slots=True)
+class JobMeasured:
+    size: prompt_size.PromptSize
+    #: What Start or Put it live would send.
+    config: AgentConfig
+
+
 async def job_size(
     session: AsyncSession,
     *,
@@ -533,6 +541,21 @@ async def job_size(
     `service.line_config`). The ONE length measure of a job's script, which the writer's
     shortening reads (`workers/campaign_script._size`). None when the job has nothing to
     measure."""
+    found = await job_measured(
+        session, kind=kind, tenant_id=tenant_id, job_id=job_id, script=script
+    )
+    return found.size if found is not None else None
+
+
+async def job_measured(
+    session: AsyncSession,
+    *,
+    kind: Literal["campaign", "line"],
+    tenant_id: UUID,
+    job_id: UUID,
+    script: CallScript | None = None,
+) -> JobMeasured | None:
+    """`job_size`, with the config it was read from."""
     from apps.api.agents.service import campaign_config, line_config
 
     with await acting_where_it_works(
@@ -553,7 +576,7 @@ async def job_size(
             if exc.code in _NOTHING_TO_MEASURE:
                 return None
             raise
-        return prompt_size.measure_config(config, get_engine())
+        return JobMeasured(prompt_size.measure_config(config, get_engine()), config)
 
 
 async def recompile_collect(
