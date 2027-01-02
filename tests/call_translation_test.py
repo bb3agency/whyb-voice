@@ -11,9 +11,10 @@ that never carries the caller's number.
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
-import uuid
+import wave
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -36,6 +37,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import call_language, call_translation, chat
 from apps.workers.call_language import LanguagePass
+from apps.workers.storage import sniff_audio_content_type
 from sqlalchemy import text
 from tests.lead_dial_routes_test import (
     _client,
@@ -388,20 +390,35 @@ async def test_the_call_detail_names_the_calls_language() -> None:
 # --- downloading the recording -------------------------------------------------------
 
 
-def _presign_capture(captured: dict[str, Any]) -> Any:
-    def _presign(key: str, *, ttl_s: int, disposition: str = "attachment") -> str:
-        captured.update(key=key, ttl_s=ttl_s, disposition=disposition)
-        return f"https://s3/{key}?X-Amz-Signature=x"
+def _wav(seconds: float = 1.0, *, rate: int = 8000) -> bytes:
+    """A call as the loop records it: the caller on one side, the agent on the other."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as call:
+        call.setnchannels(2)
+        call.setsampwidth(2)
+        call.setframerate(rate)
+        call.writeframes(b"\x10\x20\x30\x10" * int(seconds * rate))
+    return out.getvalue()
 
-    return _presign
+
+def _stored(monkeypatch: pytest.MonkeyPatch, sound: bytes | None) -> list[str]:
+    read: list[str] = []
+
+    async def reads(key: str) -> bytes | None:
+        read.append(key)
+        return sound
+
+    monkeypatch.setattr("apps.workers.storage.read_recording", reads)
+    return read
 
 
-async def test_the_download_is_an_attachment_with_a_safe_name_and_its_own_audit(
+async def test_the_download_is_a_real_mp3_with_a_safe_name_and_its_own_audit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """FAILS IF: what is saved is a WAV under another name, which WhatsApp does not take."""
     tenant_id, call_id, slug, headers = await _telugu_call()
     started = datetime(2026, 10, 11, 12, 16, tzinfo=UTC)  # 17:46 IST
-    key = f"recordings/{tenant_id}/{call_id}.mp3"
+    key = f"recordings/{tenant_id}/{call_id}.wav"
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE calls SET recording_url = :k, started_at = :at WHERE id = :i"),
@@ -410,25 +427,45 @@ async def test_the_download_is_an_attachment_with_a_safe_name_and_its_own_audit(
         phone = (
             await session.execute(text("SELECT to_e164 FROM calls WHERE id = :i"), {"i": call_id})
         ).scalar()
-    captured: dict[str, Any] = {}
-    monkeypatch.setattr("apps.workers.storage.presigned_url", _presign_capture(captured))
+    read = _stored(monkeypatch, _wav())
     staff = await _staff_of(tenant_id, slug)
 
     async with _client() as http:
         refused = await http.get(f"/v1/calls/{call_id}/recording/download", headers=staff)
         assert refused.status_code == 403, refused.text
-        assert not captured, "the gate refuses before anything is signed"
+        assert not read, "the gate refuses before anything is read"
         response = await http.get(f"/v1/calls/{call_id}/recording/download", headers=headers)
 
     assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["filename"] == "dial-clinic-call-2026-10-11-1746.mp3"
-    assert captured["disposition"] == f'attachment; filename="{body["filename"]}"'
-    assert captured["key"] == key
-    assert 0 < body["expires_in_s"] <= 300 and captured["ttl_s"] == body["expires_in_s"]
-    assert str(phone).lstrip("+") not in response.text, "no caller number in the name"
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert sniff_audio_content_type(response.content) == "audio/mpeg"
+    assert 0 < len(response.content) < len(_wav())
+    named = response.headers["content-disposition"]
+    assert named == 'attachment; filename="dial-clinic-call-2026-10-11-1746.mp3"'
+    assert str(phone).lstrip("+") not in named, "no caller number in the name"
+    assert read == [key]
     assert await _audits("recording.download", call_id) == 1
     assert await _audits("recording.read", call_id) == 0, "a download is not a listen"
+
+
+@pytest.mark.parametrize(
+    ("stored", "ending"), [(b"ID3\x03 an mp3 already", "mp3"), (b"RIFF1234WAVEcut short", "wav")]
+)
+async def test_a_sound_we_do_not_convert_is_sent_as_what_it_is(
+    monkeypatch: pytest.MonkeyPatch, stored: bytes, ending: str
+) -> None:
+    """FAILS IF: a file is named for what it is not."""
+    tenant_id, call_id, _slug, headers = await _telugu_call()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET recording_url = :k WHERE id = :i"),
+            {"k": f"recordings/{tenant_id}/{call_id}.wav", "i": call_id},
+        )
+    _stored(monkeypatch, stored)
+    async with _client() as http:
+        response = await http.get(f"/v1/calls/{call_id}/recording/download", headers=headers)
+    assert response.content == stored
+    assert response.headers["content-disposition"].endswith(f'.{ending}"')
 
 
 async def test_a_deleted_recording_says_it_is_no_longer_kept() -> None:
@@ -450,16 +487,12 @@ async def test_a_deleted_recording_says_it_is_no_longer_kept() -> None:
     assert await _audits("recording.download", call_id) == 0
 
 
-def test_the_filename_falls_back_to_the_slug_and_never_trusts_the_key() -> None:
+def test_the_filename_falls_back_to_the_slug() -> None:
     at = datetime(2026, 10, 11, 0, 0, tzinfo=UTC)
-    name = recording_download.download_filename(
-        business="రాఘవ ఆర్గానిక్స్", slug="raghava", at=at, key="recordings/x/y.mp3"
-    )
-    assert name == "raghava-call-2026-10-11-0530.mp3"
-    odd = recording_download.download_filename(
-        business='Shop "A"; x', slug="s", at=at, key=f"recordings/{uuid.uuid4()}"
-    )
-    assert odd == "shop-a-x-call-2026-10-11-0530.audio"
+    name = recording_download.download_filename(business="రాఘవ ఆర్గానిక్స్", slug="raghava", at=at)
+    assert name == "raghava-call-2026-10-11-0530"
+    odd = recording_download.download_filename(business='Shop "A"; x', slug="s", at=at)
+    assert odd == "shop-a-x-call-2026-10-11-0530"
     assert '"' not in odd and ";" not in odd
 
 

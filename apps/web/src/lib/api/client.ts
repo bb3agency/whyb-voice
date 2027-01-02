@@ -1242,7 +1242,7 @@ async function sendRequest<T>(
     noteServerTime(response);
     if (!response.ok) throw await refusalFrom(response, reads ? "GET" : method);
     try {
-      if (responseType === "blob") return (await response.blob()) as T;
+      if (responseType === "blob") return (await namedBlob(response)) as T;
       return (await readBody(response)) as T;
     } catch (cause) {
       // The server said yes and its words are lost: a bare "Something went wrong" here sent
@@ -1251,6 +1251,13 @@ async function sendRequest<T>(
       throw new TransportProblem(cause, { method, path, correlationId, reads }, "cut_short");
     }
   }, { timeoutMs, signal }));
+}
+
+/** The body, as a `File` when the server names one to save it under. */
+async function namedBlob(response: Response): Promise<Blob> {
+  const blob = await response.blob();
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1];
+  return name ? new File([blob], name, { type: blob.type }) : blob;
 }
 
 /**

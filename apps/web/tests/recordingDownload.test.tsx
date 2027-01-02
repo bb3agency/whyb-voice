@@ -9,7 +9,7 @@ import { problem, renderClientPage } from "./harness";
 /**
  * "Download recording" beside the player's speed and volume (founder, 11 Oct 2026).
  *
- * The same rules as playing: owner-only (`calls:read_raw`), minted on the press through
+ * The same rules as playing: owner-only (`calls:read_raw`), fetched on the press through
  * the audited route (`GET /v1/calls/{id}/recording/download`, its own `recording.download`
  * audit row on the server), and never left behind as a link in the page.
  */
@@ -89,17 +89,26 @@ function routes(permissions: string[], download: unknown) {
 }
 
 const OWNER = ["calls:read", "calls:read_raw", "recordings:play", "leads:read"];
-const FILE = {
-  url: "https://cdn.example.test/rec.mp3?sig=save",
-  filename: "raghava-organics-call-2026-10-10-1752.mp3",
-  expires_in_s: 300,
-};
+const NAME = "raghava-organics-call-2026-10-10-1752.mp3";
+const FILE = () =>
+  new Response("sound", {
+    headers: { "content-type": "audio/mpeg", "content-disposition": `attachment; filename="${NAME}"` },
+  });
 
 let clicked: string[];
+let saved: File[];
 beforeEach(() => {
   clicked = [];
+  saved = [];
+  Object.assign(URL, {
+    createObjectURL: vi.fn((file: File) => {
+      saved.push(file);
+      return "blob:call";
+    }),
+    revokeObjectURL: vi.fn(),
+  });
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-    clicked.push(this.href);
+    clicked.push(`${this.download} ${this.href}`);
   });
   Object.defineProperty(HTMLMediaElement.prototype, "pause", { configurable: true, value: vi.fn() });
 });
@@ -113,18 +122,19 @@ async function openPlayer() {
 }
 
 describe("downloading the recording", () => {
-  it("is offered beside the player, minted on the press, and leaves no link behind", async () => {
-    const { calls } = await renderClientPage(page, routes(OWNER, FILE));
+  it("is offered beside the player, fetched on the press, and saved as the MP3 the server names", async () => {
+    const { calls } = await renderClientPage(page, routes(OWNER, FILE()));
     await openPlayer();
     expect(calls.some((c) => c.path === DOWNLOAD)).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Download recording" }));
-    await waitFor(() => expect(clicked).toEqual([FILE.url]));
+    await waitFor(() => expect(clicked).toEqual([`${NAME} blob:call`]));
     expect(calls.filter((c) => c.path === DOWNLOAD)).toHaveLength(1);
-    expect(document.querySelector(`a[href="${FILE.url}"]`)).toBeNull();
+    expect(saved[0]?.type).toBe("audio/mpeg");
+    expect(document.querySelector('a[href^="blob:"]')).toBeNull();
   });
 
   it("is not offered to a role that cannot play the recording", async () => {
-    await renderClientPage(page, routes(["calls:read", "leads:read"], FILE));
+    await renderClientPage(page, routes(["calls:read", "leads:read"], FILE()));
     expect(await screen.findByText("Only an account owner can play recordings.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Download recording" })).toBeNull();
   });

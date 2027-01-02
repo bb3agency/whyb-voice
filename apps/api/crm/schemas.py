@@ -744,19 +744,6 @@ class CallTranslationOut(Strict):
     translation_state: TranslationState
 
 
-class RecordingDownloadOut(Strict):
-    """A short-lived link that SAVES the recording rather than playing it.
-
-    Signed with `Content-Disposition: attachment` and `filename`, so the browser downloads
-    it under a name that carries the business and the IST time of the call and never the
-    caller's number. `filename` is repeated here so the screen can say what it saved.
-    """
-
-    url: str
-    filename: str
-    expires_in_s: int
-
-
 class RecordingLinkOut(Strict):
     """A short-lived link to OUR copy of a call's audio, and what the player needs to
     render before a single byte of it has arrived.
@@ -2154,7 +2141,6 @@ __all__ = [
     "LeadUpdateIn",
     "PerformanceFunnelOut",
     "PerformanceOut",
-    "RecordingDownloadOut",
     "RecordingLinkOut",
     "SavedViewFilters",
     "SavedViewIn",

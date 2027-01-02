@@ -1,9 +1,8 @@
 """Saving a call recording to the owner's device (founder, 11 Oct 2026).
 
-The same object, role and audit trail as playing it (`crm/routes.get_recording`); what
-differs is the signed `Content-Disposition`: `attachment` with a filename, where playback
-asks for `inline`. Nothing is copied or re-hosted: the link is a short-lived signature over
-OUR copy of the audio, exactly as playback's is.
+The same object, role and audit trail as playing it (`crm/routes.get_recording`), sent as an MP3
+(`crm/mp3.py`) rather than as a link to the stored WAV: WhatsApp and other phone apps take no WAV,
+and a file only named ".mp3" is refused.
 """
 
 from __future__ import annotations
@@ -11,8 +10,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import PurePosixPath
-from typing import Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -22,11 +19,6 @@ from apps.api.billing.plans import IST
 from apps.api.compliance.deletion import RECORDING_FLOOR_DAYS
 from apps.api.core.errors import ProblemError
 
-#: Long enough for the browser to start the download, which is when the signature is
-#: checked; a link that is never used is worthless a few minutes later.
-DOWNLOAD_LINK_TTL_S: Final = 300
-_EXTENSION: Final = re.compile(r"[a-z0-9]{2,4}")
-
 
 @dataclass(frozen=True, slots=True)
 class RecordingDownload:
@@ -34,15 +26,14 @@ class RecordingDownload:
     filename: str
 
 
-def download_filename(*, business: str, slug: str, at: datetime, key: str) -> str:
-    """`<business>-call-<IST yyyy-mm-dd-hhmm>.<ext>`, ASCII only, so the header needs no
-    RFC 5987 encoding and no browser renames it. A business name with no Latin letters
-    (a Telugu name) falls back to the account's slug. Never the caller's number."""
+def download_filename(*, business: str, slug: str, at: datetime) -> str:
+    """`<business>-call-<IST yyyy-mm-dd-hhmm>`, without the ending, which the sound decides.
+    ASCII only, so the header needs no RFC 5987 encoding and no browser renames it. A business
+    name with no Latin letters (a Telugu name) falls back to the account's slug. Never the
+    caller's number."""
     name = re.sub(r"[^a-z0-9]+", "-", business.lower()).strip("-")[:40].strip("-")
     stamp = at.astimezone(IST).strftime("%Y-%m-%d-%H%M")
-    suffix = PurePosixPath(key).suffix.lstrip(".").lower()
-    extension = suffix if _EXTENSION.fullmatch(suffix) else "audio"
-    return f"{name or slug}-call-{stamp}.{extension}"
+    return f"{name or slug}-call-{stamp}"
 
 
 async def recording_download_for(
@@ -78,12 +69,11 @@ async def recording_download_for(
     key = str(row[0])
     return RecordingDownload(
         key=key,
-        filename=download_filename(business=str(row[2] or ""), slug=str(row[3]), at=at, key=key),
+        filename=download_filename(business=str(row[2] or ""), slug=str(row[3]), at=at),
     )
 
 
 __all__ = [
-    "DOWNLOAD_LINK_TTL_S",
     "RecordingDownload",
     "download_filename",
     "recording_download_for",
