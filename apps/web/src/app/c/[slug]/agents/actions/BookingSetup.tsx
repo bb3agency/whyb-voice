@@ -31,7 +31,13 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { ChoiceCards } from "@/components/console/choiceCards";
+import { ServiceLogo } from "@/components/console/serviceLogo";
+import { useFormValidation } from "@/components/formValidation";
 import { FormFoot } from "@/components/formFoot";
+import { SpreadsheetField, newSheetDraft, sheetReady } from "@/components/spreadsheetField";
+import { FreeTimes, SheetColumnRows, type SheetColumns } from "./SheetTimes";
+import { SAMPLE } from "./sheetTimesSample";
 import { AccountRow } from "./AccountRow";
 import type { StoredAction } from "./rows";
 import {
@@ -146,6 +152,10 @@ export function BookingSetup({
   });
 
   const formId = useId();
+  const [kept, setKept] = useState<"calendar" | "sheet">("calendar");
+  const [sheet, setSheet] = useState(() => ({ ...newSheetDraft("", "existing"), ...SAMPLE.file() }));
+  const [columns, setColumns] = useState<SheetColumns>(SAMPLE.columns);
+  const valid = useFormValidation();
   const blocked = !draft.credentialId
     ? "Connect a Google Calendar first."
     : draft.days.length === 0
@@ -189,8 +199,29 @@ export function BookingSetup({
       }}
     >
       <div>
-        {/* First in its drawer, whose head already draws the line above. */}
-        <SettingRows className="-mt-3 border-b border-line">
+        <ChoiceCards
+          legend="Where do you keep your free times?"
+          name={`${formId}-kept`}
+          value={kept}
+          onChange={setKept}
+          columns="sm:grid-cols-2"
+          options={[
+            { value: "calendar", label: "Google Calendar", hint: "Books into your calendar.", icon: <ServiceLogo service="google_calendar" className="h-6 w-6" /> },
+            { value: "sheet", label: "Google Sheet", hint: "One row for each time.", icon: <ServiceLogo service="google_sheets" className="h-6 w-6" /> },
+          ]}
+        />
+        {kept === "sheet" ? (
+          <div className="mt-5 space-y-6">
+            <SpreadsheetField session={session} value={sheet} onChange={setSheet} valid={valid} />
+            {sheetReady(sheet) ? (
+              <>
+                <SheetColumnRows headings={SAMPLE.headings} value={columns} onChange={setColumns} />
+                <FreeTimes days={SAMPLE.days} unread={SAMPLE.unread()} onReadAgain={() => undefined} />
+              </>
+            ) : null}
+          </div>
+        ) : (
+        <SettingRows className="mt-3 border-b border-line">
           <AccountRow
             label="Calendar"
             kind="google_calendar"
@@ -282,8 +313,9 @@ export function BookingSetup({
             </>
           )}
         </SettingRows>
+        )}
 
-        <Disclosure variant="inline" headingLevel={4} title="Advanced" className="mt-2">
+        {kept === "sheet" ? null : <Disclosure variant="inline" headingLevel={4} title="Advanced" className="mt-2">
           <label className="block max-w-sm">
             <span className={FIELD_LABEL}>Which calendar</span>
             <input
@@ -295,7 +327,7 @@ export function BookingSetup({
           <span className={FIELD_HINT}>
             Leave &ldquo;primary&rdquo; for the main calendar of the account above.
           </span>
-        </Disclosure>
+        </Disclosure>}
 
         <FormFoot problem={submit.error ? <ProblemNotice error={submit.error} /> : null}>
           <button type="button" className={SECONDARY_BUTTON} onClick={onDone}>
@@ -305,7 +337,7 @@ export function BookingSetup({
             type="submit"
             form={formId}
             status={submit.status}
-            waitingFor={blocked}
+            waitingFor={kept === "sheet" ? (sheetReady(sheet) ? null : "Choose a spreadsheet first.") : blocked}
             successLabel="Saved"
           >
             {saveLabel}
