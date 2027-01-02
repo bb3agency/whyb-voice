@@ -33,6 +33,8 @@ export interface ScriptDraftLiveProps {
   fallback?: ReactNode;
   /** More ways to decide beside Keep and Discard. */
   extra?: ReactNode;
+  /** The callers the written draft is being tried on, which the stream does not tell. */
+  tryingOn?: number | null;
   /**
    * Confirm Keep, Discard and Stop writing in a toast too: on a page the draft view goes as soon as the
    * holder reloads without a draft, taking its own line with it.
@@ -116,6 +118,7 @@ function DraftBody({
   onPhase,
   fallback = null,
   extra,
+  tryingOn = null,
   keep,
   discard,
   cancel,
@@ -149,6 +152,7 @@ function DraftBody({
       discard={{ status: discard.status, retryable: discard.retryable, run: () => discard.run(draft) }}
       cancel={{ status: cancel.status, retryable: cancel.retryable, run: () => cancel.run(draft) }}
       extra={extra}
+      tryingOn={tryingOn}
     />
   );
 }

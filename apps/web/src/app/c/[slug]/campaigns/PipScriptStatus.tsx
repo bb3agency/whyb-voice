@@ -17,17 +17,11 @@ import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON_SM } from
 import { ApiProblem } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import { tryingOn } from "@/lib/scriptDraft/trying";
 import { serverNow } from "@/lib/serverClock";
 
 /** What these read of a Pip draft: a campaign's script or the company training. */
 type PipDraft = { status: string; requested_at: string; reason?: string | null; note?: string | null; trying_on?: number | null };
-
-/** As words up to nine, which is how a sentence counts people. */
-const FEW = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-
-function tryingOn(callers: number): string {
-  return `Pip is trying it on ${FEW[callers] ?? callers} ${callers === 1 ? "caller" : "callers"}.`;
-}
 
 /** Reasons a retry cannot cure: the account's allowance, not Pip's answer. */
 const ALLOWANCE_REASONS = new Set(["ai_quota_exceeded", "ai_quota_exhausted", "ai_paused_platform_wide"]);

@@ -9,6 +9,7 @@ import { Disclosure } from "@/components/ui";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { formatWorkTime } from "@/lib/copilot/liveEvents";
 import { isTerminalPhase, type DraftPhase, type DraftStreamState } from "@/lib/scriptDraft/stream";
+import { tryingOn } from "@/lib/scriptDraft/trying";
 
 import { LeftOutNotice } from "@/app/c/[slug]/agents/[agentId]/script/PipProposal";
 import { scriptLang } from "@/lib/languageNames";
@@ -109,6 +110,7 @@ export function ScriptDraftView({
   outcome,
   waitingFor = null,
   extra,
+  tryingOn: callers = null,
 }: {
   state: DraftStreamState;
   now: number;
@@ -122,6 +124,8 @@ export function ScriptDraftView({
   waitingFor?: string | null;
   /** More ways to decide, beside Keep and Discard (the page's part-by-part review). */
   extra?: ReactNode;
+  /** While the written draft is tried on callers, how many: said in place of the last phase. */
+  tryingOn?: number | null;
 }) {
   const { phase, history, lines, diff, detail } = state;
   const writing = !isTerminalPhase(phase);
@@ -174,11 +178,12 @@ export function ScriptDraftView({
               }
             >
               <RowHead
-                label={current ? <span className={reduced ? undefined : "text-shimmer"}>{doing(entry.phase)}</span> : done(entry.phase)}
+                label={current ? <span className={reduced ? undefined : "text-shimmer"}>{callers ? tryingOn(callers) : doing(entry.phase)}</span> : done(entry.phase)}
                 trailing={took}
                 body={null}
               />
-              {current && entry.phase === "repairing" && detail ? (
+              {current && callers ? <p className="text-meta text-ink-muted">Up to four minutes more</p> : null}
+              {current && !callers && entry.phase === "repairing" && detail ? (
                 <p className="text-meta text-ink-muted">{detail}</p>
               ) : null}
             </TimelineRow>

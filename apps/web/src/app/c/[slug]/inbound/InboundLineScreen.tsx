@@ -755,6 +755,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
             session={session}
             holder={{ kind: "inbound_line", id: line.id }}
             proposalId={proposal.id}
+            tryingOn={proposal.trying_on}
             toastOutcome
             refusal={canWrite ? null : (refusal ?? SCRIPT_LOCKED)}
             fallback={

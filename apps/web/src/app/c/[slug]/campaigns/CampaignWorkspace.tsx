@@ -695,6 +695,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             session={session}
             holder={{ kind: "campaign", id: campaignId }}
             proposalId={proposal.id}
+            tryingOn={proposal.trying_on}
             toastOutcome
             refusal={canWrite ? null : (refusal ?? SCRIPT_LOCKED)}
             fallback={
