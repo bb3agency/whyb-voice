@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -282,6 +284,18 @@ async def test_an_uploaded_pdf_is_read_page_by_page_and_the_scan_is_metered(
         ).scalars()
         assert list(pages) == [1, 2, 3]
     assert len(metered) == 1 and metered[0]["model"] == "gemini-test"
+
+
+def test_a_reading_that_broke_off_names_the_button_the_page_has() -> None:
+    page = Path(__file__).parents[1] / "apps/web/src/app/c/[slug]/knowledge/sourceActions.tsx"
+    assert re.search(r"^\s*Read again$", page.read_text("utf-8"), re.M)
+    for said in (
+        kb_read._SETTLE_FAILED_READ_SQL,
+        kb_read.SETTLE_STALE_READS_SQL,
+        kb_read.OCR_OFF_DETAIL,
+    ):
+        assert "Read again" in said
+        assert "Read it again" not in said
 
 
 async def test_a_long_scan_says_which_pages_were_not_tried_and_what_to_do(
