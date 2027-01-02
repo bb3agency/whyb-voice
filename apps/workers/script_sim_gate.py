@@ -805,6 +805,10 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 callers = _again(
                     goal_callers(goal) if goal is not None else _callers(agent, keys), last, goal
                 )
+                async with tenant_session(tenant_id) as session:
+                    # Said on the owner's page while they wait, where drafts are shown once tried.
+                    trying = {"tried": {"state": "trying", "callers": len(callers)}}
+                    await _store(session, kind, holder_id, proposal_id, trying)
                 turns = caller_turns(goal) if goal is not None else TRY_TURNS
                 calls = await _tried(agent, callers, prompts.ask, ask, spend, model, turns)
                 # Nothing after the calls sends the agent's instructions.

@@ -19934,6 +19934,17 @@
             "title": "Status",
             "type": "string"
           },
+          "trying_on": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trying On"
+          },
           "why": {
             "additionalProperties": {
               "type": "string"

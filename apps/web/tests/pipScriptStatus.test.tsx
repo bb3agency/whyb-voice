@@ -81,6 +81,14 @@ describe("Pip's campaign script while it is written", () => {
     expect(onStop).toHaveBeenCalledOnce();
   });
 
+  it("says when it is written and being tried, and for how much longer", async () => {
+    const draft = { ...failed(null), status: "drafting", note: null, trying_on: 5 };
+    await renderClientPage(<PipWriting proposal={draft} stopping={false} onStop={() => {}} />, {});
+    expect(screen.getByRole("status").textContent).toBe("Pip is trying it on five callers.");
+    expect(screen.getByText(/up to four minutes more/)).toBeTruthy();
+    expect(screen.queryByText(/usually about a minute/)).toBeNull();
+  });
+
   it("counts minutes and seconds, never below zero", () => {
     const start = "2026-11-15T12:00:00Z";
     expect(elapsed(start, Date.parse(start) + 75_000)).toBe("1:15");

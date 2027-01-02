@@ -116,6 +116,8 @@ class CampaignProposalOut(_Out):
     fixes: str | None
     #: The one part asked for ("flow", "translate", a part's name); null for the whole script.
     focus_part: str | None = None
+    #: Drafting: the script is written, and Pip is trying it on this many callers.
+    trying_on: int | None = None
 
 
 class WorkspaceOut(_Out):
@@ -152,6 +154,7 @@ def _proposal(p: workspace.CampaignProposal | None) -> CampaignProposalOut | Non
         why=p.why,
         fixes=p.fixes,
         focus_part=p.focus_part,
+        trying_on=p.trying_on,
         left_out=[
             CampaignLeftOutOut(
                 part=part.part,

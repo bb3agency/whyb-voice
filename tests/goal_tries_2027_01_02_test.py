@@ -13,11 +13,14 @@ or a good call is faulted.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from apps.api.agents.asked_details import GOAL_KEY, goal_digest, keep_reading
+from apps.api.campaigns.workspace import read_script_proposal
 from apps.api.db.session import tenant_session
 from apps.workers import goal_tries, script_sim_gate
 from apps.workers.call_sim.loop import Spend
@@ -44,6 +47,7 @@ from sqlalchemy import text
 from tests.ai_rails_w3_c1_test import _campaign_with_draft
 from tests.writer_standard_2027_01_02_test import GOALS, LANGUAGES, _bad_plan, _goal
 from whyb_shared.call_script import CallScript, ConversationStage
+from whyb_shared.config import Settings
 
 pytestmark = pytest.mark.anyio
 
@@ -324,3 +328,26 @@ async def test_a_reading_that_is_no_json_finds_nothing() -> None:
     calls = [_call(AGREES, "en-IN", "Hello.", "Hi.")]
     found = await script_sim_gate._held_to_goal(goal, calls, ask, Spend(), "m", can="")
     assert found == []
+
+
+@pytest.mark.parametrize(
+    ("tried", "status", "on"),
+    [
+        (None, "drafting", None),
+        ({"state": "trying"}, "drafting", None),
+        ({"state": "trying", "callers": 5}, "drafting", 5),
+        ({"state": "done", "callers": 5}, "ready", None),
+    ],
+)
+def test_the_page_is_told_on_how_many_callers_a_draft_is_being_tried(
+    tried: Any, status: str, on: int | None
+) -> None:
+    """FAILS IF: an owner reads "writing" for minutes, or "trying" of a draft that is ready."""
+    now = datetime.now(UTC)
+    raw = {"id": str(uuid4()), "status": status, "requested_at": now.isoformat(), "tried": tried}
+    proposal = read_script_proposal(raw, now=now)
+    assert proposal is not None and proposal.trying_on == on
+
+
+def test_drafts_are_shown_once_tried() -> None:
+    assert Settings.model_fields["script_draft_shown_after_try"].default is True

@@ -26966,6 +26966,8 @@ export interface components {
              * @enum {string}
              */
             status: "drafting" | "ready" | "failed";
+            /** Trying On */
+            trying_on?: number | null;
             /** Why */
             why: {
                 [key: string]: string;

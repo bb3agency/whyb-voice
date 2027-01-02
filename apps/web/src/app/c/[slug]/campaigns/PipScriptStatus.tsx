@@ -20,7 +20,14 @@ import { lookup } from "@/lib/lookup";
 import { serverNow } from "@/lib/serverClock";
 
 /** What these read of a Pip draft: a campaign's script or the company training. */
-type PipDraft = { status: string; requested_at: string; reason?: string | null; note?: string | null };
+type PipDraft = { status: string; requested_at: string; reason?: string | null; note?: string | null; trying_on?: number | null };
+
+/** As words up to nine, which is how a sentence counts people. */
+const FEW = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+
+function tryingOn(callers: number): string {
+  return `Pip is trying it on ${FEW[callers] ?? callers} ${callers === 1 ? "caller" : "callers"}.`;
+}
 
 /** Reasons a retry cannot cure: the account's allowance, not Pip's answer. */
 const ALLOWANCE_REASONS = new Set(["ai_quota_exceeded", "ai_quota_exhausted", "ai_paused_platform_wide"]);
@@ -91,13 +98,13 @@ export function PipWriting({
       <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-brand motion-reduce:animate-none" aria-hidden />
       <div className="min-w-0">
         <p role="status" className="text-body text-ink">
-          Pip is writing {what}.
+          {proposal.trying_on ? tryingOn(proposal.trying_on) : `Pip is writing ${what}.`}
         </p>
         <p className="text-meta text-ink-muted">
           <span className="tabular-nums" aria-hidden>
             {elapsed(proposal.requested_at, now)}
           </span>{" "}
-          · usually about a minute
+          · {proposal.trying_on ? "up to four minutes more" : "usually about a minute"}
         </p>
       </div>
       <button type="button" className={`${SECONDARY_BUTTON_SM} ml-auto`} disabled={stopping} onClick={onStop}>

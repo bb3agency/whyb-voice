@@ -88,6 +88,14 @@ class CampaignProposal:
     fixes: str | None = None
     #: The one part asked for (`focus.part`: "flow", "translate", a part's name), or None.
     focus_part: str | None = None
+    #: Drafting: it is written and being tried on this many simulated callers.
+    trying_on: int | None = None
+
+
+def _trying_on(raw: Any) -> int | None:
+    tried = raw.get("tried")
+    callers = tried.get("callers") if isinstance(tried, dict) else None
+    return callers if raw.get("status") == "drafting" and isinstance(callers, int) else None
 
 
 def _why(raw: Any) -> dict[str, str]:
@@ -145,6 +153,7 @@ def _proposal(raw: Any, *, now: datetime) -> CampaignProposal | None:
         focus_part=str(raw["focus"].get("part"))
         if isinstance(raw.get("focus"), dict) and raw["focus"].get("part")
         else None,
+        trying_on=_trying_on(raw) if status == "drafting" else None,
     )
 
 

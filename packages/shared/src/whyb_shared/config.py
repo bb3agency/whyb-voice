@@ -1956,7 +1956,7 @@ class Settings(BaseSettings):
     # A script draft reaches its owner only once it has been tried on the callers its goal
     # describes and mended (`workers/script_sim_gate`); off, it is shown at once and may change a
     # minute later, as before.
-    script_draft_shown_after_try: bool = False
+    script_draft_shown_after_try: bool = True
     # Times Pip is sent back when its answer gives a figure nothing in the conversation
     # shows; past them the answer is shown with a line saying a number was not checked
     # (`copilot/service._run_tool_loop`, `copilot/grounding`, D-1075, D-1086). 0 shows it at once.
