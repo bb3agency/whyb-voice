@@ -133,7 +133,7 @@ export const HOME = {
 
 /** Behind the ⓘ beside the readiness meter, so it may run longer than a default line. */
 export const READINESS_WHY =
-  () => say("The average of your agents' scores, not whether they can take calls today. Each agent scores on what it knows, its opening line, whether callers hear its latest version, and questions it could not answer in the last 7 days.");
+  () => say("The average of your agents' scores, not whether they can take calls today. Each agent scores on what it knows, whether callers hear its latest version, and questions it could not answer in the last 7 days.");
 
 export const TRIAL = {
   get title() { return say("Your free trial"); },
