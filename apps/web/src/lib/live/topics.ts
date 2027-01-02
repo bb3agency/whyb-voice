@@ -202,6 +202,11 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // A mistake's repair state on the Improve tab is the campaign's script-heal pass.
     "holder-diagnosis",
     "campaign-notes",
+    // What is noted lists every campaign's details, and a campaign's alerts offer its endings and
+    // the answers of its details (D-1040): all of it is on the campaign row.
+    "lead-fields",
+    "admin/lead-fields",
+    "team-alerts",
     // Suggested changes to what a campaign notes live on its row (D-1029): saving its script
     // offers the details its request names.
     "lead-suggestions",

@@ -26,6 +26,7 @@ import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 import type { CallScript } from "./script";
 import { restoreRequest, type ScriptRestore } from "./scriptVersions";
+import { teamAlertKeys } from "./teamAlerts";
 
 type Schemas = components["schemas"];
 export type CampaignProposal = Omit<Schemas["CampaignProposalOut"], "script" | "base_script"> & {
@@ -556,6 +557,8 @@ export function useSaveJobNotes(session: Session, kind: JobKind, jobId: string) 
         client.invalidateQueries({ queryKey: jobNotesKey(session.orgSlug, kind, jobId) }),
         // Lead details lists every job with its digest and whether anybody chose its list.
         client.invalidateQueries({ queryKey: ["lead-fields", session.orgSlug] }),
+        // Its alerts offer the answers of these details.
+        client.invalidateQueries({ queryKey: teamAlertKeys.all(session.orgSlug) }),
       ]),
   });
 }

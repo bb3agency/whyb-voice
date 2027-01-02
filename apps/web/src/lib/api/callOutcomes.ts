@@ -17,6 +17,7 @@ import {
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
+import { teamAlertKeys } from "./teamAlerts";
 
 type Schemas = components["schemas"];
 
@@ -68,7 +69,12 @@ export function useSaveCallOutcomes(
         outcomesPath(job),
         { method: "PUT", body: { outcomes, expected_digest: expectedDigest } },
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: callOutcomesKeys.client(session.orgSlug) }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: callOutcomesKeys.client(session.orgSlug) }),
+        // Its alerts offer these endings.
+        client.invalidateQueries({ queryKey: teamAlertKeys.all(session.orgSlug) }),
+      ]),
   });
 }
 
