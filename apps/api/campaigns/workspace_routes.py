@@ -20,7 +20,7 @@ from whyb_shared.call_script import CallScript
 from whyb_shared.extraction import ExtractionField, RefusalReason
 from whyb_shared.lead_fields import core_fields
 
-from apps.api.agents import give_callers_time, script_gate, script_proposals
+from apps.api.agents import give_callers_time, script_gate, script_mended, script_proposals
 from apps.api.agents.call_mistakes import MistakeStatus
 from apps.api.agents.extraction_routes import MAX_EXTRACTION_FIELDS
 from apps.api.agents.languages import LANGUAGE_LABELS, client_language_tags
@@ -236,7 +236,9 @@ async def read_script_versions(
     campaign_id: UUID, session: Session, _: Reader
 ) -> script_history.ScriptVersionsOut:
     w = await workspace.read_workspace(session, campaign_id)
-    return await script_history.versions_out(session, "campaign", campaign_id, w.script)
+    out = await script_history.versions_out(session, "campaign", campaign_id, w.script)
+    out.mended = await script_mended.mended(session, "campaign", campaign_id)
+    return out
 
 
 async def _restore(

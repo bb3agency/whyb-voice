@@ -40281,6 +40281,19 @@ export interface components {
              */
             role: "owner" | "staff";
         };
+        /** MendedLineOut */
+        MendedLineOut: {
+            /** Now */
+            now: string;
+            /** Part */
+            part: string;
+            /** Step */
+            step: string | null;
+            /** Was */
+            was: string;
+            /** Why */
+            why: string;
+        };
         /**
          * MessageButton
          * @description One tap for the customer: call the business, or open its page.
@@ -47742,6 +47755,21 @@ export interface components {
             /** Special Targets */
             special_targets: string[];
         };
+        /** ScriptMendedOut */
+        ScriptMendedOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Before Version Id
+             * Format: uuid
+             */
+            before_version_id: string;
+            /** Lines */
+            lines: components["schemas"]["MendedLineOut"][];
+        };
         /**
          * ScriptOut
          * @description The draft script the builder edits, plus where it stands and the free merge fields.
@@ -47889,6 +47917,7 @@ export interface components {
         ScriptVersionsOut: {
             /** Current Version Id */
             current_version_id: string | null;
+            mended?: components["schemas"]["ScriptMendedOut"] | null;
             put_back: components["schemas"]["ScriptPutBackOut"];
             /** Versions */
             versions: components["schemas"]["ScriptVersionOut"][];

@@ -18,13 +18,14 @@ live last, which calls go on saying while the newer ones are refused (`agents/sc
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 from whyb_shared.calling_window import clock_words, day_words
@@ -207,7 +208,7 @@ async def written_before_the_rules(
 
 #: The versions that write no spoken line of the owner's flow: the outcomes each step is judged
 #: by, the AI and recording notices in the opening, and a sync to the agent.
-_BESIDE_THE_FLOW: Final = ("pip_outcomes", "pip_notices", "system")
+BESIDE_THE_FLOW: Final = ("pip_outcomes", "pip_notices", "system")
 
 
 async def put_back_by_owner(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
@@ -222,7 +223,7 @@ async def put_back_by_owner(session: AsyncSession, kind: HolderKind, holder_id: 
                     f"WHERE {_holder_column(kind)} = :h AND author <> ALL(:beside) "
                     "ORDER BY created_at DESC, id DESC LIMIT 1"
                 ),
-                {"h": holder_id, "beside": list(_BESIDE_THE_FLOW)},
+                {"h": holder_id, "beside": list(BESIDE_THE_FLOW)},
             )
         ).scalar()
     )
@@ -335,6 +336,20 @@ async def record(
         {"h": holder_id, "keep": KEEP},
     )
     return version_id
+
+
+async def saved_scripts(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> Sequence[Row[Any]]:
+    """The holder's versions with the script of each, newest first."""
+    rows = await session.execute(
+        text(
+            "SELECT id, author, script, created_at FROM script_versions "
+            f"WHERE {_holder_column(kind)} = :h ORDER BY created_at DESC, id DESC LIMIT :n"
+        ),
+        {"h": holder_id, "n": KEEP + 1},
+    )
+    return rows.all()
 
 
 async def versions(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> list[Version]:
@@ -475,6 +490,26 @@ class ScriptPutBackOut(BaseModel):
     unavailable: Literal["no_owner_version", "already_current"] | None
 
 
+class MendedLineOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    #: The step it is in, by the step's own name; null for a part outside the steps.
+    step: str | None
+    #: The part of the script: "opening_line", "stages", "qa" ...
+    part: str
+    was: str
+    now: str
+    #: What was wrong with it, as the script's own checks say it; "" when no check says.
+    why: str
+
+
+class ScriptMendedOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    at: datetime
+    #: The version an undo brings back: the script before these repairs.
+    before_version_id: UUID
+    lines: list[MendedLineOut]
+
+
 class ScriptVersionsOut(BaseModel):
     """A campaign's or line's script versions, newest first (at most `KEEP` + 1), and what
     "Put back the flow from before Pip" would restore."""
@@ -484,6 +519,9 @@ class ScriptVersionsOut(BaseModel):
     current_version_id: UUID | None
     put_back: ScriptPutBackOut
     versions: list[ScriptVersionOut]
+    #: What Pip's repairs since the last save changed (`agents/script_mended`); null when the
+    #: newest script is not one of theirs.
+    mended: ScriptMendedOut | None = None
 
 
 class ScriptRestoreIn(BaseModel):
@@ -513,6 +551,7 @@ async def versions_out(
 
 
 __all__ = [
+    "BESIDE_THE_FLOW",
     "KEEP",
     "REWRITE_REASON",
     "REWRITE_RULES",
@@ -521,7 +560,9 @@ __all__ = [
     "TASK_CHANGED_SQL",
     "Author",
     "HolderKind",
+    "MendedLineOut",
     "PutBack",
+    "ScriptMendedOut",
     "ScriptPutBackOut",
     "ScriptRestoreIn",
     "ScriptVersionOut",
@@ -533,6 +574,7 @@ __all__ = [
     "put_back",
     "record",
     "restored_reason",
+    "saved_scripts",
     "script_changed_elsewhere",
     "script_to_restore",
     "typed_by_people",

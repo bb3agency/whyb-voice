@@ -30,7 +30,7 @@ from whyb_shared.opening_notices import OpeningNotices
 from apps.api.agents import script_checks
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_heal import HolderKind, holder_lint_context, table_of
-from apps.api.agents.script_lint import plain
+from apps.api.agents.script_lint import LintContext, plain
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 
@@ -101,6 +101,12 @@ async def _holder(
         raise ProblemError.not_found("Campaign" if kind == "campaign" else "Inbound line")
     script = CallScript.model_validate(row[2]) if row[2] else None
     return UUID(str(row[0])), UUID(str(row[1])), script
+
+
+async def lint_context_of(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> LintContext:
+    """What the checks read beside the holder's script."""
+    _tenant_id, agent_id, _script = await _holder(session, kind, holder_id)
+    return await holder_lint_context(session, kind, holder_id, agent_id)
 
 
 async def holder_findings(

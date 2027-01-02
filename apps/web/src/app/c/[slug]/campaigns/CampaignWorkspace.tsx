@@ -69,6 +69,7 @@ import { SOURCES_HINT, SOURCES_INFO } from "./AddSource";
 import { GENERATE_LABEL, PipGenerateBand } from "./PipGenerateBand";
 import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaignSections";
 import { CopyScript, ScriptMenu } from "./CopyScript";
+import { PipMended } from "./PipMended";
 import { ScriptHead, stepCount } from "./ScriptHead";
 import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
@@ -430,6 +431,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const save = useSaveCampaignScript(session, campaignId);
   const restore = useRestoreCampaignScript(session, campaignId);
   const restoreFeedback = useActionFeedback(restore, { errorDisplay: "inline", successToast: restoredToast });
+  const undoMended = useActionFeedback(useRestoreCampaignScript(session, campaignId), { errorTitle: "Could not undo it", successToast: "Your script is as it was before Pip changed it" });
   const versions = useScriptVersions(session, { kind: "campaign", id: campaignId }, space.script, space.script != null);
   const rewrite = useRewriteStepOutcomes(session, campaignId);
   const rewriteFeedback = useActionFeedback(rewrite, { errorDisplay: "inline", successToast: "Pip is rewriting every “Done when…”" });
@@ -743,6 +745,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         <div>
           {script ? (
             <>
+              <PipMended versions={versions.data} canUndo={canWrite && !editorDirty} undo={undoMended} />
               <ScriptHead
                 agent={agent}
                 script={script}

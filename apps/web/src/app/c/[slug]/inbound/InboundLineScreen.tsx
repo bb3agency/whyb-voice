@@ -113,6 +113,7 @@ import { TestCallRows } from "../campaigns/TestCallList";
 import { GENERATE_LABEL, PipGenerateBand } from "../campaigns/PipGenerateBand";
 import { jobBack } from "../campaigns/jobBack";
 import { PipFailed, PipWriting } from "../campaigns/PipScriptStatus";
+import { PipMended } from "../campaigns/PipMended";
 import { ScriptVersions, restoredToast } from "../campaigns/ScriptVersions";
 import { SourcePicker, useChosenNames } from "../campaigns/SourcePicker";
 
@@ -563,6 +564,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved and live" });
   const restore = useRestoreLineScript(session, line.id);
   const restoreFeedback = useActionFeedback(restore, { errorDisplay: "inline", successToast: restoredToast });
+  const undoMended = useActionFeedback(useRestoreLineScript(session, line.id), { errorTitle: "Could not undo it", successToast: "Your script is as it was before Pip changed it" });
   const versions = useScriptVersions(session, { kind: "line", id: line.id }, line.script, line.script != null);
   const reload = useReloadInboundLine(session, line.id);
   const [editing, setEditing] = useState(false);
@@ -814,6 +816,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
         <div>
           {script ? (
             <>
+              <PipMended versions={versions.data} canUndo={canWrite && !editorDirty} undo={undoMended} />
               <ScriptHead
                 agent={{ id: line.agent_id, name: line.agent_name }}
                 script={script}
