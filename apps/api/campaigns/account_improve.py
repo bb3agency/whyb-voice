@@ -310,25 +310,9 @@ class Comparison:
 
 #: As `diagnose.drop_off` judges: where a call we cut short had got to is no step's fault.
 _JUDGED: Final = f"jsonb_typeof(c.step_progress->'steps') = 'array' AND NOT {cut_short_sql('c')}"
-#: The steps of a judged call, none for any other.
-STEPS_SQL: Final = (
-    "jsonb_array_elements(CASE WHEN jsonb_typeof(c.step_progress->'steps') = 'array' "
-    "THEN c.step_progress->'steps' ELSE '[]'::jsonb END)"
-)
-
-
-def still_to_come_sql(step: str) -> str:
-    """Whether the step reading `step` of the call `c` was never got to. One the call went past is
-    not: leaving a question the caller passed over is right (D-1165), and the call did not stop
-    there."""
-    return (
-        f"({step}->>'state' = 'not_reached' AND NOT EXISTS (SELECT 1 FROM {STEPS_SQL} later "
-        f"WHERE later->>'state' = 'reached' AND later->'step' > {step}->'step'))"
-    )
-
-
 _DROPPED: Final = (
-    f"{_JUDGED} AND EXISTS (SELECT 1 FROM {STEPS_SQL} s WHERE {still_to_come_sql('s')})"
+    f"{_JUDGED} AND EXISTS (SELECT 1 FROM {diagnose.STEPS_SQL} s "
+    f"WHERE {diagnose.still_to_come_sql('s')})"
 )
 #: A call that says something of the script, or that reached the goal all the same (a booking made
 #: before we broke the call): a goal is always out of the calls it is counted among.
@@ -780,7 +764,6 @@ __all__ = [
     "MIN_RECENT_PLACED",
     "NUMBER_WEEKS",
     "SPAM_DROP_RATIO",
-    "STEPS_SQL",
     "TOO_OFTEN_DAYS",
     "WINDOW_DAYS",
     "AccountMistake",
@@ -803,6 +786,5 @@ __all__ = [
     "differences",
     "number_health",
     "open_mistakes",
-    "still_to_come_sql",
     "turn_of",
 ]
