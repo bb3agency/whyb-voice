@@ -1,0 +1,14 @@
+{
+  "_about": "How a model writes an action out as text instead of calling it, apart from our own tools' names, which copilot/written_calls.py reads from the tools themselves. Each is a regular expression, matched ignoring case, for the SHAPE of a call and never for ordinary words: an answer that matches is not shown to anybody, and the model is asked to make the real call. Seen so far: <agent_action> tags (25 Nov 2026) and <call:default_api:...> (2 Jan 2027). Add a shape here when a new one is seen; a real answer must never match it.",
+  "shapes": [
+    "<\\s*/?\\s*(?:agent_action|tool_calls?|function_calls?|tool_code|tool_use|invoke)\\b",
+    "<\\s*/?\\s*(?:call|function|action|tool|antml)\\s*[:=]",
+    "\\bdefault_api\\b",
+    "```\\s*tool_(?:code|call)",
+    "\\bprint\\s*\\(\\s*[a-z_]\\w*\\.",
+    "<\\|[a-z_ ]{2,40}\\|>",
+    "<ctrl\\d+>",
+    "\\b(?:args|arguments|parameters)\\s*=\\s*\\{",
+    "\"(?:tool_name|function_call|tool_calls|tool_use)\"\\s*:"
+  ]
+}

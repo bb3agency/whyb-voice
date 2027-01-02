@@ -114,6 +114,7 @@ from apps.api.copilot.schemas import (
 )
 from apps.api.copilot.step_labels import step_label
 from apps.api.copilot.tools import ToolContext
+from apps.api.copilot.written_calls import clean_answer, writes_a_call
 from apps.api.core import provider_health
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -433,23 +434,18 @@ MALFORMED_CALL_NOTE: Final = (
     "smaller calls, one part of the script at a time."
 )
 
-#: An action written out as markup instead of called: a tag the model invents for a call
-#: (`<agent_action>`, `<tool_call>`, `<function_call>`), or a fenced `tool_code` block.
-_WRITTEN_CALL_RE: Final = re.compile(
-    r"<\s*/?\s*(?:agent_action|tool_call|function_call|tool_code)\b|```\s*tool_code",
-    re.IGNORECASE,
-)
+#: How often a turn that wrote its action out as text (`written_calls`) is asked for the real call.
+#: The second slip is also what hands the question to the stronger model (`brain.Struggle`), so the
+#: last try is usually its.
+WRITTEN_CALL_RETRIES: Final = 2
 WRITTEN_CALL_NOTE: Final = (
     "You wrote an action out as text, so nothing ran and the person would have seen markup. "
     "Never write tags, XML or JSON for an action in your answer. Call the tool itself now, "
     "through function calling, with the same arguments."
 )
 WRITTEN_CALL_FAILED: Final = "I couldn't start that just now. Nothing was changed. Try again."
-
-
-def writes_a_call(text: str) -> bool:
-    """Whether `text` holds an action written out instead of called."""
-    return bool(_WRITTEN_CALL_RE.search(text))
+#: The same after something else in this answer did go through.
+WRITTEN_CALL_LEFT: Final = "I couldn't do the last part just now. Ask me for it again."
 
 
 def _malformed_call(outcome: chat.ChatOutcome) -> bool:
@@ -1407,6 +1403,17 @@ def build_messages(
     the client prompt, where the next reader would not look for it.
     """
     block = attachments.render_texts(attached)
+    # An earlier answer that was a written call is not shown to the model: it copies it.
+    payload = payload.model_copy(
+        update={
+            "history": [
+                turn.model_copy(update={"content": clean_answer(turn.content)})
+                if turn.role == "assistant"
+                else turn
+                for turn in payload.history
+            ]
+        }
+    )
     if realm == "admin":
         messages = admin_prompt_module.build_admin_messages(payload, live, block)
     else:
@@ -2368,7 +2375,13 @@ class _Speech:
         self.said = False
 
     def add(self, text: str, *, gap: str = "") -> CopilotEvent:
-        """`text` as an event, `gap` put first when it would run on from earlier words."""
+        """`text` as an event, `gap` put first when it would run on from earlier words.
+
+        The last door before a person's screen: whichever way a written call got this far, it
+        goes no further."""
+        if writes_a_call(text):
+            log.error("copilot_written_call_stopped")
+            text = "" if self.said else WRITTEN_CALL_FAILED
         if gap and self._last and not self._last.isspace() and not text[:1].isspace():
             text = gap + text
         self._last = text[-1:] or self._last
@@ -2495,7 +2508,7 @@ async def _run_tool_loop(
     )
 
     malformed_retried = False
-    written_call_retried = False
+    written_calls_seen = 0
     numbers_retries = 0
     #: A picture or a PDF reaches the model as bytes, so a figure read off one is in no text
     #: this run holds and the number check would refuse a right answer.
@@ -2605,6 +2618,7 @@ async def _run_tool_loop(
         #: What goes before this turn's first words, so they do not run on from the last turn's.
         gap = " " if going_on else "\n\n"
         going_on = False
+        plan_line = ""
         sent = clear_old_read_results(messages, read_names, question_at=run_starts_at - 1)
         lookups_run = visible_lookups(sent, question_at=run_starts_at - 1) | work_lookups
         try:
@@ -2617,9 +2631,11 @@ async def _run_tool_loop(
                     # A plan comes before a tool call (`prompt.PLAN_LINE_RULE`), so what this
                     # turn says beside it waits to see what the call did.
                     gate.hold()
-                    yield CopilotEvent(
-                        thought=CopilotThoughtEvent(delta=event.thought, turn=turn_index)
-                    )
+                    plan_line += event.thought
+                    if not writes_a_call(plan_line):
+                        yield CopilotEvent(
+                            thought=CopilotThoughtEvent(delta=event.thought, turn=turn_index)
+                        )
                 if event.text is not None:
                     # EGRESS STRIPPING ON EVERY FRAGMENT, not once at the end: fragments are
                     # what the browser renders, and a tag-block character split across two
@@ -2774,13 +2790,16 @@ async def _run_tool_loop(
         ]
         acts = bool(fill_calls or write_calls or nav_calls or background_calls)
         tried_an_act = tried_an_act or acts
-        if not tool_calls and writes_a_call(held):
-            # The model wrote its action out as markup instead of calling it (Gemini, 25 Nov
-            # 2026: `<agent_action><action>script_draft</action>…`), so nothing ran and the
-            # owner would read the tags. The held text is dropped; the model is asked once
-            # to make the real call, and a second slip is a plain sentence.
-            if not written_call_retried:
-                written_call_retried = True
+        if writes_a_call(held) and tool_calls:
+            # A real call beside the written one: what was called goes on, the text is dropped.
+            log.warning("copilot_written_call_beside_a_call", extra={"turn": turn_index})
+            held = ""
+        elif writes_a_call(held):
+            # The model wrote its action out instead of calling it, so nothing ran and the owner
+            # would read machine text. It is dropped and the real call asked for; when none comes,
+            # the owner reads a plain sentence.
+            written_calls_seen += 1
+            if written_calls_seen <= WRITTEN_CALL_RETRIES and turn_index + 1 < max_turns:
                 struggle.slips += 1
                 log.warning("copilot_written_call_retry", extra={"turn": turn_index})
                 messages = [
@@ -2790,7 +2809,7 @@ async def _run_tool_loop(
                 ]
                 continue
             log.warning("copilot_written_call_again", extra={"turn": turn_index})
-            held = WRITTEN_CALL_FAILED
+            held = WRITTEN_CALL_LEFT if changed or prepared else WRITTEN_CALL_FAILED
         if not acts and not read_calls and checks_numbers:
             # THE ANSWER'S FIGURES MUST BE ONES THIS RUN WAS SHOWN (D-1075, `grounding.py`).
             # Held text is judged before it is shown: an untraced figure sends the answer

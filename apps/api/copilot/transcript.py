@@ -69,6 +69,7 @@ from apps.api.copilot.schemas import (
     CopilotConversationOut,
     CopilotStoredTurnOut,
 )
+from apps.api.copilot.written_calls import clean_answer
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import _identifier
 
@@ -329,7 +330,7 @@ async def load(
         StoredTurn(
             id=UUID(str(row[0])),
             role=str(row[1]),
-            content=str(row[2]),
+            content=clean_answer(str(row[2])) if str(row[1]) == "assistant" else str(row[2]),
             screen_route=str(row[3]),
             said_at=str(row[4].isoformat()),
         )
