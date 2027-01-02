@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping, Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Final, cast
 from uuid import UUID
 
@@ -20,7 +20,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
-from apps.api.actions.execution import agent_language
+from apps.api.actions.execution import agent_language, opening_hours
+from apps.api.agents.business_hours import (
+    DAYS,
+    HOURS_UNTIL_GIVEN,
+    UNTIL_MIDNIGHT,
+    day_sittings,
+)
 from apps.api.appointments import calendar_sync, calls, change, lists, messages, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
@@ -40,6 +46,7 @@ from apps.api.crm.one_call import normalised_phone
 from apps.api.db.session import session_tenant, tenant_session
 from apps.api.ingest.service import PUBLISHED_AGENT
 from apps.api.teach.routes import read_bounded_upload
+from apps.api.tenancy.closed_days import closed_on
 from apps.api.tenancy.own_words import words_for
 
 log = get_logger(__name__)
@@ -286,6 +293,64 @@ async def read_days(
             for on in (first + timedelta(days=n) for n in range(days))
         ]
     )
+
+
+@router.get(
+    "/span",
+    response_model=s.SpanOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="The bookings of some days in a row, for a calendar",
+)
+async def read_span(
+    session: Session,
+    _: Reader,
+    start: Annotated[date, Query(alias="from")],
+    days: Annotated[int, Query(ge=1, le=service.SPAN_DAYS)] = 7,
+    with_whom: Annotated[str | None, Query(alias="with", max_length=120)] = None,
+) -> s.SpanOut:
+    _within_reach(start)
+    span = await service.of_span(session, start, days, with_whom=with_whom or None)
+    given = await opening_hours(session)
+    week = given or HOURS_UNTIL_GIVEN
+    shut = await closed_on(session)
+    out = []
+    for on in (start + timedelta(days=n) for n in range(days)):
+        held = span.days.get(on)
+        key = DAYS[on.weekday()]
+        sittings = [] if on in shut else _sittings(week.get(key))
+        out.append(
+            s.SpanDayOut(
+                day=on,
+                total=held.total if held else 0,
+                needs_you=held.needs_you if held else 0,
+                cancelled=held.cancelled if held else 0,
+                # A day nobody filled in is not known to be closed (`business_hours`).
+                closed=on in shut or (key in week and week[key] is None),
+                sittings=sittings,
+            )
+        )
+    return s.SpanOut(
+        today=service.today(),
+        hours_given=bool(given),
+        days=out,
+        with_whom=span.with_whom,
+        items=await _shaped(session, span.rows, now=datetime.now(UTC)),
+    )
+
+
+def _sittings(raw: Any) -> list[s.SittingOut]:
+    """A day's openings, one that runs past midnight cut at it."""
+
+    def minute(at: time) -> int:
+        return at.hour * 60 + at.minute
+
+    return [
+        s.SittingOut(
+            opens=minute(opens),
+            closes=minute(closes) if opens < closes < UNTIL_MIDNIGHT else 24 * 60,
+        )
+        for opens, closes in day_sittings(raw) or ()
+    ]
 
 
 @router.get(

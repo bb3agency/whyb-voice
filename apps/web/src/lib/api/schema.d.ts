@@ -6163,6 +6163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/appointments/span": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bookings of some days in a row, for a calendar */
+        get: operations["read_span_v1_appointments_span_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/appointments/{appointment_id}": {
         parameters: {
             query?: never;
@@ -48829,6 +48846,16 @@ export interface components {
              */
             more: boolean;
         };
+        /**
+         * SittingOut
+         * @description One opening of a day, in minutes after midnight, India time.
+         */
+        SittingOut: {
+            /** Closes */
+            closes: number;
+            /** Opens */
+            opens: number;
+        };
         /** SituationChoicesOut */
         SituationChoicesOut: {
             /** Messages */
@@ -49170,6 +49197,40 @@ export interface components {
             status: string;
             /** Version */
             version: number;
+        };
+        /** SpanDayOut */
+        SpanDayOut: {
+            /** Cancelled */
+            cancelled: number;
+            /** Closed */
+            closed: boolean;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Needs You */
+            needs_you: number;
+            /** Sittings */
+            sittings: components["schemas"]["SittingOut"][];
+            /** Total */
+            total: number;
+        };
+        /** SpanOut */
+        SpanOut: {
+            /** Days */
+            days: components["schemas"]["SpanDayOut"][];
+            /** Hours Given */
+            hours_given: boolean;
+            /** Items */
+            items: components["schemas"]["AppointmentOut"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** With Whom */
+            with_whom: string[];
         };
         /**
          * SpeakingRateByProviderOut
@@ -67654,6 +67715,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppointmentSettingsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_span_v1_appointments_span_get: {
+        parameters: {
+            query: {
+                from: string;
+                days?: number;
+                with?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpanOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

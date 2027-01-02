@@ -130,6 +130,35 @@ class DaysOut(Strict):
     days: list[DayCountOut]
 
 
+class SittingOut(Strict):
+    """One opening of a day, in minutes after midnight, India time."""
+
+    opens: int
+    closes: int
+
+
+class SpanDayOut(Strict):
+    day: date
+    #: Those standing; `cancelled` are counted apart.
+    total: int
+    needs_you: int
+    cancelled: int
+    #: The business is shut all day, by its week or a holiday.
+    closed: bool
+    sittings: list[SittingOut]
+
+
+class SpanOut(Strict):
+    today: date
+    #: False while the business has given no opening hours: `sittings` are then our usual ones.
+    hours_given: bool
+    days: list[SpanDayOut]
+    #: Everybody a booking of these days is with.
+    with_whom: list[str]
+    #: In time order. A day may hold more than are here: its `total` and `cancelled` say how many.
+    items: list[AppointmentOut]
+
+
 class AppointmentIn(Strict):
     name: Name | None = None
     phone: Phone

@@ -82288,6 +82288,26 @@
         "title": "SiteReadIn",
         "type": "object"
       },
+      "SittingOut": {
+        "additionalProperties": false,
+        "description": "One opening of a day, in minutes after midnight, India time.",
+        "properties": {
+          "closes": {
+            "title": "Closes",
+            "type": "integer"
+          },
+          "opens": {
+            "title": "Opens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opens",
+          "closes"
+        ],
+        "title": "SittingOut",
+        "type": "object"
+      },
       "SituationChoicesOut": {
         "additionalProperties": false,
         "properties": {
@@ -83487,6 +83507,93 @@
           "earlier_versions"
         ],
         "title": "SourceOut",
+        "type": "object"
+      },
+      "SpanDayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "sittings": {
+            "items": {
+              "$ref": "#/components/schemas/SittingOut"
+            },
+            "title": "Sittings",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "total",
+          "needs_you",
+          "cancelled",
+          "closed",
+          "sittings"
+        ],
+        "title": "SpanDayOut",
+        "type": "object"
+      },
+      "SpanOut": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/SpanDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "hours_given": {
+            "title": "Hours Given",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "with_whom": {
+            "items": {
+              "type": "string"
+            },
+            "title": "With Whom",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "hours_given",
+          "days",
+          "with_whom",
+          "items"
+        ],
+        "title": "SpanOut",
         "type": "object"
       },
       "SpeakingRateByProviderOut": {
@@ -121262,6 +121369,75 @@
           "appointments"
         ],
         "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/appointments/span": {
+      "get": {
+        "operationId": "read_span_v1_appointments_span_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 42,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The bookings of some days in a row, for a calendar",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
       }
     },
     "/v1/appointments/{appointment_id}": {

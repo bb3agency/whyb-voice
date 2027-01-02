@@ -140,6 +140,7 @@ every other write `leads:dispatch`; settings `org:manage`. View-as may do what i
 | - | - |
 | `GET /v1/appointments?day=YYYY-MM-DD` | `{day, today, counts: {total, arrived, coming, needs_you, not_asked, cancelled}, next: {id, name, starts_at} \| null, items: [Appointment]}` |
 | `GET /v1/appointments/days?from=&days=` | `{days: [{day, total, needs_you}]}` |
+| `GET /v1/appointments/span?from=&days=&with=` | up to 42 days for a calendar: `{today, hours_given, days: [{day, total, needs_you, cancelled, closed, sittings: [{opens, closes}]}], with_whom: [], items: [Appointment]}`. `sittings` are minutes after midnight, India time, cut at midnight. `items` are bounded over the days (`service.SPAN_LIMIT`), so a day may hold more than were sent: its counts say how many |
 | `GET /v1/appointments/{id}` | `Appointment` with `steps: [{kind, at, by, by_name, call_id, from_at, to_at}]` |
 | `POST /v1/appointments` | `{name?, phone, starts_at, duration_minutes?, with_whom?}` → 201 `Appointment` |
 | `GET /v1/appointments/next-call?starts_at=` | `{at \| null, kind, agent_name \| null, reason \| null}`: what the form says before it is saved |
@@ -155,6 +156,14 @@ every other write `leads:dispatch`; settings `org:manage`. View-as may do what i
 late, wanted_at, wanted_words, next_call: {kind, at} | null, no_call_reason, last_call: {kind, at,
 reached} | null, calls_made, answered_at, arrived_at, source, calendar: "in_step" | "waiting" | "problem" | null,
 updated_at}`.
+
+### The page (D-1428)
+
+List, Day, Week and Month; a phone has no Week, because seven columns do not fit it. The view is kept in
+the browser, and an alert about one day opens the List. A mouse or a pen carries a booking to another
+time and is asked before anything changes; "Change time" on its card does the same without carrying
+(WCAG 2.5.7), and is the phone's way. Hours nobody is there are greyed only where the business has said
+so: a day nobody filled in is not known to be closed.
 
 ## 6. Google Calendar, both ways
 

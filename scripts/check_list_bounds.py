@@ -524,6 +524,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/appointments": BoundedByConstruction(
         by="ONE day's bookings, cut at `appointments/service.DAY_LIMIT` (500) in its query."
     ),
+    "GET /v1/appointments/span": BoundedByConstruction(
+        by="`appointments/service.SPAN_DAYS` (42) days and `SPAN_LIMIT` (1,400) bookings shared "
+        "out over them in its query; `SPAN_PEOPLE` (30) names."
+    ),
     "GET /v1/appointments/people": BoundedByConstruction(
         by="the names bookings were most often with, thirty by the LIMIT in `names_with`."
     ),

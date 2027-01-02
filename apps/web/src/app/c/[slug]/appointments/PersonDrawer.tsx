@@ -36,6 +36,7 @@ export function PersonDrawer({
   refusal,
   mayWrite,
   mayMark,
+  toMove = false,
   onArrived,
   onMoved,
   onClose,
@@ -49,11 +50,13 @@ export function PersonDrawer({
   /** Why they may not change it, or null while that is not known. */
   refusal: string | null;
   onArrived: (item: Appointment, arrived: boolean) => void;
+  /** Opened to be given another time. */
+  toMove?: boolean;
   /** It now stands on this day. */
   onMoved: (day: ISODate) => void;
   onClose: () => void;
 }) {
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useState<Editing>(toMove ? "time" : null);
   const [again, setAgain] = useState(() => typedOf(item, today));
   const title = editing === "time" ? say("Choose a time") : editing === "again" ? say("Book it again") : editing === "all" ? say("Change {booking}", { booking: words.booking }) : whoOf(item);
   return (
