@@ -162,8 +162,8 @@ export function useRecordingLink(session: Session, callId: string) {
   });
 }
 
-/** A long call is read and converted before its first byte comes. */
-const DOWNLOAD_TIMEOUT_MS = 120_000;
+/** A call of two hours is converted while it is sent. */
+const DOWNLOAD_TIMEOUT_MS = 300_000;
 
 /**
  * Saving the recording, as an MP3 that phone apps take: the third audited read on this screen,

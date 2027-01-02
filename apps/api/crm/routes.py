@@ -17,6 +17,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import OutcomeTag
@@ -639,17 +640,18 @@ async def download_recording(
     async with tenant_session(principal.tenant_id) as session:
         target = await recording_download_for(session, call_id)
     try:
-        sound = await as_mp3(lambda: read_recording(target.key))
+        stored = await read_recording(target.key)
     except StorageUnavailableError:
-        sound = None
-    if sound is None:
+        stored = None
+    if stored is None:
         raise ProblemError(
             kind="dependency",
             code="recording_unavailable",
             title="Recording unavailable",
             detail="The recording could not be retrieved right now.",
         )
-    kind = sniff_audio_content_type(sound)
+    sound = as_mp3(stored)
+    kind = "audio/mpeg" if sound is not None else sniff_audio_content_type(stored)
     async with tenant_session(principal.tenant_id) as session:
         # Its own action, not `recording.read`: "who listened" and "who took a copy away" are
         # different questions in a DPDP enquiry, and only the second leaves our control.
@@ -663,14 +665,13 @@ async def download_recording(
             ip=client_request_ip(request),
         )
     ending = "mp3" if kind == "audio/mpeg" else "wav"
-    return Response(
-        content=sound,
-        media_type=kind,
-        headers={
-            "Content-Disposition": f'attachment; filename="{target.filename}.{ending}"',
-            "Cache-Control": "no-store",
-        },
-    )
+    headers = {
+        "Content-Disposition": f'attachment; filename="{target.filename}.{ending}"',
+        "Cache-Control": "no-store",
+    }
+    if sound is None:
+        return Response(content=stored, media_type=kind, headers=headers)
+    return StreamingResponse(sound, media_type=kind, headers=headers)
 
 
 @router.post(

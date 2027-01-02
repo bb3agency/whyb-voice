@@ -367,6 +367,9 @@ _MOST_TOLD: Final = 2
 #: A close shares this much of the words the script closes with, of which there are at least this
 #: many: "thank you" alone is said anywhere on a call.
 _CLOSE_SHARE: Final = 0.5
+_WISHES_WELL: Final = call_words.LivePattern(
+    lambda: call_words.say("speech_stops.wishes_well"), re.IGNORECASE
+)
 _CLOSE_WORDS: Final = 3
 #: Two sentences explain one thing when the other has this share of the shorter one's words.
 _TOLD_SHARE: Final = 0.75
@@ -1033,12 +1036,15 @@ class SpeechWatch:
     def _closed(self, line: str, answered: str = "") -> bool:
         """`line` is the script's own close: it thanks them in the words of the closing step, and
         asks nothing. "Thank you, noted" half way through is not. A script that shows no words for
-        its close is told by both sides saying thanks."""
+        its close is told by both sides saying thanks, or by our wishing them a good day."""
         if not checks._THANKS.search(line) or _wants_an_answer(line):
             return False
         said = _sounds_of(line)
         if not self._closes:
-            return len(said) >= _CLOSE_WORDS and bool(checks._THANKS.search(answered))
+            wished = _WISHES_WELL.search(line) is not None
+            return len(said) >= _CLOSE_WORDS and (
+                wished or checks._THANKS.search(answered) is not None
+            )
         return any(len(close & said) / len(close) >= _CLOSE_SHARE for close in self._closes)
 
     def parting(self, spoken: Sequence[Spoken], ending: Ending | None, language: str) -> str:

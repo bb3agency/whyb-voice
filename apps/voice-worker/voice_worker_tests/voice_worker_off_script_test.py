@@ -190,8 +190,7 @@ async def test_a_real_no_is_let_go_at_once(stand: Stand, business: Business, sai
 async def test_an_answer_the_knowledge_holds_is_searched_for_first(
     stand: Stand, begun: str
 ) -> None:
-    """FAILS IF: the word or two the model wrote before it looked something up are heard alone
-    ("When", three times on two calls of 2 Jan 2027)."""
+    """FAILS IF: the word or two the model wrote before it looked something up are heard alone."""
     lookup = ("search_knowledge", {"question": "consultation fee"})
     key, call = stand.call(
         CLINIC.step,

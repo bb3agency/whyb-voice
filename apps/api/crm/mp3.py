@@ -10,53 +10,71 @@ from __future__ import annotations
 import asyncio
 import io
 import wave
-from collections.abc import Awaitable, Callable
+from array import array
+from collections.abc import AsyncIterator, Iterator
 from typing import Final
 from weakref import WeakKeyDictionary
 
 import lameenc
 
-#: Phone apps play MPEG-2 (16 kHz and up) everywhere; a call's own 8 kHz is MPEG-2.5, which some
-#: refuse.
-_RATE_MIN: Final = 16_000
-#: Clear speech on both sides at under a megabyte a minute.
-_KBPS_A_CHANNEL: Final = 48
-#: About a second of sound, so the encoder gives way to other requests between two pieces.
-_FRAMES: Final = 8_000
+#: One channel at the rate music is sold at, which every phone app plays; a call's own 8 kHz is a
+#: late addition to MP3 that some refuse. Both voices are in the one channel, so that an earphone in
+#: one ear hears both.
+_RATE: Final = 44_100
+_KBPS: Final = 96
+#: LAME's own scale, 2 the slowest and best: phone sound holds nothing the slow ones would save.
+_QUALITY: Final = 7
+#: Two seconds of sound at a time, so the encoder gives way to other requests in between.
+_FRAMES: Final = 16_000
 #: Encoding takes a processor for a moment, and the API has few.
 _AT_ONCE: Final = 2
 _places: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
 
 
-def _encoded(sound: bytes) -> bytes:
+def _mixed(frames: bytes) -> bytes:
+    """Both sides in one, at the loudness each was recorded at: they seldom speak together."""
+    sides = array("h", frames)
+    left, right = sides[::2], sides[1::2]
     try:
-        with wave.open(io.BytesIO(sound), "rb") as call:
-            if call.getsampwidth() != 2 or call.getnchannels() > 2:
-                return sound
-            encoder = lameenc.Encoder()
-            encoder.set_channels(call.getnchannels())
-            encoder.set_in_sample_rate(call.getframerate())
-            encoder.set_out_sample_rate(max(call.getframerate(), _RATE_MIN))
-            encoder.set_bit_rate(_KBPS_A_CHANNEL * call.getnchannels())
-            encoder.silence()
-            out = bytearray()
-            while frames := call.readframes(_FRAMES):
-                out += encoder.encode(frames)
-            out += encoder.flush()
-    except (wave.Error, EOFError, RuntimeError):
-        # An MP3 already, another format a carrier recorded in, or a file cut short, which `wave`
-        # answers with a bare `RuntimeError`.
-        return sound
-    return bytes(out)
+        return array("h", map(int.__add__, left, right)).tobytes()
+    except OverflowError:
+        loud = (max(-32768, min(32767, a + b)) for a, b in zip(left, right, strict=True))
+        return array("h", loud).tobytes()
 
 
-async def as_mp3(read: Callable[[], Awaitable[bytes | None]]) -> bytes | None:
-    """The sound `read` brings, as an MP3; as it is when it is no WAV we can read, and None when
-    there is none. Read inside the turn too, because an hour's call is a hundred megabytes."""
+def _pieces(call: wave.Wave_read) -> Iterator[bytes]:
+    encoder = lameenc.Encoder()
+    encoder.set_channels(1)
+    encoder.set_in_sample_rate(call.getframerate())
+    encoder.set_out_sample_rate(_RATE)
+    encoder.set_bit_rate(_KBPS)
+    encoder.set_quality(_QUALITY)
+    encoder.silence()
+    while frames := call.readframes(_FRAMES):
+        yield bytes(encoder.encode(frames if call.getnchannels() == 1 else _mixed(frames)))
+    yield bytes(encoder.flush())
+
+
+async def _in_turn(call: wave.Wave_read) -> AsyncIterator[bytes]:
     places = _places.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(_AT_ONCE))
+    pieces = _pieces(call)
     async with places:
-        sound = await read()
-        return None if sound is None else await asyncio.to_thread(_encoded, sound)
+        while (piece := await asyncio.to_thread(next, pieces, None)) is not None:
+            if piece:
+                yield piece
+
+
+def as_mp3(sound: bytes) -> AsyncIterator[bytes] | None:
+    """`sound` as an MP3, in pieces as they are made, because a call of two hours takes longer than
+    a proxy waits for a first byte. None when it is no WAV we can read: an MP3 already, another
+    format a carrier recorded in, or a file cut short."""
+    try:
+        call = wave.Wave_read(io.BytesIO(sound))
+    except (wave.Error, EOFError, RuntimeError):
+        # `wave` answers a file cut inside its header with a bare `RuntimeError`.
+        return None
+    readable = call.getsampwidth() == 2 and call.getnchannels() <= 2
+    return _in_turn(call) if readable else None
 
 
 __all__ = ["as_mp3"]

@@ -139,3 +139,7 @@ def test_a_script_with_no_words_for_its_close_needs_thanks_from_both() -> None:
     assert watch.ending(_talk(EN_CLOSE, "okay thank you")) == "goodbye"
     assert watch.ending(_talk(EN_CLOSE, "okay")) is None
     assert watch.ending(_talk("Thank you.", "okay thank you")) is None
+    wished = "You are booked for Monday at 5. Thank you for your time. Have a good day."
+    assert watch.ending(_talk(wished, "okay")) == "goodbye"
+    assert watch.ending(_talk(wished, "okay, can I bring my wife?")) is None
+    assert watch.said_its_close(_talk(wished)) and not watch.said_its_close(_talk(EN_CLOSE))

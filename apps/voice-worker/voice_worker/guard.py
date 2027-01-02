@@ -228,8 +228,7 @@ class SpokenGuard(FrameProcessor):
             for sentence in await self._sentences.rest():
                 # Half a sentence tells the caller nothing, and with nothing said the model is asked
                 # again. One cut at its longest would only be cut again, so it is said as it is.
-                # Nor is the word or two a model writes before it thinks of looking something up:
-                # "When" and then silence was heard three times on two calls of 2 Jan 2027.
+                # Nor is the word or two a model writes before it thinks of looking something up.
                 told = not (how or self._looks_up) or (how == "cut" and not self._spoke)
                 if told or is_whole(sentence):
                     await self._release(sentence)
