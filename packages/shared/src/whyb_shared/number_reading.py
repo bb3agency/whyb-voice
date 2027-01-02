@@ -252,6 +252,17 @@ def number_word(word: str) -> int | None:
     return int(value) if value is not None and value == value.to_integral_value() else None
 
 
+def stands_in_a_figure(word: str) -> bool:
+    """`word` is a number, a scale or the word for a point, so it may be part of a longer one."""
+    plain, words = _plain(word), _WORDS()
+    return (
+        plain in words.numbers
+        or plain in words.scales
+        or plain in words.added
+        or plain in words.point
+    )
+
+
 def upper_of_range(text: str) -> ReadNumber | None:
     """The upper figure of "5 to 10 lakh", "1-2 crore" or "one two crores"; None for no range.
 

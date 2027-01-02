@@ -69,5 +69,59 @@
   "sentence_goes_on_after": ["sq."],
   "am_pm": ["AM", "PM"],
   "after_noon_words": ["afternoon", "evening", "night", "tonight", "మధ్యాహ్నం", "సాయంత్రం", "రాత్రి", "दोपहर", "शाम", "रात", "மாலை", "இரவு", "ಸಂಜೆ", "ರಾತ್ರಿ", "വൈകുന്നേരം", "രാത്രി", "संध्याकाळी", "रात्री", "দুপুর", "বিকেল", "সন্ধ্যা", "রাত", "સાંજ", "રાત", "ਸ਼ਾਮ", "ਰਾਤ"],
-  "hour_words": {"గంటలకు": "కి", "बजे": "", "o'clock": ""}
+  "hour_words": {"గంటలకు": "కి", "बजे": "", "o'clock": ""},
+  "in_english": {
+    "te": {
+      "about": "Founder, 2 Jan 2027: a phone number is read in English, and ten acres is 'ten acres' or 'padi ekaraalu', never half of each; acres and square feet are said in English. Kilometres and percent follow the same rule of spoken_style.json (number_rules, quantities).",
+      "digits": {
+        "సున్నా": 0,
+        "ఒకటి": 1,
+        "రెండు": 2,
+        "మూడు": 3,
+        "నాలుగు": 4,
+        "ఐదు": 5,
+        "అయిదు": 5,
+        "ఆరు": 6,
+        "ఏడు": 7,
+        "ఎనిమిది": 8,
+        "తొమ్మిది": 9
+      },
+      "units": {
+        "acres": [
+          "ఎకరాల",
+          "ఎకరాలు",
+          "ఎకరం",
+          "ఎకరా"
+        ],
+        "square feet": [
+          "చదరపు అడుగుల",
+          "చదరపు అడుగులు",
+          "చదరపు అడుగు",
+          "స్క్వేర్ ఫీట్"
+        ],
+        "kilometres": [
+          "కిలోమీటర్ల",
+          "కిలోమీటర్లు",
+          "కిలోమీటర్",
+          "కిలోమీటరు"
+        ],
+        "percent": [
+          "శాతం"
+        ]
+      },
+      "one": {
+        "acres": "acre",
+        "kilometres": "kilometre"
+      },
+      "endings": {
+        "": "",
+        "్లో": "లో",
+        "లో": "లో",
+        "కు": "కి",
+        "కి": "కి",
+        "్లోని": "లో ఉన్న",
+        "లోని": "లో ఉన్న"
+      }
+    }
+  }
 }

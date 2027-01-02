@@ -286,7 +286,7 @@ def test_an_if_claims_nothing_about_the_caller(said: str) -> None:
     ("said", "heard"),
     [
         ("Your order number is 45821.", "Your order number is 4 5 8 2 1."),
-        ("మీ ఆర్డర్ నంబర్ 45821 అండి.", "మీ ఆర్డర్ నంబర్ 4 5 8 2 1 అండి."),
+        ("మీ ఆర్డర్ నంబర్ 45821 అండి.", "మీ ఆర్డర్ నంబర్ four five eight two one అండి."),
         ("An order of 4500 bricks.", "An order of 4500 bricks."),
     ],
 )

@@ -3062,6 +3062,11 @@ _CALL_WORD: Final = _LivePattern(
 )
 
 
+def speaks_of_a_call(text: str) -> bool:
+    """`text` speaks of a phone call, in any call language."""
+    return _CALL_WORD.search(text) is not None
+
+
 def names_an_hour(words: str) -> bool:
     """`words` name a time of day ("at five", "in the evening"), and not only a wait."""
     return _HOUR_SAID.search(words) is not None

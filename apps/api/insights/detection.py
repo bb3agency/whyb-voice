@@ -80,6 +80,7 @@ from whyb_shared.turn_checks import (
     names_an_hour,
     sentences,
     sounds_alike,
+    speaks_of_a_call,
 )
 
 from apps.api.agents.turn_checks import asks_question, asks_to_repeat, says_goodbye
@@ -290,6 +291,9 @@ def left_open(turns: Sequence[Line], at: int) -> bool:
         reply = f"{reply} {turn.text}"
     if _classify(reply) is not None:
         return True
+    if speaks_of_a_call(said) and speaks_of_a_call(reply):
+        # They asked to be told on the phone, and were told who will ring.
+        return False
     if asks_the_time(said):
         return not (names_an_hour(reply) or read_when(reply).clocks)
     if asks_who_or_why(said):

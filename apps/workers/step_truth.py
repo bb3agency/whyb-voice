@@ -42,6 +42,7 @@ from whyb_shared.call_script import CallScript
 from whyb_shared.call_words import Live, LivePattern, say, words
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec, whole_call_detail
+from whyb_shared.turn_checks import says_goodbye
 
 from apps.api.crm.review_words import (
     step_phrase,
@@ -203,6 +204,26 @@ class StepFacts:
         return max(named) if named else None
 
 
+def _said_the_close(
+    names: dict[int, str],
+    branches: set[int],
+    reached: set[int],
+    turns: Sequence[TranscriptTurn],
+) -> bool:
+    """The agent came to the last step and said goodbye: a call whose closing line was spoken word
+    for word read "got as far as step 4 of 5" (2 Jan 2027). Only when the step before it was
+    reached, so a call cut short with a goodbye still reads as short."""
+    walked = sorted(n for n in names if n not in branches)
+    if len(walked) < 2 or walked[-1] in reached or walked[-2] not in reached:
+        return False
+    last = [turn.text for turn in turns if turn.speaker == "agent"][-_CLOSING_TURNS:]
+    return any(says_goodbye(text) for text in last)
+
+
+#: The close and the goodbye that answers theirs.
+_CLOSING_TURNS: Final = 2
+
+
 def facts_of(
     script: CallScript, progress: StepProgress | None, turns: Sequence[TranscriptTurn]
 ) -> StepFacts:
@@ -219,6 +240,8 @@ def facts_of(
     branches = set(side_steps(script)) | {
         n for n, stages in steps_of(script).items() if all(_ABSENCE.search(s.name) for s in stages)
     }
+    if _said_the_close(names, branches, reached, turns):
+        reached.add(max(n for n in names if n not in branches))
     return StepFacts(
         names=names,
         terms=terms,

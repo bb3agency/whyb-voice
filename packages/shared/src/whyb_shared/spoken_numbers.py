@@ -194,6 +194,16 @@ def _value(written: str) -> Decimal | None:
     return Decimal(whole.replace(",", "") + (f".{after}" if after else ""))
 
 
+def amount_in_english(value: Decimal) -> str:
+    """A number as English says it on the phone, whatever the call's language."""
+    return _in_words(value, _english())
+
+
+def figures_data() -> Mapping[str, Any]:
+    """`spoken_numbers.json`, for what else reads it."""
+    return _data()
+
+
 # --- amounts ---------------------------------------------------------------------------------
 
 
@@ -594,7 +604,9 @@ def goes_on(sentence: str) -> bool:
 
 
 __all__ = [
+    "amount_in_english",
     "days_in",
+    "figures_data",
     "figures_in_words",
     "goes_on",
     "said_at",
