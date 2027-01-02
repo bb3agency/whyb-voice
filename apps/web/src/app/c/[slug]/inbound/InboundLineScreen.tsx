@@ -82,7 +82,7 @@ import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
 import { daysWords, weekOf } from "@/lib/weekWords";
-import { languageLabel } from "@/lib/languageNames";
+import { languageLabel, languageName } from "@/lib/languageNames";
 import { callResult } from "@/lib/resultTone";
 
 import { RecordLoading } from "../ClientPageTop";
@@ -657,6 +657,8 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
 
   const reason = hasTask ? undefined : "Save the goal first.";
 
+  // As the script's hints name it ("in Hindi"); one the table has no name for keeps their general words.
+  const spoken = languageName(line.call_languages?.[0]) ?? undefined;
   // Pip's written draft, part by part: what the live view falls back to, and what "Review
   // part by part" opens in its place.
   const readyReview =
@@ -671,6 +673,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           base={proposal.base_script ?? EMPTY_SCRIPT}
           proposal={proposal.script}
           notes={proposal.why}
+          language={spoken}
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
           onApply={(next) => keep(next, script ?? EMPTY_SCRIPT, proposal.id)}
@@ -791,6 +794,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           <ScriptPartsEditor
             script={script ?? EMPTY_SCRIPT}
             leaveOut={script?.outbound_opening_line ? WITH_PLACED_OPENING : ANSWERS_ONLY}
+            language={spoken}
             warnings={warnings}
             show={showing}
             saving={save.isPending}

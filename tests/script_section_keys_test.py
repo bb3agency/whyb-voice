@@ -36,7 +36,9 @@ _SCRIPT_DIFF: Final = (
 
 def _parts() -> list[tuple[str, str, bool]]:
     """(key, label, whether Pip is offered it) of each of the screen's sections."""
-    listed = re.search(r"export const PARTS[^=]*= \[(.*?)\n\];", _SCRIPT_DIFF.read_text("utf-8"), re.S)
+    listed = re.search(
+        r"export const PARTS[^=]*= \[(.*?)\n\];", _SCRIPT_DIFF.read_text("utf-8"), re.S
+    )
     assert listed is not None
     rows = re.findall(r'\{ key: "(\w+)", label: "([^"]+)"(, noWords: true)? \}', listed.group(1))
     assert len(rows) == listed.group(1).count("key:")

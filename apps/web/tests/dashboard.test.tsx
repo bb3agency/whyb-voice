@@ -1924,6 +1924,40 @@ describe("next steps", () => {
     expect(card.textContent).not.toContain("Add what you offer and what callers often ask.");
   });
 
+  const NOT_READY = { component: "live", action: "Finish your business details.", href: "/settings/business?mode=steps&step=hours", points: 25 };
+
+  it("says what stops an agent going live, where the score is short of it", async () => {
+    await renderClientPage(page, routes({ "/v1/me": OWNER, "/v1/readiness": readinessRead(65, [NOT_READY]) }));
+    const card = await nextSteps();
+    await waitFor(() => expect(card.textContent).toContain("Finish your business details."));
+    expect(stepLinks(card)).toContainEqual({ name: "Add details", href: "/c/acme/settings/business?mode=steps&step=hours", primary: false });
+    expect(card.textContent).toContain("65%");
+  });
+
+  it("says it once where the business setup already asks for it", async () => {
+    const answered = businessProfileFixture().setup;
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/me": OWNER,
+        "/v1/readiness": readinessRead(65, [NOT_READY]),
+        "/v1/business-profile": businessProfileFixture({
+          blockers: [{ code: "service_missing", step: "services", message: "Add at least one thing you offer." }],
+          setup: {
+            ...answered,
+            steps: answered.steps.map((step) => (step.id === "services" ? { ...step, state: "todo" as const } : step)),
+            complete: false,
+            on_dashboard: true,
+          },
+        }),
+      }),
+    );
+    const card = await nextSteps();
+    await waitFor(() => expect(card.textContent).toContain("65%"));
+    expect(card.textContent).toContain("Your agents need this to take calls");
+    expect(card.textContent).not.toContain("Finish your business details.");
+  });
+
   it("resumes the business's facts one question at a time, saying why when calls showed a gap", async () => {
     const answered = businessProfileFixture().setup;
     await renderClientPage(

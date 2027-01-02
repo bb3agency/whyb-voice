@@ -216,12 +216,19 @@ describe("a saved script, edited one part at a time", () => {
     expect(screen.queryByRole("button", { name: /Ask Pip|^Write /u })).toBeNull();
   });
 
-  it("asks for the answers in the language the script checks hold them to", () => {
-    render(<ScriptPartsEditor script={FULL} steps={false} language="Telugu" onSave={() => {}} onClose={() => {}} />);
+  const SAID_IN = " The agent says them in the caller's language.";
+  it.each([
+    ["Telugu", "Write the answers in Telugu, in its own letters.", SAID_IN],
+    ["Hindi", "Write the answers in Hindi, in its own letters.", SAID_IN],
+    ["Tamil", "Write the answers in Tamil, in its own letters.", SAID_IN],
+    ["English", "Write the answers in English.", ""],
+    [undefined, "Write the answers in your callers' language, in its own letters.", SAID_IN],
+  ])("asks for the answers in the language the script checks hold them to: %s", (language, answers, saidIn) => {
+    render(<ScriptPartsEditor script={FULL} steps={false} language={language} onSave={() => {}} onClose={() => {}} />);
     fireEvent.click(toggle("If they say no or not now"));
-    expect(screen.getByText("Write the answers in Telugu, in its own letters.")).toBeTruthy();
+    expect(screen.getByText(answers)).toBeTruthy();
     fireEvent.click(toggle("Quick facts"));
-    expect(screen.getByText("Write the answers in plain English. The agent says them in the caller's language.")).toBeTruthy();
+    expect(screen.getByText(`Write the answers in plain English.${saidIn}`)).toBeTruthy();
   });
 
   describe("after a part is saved", () => {

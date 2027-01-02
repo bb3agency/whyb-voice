@@ -48,6 +48,7 @@ import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVer
 import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { languageName as baseLanguageName } from "@/lib/languageNames";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
@@ -504,6 +505,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
       ),
     ),
   ];
+  // As the hints name it ("in Hindi"); a language this table has no name for keeps their general words.
+  const spoken = baseLanguageName(main) ?? undefined;
   const reviewLanguages = flowLanguages.map((tag) => ({ tag, name: languageName(tag) }));
   const generatePart = settings
     ? {
@@ -591,6 +594,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           proposal={proposal.script}
           notes={proposal.why}
           languages={reviewLanguages}
+          language={spoken}
           warnings={lineWarningsOf(proposal.left_out)}
           pending={save.isPending ? "apply" : clear.isPending ? "discard" : null}
           onApply={(next) => keep(next, script ?? EMPTY_SCRIPT, proposal.id)}
@@ -719,6 +723,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
             steps={false}
             generatePart={generatePart}
             languages={reviewLanguages}
+            language={spoken}
             saving={save.isPending && !savedFromFlow}
             refusal={savedFromFlow ? undefined : saveRefusal}
             onOpenPart={() => {

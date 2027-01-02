@@ -80,6 +80,7 @@ from apps.api.agents.models import MAX_FIELD_SUGGESTIONS
 from apps.api.agents.owner_plan_shapes import adoption_call, adoption_reason_field
 from apps.api.agents.owner_plan_text import NotedDetail, noted_details
 from apps.api.agents.script_builder import recompile_collect
+from apps.api.agents.settled_details import settled_by_goal
 from apps.api.billing.ai_quota import absorbed_run_refused, new_assist_ref, require_ai_assist
 from apps.api.billing.models import (
     ASSIST_FEATURE_FIELD_SUGGESTIONS,
@@ -232,6 +233,9 @@ class Inputs:
     #: What the campaign or line is for (redacted): its main task, purpose and goal, which a
     #: new detail's evidence must be found in when its source is the purpose.
     purpose: str = ""
+    #: What the owner wrote that it is for (redacted), line by line as typed, without what the
+    #: script says of it: what `_settled` reads.
+    goal: str = ""
     unlisted: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     dismissed: frozenset[str] = frozenset()
@@ -501,6 +505,24 @@ RESTATING_WHY: Final = (
 )
 
 
+#: The reason of the suggestion to stop noting what the goal settles; `settled_by_goal` finds it.
+SETTLED_WHY: Final = (
+    "Your goal already says this, so there may be nothing to ask. Keep it if people can still "
+    "choose. Calls already made keep what they noted."
+)
+
+
+def _settled(fields: list[ExtractionField], goal: str) -> list[Suggestion]:
+    """One suggestion for each detail the goal already answers, naming what it says, so each is
+    kept or dropped alone and one turned down stays turned down."""
+    found = [
+        _stop_noting([f.label], f"Your goal says \u201c{said}\u201d", SETTLED_WHY)
+        for f in fields
+        if (said := settled_by_goal(f, goal)) is not None and not carries_personal_data(said)
+    ]
+    return [s for s in found if s is not None]
+
+
 def _stop_noting(gone: list[str], label: str, reason: str) -> Suggestion | None:
     if not gone:
         return None
@@ -551,11 +573,13 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
       leaves out (`_left_out`). Without it, accepting every detail the request named still
       left the ten the job started with being asked and noted beside them (29 Nov 2026);
       with no such list, one to stop noting the job's judgements of the call itself
-      (`_restating`), which repeat its goal verdict and step reading.
+      (`_restating`), which repeat its goal verdict and step reading;
+    * for a campaign whose goal says the one place or size it is about, one to stop noting each
+      such detail (`_settled`), unless the request lists it.
 
     Offered, never added: the job's list changes only when the owner accepts (D-715). A
     detail the job already notes under its key or label is not offered again. At most
-    `MAX_FIELD_SUGGESTIONS`, the first place kept for the one to stop noting."""
+    `MAX_FIELD_SUGGESTIONS`, the first places kept for the ones to stop noting."""
     out: list[Suggestion] = []
     taken = list(inputs.fields)
     named: list[ExtractionField] = []
@@ -589,10 +613,12 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
             named.append(field)
     fields = list(inputs.fields)
     left_out = _left_out(fields, named) if details else _restating(fields)
-    if left_out is None:
-        return out[:MAX_FIELD_SUGGESTIONS]
+    gone = [left_out] if left_out is not None else []
+    if kind == "campaign":
+        kept = {f.key for f in named} | {f.key for f in fields for s in gone if f.label in s.values}
+        gone += _settled([f for f in fields if f.key not in kept], inputs.goal)
     # First, so "Accept all" takes the old details away before it adds the new ones.
-    return [left_out, *out[: MAX_FIELD_SUGGESTIONS - 1]]
+    return [*gone, *out][:MAX_FIELD_SUGGESTIONS]
 
 
 def _new_field(
@@ -714,6 +740,11 @@ def _purpose_text(aims: list[str], script: Any) -> str:
     return "\n".join(" ".join(aim.split()) for aim in aims)
 
 
+def _goal_text(aims: list[str]) -> str:
+    """The owner's own words of what the job is for, line by line."""
+    return redact("\n".join(aims)).text
+
+
 async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UUID) -> bool:
     """Put the details the job's request names on offer now, in the caller's transaction:
     `shape_suggestions` before whatever is already waiting (with no details listed, only the
@@ -741,7 +772,12 @@ async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UU
     fields = business_only(row[5] or [])
     waiting = stored(row[6])
     turned_down = {str(d) for d in row[7] or []}
-    inputs = Inputs(context="", fields=fields, purpose=redact(_purpose_text(aims, row[0])).text)
+    inputs = Inputs(
+        context="",
+        fields=fields,
+        purpose=redact(_purpose_text(aims, row[0])).text,
+        goal=_goal_text(aims),
+    )
     offered = [s for s in shape_suggestions(kind, inputs) if s.id not in turned_down]
     if not noted_details(inputs.purpose):
         # With no list of its own in the request, only the details to stop noting are code's
@@ -755,8 +791,8 @@ async def offer_request_details(session: AsyncSession, kind: JobKind, job_id: UU
         s
         for s in waiting
         if s.id not in ids
-        # The one to stop noting is worked out afresh against the request just kept, and
-        # only code offers one (`shape_suggestions`), so a waiting one is always replaced.
+        # The ones to stop noting are worked out afresh against the request just kept, and
+        # only code offers them (`shape_suggestions`), so a waiting one is always replaced.
         and s.kind != "remove_fields"
         and not (s.kind == "new_field" and normalise(s.field_label) in labels)
         and applicable(s, fields)
@@ -852,6 +888,7 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
         context=context,
         script=body,
         purpose=purpose,
+        goal=_goal_text(aims),
         fields=fields,
         unlisted=unlisted,
         captured=captured,

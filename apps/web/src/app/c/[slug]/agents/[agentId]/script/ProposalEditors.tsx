@@ -18,7 +18,7 @@ import { TEXT_ACTION } from "@/components/console/section";
 
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FIELD, FIELD_HINT, FIELD_LABEL, QUIET_ICON_BUTTON } from "@/components/ui";
-import { languageLabel } from "@/lib/languageNames";
+import { languageLabel, languageName } from "@/lib/languageNames";
 import { OPENING_LINE_MAX, type CallScript, type ExampleLine, type SpeakingStyle } from "@/lib/api/script";
 
 import { CODE_MIX_WORDS, type PartKey } from "./scriptDiff";
@@ -152,6 +152,9 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
+/** A call in English has one language to write in, so its hints name no other. */
+const ENGLISH = languageName("en");
+
 const CODE_MIX = (["light", "natural", "heavy"] as const).map((value) => ({ value, label: CODE_MIX_WORDS[value] }));
 
 
@@ -213,7 +216,9 @@ export function PartEditor({
         <div className="space-y-4">
           {/* `script_lint.own_script_line_problems` holds these to the call's language, and quick facts
               (`romanised_instruction_problems`) to plain English. */}
-          <p className={FIELD_HINT}>{`Write the answers in ${language}, in its own letters.`}</p>
+          <p className={FIELD_HINT}>
+            {`Write the answers in ${language}${language === ENGLISH ? "" : ", in its own letters"}.`}
+          </p>
           {objections.map((o, i) => (
             <div key={i} className="space-y-2">
               <Text id={id(`objection-${i}-said`)} label={`If they say no or not now ${i + 1}: what they say`} maxLength={300}
@@ -237,7 +242,9 @@ export function PartEditor({
       const faqs = script.faqs.length > 0 ? script.faqs : [{ question: "", answer: "" }];
       return (
         <div className="space-y-4">
-          <p className={FIELD_HINT}>Write the answers in plain English. The agent says them in the caller&apos;s language.</p>
+          <p className={FIELD_HINT}>
+            {`Write the answers in plain English.${language === ENGLISH ? "" : " The agent says them in the caller's language."}`}
+          </p>
           {faqs.map((f, i) => (
             <div key={i} className="space-y-2">
               <Text id={id(`fact-${i}-question`)} label={`Quick fact ${i + 1}: what callers ask`} maxLength={300}

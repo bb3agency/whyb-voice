@@ -58,7 +58,8 @@ function BusinessRow({ tenantId }: { tenantId: string }) {
   const profile = useAdminBusinessProfile(tenantId);
   const data = profile.data;
   const steps = data?.setup.steps ?? [];
-  const answered = steps.filter((step) => step.state !== "todo").length;
+  // As the client's own page counts them: one they skipped is not an answer.
+  const answered = steps.filter((step) => step.state === "done").length;
   const ready = data?.blockers.length === 0;
   return (
     <ClientRow
@@ -70,7 +71,7 @@ function BusinessRow({ tenantId }: { tenantId: string }) {
       value={data ? `${answered} of ${steps.length} answered` : null}
       chip={data && !ready ? "Not ready for calls" : undefined}
       chipTone="warn"
-      done={ready && answered === steps.length}
+      done={ready && data.setup.complete}
     >
       <ProfileScreen tenantId={tenantId} />
     </ClientRow>

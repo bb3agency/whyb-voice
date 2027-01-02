@@ -6,6 +6,7 @@ import { ProposalReview } from "@/app/c/[slug]/agents/[agentId]/script/ProposalR
 import { StepActions } from "@/app/c/[slug]/agents/[agentId]/script/StepActions";
 import { DEFAULT_LIMITS, moveAction, type StepAction } from "@/app/c/[slug]/agents/[agentId]/script/scriptModel";
 import { EMPTY_SCRIPT, type CallScript, type ConversationStage } from "@/lib/api/script";
+import { endonym } from "@/lib/languageNames";
 
 import { expectNoA11yViolations } from "./a11y";
 import {
@@ -125,6 +126,61 @@ describe("a step's actions in the step panel", () => {
     expect(screen.getAllByText("Say what is done here, or remove this action.").length).toBeGreaterThan(0);
     expect(box("Action 1").getAttribute("aria-invalid")).toBe("true");
     expect(view.calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+});
+
+// One without a word list of its own beside the three most calls are in.
+describe.each([
+  ["te-IN", "Telugu"],
+  ["hi-IN", "Hindi"],
+  ["en-IN", "English"],
+  ["ta-IN", "Tamil"],
+])("a step panel in %s", (tag, name) => {
+  const line = `${endonym(tag) ?? name} 3 BHK?`;
+  const script: CallScript = {
+    ...SCRIPT,
+    stages: [
+      stage({
+        scripts: { [tag]: line },
+        examples: { [tag]: { turns: [line, line, line], confused: line, stuck: "", busy: "" } },
+        procedure: [{ action: line, wait_for: "" }],
+      }),
+      stage({ id: "talk", name: "Only talks", step: 2, procedure: [], examples: { [tag]: { turns: [line, line, line], confused: "", stuck: "", busy: "" } } }),
+    ],
+  };
+  const open = async (step: RegExp) => {
+    const view = await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      ...routes,
+      [`${base}/workspace`]: workspaceFixture({ script }),
+      [`${base}/settings`]: settingsFixture({ defaults: { language_primary: tag as "te-IN", languages_extra: [] } }),
+    });
+    await openRows();
+    fireEvent.click(await screen.findByRole("button", { name: step }));
+    await screen.findByLabelText(new RegExp(`^Script in ${name}`));
+    return view;
+  };
+
+  it("holds the action and the lines in its own letters, and names no other language", async () => {
+    const view = await open(/Says yes/);
+    expect(box("Action 1").value).toBe(line);
+    expect(box("Way 1").value).toBe(line);
+    const others = ["Telugu", "Hindi", "Tamil"].filter((other) => other !== name);
+    const panel = screen.getByRole("radiogroup", { name: "Part of this reply" }).parentElement!;
+    expect(panel.contains(box("Action 1"))).toBe(true);
+    for (const other of others) expect(panel.textContent).not.toContain(other);
+    fireEvent.click(screen.getByRole("button", { name: "Remove action 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save flow" }));
+    await waitFor(() => expect(view.calls.some((c) => c.method === "PUT")).toBe(true));
+    const saved = savedStep(view.calls);
+    expect(saved.procedure).toEqual([]);
+    expect(saved.examples?.[tag]?.turns).toEqual([line, line, line]);
+  });
+
+  it("names the three moments of a step that only talks", async () => {
+    await open(/Only talks/);
+    for (const moment of ["To bring it up", "To bring it up from what they said", "To answer them"]) {
+      expect(box(moment).value).toBe(line);
+    }
   });
 });
 
