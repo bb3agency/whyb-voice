@@ -129,6 +129,7 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         ),
         "profile_wording": _draft("words the business profile for the owner", 0.3),
         "starter_steps": _draft("a first set of script steps for the business", 0.3),
+        "owner_facts": _draft("finds the facts an owner typed, copied as they stand", 0.1),
         "step_frame": _draft("the frame around a script's steps", 0.3),
         "step_parts": _draft("fixes lines outside the steps one by one", 0.3),
         "urgent_judgement": _judge(
