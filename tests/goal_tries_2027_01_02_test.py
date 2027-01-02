@@ -98,7 +98,10 @@ def test_the_callers_are_the_goals_own(name: str, language: str) -> None:
     # What the goal gives an answer to is no good to insist on.
     told = {p.key: p for p in callers(_read(name, language))}
     assert ASKS_UNKNOWN in told[INSISTS].brief
+    # The one who agrees goes through every part; the others stop once they have shown theirs.
+    assert people[AGREES].lines_most is None
     assert goal_tries.caller_turns(goal) >= len(goal.steps) + 2
+    assert all(3 <= (p.lines_most or 0) <= 5 for k, p in people.items() if k != AGREES)
 
 
 @every_language
@@ -238,6 +241,7 @@ async def _rehearsed(
         gemini_api_key="k",
         in_call_model_default="m",
         script_draft_shown_after_try=status == "drafting",
+        call_temperature_tenths=3,
     )
     monkeypatch.setattr(gate, "get_settings", lambda: settings)
     payload = {

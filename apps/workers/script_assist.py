@@ -519,7 +519,8 @@ class _RawJson:
     #: The `max_tokens` valve fired (`finish_reason == "length"`); `data` is then None.
     truncated: bool = False
     #: The leg answered whole, but no JSON object could be read from what it wrote; `text`
-    #: is that answer, sent back once in the repair (`NOT_JSON_PROBLEM`).
+    #: is that answer, sent back once in the repair (`NOT_JSON_PROBLEM`). Of a cut answer it is
+    #: what came before the cut (`before_the_cut`).
     unreadable: bool = False
     text: str = ""
     #: The `response_format` the answer was written under: `json_object` after a degrade.
@@ -702,6 +703,7 @@ async def _json_via_leg(
             usage=outcome.usage,
             service_tier=tier,
             truncated=True,
+            text=outcome.content,
             output_format=output_format,
         )
     data = _first_json_object(outcome.content) or None
@@ -854,6 +856,54 @@ class UnusableAnswerError(ValueError):
         self.problems = problems
 
 
+def before_the_cut(text: str) -> dict[str, Any] | None:
+    """What an answer cut off at its limit had finished saying: everything up to its last whole
+    value, with the brackets left open closed. None where that is nothing.
+
+    Read only by a caller's `salvage`, which keeps what passes and knows it may be a part: to a
+    strict `parse` a short list would read as a short answer. An answer cut at the limit is the
+    dearest there is, and all of it used to be paid for and thrown away."""
+    start = text.find("{")
+    if start < 0:
+        return None
+    text = text[start:]
+    closers: list[str] = []
+    ends: list[tuple[int, str]] = []
+    in_string = escaped = False
+    for at, char in enumerate(text):
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char in "{[":
+            closers.append("}" if char == "{" else "]")
+        elif char in "}]":
+            if not closers:
+                break
+            closers.pop()
+            ends.append((at + 1, "".join(reversed(closers))))
+        elif char == ",":
+            ends.append((at, "".join(reversed(closers))))
+    for end, close in reversed(ends[-_CUTS_TRIED:]):
+        try:
+            found = json.loads(text[:end] + close)
+        except ValueError:
+            continue
+        if isinstance(found, dict) and found:
+            return found
+    return None
+
+
+#: Places an answer may be cut back to, from its end: the last whole value is one or two away.
+_CUTS_TRIED: Final = 8
+
+
 def _parsed_with_problems[T](
     parse: Callable[[dict[str, Any]], T | None], data: dict[str, Any] | None
 ) -> tuple[T | None, str | None]:
@@ -951,6 +1001,7 @@ async def ask_json[T](
     flex: FlexAllowance | None = None,
     repair_rounds: int = 1,
     salvage: Callable[[dict[str, Any]], T | None] | None = None,
+    keeps_cut: bool = False,
     trace: AskTrace | None = None,
     standby_after_answer: bool = True,
 ) -> JsonAnswer[T]:
@@ -992,6 +1043,9 @@ async def ask_json[T](
     spent, or a round never came back (cut off, out of time, no JSON), `salvage` reads the
     best answer the leg gave leniently, keeping what passed (the business copy's partial
     save), before the ladder moves on; the standby's answer is read the same way.
+    `keeps_cut` has `salvage` read an answer cut off at its limit too, as far as it got
+    (`before_the_cut`): only for an answer whose parts stand by themselves, since half a plan reads
+    as a whole short one.
     `standby_after_answer=False` stops the ladder there instead, after a paid answer the
     repairs could not make usable. Every round is part of one metered request
     (`chat.sum_usage`). `trace` records what happened, for the caller to explain.
@@ -1076,8 +1130,13 @@ async def ask_json[T](
             data = repaired.data
             answer_text = json.dumps(data, ensure_ascii=False)
             value, problems = _parsed_with_problems(parse, data)
+        if keeps_cut and data is None and paid is not None and paid.truncated:
+            data = before_the_cut(paid.text)
+            sent_back = data is not None
         if value is None and sent_back and salvage is not None and data is not None:
             value = _parsed(salvage, data)
+            if value is not None:
+                log.info("script_assist_answer_kept_in_part", extra={"task": task})
         if value is not None:
             return _answered(
                 JsonAnswer(

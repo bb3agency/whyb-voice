@@ -18,7 +18,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from types import ModuleType
@@ -53,6 +53,8 @@ class Spend:
     tokens_in: int = 0
     tokens_out: int = 0
     by_model: dict[str, list[int]] = field(default_factory=dict)
+    #: Of each model's input, what it says it charged as read before. Inside `by_model`'s count.
+    cached: dict[str, int] = field(default_factory=dict)
 
     def add(self, model: str, usage: TokenUsage | None) -> None:
         if usage is None:
@@ -60,8 +62,16 @@ class Spend:
         row = self.by_model.setdefault(model, [0, 0])
         row[0] += usage.prompt_tokens
         row[1] += usage.output_tokens
+        if usage.cached_reported:
+            self.cached[model] = self.cached.get(model, 0) + usage.cached_prompt_tokens
         self.tokens_in += usage.prompt_tokens
         self.tokens_out += usage.output_tokens
+
+    def add_kept(self, model: str, tokens: int) -> None:
+        """Input paid in full outside any answer: reading what is kept for later requests, and
+        keeping it (`workers/stored_prompts`)."""
+        self.by_model.setdefault(model, [0, 0])[0] += tokens
+        self.tokens_in += tokens
 
 
 def _clock() -> ModuleType | None:
@@ -184,11 +194,23 @@ class CallLoop:
         self.messages.append({"role": "user", "content": said})
         self._spoken.append(self._parts.stops.Spoken("caller", said))
 
-    def _say(self, text: str, tool_calls: Sequence[dict[str, Any]] = ()) -> None:
+    def _say(
+        self,
+        text: str,
+        tool_calls: Sequence[dict[str, Any]] = (),
+        native: Sequence[Mapping[str, Any]] = (),
+    ) -> None:
         if tool_calls:
-            self.messages.append(
-                {"role": "assistant", "content": text or None, "tool_calls": list(tool_calls)}
-            )
+            message: ChatMessage = {
+                "role": "assistant",
+                "content": text or None,
+                "tool_calls": list(tool_calls),
+            }
+            # Google's own address takes its calls back only as it signed them. The words stay the
+            # ones the caller heard.
+            if calls := [dict(part) for part in native if "functionCall" in part]:
+                message["_native_parts"] = [*([{"text": text}] if text else []), *calls]
+            self.messages.append(message)
         elif text:
             self.messages.append({"role": "assistant", "content": text})
         if text:
@@ -328,7 +350,11 @@ class CallLoop:
             else:
                 now += gate.close()
             heard += now
-            self._say(" ".join(now), [replayed_tool_call(c) for c in outcome.tool_calls])
+            self._say(
+                " ".join(now),
+                [replayed_tool_call(c) for c in outcome.tool_calls],
+                outcome.native_parts,
+            )
             gate.over()
             if not names:
                 break

@@ -502,6 +502,7 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
             gemini_api_key="k",
             in_call_model_default="gemini-test",
             script_draft_shown_after_try=False,
+            call_temperature_tenths=3,
         ),
     )
     import apps.workers.call_sim.simulate as simulate
@@ -569,6 +570,7 @@ async def test_a_try_that_is_cut_off_does_not_say_trying_for_ever(
             gemini_api_key="k",
             in_call_model_default="gemini-test",
             script_draft_shown_after_try=False,
+            call_temperature_tenths=3,
         ),
     )
     payload = {

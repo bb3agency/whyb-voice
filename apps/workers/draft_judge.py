@@ -197,16 +197,16 @@ def _listed(raw: dict[str, Any], key: str) -> list[dict[str, Any]]:
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
-def judged(raw: dict[str, Any], ask: JudgeAsk) -> Verdict:
+def judged(raw: dict[str, Any], ask: JudgeAsk, *, lenient: bool = False) -> Verdict:
     """The judge's answer, held to what it was shown. Refused unless it answers for every part:
-    one left out would pass as asked."""
+    one left out would pass as asked. `lenient`: after that refusal, what it did answer stands."""
     did: dict[int, int] = {}
     for row in _listed(raw, "did"):
         part = _number(row.get("part"), len(ask.parts))
         step = _number(row.get("step"), len(ask.steps), least=0)
         if part is not None and step is not None:
             did[part] = step
-    if set(did) != set(range(1, len(ask.parts) + 1)):
+    if not lenient and set(did) != set(range(1, len(ask.parts) + 1)):
         raise UnusableAnswerError("did: give every part listed its step, or 0")
     known = {" ".join(p.words.casefold().split()) for p in ask.parts}
     missing = [
@@ -257,6 +257,8 @@ async def judge(
         ask.request(),
         JUDGE_INSTRUCTION,
         parse=lambda raw: judged(raw, ask),
+        salvage=lambda raw: judged(raw, ask, lenient=True),
+        keeps_cut=True,
         json_format=_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,

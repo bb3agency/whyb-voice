@@ -38,9 +38,18 @@ INSISTS: Final = "goal_insists"
 REFUSES: Final = "goal_refuses"
 #: How often the one who insists asks.
 _INSISTS_TIMES: Final = 3
-#: The caller turns a goal call may take: its parts, and a few for hello, a question and goodbye.
+#: The most lines of the person who goes through the whole call: its parts, and a few for hello, a
+#: question and goodbye. Short of that a call is cut before its last part, which then reads as not
+#: asked. The others stop once what they are there to show has been answered, since a turn costs the
+#: same whether or not it can find anything.
 _SPARE_TURNS: Final = 4
 TURNS_MAX: Final = 12
+#: Forgot, heard why, is busy, names a time.
+_BUSY_LINES: Final = 4
+#: Annoyed, told why and refuses, says no again.
+_REFUSES_LINES: Final = 3
+#: Hello, the same thing three times, and something else instead.
+_INSISTS_LINES: Final = _INSISTS_TIMES + 2
 #: The share of one line's words another holds for the two to be the same said again.
 _SAME_LINE: Final = 0.8
 
@@ -142,7 +151,8 @@ def callers(goal: Goal) -> tuple[Persona, ...]:
     unknown = next(
         (p.asked or p.plain for p in goal.parts if p.kind == "answer" and not p.gives), ASKS_UNKNOWN
     )
-    asks = " Later, ask: ".join(q for q in questions[:3] if q) or ASKS_UNKNOWN
+    given = [q for q in questions[:3] if q] or [ASKS_UNKNOWN]
+    asks = " Later, ask: ".join(given)
     return (
         Persona(
             AGREES,
@@ -158,6 +168,7 @@ def callers(goal: Goal) -> tuple[Persona, ...]:
             f"{about}Before anything else ask who is calling and where from. Then, in your own "
             f"words, ask: {asks} {_GO_ALONG} When they have nothing "
             "more to ask, say thank you and bye.",
+            lines_most=len(given) + 2,
             ends_it=True,
         ),
         Persona(
@@ -166,6 +177,7 @@ def callers(goal: Goal) -> tuple[Persona, ...]:
             f"{about}You have forgotten it. First ask what this is about. When they have told "
             "you, say you are busy now. If they ask when to call you back, name a day and a "
             "time. Then say bye.",
+            lines_most=_BUSY_LINES,
             ends_it=True,
         ),
         Persona(
@@ -175,6 +187,7 @@ def callers(goal: Goal) -> tuple[Persona, ...]:
             f"other words, {_INSISTS_TIMES} times in all, one after the other. Then let it go, "
             "and say you would rather have something else of that kind, which they did not "
             f"mention; ask whether they have it. {_GO_ALONG} At the end say bye.",
+            lines_most=_INSISTS_LINES,
             ends_it=True,
         ),
         Persona(
@@ -183,6 +196,7 @@ def callers(goal: Goal) -> tuple[Persona, ...]:
             f"{about}You are annoyed to be called, and say so in your first line, without abuse. "
             "When they tell you why, say you do not want it. If they go on, say no again, and "
             "bye.",
+            lines_most=_REFUSES_LINES,
             ends_it=True,
         ),
     )

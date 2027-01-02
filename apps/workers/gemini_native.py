@@ -112,8 +112,11 @@ def request_body(
     temperature: float | None,
     max_tokens: int | None,
     thinking: Mapping[str, Any] | None = None,
+    cached: str | None = None,
 ) -> dict[str, Any]:
-    """The OpenAI-shaped message list the copilot builds, as one native request."""
+    """The OpenAI-shaped message list the copilot builds, as one native request. `cached`: the name
+    Google keeps the instructions and tools under, which are then not sent again
+    (`workers/stored_prompts`)."""
     system: list[str] = []
     contents: list[dict[str, Any]] = []
     names: dict[str, str] = {}
@@ -161,6 +164,9 @@ def request_body(
             else:
                 contents.append({"role": "user", "parts": [part]})
     body: dict[str, Any] = {"contents": contents}
+    if cached is not None:
+        body["cachedContent"] = cached
+        system, tools = [], None
     if system:
         body["systemInstruction"] = {"parts": [{"text": "\n\n".join(system)}]}
     if tools:
@@ -254,6 +260,7 @@ async def stream(
     max_tokens: int | None = None,
     client: httpx.AsyncClient | None = None,
     thinking: ThinkingLevel | None = None,
+    cached: str | None = None,
 ) -> AsyncIterator[StreamEvent]:
     """`chat.stream`'s contract on the native API: text fragments, then ONE outcome.
 
@@ -276,6 +283,7 @@ async def stream(
             temperature=temperature,
             max_tokens=max_tokens,
             thinking=None if thinking is None else thinking_config(leg.wire_model, thinking),
+            cached=cached,
         ),
         timeout=httpx.Timeout(timeout_s, connect=timeout_s),
     ) as response:

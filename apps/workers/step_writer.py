@@ -803,12 +803,15 @@ def parsed_step(
     allowed: str = "",
     talks: bool = False,
     tells: bool = False,
+    does: str | None = None,
 ) -> StepWords:
     """The answer read into a step's words, with the textbook words in every turn swapped for
     their spoken forms by code (`spoken_guard.spoken_swapped`). Refused with what is wrong
     when it has no English instruction or too few turns in a call language. `talks`: a step the
     person does nothing in, whose actions and "stuck" lines are dropped. `tells`: it asks
-    nothing."""
+    nothing. `does`: what the plan has the step do, given for an answer that stays refused after
+    its repair: then what is right of it is kept, and what is not is left out or said as the plan
+    says it, in place of paying for the whole step again."""
     problems: list[str] = []
     instruction = _text(raw.get("instruction"), STAGE_DETAIL_MAX)
     if not instruction:
@@ -851,6 +854,8 @@ def parsed_step(
             # The close thanks before its goodbye, which is its point (`reacted_line`).
             return told_only(line) if close or tells else without_reaction(line)
 
+        if does is not None and not tag.casefold().startswith("en"):
+            block = _in_letters(block, tag)
         turns = [t for t in (said(v) for v in block.get("turns") or []) if t]
         lines = [*turns, *(said(block.get(k)) for k in ("confused", "stuck", "busy"))]
         # A turn in an Indian-language call with none of that language's letters is an
@@ -885,14 +890,31 @@ def parsed_step(
         and not has_indic_letters(a)
         and not reads_as_romanised(a)
     ]
-    if problems:
+    # Half a walk-through leaves a person stuck, and a language with no line has nothing to keep.
+    kept = does is not None and not any(p.startswith("procedure") for p in problems)
+    if problems and not (kept and all(ex.turns for ex in examples.values())):
         raise UnusableAnswerError("; ".join(problems))
+    if does is not None and (not instruction or english_problem("instruction", instruction)):
+        instruction = " ".join(does.split())[:STAGE_DETAIL_MAX]
     return StepWords(
         instruction=instruction,
         procedure=tuple(procedure[:MAX_PROCEDURE_STEPS]),
         examples={tag: ex for tag, ex in examples.items() if not ex.is_empty},
         qa=tuple(qa[:MAX_SCENARIO_QA]),
     )
+
+
+def _in_letters(block: dict[str, Any], tag: str) -> dict[str, Any]:
+    """`block` with only its lines in the letters of `tag`."""
+
+    def right(value: Any) -> bool:
+        return isinstance(value, str) and in_own_letters(value, tag)
+
+    turns = block.get("turns")
+    return {
+        "turns": [t for t in (turns if isinstance(turns, list) else []) if right(t)],
+        **{k: block.get(k) for k in ("confused", "stuck", "busy") if right(block.get(k))},
+    }
 
 
 async def write_step(
@@ -909,9 +931,10 @@ async def write_step(
     first = plan.first is not None and step.key == plan.first.key
     close = plan.close is not None and step.key == plan.close.key
 
-    def parse(raw: dict[str, Any]) -> StepWords:
+    def parse(raw: dict[str, Any], does: str | None = None) -> StepWords:
         return parsed_step(
             raw,
+            does=does,
             languages=ask.languages,
             first=first,
             close=close,
@@ -924,6 +947,8 @@ async def write_step(
         step_request(ask),
         STEP_INSTRUCTION,
         parse=parse,
+        salvage=lambda raw: parse(raw, step.intent or step.name),
+        keeps_cut=True,
         json_format=step_format(ask.languages),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
@@ -1056,16 +1081,19 @@ def parsed_frame(
     placed: bool,
     language: str | None = None,
     allowed: str = "",
+    lenient: bool = False,
 ) -> Frame:
-    """A push-back answer that came back in English on a call in another language is left out: it
+    """`lenient`: a field that is wrong is left empty, for an answer its repair did not put right.
+    A push-back answer that came back in English on a call in another language is left out: it
     is said as it is written, and the owner was warned of it and not told which one it was."""
     texts = {
         key: _text(raw.get(key), 200 if key == "business_line" else 1000)
         for key in ("identity", "goal", "business_line", "outbound_purpose", "ending")
     }
-    wrong = [p for key, value in texts.items() if (p := english_problem(key, value))]
-    if wrong:
-        raise UnusableAnswerError("; ".join(wrong))
+    wrong = {key: p for key, value in texts.items() if (p := english_problem(key, value))}
+    if wrong and not lenient:
+        raise UnusableAnswerError("; ".join(wrong.values()))
+    texts |= dict.fromkeys(wrong, "")
     objections = tuple(
         Objection(objection=o, response=r)
         for row in (raw.get("objections") or [])[:MAX_SCRIPT_OBJECTIONS]
@@ -1103,11 +1131,12 @@ async def write_frame(
         frame_request(brief, plan, main_task, sources, answers, documents),
         FRAME_INSTRUCTION,
         parse=lambda raw: parsed_frame(
-            raw,
-            placed=placed,
-            language=brief.language,
-            allowed=allowed,
+            raw, placed=placed, language=brief.language, allowed=allowed
         ),
+        salvage=lambda raw: parsed_frame(
+            raw, placed=placed, language=brief.language, allowed=allowed, lenient=True
+        ),
+        keeps_cut=True,
         json_format=_FRAME_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,

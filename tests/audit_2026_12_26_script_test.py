@@ -77,7 +77,10 @@ def tried(monkeypatch: pytest.MonkeyPatch) -> None:
         gate,
         "get_settings",
         lambda: SimpleNamespace(
-            gemini_api_key="k", in_call_model_default=PRICED, script_draft_shown_after_try=False
+            gemini_api_key="k",
+            in_call_model_default=PRICED,
+            script_draft_shown_after_try=False,
+            call_temperature_tenths=3,
         ),
     )
     monkeypatch.setattr(simulate, "google_ask", lambda *_a, **_k: _Ask(_labels()))

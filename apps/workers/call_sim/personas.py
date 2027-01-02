@@ -61,6 +61,9 @@ class Persona:
     #: Stop the call after saying this many things were done (W3.13). The simulator tells
     #: the caller model when, so every run stops at the same point of the task.
     stops_after: int | None = None
+    #: The most lines this person says: what they are there to show has shown itself by then. None:
+    #: as many as the call is given.
+    lines_most: int | None = None
     #: The person means to end the call themselves, so a goodbye may come first from either side.
     ends_it: bool = False
 

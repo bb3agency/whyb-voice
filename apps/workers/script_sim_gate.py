@@ -82,6 +82,7 @@ from apps.workers.goal_tries import callers as goal_callers
 from apps.workers.judged_steps import rebuilt, with_parts
 from apps.workers.script_assist import LeftOut
 from apps.workers.script_context import HolderKind
+from apps.workers.stored_prompts import StoredPrompts
 
 if TYPE_CHECKING:
     from apps.workers.call_sim.agent import AgentUnderTest
@@ -104,6 +105,8 @@ URGENT_TRY: Final = "urgent"
 #: Caller turns per try: enough for the first steps and an early stop (`stops_after` 3),
 #: fewer than the release gate's 12 because three tries run on every draft.
 TRY_TURNS: Final = 8
+#: How freely a caller puts things: the model's own default, said so that it does not think first.
+CALLER_TEMPERATURE: Final = 1.0
 #: How often a draft is mended for what its tries show; it is tried once more than that.
 TRY_MENDS: Final = 2
 #: Seconds a mend and another round of tries need; a round that cannot end is not begun.
@@ -480,11 +483,18 @@ async def _meter(
     from apps.workers.script_writer import meter
 
     for model, (tokens_in, tokens_out) in spend.by_model.items():
+        cached = spend.cached.get(model)
+        usage = TokenUsage(
+            tokens_in,
+            tokens_out,
+            cached_prompt_tokens=cached or 0,
+            cached_reported=cached is not None,
+        )
         await crm_assist.meter_assist(
             session,
             tenant_id=tenant_id,
             ref=new_assist_ref(),
-            result=_Spent(TokenUsage(tokens_in, tokens_out), capability, model),
+            result=_Spent(usage, capability, model),
             model=model,
             feature=crm_assist.ASSIST_FEATURE_SCRIPT_DRAFT,
         )
@@ -532,23 +542,29 @@ def _callers(agent: AgentUnderTest, keys: Sequence[str]) -> list[Persona]:
     return [known[key] for key in keys]
 
 
-def _again(callers: Sequence[Persona], last: Sequence[Finding] | None) -> list[Persona]:
-    """Who tries a mended draft: those its last try failed, and the first, who goes through all of
-    it. Each call costs about a rupee, and the others had nothing to find."""
+def _again(
+    callers: Sequence[Persona], last: Sequence[Finding] | None, goal: Goal | None = None
+) -> list[Persona]:
+    """Who tries a mended draft: those who met something the mend was told of, and the first, who
+    goes through all of it and shows that the mend broke nothing. The rest would meet the same
+    lines again."""
     if last is None:
         return list(callers)
-    failed = {f.persona for f in last}
-    return [c for n, c in enumerate(callers) if n == 0 or c.key in failed]
+    met = {f.persona for f in last if step_notes([f], goal)}
+    return [c for n, c in enumerate(callers) if n == 0 or c.key in met]
 
 
 async def _tried(
     agent: AgentUnderTest,
     callers: Sequence[Persona],
+    agent_ask: Ask,
     ask: Ask,
     spend: Spend,
     model: str,
     turns: int = TRY_TURNS,
 ) -> list[Recording]:
+    """Each caller's call, side by side. `agent_ask` answers as the agent, `ask` speaks as the
+    caller; a caller who has shown what they are there to show says no more."""
     from apps.workers.call_sim.simulate import simulate
 
     return list(
@@ -557,12 +573,12 @@ async def _tried(
                 simulate(
                     caller,
                     agent,
-                    agent_ask=ask,
+                    agent_ask=agent_ask,
                     caller_ask=ask,
                     spend=spend,
                     model=model,
                     caller_model=model,
-                    max_turns=turns,
+                    max_turns=min(turns, caller.lines_most or turns),
                 )
                 for caller in callers
             )
@@ -582,11 +598,12 @@ async def with_counts(rec: Recording, ask: Ask, spend: Spend, model: str) -> Rec
 
 
 async def _kinds(
-    rec: Recording, agent: AgentUnderTest, ask: Ask, spend: Spend, model: str
+    rec: Recording, agent: AgentUnderTest, ask: Ask | None, spend: Spend, model: str
 ) -> dict[str, int]:
+    """What a call shows by the scorecard's own rules; with `ask`, what a model counts besides."""
     from apps.workers.call_sim.scorecard import score_recording
 
-    counted = await with_counts(rec, ask, spend, model)
+    counted = rec if ask is None else await with_counts(rec, ask, spend, model)
     return dict(score_recording(counted, known=agent.known).kinds)
 
 
@@ -759,9 +776,13 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     from apps.workers.call_sim.simulate import Spend, google_ask
 
     model = leg.model
-    ask = google_ask(settings.gemini_api_key, model)
+    # Said the way people say things, and with nothing thought out first: a caller's line is short.
+    ask = google_ask(settings.gemini_api_key, model, temperature=CALLER_TEMPERATURE)
     judge_ask = google_ask(settings.gemini_api_key, model, json_mode=True)
     spend = Spend()
+    prompts = StoredPrompts(
+        settings.gemini_api_key, model, spend, temperature=settings.call_temperature_tenths / 10
+    )
     writes: list[Any] = []
     tries = 0
     findings: list[Finding] | None = None
@@ -782,17 +803,25 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                     agent.direction, sensitive, connects=agent.urgent is not None
                 )
                 callers = _again(
-                    goal_callers(goal) if goal is not None else _callers(agent, keys), last
+                    goal_callers(goal) if goal is not None else _callers(agent, keys), last, goal
                 )
                 turns = caller_turns(goal) if goal is not None else TRY_TURNS
-                calls = await _tried(agent, callers, ask, spend, model, turns)
+                calls = await _tried(agent, callers, prompts.ask, ask, spend, model, turns)
+                # Nothing after the calls sends the agent's instructions.
+                await prompts.close()
                 tries += len(callers)
-                shown = findings_of(
-                    tried, [(rec, await _kinds(rec, agent, ask, spend, model)) for rec in calls]
-                )
+                # Counting the things a turn has them do on a phone is for a script that has any.
+                kinds = [
+                    (rec, await _kinds(rec, agent, ask if goal is None else None, spend, model))
+                    for rec in calls
+                ]
+                shown = findings_of(tried, kinds)
                 if goal is not None:
                     found = await _held_to_goal(goal, calls, judge_ask, spend, model, can=can)
                     shown = [*goal_findings(tried, goal, found, calls), *shown]
+                # What nobody was sent to look at again still stands.
+                rang = {c.key for c in callers}
+                shown += [f for f in last or () if f.persona not in rang]
                 if findings is None or _weight(shown) <= _weight(findings):
                     findings, written = shown, tried
                 last = shown
@@ -832,6 +861,8 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 await _meter(session, tenant_id, spend, writes, capability)
             return "failed"
         # Only the rewrite was lost: the owner still reads what the calls showed.
+    finally:
+        await prompts.close()
     shown_last = findings or []
     before = {stage.id: stage for stage in script.stages}
     rewritten = frozenset(s.id for s in written.stages if s != before.get(s.id))

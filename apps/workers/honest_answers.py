@@ -197,6 +197,8 @@ async def honest_answers(
         ask.request(),
         INSTRUCTION,
         parse=lambda raw: answers_from(raw, ask),
+        salvage=lambda raw: answers_from(raw, ask),
+        keeps_cut=True,
         json_format=_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,

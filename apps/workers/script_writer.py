@@ -2445,7 +2445,13 @@ async def _judged(
         if verdict.clean:
             break
         last = turn == JUDGE_MENDS
-        await _mend_judged(context, out, verdict, ask, started, base=base, check=check, last=last)
+        rewrote = await _mend_judged(
+            context, out, verdict, ask, started, base=base, check=check, last=last
+        )
+        if not rewrote:
+            # Only lines changed, each for the judge's own words or for nothing at all, which code
+            # has read: there is nothing new for a second judge to find.
+            break
     return out
 
 
@@ -2459,9 +2465,10 @@ async def _mend_judged(
     base: CallScript | None,
     check: Callable[[CallScript], list[str]],
     last: bool,
-) -> None:
-    """One round's mends, on `out`. `last`: nobody judges again, so a step whose lines still do not
-    do its part keeps only what it is told to do, which the agent follows in its own words."""
+) -> bool:
+    """One round's mends, on `out`; whether a model wrote anything of it again. `last`: nobody
+    judges again, so a step whose lines still do not do its part keeps only what it is told to do,
+    which the agent follows in its own words."""
     script = _judged_lines(context, out.script, verdict, check)
     keys = [s.id for s in script.stages]
     pairs = [(keys[a], keys[b]) for a, b in verdict.same if b < len(keys)]
@@ -2489,10 +2496,12 @@ async def _mend_judged(
         bare = [k for k in (*unwritten, *(has_step.values() if last else ())) if k in targets]
         script = _told_by_instruction(script, plan, bare)
         script = _settled(context, script, base=None)
-    if not verdict.why_said and context.placed:
+    opens = not verdict.why_said and context.placed
+    if opens:
         script, spent = await _opening(context, script, base, started, why_lost=True)
         out.spends += spent
     out.plan, out.script = plan, script
+    return bool(targets) or opens
 
 
 #: What a step is sent back with, in the judged rounds.
@@ -3328,6 +3337,7 @@ async def _outcomes(request: WriteRequest) -> WriteResult:
         ask.instruction,
         parse=ask.parse,
         salvage=ask.salvage,
+        keeps_cut=True,
         json_format=ask.json_format,
         tenant_leg=context.tenant_leg,
         quota_exhausted=context.quota_exhausted,

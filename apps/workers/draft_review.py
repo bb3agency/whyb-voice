@@ -166,6 +166,8 @@ async def review(
         ask.request(),
         REVIEW_INSTRUCTION,
         parse=lambda raw: heard_wrong(raw, ask.lines),
+        salvage=lambda raw: heard_wrong(raw, ask.lines),
+        keeps_cut=True,
         json_format=_FORMAT,
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
