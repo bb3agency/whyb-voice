@@ -49,6 +49,7 @@ from whyb_shared.call_words import table
 from whyb_shared.call_words import words as _written_list
 from whyb_shared.devanagari import one_spelling
 from whyb_shared.languages import built_languages, conversational_languages, find_language
+from whyb_shared.number_reading import names_a_scale
 from whyb_shared.spoken_guard import (
     has_indic_letters,
     honorific_count,
@@ -1951,6 +1952,11 @@ def _number_values(text: str) -> set[int]:
     values = {int(d) for d in _DIGITS.findall(text)}
     named = _NUMBER_VALUES()
     return values | {named[w] for w in _words(text) if w in named}
+
+
+def states_a_figure(text: str) -> bool:
+    """A number in `text`, in digits or words, or a scale such as "lakhs"."""
+    return bool(_number_values(text)) or names_a_scale(text)
 
 
 def _offered_numbers(question: str) -> set[int]:

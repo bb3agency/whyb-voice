@@ -1,11 +1,12 @@
-"""A clock time the caller said in English, said back in English.
+"""A clock time the caller said in English, said back in English, with their word for the part of
+the day.
 
 Callers of every Indian language give times in English ("ten thirty"), and an agent's model puts
 them in the call's own number words, which sounded like reading to the caller who had just said it
 (call of 2 Jan 2027). The instructions ask for the caller's words; this holds the reply to them.
 
-Only a time with minutes that the caller gave, the same hour and minute, is changed: any other is
-the agent's own, said as its language says it (`spoken_times`). Nothing here names a language: its
+Only a time the caller gave, the same hour and minute, is changed: any other is the agent's own,
+said as its language says it (`spoken_times`). Nothing here names a language: its
 hours and halves are `spoken_style.json`'s and the numbers `number_reading`'s.
 """
 
@@ -42,6 +43,8 @@ class _Time:
     native: bool
     #: What stood after it in the last word: the "to" of "to ten thirty" in most languages.
     ending: str = ""
+    #: The caller's word for the part of the day, when it is not the language's own.
+    part: str = ""
 
 
 @cache
@@ -106,7 +109,41 @@ def _times(text: str, language: str) -> Iterator[_Time]:
             one = _number(words[i + 2][0], language)
             if one is not None and 1 <= one[0] <= 9:
                 last, value, ending = i + 2, value + one[0], one[1]
-        yield _Time(word.start(), words[last].end(), hour[0], value, word[0] in hours, ending)
+        part = words[i - 1][0] if i and _part_in_english(words[i - 1][0], language) else ""
+        native = word[0] in hours
+        yield _Time(word.start(), words[last].end(), hour[0], value, native, ending, part)
+    yield from _whole_hours(words, language)
+
+
+def _part_in_english(word: str, language: str) -> bool:
+    return word.isascii() and names_an_hour(word) and _number(word, language) is None
+
+
+def _whole_hours(words: list[re.Match[str]], language: str) -> Iterator[_Time]:
+    """ "two o'clock" and "afternoon two" of a caller, and the language's own "at two o'clock"."""
+    spoken = times_in(language)
+    if spoken is None:
+        return
+    hours = {str(w) for w in spoken.block["hours"]}
+    of_an_hour = tuple(str(w) for w in spoken.block.get("at_words_of_an_hour") or ())
+    for i, word in enumerate(words):
+        read = _number(word[0], language)
+        if read is None or not 1 <= read[0] <= 12:
+            continue
+        after = words[i + 1] if i + 1 < len(words) else None
+        if after is not None and not read[1] and after[0] in of_an_hour:
+            if word[0] in hours or word[0].isdigit():
+                # Where "o'clock" carries the "at" in its ending, the short "at" stands after a
+                # figure; where it is a word of its own, it stays.
+                inflected = after[0].endswith(tuple(w for w in _endings(language) if w != after[0]))
+                ending = _at(language) if inflected else after[0]
+                yield _Time(word.start(), after.end(), read[0], 0, True, ending)
+            continue
+        before = words[i - 1][0] if i else ""
+        minutes = _number(after[0], language) if after is not None else None
+        whole = minutes is None or minutes[0] < 10
+        if word[0] not in hours and whole and _part_in_english(before, language):
+            yield _Time(word.start(), word.end(), read[0], 0, False, read[1], before)
 
 
 def in_their_words(text: str, said: Iterable[str], language: str) -> str:
@@ -114,7 +151,11 @@ def in_their_words(text: str, said: Iterable[str], language: str) -> str:
     native = [t for t in _times(text, language) if t.native]
     if not native:
         return text
-    theirs = {(t.hour, t.minute) for line in said for t in _times(line, language) if not t.native}
+    theirs = {
+        (t.hour, t.minute): t.part for line in said for t in _times(line, language) if not t.native
+    }
+    spoken = times_in(language)
+    parts = spoken._parts if spoken is not None else ()
     out, before = "", 0
     for time in sorted(native, key=lambda t: (t.start, -t.end)):
         if (time.hour, time.minute) not in theirs or time.start < before:
@@ -130,8 +171,15 @@ def in_their_words(text: str, said: Iterable[str], language: str) -> str:
         elif not ending and text[end : end + 1].strip() and text[end].isalpha():
             ending = re.match(r"\S*?(?=[\s,.?!]|$)", text[end:])[0]  # type: ignore[index]
             end += len(ending)
-        words = f"{whole_in_words(time.hour)} {whole_in_words(time.minute)}"
-        out += text[before : time.start] + words + (f" {ending}" if ending else "")
+        words = whole_in_words(time.hour)
+        if time.minute:
+            words = f"{words} {whole_in_words(time.minute)}"
+        lead = text[before : time.start]
+        if part := theirs[time.hour, time.minute]:
+            last = lead.split()[-1:]
+            if last and last[0] in parts:
+                lead = f"{lead.rstrip()[: -len(last[0])]}{part} "
+        out += lead + words + (f" {ending}" if ending else "")
         before = end
     return out + text[before:]
 

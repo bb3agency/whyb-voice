@@ -43,6 +43,7 @@ class _Answers:
     reads_unlisted = True
     reads_goal = True
     reads_setting = True
+    last_usage = None
 
     def __init__(self, *raws: dict[str, Any] | Exception) -> None:
         self._raws = list(raws)
@@ -52,10 +53,21 @@ class _Answers:
         self, spec: ExtractionSchemaSpec, transcript: str, **asked: Any
     ) -> dict[str, Any]:
         self.asked.append(asked)
+        return {"summary": "They want a home.", "outcome_tag": "answered", **self._next()}
+
+    async def answer(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+        self.asked.append({"prompt": prompt, "schema": schema})
+        return self._next() if self._raws else {"details": []}
+
+    def _next(self) -> dict[str, Any]:
         raw = self._raws.pop(0)
         if isinstance(raw, Exception):
             raise raw
-        return {"summary": "They want a home.", "outcome_tag": "answered", **raw}
+        return raw
+
+
+def _told(*entries: tuple[str, int, str]) -> dict[str, Any]:
+    return {"details": [{"key": k, "line": n, "value": v} for k, n, v in entries]}
 
 
 def _raw(lines: Sequence[int] | None, **values: Any) -> dict[str, Any]:
@@ -97,26 +109,37 @@ def test_a_question_with_no_answer_under_it_still_proves_nothing() -> None:
     assert answered_lines("agent: Is it for you?\n") == frozenset()
 
 
-async def test_a_call_that_told_us_things_and_noted_none_is_read_once_more() -> None:
-    """FAILS IF: the details stay empty after one bad reading, the second is asked for the first
-    one's judgements too, or the first one's summary is lost."""
+async def test_details_the_first_reading_left_out_are_asked_for_alone() -> None:
+    """FAILS IF: a call with a right summary and no detail keeps none (three calls of 2 Jan 2027),
+    the second request carries the first one's judgements, or the first summary is lost."""
     runner = _Answers(
-        _raw(None, timeline="two or three months"),
-        {**_raw([4], timeline="two or three months"), "summary": "Another."},
+        _raw(None),
+        _told(
+            ("purpose", 2, "to live in"),
+            ("timeline", 4, "two or three months"),
+            ("budget", 6, "1 to 1.5 crore"),
+        ),
     )
     read = await extract_call(
         SPEC, CALL, extractor=runner, moments=MomentsBrief(), goal="Agree a visit."
     )
-    assert read.data == {"timeline": "two or three months"}
-    assert read.summary == "They want a home."
-    assert len(runner.asked) == 2
-    assert "goal" in runner.asked[0] and "goal" not in runner.asked[1]
-    assert runner.asked[1]["unlisted"] is False
+    assert read.data == {"purpose": "to live in", "timeline": "two or three months"}
+    assert read.unlisted == {"budget": "1 to 1.5 crore"}
+    assert read.summary == "They want a home." and read.valid
+    asked = runner.asked[1]["prompt"]
+    assert "[4] caller: In two or three months." in asked and "Agree a visit" not in asked
+
+
+async def test_the_second_reading_adds_and_never_replaces() -> None:
+    first = {"timeline": "two or three months", "evidence": {"timeline": [4]}}
+    runner = _Answers(first, _told(("timeline", 2, "now"), ("purpose", 2, "to live in")))
+    read = await extract_call(SPEC, CALL, extractor=runner, moments=MomentsBrief())
+    assert read.data == {"timeline": "two or three months", "purpose": "to live in"}
 
 
 async def test_what_the_second_reading_cannot_show_is_not_taken_either() -> None:
-    """FAILS IF: reading again lets in a detail no line of the caller's holds."""
-    runner = _Answers(_raw(None, purpose="investment"), _raw([7], purpose="investment"))
+    """FAILS IF: asking again lets in a detail no line of the caller's holds."""
+    runner = _Answers(_raw(None), _told(("purpose", 7, "investment"), ("timeline", 99, "soon")))
     read = await extract_call(SPEC, CALL, extractor=runner, moments=MomentsBrief())
     assert read.data == {} and len(runner.asked) == 2
 
@@ -127,14 +150,19 @@ async def test_a_second_reading_that_fails_costs_nothing() -> None:
     assert read.data == {} and read.valid and read.summary == "They want a home."
 
 
+FULL = {
+    "purpose": "to live in",
+    "timeline": "two or three months",
+    "budget": 100,
+    "evidence": {"purpose": [2], "timeline": [4], "budget": [6]},
+}
+
+
 @pytest.mark.parametrize(
     ("call", "raw"),
-    [
-        ("agent: Is now a good time?\ncaller: No, not interested.\n", _raw(None)),
-        (CALL, _raw([2], purpose="to live in")),
-    ],
+    [("agent: Is now a good time?\ncaller: No, not interested.\n", _raw(None)), (CALL, FULL)],
 )
-async def test_a_call_that_told_nothing_or_was_read_is_not_read_twice(
+async def test_a_call_that_told_nothing_or_was_read_whole_is_not_read_twice(
     call: str, raw: dict[str, Any]
 ) -> None:
     """FAILS IF: every short or well-read call buys a second reading."""

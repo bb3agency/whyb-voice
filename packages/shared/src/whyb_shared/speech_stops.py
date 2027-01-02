@@ -86,7 +86,9 @@ from whyb_shared.call_moments import (
     says_sorry,
     wants_more,
 )
+from whyb_shared.call_script import compiled_answers
 from whyb_shared.letters import LATIN, script_of
+from whyb_shared.number_reading import names_a_scale
 from whyb_shared.opening_notices import may_ask_about_us, says_ai, says_recorded
 from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 from whyb_shared.spoken_marks import BRACKETED
@@ -777,6 +779,8 @@ class SpeechWatch:
         self.language = language
         self.others = tuple(others)
         self._given = given
+        #: What the script answers, by what it answers.
+        self.answers = compiled_answers(given)
         self._can_search = can_search
         self._speaks = language
         self._can_listen = can_listen
@@ -1616,6 +1620,36 @@ class ReplyGate:
         wants = lets_go(said) or offers_call_back(said) or checks.asks_our_call(said)
         return wants or checks.bare_line(said)
 
+    def _answers_unasked(self, text: str) -> bool:
+        """`text` is the script's answer to something they have not raised: they gave a figure to
+        our question and heard what the team will tell of the price. Only after a figure that is
+        no time, and never after a question, a no, or a word of what the answer is for."""
+        said, words = self._talk.said, checks.content_words(_point(text))
+        if (
+            self._again
+            or not self._watch.answers
+            or len(words) < checks.RESTATED_MIN_WORDS
+            or checks.is_question(text)
+            or not (checks._number_values(said) or names_a_scale(said))
+            or names_a_wait_or_day(said)
+            or checks.names_an_hour(said)
+            or checks.says_no(said)
+            or is_confused(said)
+            or checks.asks_back(said, self._before_them)
+        ):
+            return False
+        raised = checks._word_keys(said)
+        for asked, answer in self._watch.answers:
+            told = checks.content_words(answer)
+            shorter = min(len(words), len(told))
+            if (
+                shorter >= checks.RESTATED_MIN_WORDS
+                and len(words & told) / shorter >= _TOLD_SHARE
+                and not checks._share(raised, checks._word_keys(asked))
+            ):
+                return True
+        return False
+
     def _told_enough(self, text: str) -> bool:
         """`text` explains what it explained in so many replies already, in the same words. A caller
         who asks on wants to know something else."""
@@ -1750,6 +1784,9 @@ class ReplyGate:
             return _Judged("leave", text, "asked_again")
         if self._told_enough(text):
             return _Judged("skip", text, "said_again")
+        if self._answers_unasked(text):
+            # No kind of its own: like `restated`, it is a sentence that tells them nothing new.
+            return _Judged("skip", text, "restated")
         nothing = self._adds_nothing(text)
         if nothing is not None:
             return nothing

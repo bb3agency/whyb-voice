@@ -1272,7 +1272,11 @@ STEP_EXAMPLES_LEAD: Final = (
 )
 #: The objections section's lead, worded as the example turns are: an answer is what to say,
 #: not a line to recite.
-OBJECTIONS_LEAD: Final = "[OBJECTIONS] What to answer, not words to copy."
+#: "Once they say it": beside a step about the budget, "tell me the price now" and its answer were
+#: read out to callers who had only named their budget (three calls of 2 Jan 2027).
+OBJECTIONS_LEAD: Final = (
+    "[OBJECTIONS] What to answer once they say it, never before; not words to copy."
+)
 #: How each kind of example turn is labelled after the language's name.
 _MOMENT_LABELS: Final = (
     ("confused", "if confused"),
@@ -2333,6 +2337,23 @@ def _procedures(stages: Sequence[ConversationStage]) -> str:
 _COMPILED_ACTION: Final = re.compile(r"(?:^|(?<=\s))\d{1,2}\.\s")
 
 
+def compiled_answers(prompt: str) -> list[tuple[str, str]]:
+    """The script's objections inside `prompt`, each with its answer, read back as
+    `compiled_waits` is."""
+    _, found, rest = prompt.partition("[OBJECTIONS]")
+    answers: list[tuple[str, str]] = []
+    asked = ""
+    for line in rest.split("\n")[1:] if found else ():
+        if line.startswith("["):
+            break
+        if line.startswith("Q: "):
+            asked = line[3:].strip()
+        elif line.startswith("A: ") and asked:
+            answers.append((asked, line[3:].strip()))
+            asked = ""
+    return answers
+
+
 def compiled_waits(prompt: str) -> list[tuple[str, str]]:
     """Each small step of the script inside `prompt` that waits for something, as (action, what it
     waits for), in the order the script walks them. Read back from the compiled text because that
@@ -2684,6 +2705,7 @@ __all__ = [
     "check_wait",
     "checked_for",
     "compile_call_script",
+    "compiled_answers",
     "compiled_waits",
     "done_when",
     "examples_pointer",
