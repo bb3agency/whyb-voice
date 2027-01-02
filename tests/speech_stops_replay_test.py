@@ -117,9 +117,10 @@ def test_a_good_conversation_is_left_alone() -> None:
     stopped = sum(n for each in done for (_, how), n in each.stops.items() if how == "dropped")
     assert len(calls) == 135 and replies == 193
     # The five are one looping call, "have you written it?" beside its step, and a second
-    # "anything else?". The other six are five of "noted" and a "very happy", left out the first
-    # time since 2 Jan 2027 (`turn_checks.adds_nothing`); what stood beside each is still said.
-    assert stopped <= 11
+    # "anything else?". The other eight are five of "noted", a "very happy", a "good" and a
+    # "manchidi", left out the first time since 2 Jan 2027 (`turn_checks.adds_nothing`); what stood
+    # beside each is still said.
+    assert stopped <= 13
     # Three of them: an "okay" after "who is this?", told twice that now has been asked about, and a
     # caller who will ring us.
     assert sum(len(each.notes) for each in done) <= 12

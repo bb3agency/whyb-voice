@@ -100,6 +100,7 @@ from whyb_shared.spoken_moves import (
     unbacked_thing,
     untrue_claim,
 )
+from whyb_shared.their_times import gives_clock_time, in_their_words
 
 Action = Literal["dropped", "retried", "noted"]
 Group = Literal["repeats", "steps", "wording", "guesses"]
@@ -1494,6 +1495,11 @@ class ReplyGate:
                     return _Judged("skip", "", "brackets")
                 watch.count("brackets", "dropped")
                 text = bare
+            said = [line for who, line in self._talk.turns if who == "caller"]
+            theirs = in_their_words(text, said, self._time_language)
+            if theirs != text:
+                watch.count("formal_words", "dropped")
+                text = theirs
         if self._truthful or says_ai(text) or says_recorded(text):
             return _Judged("say", text)
         if rules.guesses and self._is_the_time(text):
@@ -1759,6 +1765,9 @@ class ReplyGate:
             key == _key(_point(s)) for reply in talk.replies for s in _split(reply)
         )
         if checks.is_question(text):
+            if checks.asks_clock_time(text) and gives_clock_time(talk.said, self._time_language):
+                # Asked for the day they gave the hour too.
+                return _Judged("ask", text, "asked_answered")
             if any(checks.is_question(s) and checks.same_reply(text, s) for s in before):
                 return _Judged("ask", text, "asked_again")
             if before and checks.asked_answered(text, talk.previous):
@@ -1815,10 +1824,19 @@ class ReplyGate:
             return _Judged("say", rest, "opened_again")
         return _Judged("react", text, "opened_again")
 
+    @property
+    def _before_them(self) -> str:
+        """What the agent had said when they spoke."""
+        return self._talk.previous or self._talk.opening
+
+    @property
+    def _time_language(self) -> str:
+        return self._speaks or self._watch.language
+
     def _adds_nothing(self, text: str) -> _Judged | None:
         """Praise, delight or "noted" after an ordinary answer is left out the first time, and the
         question behind it is asked (founder, 2 Jan 2027). A short "okay andi" is not one."""
-        if checks.invites_a_note(self._talk.said):
+        if checks.invites_a_note(self._talk.said, self._before_them):
             return None
         rest = checks.without_nothing(text)
         if rest is not None:
@@ -1831,7 +1849,7 @@ class ReplyGate:
         """A reaction is dropped where one more would make it a habit, never sooner: people do
         react. Kept when the caller asked something, where "yes" is the answer."""
         talk = self._talk
-        if checks._asks_or_requests(talk.said) or checks.says_goodbye(text):
+        if checks.asks_back(talk.said, self._before_them) or checks.says_goodbye(text):
             return None
         alone = checks.only_reaction(text)
         if not alone and checks.reaction_lead(text) is None:

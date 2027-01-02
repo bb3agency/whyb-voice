@@ -31,6 +31,7 @@ from whyb_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_in
 from whyb_shared.languages import Language, code_mix, find_language
 from whyb_shared.number_reading import (
     ReadNumber,
+    names_a_scale,
     read_number,
     scale_named_in,
     upper_of_range,
@@ -500,14 +501,35 @@ def clean_unlisted(spec: ExtractionSchemaSpec, raw: Any, data: dict[str, Any]) -
     for key, value in raw.items():
         if key not in choice_keys or data.get(key) is not None or not isinstance(value, str):
             continue
-        words = " ".join(_SPEAKER_PREFIX_RE.sub("", value.replace("\x00", "")).split())
-        bare = words.lower().strip(" .-?")
-        if not bare or bare in _NULL_PLACEHOLDERS() or bare in SPEAKER_LABELS:
-            continue
-        if len(words) > UNLISTED_MAX or _PHONE_SHAPED_RE.search(words):
-            continue
-        out[key] = words
+        words = _short_words(value)
+        if words is not None:
+            out[key] = words
     return out
+
+
+def several_numbers(
+    spec: ExtractionSchemaSpec, raw: Mapping[str, Any], errors: Mapping[str, str]
+) -> dict[str, str]:
+    """The answers a number field could not hold because they name no one number ("1 to 1.5
+    crore"), in the words they came in: shown as an unlisted choice is, where "could not read it"
+    told the owner that nobody had said a budget (call of 2 Jan 2027)."""
+    numbers = {f.key for f in spec.fields if f.type == "number" and not is_phone_field(f)}
+    told = {key: raw.get(key) for key in numbers & errors.keys()}
+    return {
+        key: words
+        for key, value in told.items()
+        if isinstance(value, str)
+        and (words := _short_words(value)) is not None
+        and (any(ch.isdigit() for ch in words) or names_a_scale(words))
+    }
+
+
+def _short_words(value: str) -> str | None:
+    words = " ".join(_SPEAKER_PREFIX_RE.sub("", value.replace("\x00", "")).split())
+    bare = words.lower().strip(" .-?")
+    if not bare or bare in _NULL_PLACEHOLDERS() or bare in SPEAKER_LABELS:
+        return None
+    return None if len(words) > UNLISTED_MAX or _PHONE_SHAPED_RE.search(words) else words
 
 
 def noted_keys(spec: ExtractionSchemaSpec) -> list[str]:
@@ -1959,11 +1981,32 @@ def line_speakers(transcript: str) -> dict[int, str]:
     return out
 
 
+def answered_lines(transcript: str) -> frozenset[int]:
+    """The agent's lines that ask something and have the caller's answer right after them. A reply
+    that is itself a question, or that never came, is no answer."""
+    lines, speakers = numbered_lines(transcript), line_speakers(transcript)
+    words = {n: line.split(":", 1)[-1].strip() for n, line in enumerate(lines, 1)}
+    return frozenset(
+        n
+        for n, speaker in speakers.items()
+        if speaker == "agent"
+        and speakers.get(n + 1) == "caller"
+        and _ASKS.search(words[n])
+        and any(ch.isalnum() for ch in words[n + 1])
+        and not _ASKS.search(words[n + 1])
+    )
+
+
+#: A question mark of any script at the end of a sentence.
+_ASKS: Final = re.compile(r"[?\uff1f]")
+
+
 def grounded(
     spec: ExtractionSchemaSpec,
     data: dict[str, Any],
     evidence: dict[str, Any],
     speakers: dict[int, str],
+    answered: Collection[int] = (),
 ) -> tuple[dict[str, Any], list[str]]:
     """`(kept, dropped keys)`: each value kept only where the model named a real transcript
     line it rests on. A detail about the caller, a judgement of them included, needs one of
@@ -1985,7 +2028,9 @@ def grounded(
             if n is not None and n in speakers
         ]
         whole = field is not None and call_level_detail(field.key, field.label)
-        if any(whole or speakers[n] == "caller" for n in lines):
+        # A reading that names the question for the answer under it has named the exchange: on the
+        # call of 2 Jan 2027 six details the caller gave were lost for it.
+        if any(whole or speakers[n] == "caller" or n in answered for n in lines):
             kept[key] = value
         else:
             dropped.append(key)
@@ -2237,6 +2282,7 @@ __all__ = [
     "RefusalReason",
     "Sentiment",
     "ValidationOutcome",
+    "answered_lines",
     "ascii_digits",
     "asserts_feeling",
     "build_extraction_prompt",
@@ -2264,6 +2310,7 @@ __all__ = [
     "refusal_reason_of",
     "said_no",
     "settled_next_step",
+    "several_numbers",
     "speaks_of_another_call",
     "spell_business_name",
     "validate_extraction",

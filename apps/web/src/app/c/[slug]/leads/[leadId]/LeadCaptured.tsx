@@ -8,7 +8,7 @@ import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLeadCaptured } from "@/lib/api/leadFields";
-import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "@/lib/leadLabels";
+import { capturedValue, expectedButUnsaid, unlistedNote, unlistedWords } from "@/lib/leadLabels";
 
 import { CorrectButton, CorrectDetail, CorrectionNote } from "./CorrectDetail";
 
@@ -79,7 +79,7 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
                     <>
                       {shown(field) ?? <span className="font-normal text-ink-muted">Taken away</span>}
                       {write.allowed && <CorrectButton label={field.label} onClick={() => setOpen(field.key)} />}
-                      {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE()}</span>}
+                      {unlistedNote(field) && <span className="block text-meta font-normal text-ink-faint">{unlistedNote(field)}</span>}
                       <CorrectionNote field={field} />
                     </>
                   )}

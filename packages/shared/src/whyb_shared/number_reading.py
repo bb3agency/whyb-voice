@@ -243,6 +243,15 @@ def read_number(text: str) -> ReadNumber | None:
     return _read(_plain(text), _WORDS())
 
 
+def number_word(word: str) -> int | None:
+    """The whole number one word is, in any language's words or figures."""
+    plain = _plain(word)
+    if plain.isdigit() and len(plain) <= 2:
+        return int(plain)
+    value = _WORDS().numbers.get(plain)
+    return int(value) if value is not None and value == value.to_integral_value() else None
+
+
 def upper_of_range(text: str) -> ReadNumber | None:
     """The upper figure of "5 to 10 lakh", "1-2 crore" or "one two crores"; None for no range.
 

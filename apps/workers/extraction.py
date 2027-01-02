@@ -82,7 +82,7 @@ import json
 import re
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Final, Protocol, cast
@@ -114,6 +114,8 @@ from whyb_shared.extraction import (
     ExtractionOutput,
     ExtractionSchemaSpec,
     MomentsBrief,
+    ValidationOutcome,
+    answered_lines,
     build_extraction_prompt,
     callback_clock,
     callback_day,
@@ -130,6 +132,7 @@ from whyb_shared.extraction import (
     numbered_lines,
     refusal_reason_of,
     settled_next_step,
+    several_numbers,
     validate_extraction,
 )
 from whyb_shared.lead_fields import core_meaning
@@ -2178,6 +2181,40 @@ def _chosen_key(raw: object, outcomes: Sequence[BusinessOutcome]) -> str | None:
     return chosen.key if chosen else None
 
 
+#: A caller who answered this many of the agent's questions told it something.
+ANSWERS_THAT_TELL: Final = 2
+
+
+def _said_by_them(
+    spec: ExtractionSchemaSpec,
+    raw: dict[str, Any],
+    transcript: str,
+    runner: Extractor,
+    moments: MomentsBrief | None,
+) -> ValidationOutcome:
+    """The details of a reading that fit their fields and rest on what the caller said."""
+    outcome = validate_extraction(spec, raw)
+    evidence = raw.get("evidence")
+    if moments is None or not isinstance(evidence, dict):
+        return outcome
+    speakers = line_speakers(transcript)
+    kept, gone = grounded(spec, outcome.data, evidence, speakers, answered_lines(transcript))
+    if not gone:
+        return outcome
+    log.info(
+        "extraction_value_without_evidence",
+        extra={
+            "model": runner.model_name,
+            "dropped": len(gone),
+            "kept": len(kept),
+            # Which it was: no line named, or only lines that cannot hold it.
+            "named_no_line": sum(not evidence.get(key) for key in gone),
+        },
+    )
+    review = {k: v for k, v in outcome.needs_review.items() if k not in gone}
+    return outcome.model_copy(update={"data": kept, "needs_review": review})
+
+
 async def extract_call(
     spec: ExtractionSchemaSpec,
     transcript: str,
@@ -2307,25 +2344,45 @@ async def extract_call(
         why = await _why_unread(exc, provider)
         return ExtractionOutput(valid=False, errors={MODEL_FAILURE: why})
 
-    outcome = validate_extraction(spec, raw)
+    outcome = _said_by_them(spec, raw, transcript, runner, moments)
+    details = raw
+    if (
+        not outcome.data
+        and not several_numbers(spec, raw, outcome.errors)
+        and moments is not None
+        and getattr(runner, "reads_unlisted", False)
+        and len(answered_lines(transcript)) >= ANSWERS_THAT_TELL
+    ):
+        # They answered several questions and nothing of it was noted: the details are asked for
+        # once more without the judgements that share the request. What the second reading says is
+        # held to the same checks, and the first one's summary and verdicts stand.
+        first_usage = getattr(runner, "last_usage", None)
+        try:
+            again = await _run(
+                runner,
+                spec,
+                transcript,
+                moments,
+                languages,
+                (),
+                False,
+                None,
+                replace(setting, steps=None, answer=None) if setting is not None else None,
+                in_english,
+            )
+            second = _said_by_them(spec, again, transcript, runner, moments)
+            log.info(
+                "extraction_details_read_again",
+                extra={"model": runner.model_name, "found": len(second.data)},
+            )
+            if second.data or several_numbers(spec, again, second.errors):
+                outcome, details = second, again
+        except _MODEL_ERRORS as exc:
+            log.warning("extraction_details_not_read_again", extra={"error": type(exc).__name__})
+        finally:
+            _add_usage(runner, first_usage)
     if outcome.errors:
         record_extraction_failure(reason="schema_validation")
-    evidence = raw.get("evidence")
-    if moments is not None and isinstance(evidence, dict):
-        kept, ungrounded = grounded(spec, outcome.data, evidence, line_speakers(transcript))
-        if ungrounded:
-            log.info(
-                "extraction_value_without_evidence",
-                extra={"model": runner.model_name, "fields": sorted(ungrounded)},
-            )
-            outcome = outcome.model_copy(
-                update={
-                    "data": kept,
-                    "needs_review": {
-                        k: v for k, v in outcome.needs_review.items() if k not in ungrounded
-                    },
-                }
-            )
     heard = heard_choices(outcome.data, spec, raw.get("unlisted"), transcript)
     if heard:
         log.info(
@@ -2396,8 +2453,9 @@ async def extract_call(
             if moments is not None
             else []
         ),
-        unlisted=clean_unlisted(spec, raw.get("unlisted"), outcome.data),
-        in_english=clean_in_english(spec, raw.get("in_english")) if in_english else {},
+        unlisted=clean_unlisted(spec, details.get("unlisted"), outcome.data)
+        | several_numbers(spec, details, outcome.errors),
+        in_english=clean_in_english(spec, details.get("in_english")) if in_english else {},
         campaign_answer=(
             read_answer(
                 raw.get(ANSWER_KEY),

@@ -1542,9 +1542,34 @@ def without_nothing(text: str) -> str | None:
     return rest[0].upper() + rest[1:]
 
 
-def invites_a_note(said: str) -> bool:
-    """A caller line "noted" or "my pleasure" answers: a question, a request, or thanks."""
-    return _asks_or_requests(said) or bool(_THANKS.search(said))
+def asks_back(said: str, asked: str) -> bool:
+    """`_asks_or_requests` of a line that follows `asked`, the agent's last words. Right after the
+    agent's question the recogniser writes a "?" on plain answers ("to live in?", call of 2 Jan
+    2027), so there the mark alone is not one, and a line in the words of that question answers
+    it."""
+    questions = [s for s in sentences(asked) if is_question(s)]
+    if not questions:
+        return _asks_or_requests(said)
+    words = _word_keys(said)
+    offered = _word_keys(" ".join(questions))
+    if words and not _asks_by_word(said) and all(_share({word}, offered) for word in words):
+        return False
+    return _asks_or_requests(said.replace("?", " ").replace(_WIDE_QUESTION, " "))
+
+
+def invites_a_note(said: str, asked: str = "") -> bool:
+    """A caller line "noted" or "my pleasure" answers: a question, a request, or thanks. `asked`:
+    the agent's words before it."""
+    return asks_back(said, asked) or bool(_THANKS.search(said))
+
+
+_ASKS_CLOCK_TIME: Final = _LivePattern(lambda: _say("turn_checks._ASKS_CLOCK_TIME"), re.IGNORECASE)
+
+
+def asks_clock_time(text: str) -> bool:
+    """The agent asks what time of day, naming none itself."""
+    asks = is_question(text) and _ASKS_CLOCK_TIME.search(text) is not None
+    return asks and not _number_values(text)
 
 
 def asks_yes_or_no(said: str) -> bool:
