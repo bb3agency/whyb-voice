@@ -169,5 +169,12 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   asked_questions: "Offers an agent makes",
   ends_call: "Asking to end the call",
   repair_map: "What a repair rule may never do",
+  speech_stops: "Ending a call and not repeating a line",
+  caller_name: "What is not a caller's name",
+  asked_things: "What a step asks",
+  goal_reading: "Reading a goal",
+  linked_details: "Questions that wait for an answer",
+  honest_answers: "Saying it does not have something",
+  answers_first: "Answers that say nothing",
   call_clock: "Talk about the time",
 };
