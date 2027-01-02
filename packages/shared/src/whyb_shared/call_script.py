@@ -1828,9 +1828,12 @@ class Capabilities:
     hand_over: bool | None = None
 
 
+_ENDS_THE_CALL: Final = "End the call politely"
+
+
 def _target_action(target: str, names: dict[str, str], can: Capabilities) -> str:
     if target == END_OF_CALL:
-        return "End the call politely"
+        return _ENDS_THE_CALL
     if target == HAND_OVER:
         if can.hand_over is False:
             return "Say nobody can take the call right now"
@@ -2354,6 +2357,47 @@ def compiled_answers(prompt: str) -> list[tuple[str, str]]:
     return answers
 
 
+_COMPILED_STEP: Final = re.compile(r"\d{1,2}\. ([^:]+): (.*)")
+_QUOTED_LINE: Final = re.compile(r'[^":]+: "(.+)"')
+
+
+def _section(prompt: str, header: str) -> list[str]:
+    # At the start of a line: a step names the other sections by their headers too.
+    _, _, rest = f"\n{prompt}".partition(f"\n{header}")
+    lines = rest.split("\n")[1:]
+    end = next((i for i, line in enumerate(lines) if line.startswith("[")), len(lines))
+    return lines[:end]
+
+
+def compiled_closes(prompt: str) -> list[str]:
+    """The words the script inside `prompt` ends a call with: those of every step that leads
+    nowhere but to the end, read back as `compiled_waits` is."""
+    steps = [
+        found.groups()
+        for line in _section(prompt, CONVERSATION_HEADER)
+        if (found := _COMPILED_STEP.fullmatch(line))
+    ]
+    closing = {
+        name
+        for i, (name, detail) in enumerate(steps)
+        if "Go to '" not in detail
+        and (
+            f"Otherwise: {_ENDS_THE_CALL}" in detail
+            or (i == len(steps) - 1 and "Otherwise: " not in detail)
+        )
+    }
+    names = {name for name, _ in steps}
+    words: list[str] = []
+    for header in (PROCEDURE_HEADER, SCENARIO_HEADER):
+        name = ""
+        for line in _section(prompt, header):
+            if line.endswith(":") and line[:-1] in names:
+                name = line[:-1]
+            elif name in closing and (said := _QUOTED_LINE.fullmatch(line)):
+                words.append(said.group(1))
+    return words
+
+
 def compiled_waits(prompt: str) -> list[tuple[str, str]]:
     """Each small step of the script inside `prompt` that waits for something, as (action, what it
     waits for), in the order the script walks them. Read back from the compiled text because that
@@ -2706,6 +2750,7 @@ __all__ = [
     "checked_for",
     "compile_call_script",
     "compiled_answers",
+    "compiled_closes",
     "compiled_waits",
     "done_when",
     "examples_pointer",
