@@ -265,7 +265,7 @@ async def test_a_part_nobody_was_asked_is_put_in_and_tried_again(
     assert len(draft["script"]["stages"]) == 3
     assert draft["script"]["stages"][-1]["id"] == "close"
     assert draft["left_out"] == [] and draft["tried"]["problems"] == 0
-    assert draft["tried"]["tries"] == 10
+    assert draft["tried"]["tries"] == 5 + 1, "only those who found something ring again"
 
 
 async def test_a_draft_that_never_gets_better_is_mended_twice_and_no_more(

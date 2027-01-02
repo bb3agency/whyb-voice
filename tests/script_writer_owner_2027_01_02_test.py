@@ -547,7 +547,8 @@ def test_the_step_that_settles_a_time_says_how(language: str) -> None:
     assert laid(None) == "Ask the day."
     budget = PlanStep(key="b", name="Budget", intent="Ask their budget.", number=1)
     assert laid(CapabilityManifest(), budget) == "Ask the day."
-    brief = replace(_context().brief, language=language, capabilities=books)
+    able = replace(books, call_backs=True)
+    brief = replace(_context().brief, language=language, capabilities=able)
     assert booking_notes(brief) == [BOOKING_NOTE]
 
 

@@ -18,13 +18,23 @@ from typing import Any
 import pytest
 from apps.api.agents.capability_manifest import CapabilityManifest
 from apps.api.agents.linked_details import ASKED_FIRST, unhurried
-from apps.api.agents.one_answer import asked_again, honest_pairs, settled, without_holding
+from apps.api.agents.one_answer import (
+    asked_again,
+    honest_pairs,
+    settled,
+    without_answered,
+    without_holding,
+)
 from apps.api.agents.script_lint import LintContext, own_script_line_problems
+from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
 from apps.workers import honest_answers, script_writer
 from apps.workers.honest_answers import HonestAsk, answers_from
 from apps.workers.script_assist import ScriptBrief
 from apps.workers.script_writer import with_honest
 from apps.workers.step_writer import NO_CALL_BACK_NOTE, booking_notes, parsed_frame
+from sqlalchemy import text
+from tests.ai_rails_w3_c1_test import _tenant
 from tests.writer_goal_2027_01_02_test import NAMES, PLANS, STEPS, _parts, _write
 from tests.writer_standard_2027_01_02_test import GOALS, LANGUAGES
 from whyb_shared.call_script import (
@@ -176,16 +186,29 @@ def _pinned(*facts: str) -> str:
 def test_a_real_answer_takes_the_honest_one_off_the_call(language: str) -> None:
     script = with_honest(CallScript(schema_version=2), _honest(language))
     assert set(honest_pairs(script)) == {"What is the fee?"}
-    answered = _pinned("Q: What is the fee?\nA: 500 rupees", "- Open daily")
-    assert settled(script, answered).objections == []
+    for answered in (("What is the fee?", "500 rupees"), ("", "What is the fee? 500 rupees")):
+        assert without_answered(script, [("", "Open daily"), answered]).objections == []
     assert len(script.objections) == 2, "the script itself is not changed"
     # A fact about something else, or one that only says who will tell them, leaves it.
-    for body in (
-        None,
-        _pinned("- Open daily"),
-        _pinned("Q: What is the fee?\nA: Our team will tell"),
-    ):
-        assert settled(script, body) is script
+    for facts in ([], [("", "Open daily")], [("What is the fee?", "Our team will tell you")]):
+        assert without_answered(script, facts) is script
+
+
+async def test_the_owners_answer_is_read_as_the_call_is_put_together() -> None:
+    tenant_id = await _tenant()
+    script = with_honest(CallScript(schema_version=2), _honest("en-IN"))
+    async with tenant_session(tenant_id) as session:
+        assert await settled(session, script) is script
+        await session.execute(
+            text(
+                "INSERT INTO kb_facts (id, tenant_id, text, origin, created_at, updated_at) "
+                "VALUES (:i, :t, 'What is the fee? 500 rupees.', 'taught', now(), now())"
+            ),
+            {"i": uuid7(), "t": tenant_id},
+        )
+        assert (await settled(session, script)).objections == []
+        await session.execute(text("UPDATE kb_facts SET removed_at = now()"))
+        assert await settled(session, script) is script, "taken away, the honest answer is back"
 
 
 def test_a_pinned_fact_that_only_says_who_will_tell_goes() -> None:
@@ -198,9 +221,7 @@ def test_a_pinned_fact_that_only_says_who_will_tell_goes() -> None:
         schema_version=2, objections=[Objection(objection="What is the fee?", response="500")]
     )
     assert without_holding(body, plain) == body
-    assert settled(plain, _pinned("Q: What is the fee?\nA: 500")) is plain, (
-        "a person's answer stays"
-    )
+    assert without_answered(plain, [("What is the fee?", "500")]) is plain
 
 
 @every_language

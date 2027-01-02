@@ -76,7 +76,9 @@ def tried(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         gate,
         "get_settings",
-        lambda: SimpleNamespace(gemini_api_key="k", in_call_model_default=PRICED),
+        lambda: SimpleNamespace(
+            gemini_api_key="k", in_call_model_default=PRICED, script_draft_shown_after_try=False
+        ),
     )
     monkeypatch.setattr(simulate, "google_ask", lambda *_a, **_k: _Ask(_labels()))
 
@@ -141,7 +143,7 @@ async def test_words_the_try_changed_are_never_kept_unseen(
 
     async def rewritten(_t: Any, _k: Any, _h: Any, base: CallScript, _n: Any) -> Any:
         stage = base.stages[0].model_copy(update={"sounds_like": "బ్రౌజర్ తెరవండి."})
-        return base.model_copy(update={"stages": [stage, *base.stages[1:]]}), [], []
+        return base.model_copy(update={"stages": [stage, *base.stages[1:]]}), []
 
     monkeypatch.setattr(gate, "_rewritten", rewritten)
     assert await gate.try_script_draft({}, _payload(tenant_id, campaign_id, shown_id)) == "done"
@@ -154,7 +156,7 @@ async def test_words_the_try_changed_are_never_kept_unseen(
         page = (await http.get(f"{base}/workspace", headers=headers)).json()
         assert page["script"] is None and page["proposal"]["id"] != str(shown_id)
         assert page["proposal"]["script"]["stages"][0]["sounds_like"] == "బ్రౌజర్ తెరవండి."
-        assert page["proposal"]["left_out"], "what the try found is shown with the new words"
+        assert page["proposal"]["left_out"] == [], "what the try found is Pip's to mend"
         seen = page["proposal"]["id"]
         kept = await http.post(f"{base}/script-draft/{seen}/keep-live", headers=headers)
     assert kept.status_code == 200, kept.text
@@ -173,7 +175,7 @@ async def test_a_draft_edited_on_the_page_while_it_was_tried_is_still_settled(
 
     async def rewritten(_t: Any, _k: Any, _h: Any, base: CallScript, _n: Any) -> Any:
         stage = base.stages[0].model_copy(update={"sounds_like": "Open the browser."})
-        return base.model_copy(update={"stages": [stage, *base.stages[1:]]}), [], []
+        return base.model_copy(update={"stages": [stage, *base.stages[1:]]}), []
 
     monkeypatch.setattr(gate, "_rewritten", rewritten)
     assert await gate.try_script_draft({}, _payload(tenant_id, campaign_id, shown_id)) == "done"
@@ -245,8 +247,7 @@ async def test_a_try_stopped_while_it_rewrites_records_that_cost_and_keeps_what_
     assert (await _spent(tenant_id))["script_draft"] == 740
     draft = await _draft(tenant_id, campaign_id)
     assert draft["tried"]["state"] == "done" and draft["tried"]["rewritten"] == []
-    assert draft["left_out"][0]["rule"].startswith("Tried it 3 ways:")
-    assert all("wrote this step again" not in part["rule"] for part in draft["left_out"])
+    assert draft["tried"]["problems"] > 0 and draft["left_out"] == []
     assert draft["id"] == str(proposal_id) and draft["script"] == script.model_dump(mode="json")
 
 

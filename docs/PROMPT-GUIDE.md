@@ -353,6 +353,18 @@ against it:
 - a detail to note that no part of the goal needs is in no step, and its owner is offered to
   stop noting it.
 
+**It is judged, and rehearsed (D-1439).** The written draft is read beside the goal
+(`apps/workers/draft_judge.py`): which step asks or says each part, whether the reason for the call is
+given, two steps with one job, and any line that adds, claims, pushes or ends early. It is mended
+and judged again at most twice, and a part still missing is put in by code. Then it is tried on
+five callers made from the goal (`apps/workers/goal_tries.py`), mended and tried again.
+
+What a caller will ask and nobody has answered gets an honest answer in the call's language, and a
+second one in other words (`apps/workers/honest_answers.py`): that the agent does not have it, and who
+will tell them only where somebody will. It asks nothing, and never leads back to the goal. It sits
+in one place, the push-back answers, and an answer the owner gives later takes it off the call
+(`apps/api/agents/one_answer.py`). Every step that asks carries `linked_details.ASKED_FIRST`.
+
 The draft is then read once by ear (`apps/workers/draft_review.py`), one request a call language, for
 lines nobody would say on the phone and for anything the owner never asked for. The founder's
 approved examples (`spoken_style.json`, `prompt_examples`) are shown to the writer and to this reader as

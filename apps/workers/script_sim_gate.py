@@ -532,6 +532,15 @@ def _callers(agent: AgentUnderTest, keys: Sequence[str]) -> list[Persona]:
     return [known[key] for key in keys]
 
 
+def _again(callers: Sequence[Persona], last: Sequence[Finding] | None) -> list[Persona]:
+    """Who tries a mended draft: those its last try failed, and the first, who goes through all of
+    it. Each call costs about a rupee, and the others had nothing to find."""
+    if last is None:
+        return list(callers)
+    failed = {f.persona for f in last}
+    return [c for n, c in enumerate(callers) if n == 0 or c.key in failed]
+
+
 async def _tried(
     agent: AgentUnderTest,
     callers: Sequence[Persona],
@@ -766,12 +775,15 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             if not any(s.procedure for s in script.stages):
                 goal, can = await _goal(tenant_id, kind, holder_id) or (None, "")
             tried = script
+            last: list[Finding] | None = None
             for turn in range(TRY_MENDS + 1):
                 agent, sensitive = await _agent(tenant_id, kind, holder_id, tried)
                 keys = personas_for_try(
                     agent.direction, sensitive, connects=agent.urgent is not None
                 )
-                callers = goal_callers(goal) if goal is not None else _callers(agent, keys)
+                callers = _again(
+                    goal_callers(goal) if goal is not None else _callers(agent, keys), last
+                )
                 turns = caller_turns(goal) if goal is not None else TRY_TURNS
                 calls = await _tried(agent, callers, ask, spend, model, turns)
                 tries += len(callers)
@@ -783,6 +795,7 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                     shown = [*goal_findings(tried, goal, found, calls), *shown]
                 if findings is None or _weight(shown) <= _weight(findings):
                     findings, written = shown, tried
+                last = shown
                 left = TRY_BUDGET_S - (time.monotonic() - started)
                 if not shown or turn == TRY_MENDS or left < _ROUND_S:
                     break
@@ -819,23 +832,24 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 await _meter(session, tenant_id, spend, writes, capability)
             return "failed"
         # Only the rewrite was lost: the owner still reads what the calls showed.
+    shown_last = findings or []
     before = {stage.id: stage for stage in script.stages}
     rewritten = frozenset(s.id for s in written.stages if s != before.get(s.id))
     left_out = _still_there(left_out, written)
     if settings.script_draft_shown_after_try:
-        left_out += _not_mended(written, goal, findings)
+        left_out += _not_mended(written, goal, shown_last)
     update: dict[str, Any] = {
         "status": "ready",
         "left_out": script_proposals.left_out_record(left_out),
         "tried": {
             "state": "done",
             "tries": tries,
-            "problems": len(findings),
+            "problems": len(shown_last),
             "rewritten": sorted(rewritten),
             # Kinds and turns only, never a line from the calls (hard rule 6).
             "found": [
                 {"persona": f.persona, "turn": f.turn, "kind": f.kind, "step": f.stage_id}
-                for f in findings
+                for f in shown_last
             ],
         },
     }
@@ -851,7 +865,7 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         extra={
             **ids,
             "state": "done" if stored else "replaced",
-            "problems": len(findings),
+            "problems": len(shown_last),
             "rewritten": len(rewritten),
         },
     )

@@ -1,9 +1,9 @@
 """One answer to one question, whichever part of what the agent is told holds it.
 
 A script's honest "I don't have that" stands until the owner gives the real answer, and the real one
-is kept elsewhere: a fact pinned on every agent, answered on the teaching page after the script was
-written. Both reached the call, and which one a caller heard was chance. So as a script is put
-together for its calls, a pinned fact that answers the question takes the honest answers off, and a
+is kept elsewhere: a fact every agent has or searches, answered on the teaching page after the
+script was written. Both reached the call, and which one a caller heard was chance. So as a script
+is put together for its calls, a fact that answers the question takes the honest answers off, and a
 pinned fact that only says somebody will tell them goes, since the script says that in words written
 to be spoken. Nothing stored is changed: take the fact away and the honest answer is back.
 """
@@ -14,10 +14,13 @@ import re
 from collections.abc import Sequence
 from typing import Final
 
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import QUICK_FACTS_HEADER, CallScript, Objection
 from whyb_shared.call_words import say
 
 from apps.api.agents.turn_checks import content_words
+from apps.api.teach.facts import MAX_FACTS
 from apps.api.teach.holding import holding_answer
 
 #: The share of a question's words a fact must hold to be about it.
@@ -65,12 +68,26 @@ def _answer_of(fact: str) -> str:
     return fact.partition("\nA: ")[2] or fact.removeprefix("- ")
 
 
-def settled(script: CallScript, pinned_body: str | None) -> CallScript:
-    """`script` without each honest answer a pinned fact now answers."""
+async def settled(session: AsyncSession, script: CallScript) -> CallScript:
+    """`script` without each honest answer the business has since answered."""
+    if not honest_pairs(script):
+        return script
+    rows = await session.execute(
+        text(
+            "SELECT coalesce(question, ''), text FROM kb_facts WHERE removed_at IS NULL "
+            "ORDER BY created_at DESC LIMIT :n"
+        ),
+        {"n": MAX_FACTS},
+    )
+    return without_answered(script, [(str(q), str(a)) for q, a in rows])
+
+
+def without_answered(script: CallScript, facts: Sequence[tuple[str, str]]) -> CallScript:
+    """`script` without each honest answer one of `facts` (question or "", answer) answers."""
     pairs = honest_pairs(script)
-    facts = [f for f in _pinned(pinned_body or "") if not holding_answer(_answer_of(f))]
+    told = [f"{q} {a}" for q, a in facts if not holding_answer(a)]
     gone = {
-        i for asked, places in pairs.items() if any(_about(asked, f) for f in facts) for i in places
+        i for asked, places in pairs.items() if any(_about(asked, f) for f in told) for i in places
     }
     if not gone:
         return script
@@ -88,4 +105,4 @@ def without_holding(body: str, script: CallScript) -> str:
     return body
 
 
-__all__ = ["asked_again", "honest_pairs", "settled", "without_holding"]
+__all__ = ["asked_again", "honest_pairs", "settled", "without_answered", "without_holding"]

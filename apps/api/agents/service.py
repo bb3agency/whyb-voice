@@ -4147,7 +4147,7 @@ async def _line_script_row(
     from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
 
     collect = await line_collect_fields(session, line_id)
-    script = settled(asking_only_noted(script, collect), agent["prompt"])
+    script = await settled(session, asking_only_noted(script, collect))
     body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
     return _line_agent_row(agent, script, body), script
 
@@ -4673,7 +4673,7 @@ async def campaign_agent_row(
         script = CallScript.model_validate(own)
     if script is not None:
         collect = await campaign_collect_fields(session, campaign_id)
-        script = settled(asking_only_noted(script, collect), agent["prompt"])
+        script = await settled(session, asking_only_noted(script, collect))
         # The campaign's languages, not the agent's: the compile keeps only the step examples
         # in the call's languages, so a campaign set to speak another language would lose
         # the examples written in it.
