@@ -357,7 +357,8 @@ against it:
 (`apps/workers/draft_judge.py`): which step asks or says each part, whether the reason for the call is
 given, two steps with one job, and any line that adds, claims, pushes or ends early. It is mended
 and judged again at most twice, and a part still missing is put in by code. Then it is tried on
-five callers made from the goal (`apps/workers/goal_tries.py`), mended and tried again.
+five callers made from the goal (`apps/workers/goal_tries.py`), mended and tried again. Google keeps
+one copy of the agent's instructions for the calls of each round (`apps/workers/stored_prompts.py`).
 
 What a caller will ask and nobody has answered gets an honest answer in the call's language, and a
 second one in other words (`apps/workers/honest_answers.py`): that the agent does not have it, and who

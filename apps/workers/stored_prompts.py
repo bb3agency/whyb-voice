@@ -15,7 +15,8 @@ What was read of it on 2 Jan 2027:
 - gemini-3.1-flash-lite: $0.25 a million tokens read, $0.025 named, and $1.00 a million an hour of
   keeping (aistudio.google.com/docs/pricing).
 - "Requests need at least 4,096 input tokens on Gemini 4 and Gemini 3 models" (docs/caching, which
-  does not name this model). A shorter one is refused, and is sent whole.
+  does not name this model). A shorter one is refused, and is sent whole. A small business's agent
+  is near that line, so `prompt_stored` and `prompt_not_stored` in the log say which it was.
 - The OpenAI-compatible page lists `cached_content` with no request shape (docs/openai), so these
   requests go to the native address. That is also the one a real call uses.
 
@@ -173,8 +174,8 @@ class StoredPrompts:
     async def _make(self, key: _Key, tools: Sequence[Mapping[str, Any]] | None) -> str | None:
         system: list[ChatMessage] = [{"role": "system", "content": key[0]}]
         whole = gemini_native.request_body(system, tools=tools, temperature=None, max_tokens=None)
-        body = {k: whole[k] for k in ("systemInstruction", "tools") if k in whole}
-        body |= {"model": f"models/{self._model}", "ttl": f"{KEPT_FOR_S}s"}
+        body: dict[str, Any] = {k: whole[k] for k in ("systemInstruction", "tools") if k in whole}
+        body["model"], body["ttl"] = f"models/{self._model}", f"{KEPT_FOR_S}s"
         try:
             answer = await self._client.post(
                 f"{google_native_base_url()}/cachedContents",

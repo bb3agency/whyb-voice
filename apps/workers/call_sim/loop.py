@@ -201,7 +201,7 @@ class CallLoop:
         native: Sequence[Mapping[str, Any]] = (),
     ) -> None:
         if tool_calls:
-            message: ChatMessage = {
+            message: dict[str, Any] = {
                 "role": "assistant",
                 "content": text or None,
                 "tool_calls": list(tool_calls),
