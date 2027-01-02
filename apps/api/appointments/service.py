@@ -175,6 +175,70 @@ async def of_day(session: AsyncSession, day: date) -> list[Row]:
     return [_row(row) for row in rows]
 
 
+#: The most days a calendar shows at once: six weeks of a month.
+SPAN_DAYS: Final = 42
+#: The most bookings one answer holds, shared out over its days: a week is read whole for a desk of
+#: 200 a day, a month is a glance and says how many more there are.
+SPAN_LIMIT: Final = 1400
+#: The most people a calendar can be narrowed to.
+SPAN_PEOPLE: Final = 30
+
+
+@dataclass(frozen=True, slots=True)
+class SpanDay:
+    total: int
+    needs_you: int
+    cancelled: int
+
+
+@dataclass(frozen=True, slots=True)
+class Span:
+    days: dict[date, SpanDay]
+    #: In time order, at most `SPAN_LIMIT // days` of each day.
+    rows: list[Row]
+    #: Everybody a booking of these days is with, whoever was asked for.
+    with_whom: list[str]
+
+
+async def of_span(
+    session: AsyncSession, first: date, days: int, *, with_whom: str | None = None
+) -> Span:
+    """The bookings of some days in a row, for a calendar; `with_whom`, those of one person."""
+    start, _ = day_bounds(first)
+    bounds = {"start": start, "end": start + timedelta(days=days)}
+    within = "starts_at >= :start AND starts_at < :end"
+    theirs = "(CAST(:who AS text) IS NULL OR with_whom = :who)"
+    on = "CAST(starts_at AT TIME ZONE 'Asia/Kolkata' AS date)"
+    counted = await session.execute(
+        text(
+            f"SELECT {on}, count(*) FILTER (WHERE state <> 'cancelled'), "
+            f"count(*) FILTER (WHERE state <> 'cancelled' AND {_NEEDS_OWNER_SQL}), "
+            "count(*) FILTER (WHERE state = 'cancelled') "
+            f"FROM appointments WHERE {within} AND {theirs} GROUP BY 1"
+        ),
+        {**bounds, "who": with_whom, **_NEEDS_OWNER},
+    )
+    held = {row[0]: SpanDay(int(row[1]), int(row[2]), int(row[3])) for row in counted}
+    found = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM (SELECT *, row_number() OVER (PARTITION BY {on} "
+                f"ORDER BY starts_at, id) AS nth FROM appointments WHERE {within} AND {theirs}) "
+                "shown WHERE nth <= :each ORDER BY starts_at, id"
+            ),
+            {**bounds, "who": with_whom, "each": SPAN_LIMIT // days},
+        )
+    ).mappings()
+    names = await session.scalars(
+        text(
+            f"SELECT DISTINCT with_whom FROM appointments WHERE {within} "
+            "AND with_whom IS NOT NULL ORDER BY with_whom LIMIT :n"
+        ),
+        {**bounds, "n": SPAN_PEOPLE},
+    )
+    return Span(days=held, rows=[_row(row) for row in found], with_whom=list(names))
+
+
 async def counts_of(session: AsyncSession, day: date) -> tuple[dict[State, int], int]:
     """How many of the day's bookings stand in each state, however many there are, and how many of
     them need the owner."""

@@ -2528,7 +2528,19 @@
     "{dates}, against {before}. Your test calls are not counted.": "{dates}, {before} తో పోలిస్తే. మీ test calls లెక్కలో లేవు.",
     "{shown} call in as many days before": "అంతకు ముందు అన్ని రోజుల్లోనే {shown} call",
     "{shown} calls in as many days before": "అంతకు ముందు అన్ని రోజుల్లోనే {shown} calls",
-    "If your calls keep going the way they are, about {sure} months in 100 end between the two figures.": "మీ calls ఇప్పుడు నడుస్తున్నట్టే నడిస్తే, 100 నెలల్లో దాదాపు {sure} నెలలు ఈ రెండు figures మధ్యలో ఉంటాయి."
+    "If your calls keep going the way they are, about {sure} months in 100 end between the two figures.": "మీ calls ఇప్పుడు నడుస్తున్నట్టే నడిస్తే, 100 నెలల్లో దాదాపు {sure} నెలలు ఈ రెండు figures మధ్యలో ఉంటాయి.",
+    "What the colours mean": "What the colours mean",
+    "How to look at it": "How to look at it",
+    "Previous": "Previous",
+    "With whom": "With whom",
+    "Everyone": "Everyone",
+    "{day}, {n} booked": "{day}, {n} booked",
+    "Closed": "Closed",
+    "Change time": "Change time",
+    "Move {who}?": "Move {who}?",
+    "From": "From",
+    "To": "To",
+    "+{rest} more": "+{rest}"
   },
   "menu": {
     "AI model": "AI model",
