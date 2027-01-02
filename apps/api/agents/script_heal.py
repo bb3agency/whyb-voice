@@ -16,16 +16,17 @@ script not checked in its current form (`workers/script_heal.sweep_script_heal`)
 a script with no fault asks no model, so all three can be generous.
 
 WHAT A REPAIR NEVER TOUCHES. A script the owner put back, until they change it or ask Pip to
-(`script_history.put_back_by_owner`, D-1195). In any other script: the openings and their notice
-records (`mistake_fixes. PROTECTED_PARTS`: the AI and recording notices are said in them,
-D-971); the step outcomes, which their own pass writes (`campaigns/step_outcomes`); any part
-that is not one line (a whole step, the list of steps). A line the owner wrote by hand is
-changed only when a check faults that line. The one structural edit is code's, never the
-model's: a way out a step states only in words ("if they cannot, offer to call back") becomes
-that step's branch (`wired_ways_out`), its words kept. The pass and the step-outcomes pass may
-read one script at once; each writes by compare-and-set on what it read (a line's `version`, a
-campaign's script itself, which has no version), and the one that loses queues itself again
-rather than overwrite.
+(`script_history.put_back_by_owner`, D-1195). In any other script: a line a person typed
+(`script_history.typed_by_people`, `of_pips_lines`, `hands_off`; founder, 2 Jan 2027, over D-1038,
+which changed one a check faulted), of which the page shows them the fault; the openings and their
+notice records (`mistake_fixes. PROTECTED_PARTS`: the AI and recording notices are said in them,
+D-971); the step outcomes, which their own pass writes (`campaigns/step_outcomes`); any part that
+is not one line (a whole step, the list of steps). The one structural edit is code's, never the
+model's: a way out a step states only in words ("if they cannot, offer to call back") becomes that
+step's branch (`wired_ways_out`), its words kept. The pass and the step-outcomes pass may read one
+script at once; each writes by compare-and-set on what it read (a line's `version`, a campaign's
+script itself, which has no version), and the one that loses queues itself again rather than
+overwrite.
 
 The queue is the shared agent pass (`agents/agent_pass`), so a pass asked for while one waits
 or runs is coalesced and a change made mid-pass is never lost.
@@ -33,6 +34,7 @@ or runs is coalesced and a change made mid-pass is never lost.
 
 from __future__ import annotations
 
+from collections.abc import Collection, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, Final, Literal
@@ -40,7 +42,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript, ConversationStage
 
 from apps.api.agents import agent_pass, script_checks
 from apps.api.agents.agent_pass import dead_sql
@@ -52,7 +54,7 @@ from apps.api.agents.script_structure import (
     without_judged_asks,
 )
 from apps.api.agents.turn_checks import IN_CALL_KINDS
-from apps.api.campaigns.script_history import REWRITE_RULES
+from apps.api.campaigns.script_history import REWRITE_RULES, words_of
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 
@@ -101,6 +103,56 @@ def heal_findings(script: CallScript | None, lint: LintContext) -> list[str]:
     if script is None or script.raw_override or not script.stages:
         return []
     return script_checks.repairs(script, lint)
+
+
+def of_pips_lines(script: CallScript, findings: Sequence[str], typed: Collection[str]) -> list[str]:
+    """`findings` without those on a line a person typed (`script_history.typed_by_people`): it is
+    theirs, and the page shows them the fault. One on the whole script is asked of a script of
+    Pip's alone, since clearing it rewrites every step."""
+    return [
+        finding
+        for finding in findings
+        if (not typed if finding.startswith("script: ") else True)
+        and script_checks.text_at(script, finding) not in typed
+    ]
+
+
+def hands_off(before: CallScript, after: CallScript, typed: Collection[str]) -> CallScript:
+    """`after` with every text a person typed as it was in `before`. A step's example lines are
+    mended in their places: a typed one stays, and there are no more of them than there were,
+    since the writer answers with a whole new set and one line became three. A step or part that
+    still lost a typed text is kept whole."""
+    mine = frozenset(typed)
+    steps = {stage.id: stage for stage in before.stages}
+
+    def lost(was: Any, now: Any) -> bool:
+        return bool((words_of(was) & mine) - words_of(now))
+
+    def in_place(was: ConversationStage, now: ConversationStage) -> ConversationStage:
+        examples = dict(now.examples)
+        for tag, said in now.examples.items():
+            if (held := was.examples.get(tag)) is None or not held.turns:
+                continue
+            turns = [
+                old if words_of(old) & mine or n >= len(said.turns) else said.turns[n]
+                for n, old in enumerate(held.turns)
+            ]
+            examples[tag] = said.model_copy(update={"turns": turns})
+        return now.model_copy(update={"examples": examples})
+
+    def mended(stage: ConversationStage) -> ConversationStage:
+        if (was := steps.get(stage.id)) is None or stage == was:
+            return stage
+        new = in_place(was, stage)
+        return was if lost(was.model_dump(mode="json"), new.model_dump(mode="json")) else new
+
+    old, new = before.model_dump(mode="json"), after.model_dump(mode="json")
+    kept = {
+        name: getattr(before, name)
+        for name in CallScript.model_fields
+        if name != "stages" and lost(old[name], new[name])
+    }
+    return after.model_copy(update={"stages": [mended(s) for s in after.stages], **kept})
 
 
 def kind_findings(script: CallScript | None, lint: LintContext, kind: str) -> list[str]:
@@ -343,9 +395,11 @@ __all__ = [
     "CallFix",
     "HolderKind",
     "call_fix_states",
+    "hands_off",
     "heal_findings",
     "holder_kind",
     "mistake_kinds",
+    "of_pips_lines",
     "pending",
     "queue_after_save",
     "queue_now",

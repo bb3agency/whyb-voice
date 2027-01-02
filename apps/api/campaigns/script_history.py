@@ -19,7 +19,7 @@ live last, which calls go on saying while the newer ones are refused (`agents/sc
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -138,6 +138,70 @@ async def pip_owns(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> 
                 {"h": holder_id, "owner": list(_OWNER_ACTIONS)},
             )
         ).scalar()
+    )
+
+
+#: Who wrote the new words of a version: a person, or nobody knows, which is taken for a person's
+#: since rewriting an owner's words unasked is the costly mistake.
+_BY_PEOPLE: Final = ("owner", "copied", "earlier")
+
+
+def words_of(script: Any) -> frozenset[str]:
+    """Every text a stored script holds, its spaces made one."""
+    if isinstance(script, str):
+        said = " ".join(script.split())
+        return frozenset({said} if said else ())
+    if isinstance(script, dict):
+        script = list(script.values())
+    if isinstance(script, list):
+        return frozenset().union(*(words_of(part) for part in script))
+    return frozenset()
+
+
+async def typed_by_people(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> frozenset[str]:
+    """The texts of the holder's scripts that came in with a person's save, which no pass of
+    Pip's rewrites by itself (founder, 2 Jan 2027: an approved budget line was replaced by three
+    of Pip's a minute after it was saved).
+
+    Read from the versions, oldest first: a text belongs to whoever saved the first version that
+    holds it, so a line of Pip's draft stays Pip's through the owner's later saves. What a
+    put-back brings that no kept version holds is the owner's when the script it brings is."""
+    rows = await session.execute(
+        text(
+            "SELECT author, owner_made, script FROM script_versions "
+            f"WHERE {_holder_column(kind)} = :h ORDER BY created_at, id"
+        ),
+        {"h": holder_id},
+    )
+    seen: frozenset[str] = frozenset()
+    typed: frozenset[str] = frozenset()
+    for row in rows:
+        words = words_of(row.script)
+        if row.author in _BY_PEOPLE or (row.author == "restored" and row.owner_made):
+            typed |= words - seen
+        seen |= words
+    return typed
+
+
+async def written_before_the_rules(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> bool:
+    """Whether Pip's newest whole script for the holder is from before `REWRITE_RULES`' day. One
+    written since already follows them: rewriting it gave an owner who had read a draft and kept
+    it another script a minute later."""
+    written = (
+        await session.execute(
+            text(
+                f"SELECT max(created_at) FROM script_versions WHERE {_holder_column(kind)} = :h "
+                "AND author = 'pip_draft'"
+            ),
+            {"h": holder_id},
+        )
+    ).scalar()
+    return written is not None and written.astimezone(IST).date() < date.fromisoformat(
+        REWRITE_RULES
     )
 
 
@@ -471,6 +535,9 @@ __all__ = [
     "restored_reason",
     "script_changed_elsewhere",
     "script_to_restore",
+    "typed_by_people",
     "versions",
     "versions_out",
+    "words_of",
+    "written_before_the_rules",
 ]

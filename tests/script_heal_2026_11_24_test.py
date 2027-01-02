@@ -139,9 +139,22 @@ async def _account(prefix: str, *, pip_on: bool = True) -> tuple[UUID, UUID]:
     return tenant_id, UUID(str(created["agent_id"]))
 
 
+async def written_by_pip(tenant_id: UUID, line_id: UUID) -> UUID:
+    """The line's script as Pip's own: a repair leaves alone what a person typed."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE script_versions SET author = 'pip_draft', owner_made = false "
+                "WHERE inbound_line_id = :l"
+            ),
+            {"l": line_id},
+        )
+    return line_id
+
+
 async def _line(tenant_id: UUID, agent_id: UUID, script: CallScript) -> UUID:
     async with tenant_session(tenant_id) as session:
-        return await lines.create_line(
+        line_id = await lines.create_line(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
@@ -150,6 +163,7 @@ async def _line(tenant_id: UUID, agent_id: UUID, script: CallScript) -> UUID:
             script=script,
             created_by=None,
         )
+    return await written_by_pip(tenant_id, line_id)
 
 
 async def _campaign(tenant_id: UUID, agent_id: UUID, script: CallScript) -> UUID:
@@ -367,18 +381,18 @@ async def test_a_flow_the_owner_put_back_is_left_alone_until_they_change_it(
     make = _line if kind == "line" else _campaign
     holder_id = await make(tenant_id, agent_id, _script())
     async with tenant_session(tenant_id) as session:
-        await holder.save_script(session, holder_id, _script(), author="owner")
+        await holder.save_script(session, holder_id, _script(), author="pip_draft")
     _writer(monkeypatch, _script(PLAIN))
     payload = _payload(tenant_id, kind, holder_id)
     await _queue(tenant_id, kind, holder_id)
     assert await heal_job.repair_holder_script({}, payload) == "repaired"
 
     async with tenant_session(tenant_id) as session:
-        latest = (await script_history.versions(session, kind, holder_id))[0]
+        latest, draft = (await script_history.versions(session, kind, holder_id))[:2]
         await holder.restore_version(
             session,
             holder_id,
-            version_id=None,
+            version_id=draft.id,
             expected_version_id=latest.id,
             made_by=None,
         )
@@ -391,12 +405,13 @@ async def test_a_flow_the_owner_put_back_is_left_alone_until_they_change_it(
     # Marked as checked, so the hourly sweep does not come back to it either.
     assert row.script_heal_state == "done" and row.script_heal_inputs
 
-    # Their next save is an edit like any other, and a fault in it is repaired.
+    # Their next save is an edit like any other: Pip's lines are mended again, and the one they
+    # typed is not.
     async with tenant_session(tenant_id) as session:
         edited = _script("Open the settings page (the settings page) and wait.")
         await holder.save_script(session, holder_id, edited, author="owner")
     await _queue(tenant_id, kind, holder_id)
-    assert await heal_job.repair_holder_script({}, payload) == "repaired"
+    assert await heal_job.repair_holder_script({}, payload) == "clean"
 
 
 async def test_the_sweep_queues_an_unchecked_script_and_leaves_a_checked_one(

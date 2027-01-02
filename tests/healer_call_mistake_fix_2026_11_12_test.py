@@ -47,6 +47,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 from tests.a2p_declaration_test import _org_headers
 from tests.conftest import _owner_of, create_org_with_receptionist, turn_pip_on_for_tests
+from tests.script_heal_2026_11_24_test import written_by_pip
 from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
 
 pytestmark = [pytest.mark.rls]
@@ -91,7 +92,7 @@ async def _agent(prefix: str, *, pip_on: bool = True) -> tuple[UUID, UUID]:
 
 async def _line(tenant_id: UUID, agent_id: UUID, script: CallScript | None = None) -> UUID:
     async with tenant_session(tenant_id) as session:
-        return await lines.create_line(
+        line_id = await lines.create_line(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
@@ -100,6 +101,7 @@ async def _line(tenant_id: UUID, agent_id: UUID, script: CallScript | None = Non
             script=script or _script(),
             created_by=None,
         )
+    return await written_by_pip(tenant_id, line_id)
 
 
 async def _campaign(tenant_id: UUID, agent_id: UUID, script: CallScript | None = None) -> UUID:
