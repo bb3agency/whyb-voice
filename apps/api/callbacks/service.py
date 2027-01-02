@@ -643,7 +643,13 @@ async def taken_over(session: AsyncSession, *, campaign_id: UUID, phones: Sequen
         ),
         {"reason": AGAIN_TAKES_OVER_REASON, "cid": campaign_id, "phones": list(phones)},
     )
-    return len(result.scalars().all())
+    gone = result.scalars().all()
+    if gone:
+        # Imported here: it reads what a call-back they asked for is from this module.
+        from apps.api.follow_ups.standing import let_go
+
+        await let_go(session, gone)
+    return len(gone)
 
 
 async def carry_over_again(session: AsyncSession, *, now: datetime | None = None) -> int:

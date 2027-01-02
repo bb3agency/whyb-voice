@@ -548,3 +548,98 @@ async def _many(tenant_id: UUID, agent_id: UUID, follow_up_id: UUID, count: int)
             ),
             params,
         )
+
+
+async def test_what_is_due_now_can_still_be_changed() -> None:
+    """FAILS IF: somebody whose next thing is due answers every press with "it has changed",
+    because what names it holds the moment it was read."""
+    tenant_id, agent_id = await _dialable_tenant()
+    held = await s.whatsapp(tenant_id, "offer")
+    made = await publish(tenant_id, steps=[_message(held["offer"], "s1")])
+    lead_id, _number = await s.person(tenant_id, agent_id)
+    await _start(tenant_id, made, lead_id)
+    first = (await _plan(tenant_id, lead_id)).row.next
+    later = (await _plan(tenant_id, lead_id)).row.next
+    assert first is not None and later is not None and first.at != later.at
+    assert first.token == later.token
+
+
+async def test_another_time_for_a_message_leaves_out_nothing_on_the_way_to_it() -> None:
+    """FAILS IF: a message given another time takes away the word to the team before it."""
+    tenant_id, agent_id = await _dialable_tenant()
+    held = await s.whatsapp(tenant_id, "offer")
+    made = await publish(
+        tenant_id,
+        steps=[
+            {"id": "s0", "kind": "call", "agent_id": str(agent_id), "next": {"answered": "s1"}},
+            {"id": "s1", "kind": "wait", "days": 3, "next": "s2"},
+            {"id": "s2", "kind": "tell_team", "why": "Ring them", "next": "s3"},
+            _message(held["offer"], "s3"),
+        ],
+    )
+    lead_id, number = await s.person(tenant_id, agent_id)
+    await _goes_through(tenant_id, made, lead_id)
+    await s.passes(tenant_id, minutes=1)
+    assert (await s.dial_due(tenant_id))["dialled"] == 1
+    await s.ended(tenant_id, number, status="completed", outcome_tag="answered", duration_s=60)
+    await s.drive_all(tenant_id)
+    first = (await _plan(tenant_id, lead_id)).row.next
+    assert first is not None and first.by == "whatsapp"
+    sooner = datetime.now(UTC) + timedelta(hours=20)
+    async with tenant_session(tenant_id) as session:
+        await plan.change_next(
+            session,
+            tenant_id=tenant_id,
+            lead_id=lead_id,
+            token=first.token,
+            at=sooner,
+            call_instead=False,
+        )
+    moved = (await _plan(tenant_id, lead_id)).row.next
+    assert moved is not None and (moved.by, moved.at) == ("whatsapp", sooner)
+    async with tenant_session(tenant_id) as session:
+        at_step = await session.scalar(text("SELECT step_id FROM follow_up_runs"))
+    assert at_step == "s1"
+
+
+async def test_done_clears_a_call_asked_for_by_a_tap_on_a_message_of_the_teams_own() -> None:
+    """FAILS IF: Done says they are off "Needs you" and they stay, because no call and no Follow-up
+    is there to carry the mark."""
+    from apps.api.callbacks import service as callbacks
+    from apps.api.crm import service as crm
+
+    tenant_id, agent_id = await _dialable_tenant()
+    lead_id, number = await s.person(tenant_id, agent_id)
+    call_id = await s.talk(tenant_id, agent_id, lead_id, number, status="no_answer")
+    async with tenant_session(tenant_id) as session:
+        booked = await callbacks.book(
+            session,
+            callback_id=uuid.uuid4(),
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            source_call_id=None,
+            source_execution_id=f"{callbacks.TAPPED_PREFIX}one",
+            lead_id=lead_id,
+            phone_e164=number,
+            requested_at=datetime.now(UTC) - timedelta(hours=1),
+            booked_at=datetime.now(UTC) - timedelta(hours=1),
+            note=None,
+            language=None,
+        )
+        assert booked is not None
+        await session.execute(
+            text(
+                "UPDATE scheduled_callbacks SET status = 'completed', last_call_id = :c, "
+                "settled_at = now() - interval '5 minutes', "
+                "created_at = now() - interval '1 hour'"
+            ),
+            {"c": call_id},
+        )
+    row = await s.seen(tenant_id, number)
+    assert row is not None and row.need is not None and row.need.kind == "not_reached"
+    async with tenant_session(tenant_id) as session:
+        await plan.handled(session, lead_id=lead_id, user_id=None)
+        said = await crm.lead_timeline(session, lead_id)
+    row = await s.seen(tenant_id, number)
+    assert row is None or row.need is None
+    assert "Marked done" in {one.title for one in said.items}

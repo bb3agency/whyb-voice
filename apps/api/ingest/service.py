@@ -80,7 +80,7 @@ from apps.api.engine.outage import ENGINE_DOWN_CODES
 from apps.api.follow_ups import runner as follow_up_runner
 from apps.api.follow_ups.definition import CallStep, first_step
 from apps.api.follow_ups.runner import CallbackRef, LiveFollowUp
-from apps.api.follow_ups.standing import HELD_RULE, hold_until
+from apps.api.follow_ups.standing import HELD_RULE, hold_until, stand_aside
 from apps.api.ingest import portals
 from apps.api.ingest.form_entries import details_of, says_yes
 from apps.api.ingest.lead_policy import align, hold_lead, load_plan, when_to_call
@@ -1479,6 +1479,8 @@ async def _defer_to_callback(
         note=enquiry_from(config.source),
         language=None,
     )
+    if booked is not None and rule == HELD_RULE:
+        await stand_aside(session, booked[0], "their_time")
     await _timeline(
         session,
         config.tenant_id,

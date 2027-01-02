@@ -11,7 +11,7 @@ import { turnOf } from "@/components/console/lightCards";
 import { TEXT_ACTION } from "@/components/console/section";
 import { LoadMore } from "@/components/interior/load-more";
 import { initialsOf } from "@/components/small";
-import { ProblemNotice, Skeleton, formatCount } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
 import {
   useFollowUpPeople,
   usePersonHandled,
@@ -276,7 +276,7 @@ function PersonLine({ person, index, canChange, now, onStop }: { person: FollowU
         ]
       : []),
     ...(needs?.call_id ? [{ id: "call", label: "Open the call", href: at(`calls/${needs.call_id}`) }] : []),
-    ...(needs?.kind === "booking" || person.next?.appointment_id ? [{ id: "booking", label: `Open ${own.bookings}`, href: at("appointments") }] : []),
+    ...(needs?.kind !== "booking" && person.next?.appointment_id ? [{ id: "booking", label: `Open ${own.bookings}`, href: at("appointments") }] : []),
     ...(person.waits?.kind === "release" ? [{ id: "release", label: "Release them", href: at("lead-sources") }] : []),
     ...(canChange && leadId && (person.view === "next" || person.view === "waiting" || needs)
       ? [{ id: "stop", label: "Stop everything", tone: "danger" as const, separated: true, icon: <Hand className="size-4" />, onSelect: onStop }]
@@ -306,7 +306,12 @@ function PersonLine({ person, index, canChange, now, onStop }: { person: FollowU
             <NextPill chip={chip} />
           </div>
         ) : null}
-        {needs && leadId && canChange ? (
+        {needs?.kind === "booking" ? (
+          // Its need is over when the booking is settled, which only the bookings can do.
+          <Link href={at("appointments")} className={`${SECONDARY_BUTTON_SM} relative z-raised max-sm:self-start`}>
+            {`Open ${own.bookings}`}
+          </Link>
+        ) : needs && leadId && canChange ? (
           <ActionButton
             variant="secondary-sm"
             className="relative z-raised max-sm:self-start"

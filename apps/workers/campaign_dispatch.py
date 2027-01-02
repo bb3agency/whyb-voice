@@ -191,7 +191,7 @@ from apps.api.engine.vendor_http import (
     DialsQueuedError,
     EngineRejectedError,
 )
-from apps.api.follow_ups.standing import ASKED_WAITS_SQL, Hold, HoldReason, campaign_holds
+from apps.api.follow_ups.standing import ASKED_WAITS_SQL, CAMPAIGN_RULES, Hold, campaign_holds
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.notifications import campaign_finished, campaign_round
@@ -1570,7 +1570,7 @@ async def _dispatch_for_campaign(
                 await _refuse_contact(
                     session,
                     contact_id,
-                    rule=_ASIDE_RULES[aside.why],
+                    rule=CAMPAIGN_RULES[aside.why],
                     prior=prior,
                     wait_s=_seconds_until(aside.until),
                 )
@@ -2163,14 +2163,9 @@ _HOLD_RULES: Final = frozenset({"engine_rate_limited", *ENGINE_DOWN_CODES})
 #: Limits on how often one person is rung (`compliance/pacing`): each lifts at a known
 #: instant, so the contact waits until then, attempt refunded, instead of being re-claimed
 #: and refused every thirty minutes until it does.
-#: A call they asked for, or a contact of ours a short while ago, comes before this one
-#: (`follow_ups/standing`).
-_ASIDE_RULES: Final[dict[HoldReason, str]] = {
-    "their_time": "their_time_first",
-    "quiet": "quiet_time",
-}
+#: So do a call they asked for and a contact of ours a short while ago (`CAMPAIGN_RULES`).
 _PACING_RULES: Final = frozenset(
-    {PERSON_CONTACT_PACING_RULE, RECENTLY_CALLED_RULE, *_ASIDE_RULES.values()}
+    {PERSON_CONTACT_PACING_RULE, RECENTLY_CALLED_RULE, *CAMPAIGN_RULES.values()}
 )
 #: Refusals that say nothing about the next person on the list, whose turn it is then.
 _ABOUT_THE_PERSON: Final = PERSON_LEVEL_REFUSALS | _PACING_RULES | {PERSON_ON_A_CALL_RULE}

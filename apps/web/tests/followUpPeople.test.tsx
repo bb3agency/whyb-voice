@@ -174,6 +174,14 @@ describe("who is next", () => {
     expect(calls.filter((call) => call.path.includes("cursor=")).length).toBe(1);
   });
 
+  it("sends somebody whose booking needs the owner to the bookings, where alone it is settled", async () => {
+    const wants = person({ lead_id: "lead-wants", name: "Wants Time", view: "needs_you", next: null, needs: { kind: "booking", at: at(TODAY, "09:00"), words: null, call_id: null, appointment_id: "appt-1" } });
+    await open({ [`${PEOPLE}needs_you`]: peoplePage([wants], { counts: COUNTS }) });
+    const row = within(await screen.findByRole("list", { name: "Needs you" })).getByRole("listitem");
+    expect(within(row).getByRole("link", { name: "Open site visits" }).getAttribute("href")).toBe("/c/acme/appointments");
+    expect(within(row).queryByRole("button", { name: /^Done with/ })).toBeNull();
+  });
+
   it("names somebody with no name by their number, and opens no plan for somebody not saved yet", async () => {
     const unnamed = person({ lead_id: null, name: null, phone_e164: "+919800000299", view: "needs_you", next: null, needs: { kind: "call", at: at(TODAY, "09:00"), words: null, call_id: "call-9", appointment_id: null } });
     await open({ [`${PEOPLE}needs_you`]: peoplePage([unnamed], { counts: COUNTS }) });
@@ -333,6 +341,14 @@ describe("what runs by itself", () => {
     const waiting = await card("Still deciding");
     expect((within(waiting).getByRole("switch") as HTMLInputElement).disabled).toBe(true);
     expect(waiting.textContent).toContain("It needs an approved WhatsApp message.");
+  });
+
+  it("offers no switch where there is nothing for it to turn on, and promises no reminder", async () => {
+    await open({ "/v1/follow-ups/situations": situations({ booked: { ...OFF, steps: [], can_switch: false, follow_up: null } }), "/v1/appointments/settings": { ...BOOKINGS_SETTINGS, offered: { ...BOOKINGS_SETTINGS.offered, reminder: false } } });
+    const booked = await card("A site visit is booked");
+    await waitFor(() => expect(booked.textContent).toContain("The message at once is turned on with the bookings."));
+    expect(within(booked).queryByRole("switch")).toBeNull();
+    expect(booked.textContent).not.toContain("is reminded of");
   });
 
   it("lists every other Follow-up under its own name, with its state and who is in it", async () => {

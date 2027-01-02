@@ -99,6 +99,13 @@ describe("the one next thing", () => {
     await waitFor(() => expect(calls.some((call) => call.path === `${PATH}/handled`)).toBe(true));
   });
 
+  it("leaves a booking that needs the owner to the bookings, and offers no Done that would not hold", async () => {
+    const needs = { ...NEEDS.needs!, kind: "booking" as const, words: null, call_id: null, appointment_id: "appt-1" };
+    await open(plan({ person: { ...NEEDS, needs }, name: NEEDS.name, next: null, said: null, after: [] }));
+    expect((await screen.findByRole("link", { name: "Open site visits" })).getAttribute("href")).toBe("/c/acme/appointments");
+    expect(screen.queryByRole("button", { name: "Done with them" })).toBeNull();
+  });
+
   it("lets somebody who may only look see it all and change nothing", async () => {
     await open(plan(), { "/v1/me": me(["leads:read"]) });
     expect(await screen.findByText("Asha calls Ravi Teja tomorrow at 5pm")).toBeTruthy();

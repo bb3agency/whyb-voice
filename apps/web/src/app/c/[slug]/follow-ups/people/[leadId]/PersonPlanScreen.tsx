@@ -230,7 +230,12 @@ function NextTile({ plan, leadId, name, canChange, now }: { plan: FollowUpPlan; 
             <p className="mt-1 text-body text-ink-muted">{`“${plan.first_call_from.name}” has still to call them, and may come first.`}</p>
           ) : null}
           {moved ? <p className="mt-1 text-body text-ink-muted">{moved}</p> : null}
-          {next?.source === "booking" ? (
+          {needs?.kind === "booking" ? (
+            <Link href={href(`/c/${slug}/appointments`)} className={`${TEXT_ACTION} mt-1`}>
+              {`Open ${own.bookings}`}
+              <ChevronRight aria-hidden className="size-4 shrink-0" />
+            </Link>
+          ) : next?.source === "booking" ? (
             <Link href={href(`/c/${slug}/appointments`)} className={`${TEXT_ACTION} mt-1`}>
               {`Change it with the ${own.booking}`}
               <ChevronRight aria-hidden className="size-4 shrink-0" />
@@ -274,7 +279,7 @@ function NextTile({ plan, leadId, name, canChange, now }: { plan: FollowUpPlan; 
                 Stop
               </ActionButton>
             ) : null}
-            {needs ? (
+            {needs && needs.kind !== "booking" ? (
               <ActionButton variant="secondary" status={handling.status} retryable={handling.retryable} pendingLabel="Saving…" successLabel="Done" onClick={() => handling.run(leadId)}>
                 Done with them
               </ActionButton>
