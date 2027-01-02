@@ -198,7 +198,7 @@ from apps.api.agents.own_model import (
 from apps.api.agents.paid_test_calls import DAILY_CAP_RULE as PAID_TEST_DAILY_CAP_RULE
 from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING, HolderKind
 from apps.api.agents.reply_length import resolve_max_reply_tokens
-from apps.api.agents.t0_block import with_knowledge_of
+from apps.api.agents.t0_block import with_knowledge_of, with_script_facts
 from apps.api.agents.verification import verify_publish
 from apps.api.agents.voice_stamp import stamp_of
 from apps.api.agents.voice_tuning import TUNING_COLUMNS, config_speaking_speed, config_tuning
@@ -4126,9 +4126,14 @@ def _line_agent_row(agent: AgentRow, script: CallScript, body: str) -> AgentRow:
     builds the line's engine agent exactly as it builds the agent's, and a config field added
     for agents reaches lines with it (the reason `_variant_config` is built on `_to_config`).
     The pinned facts and the [T0 FACTS] block come from the agent's applied body, as an arm's
-    do (`_arm_script`): the knowledge is the client's, the script alone is the line's."""
+    do (`_arm_script`): the knowledge is the client's, the script alone is the line's. The
+    script's own quick facts stay, before the pinned ones: the owner sees and edits them in the
+    script, and nothing else carries them to a call."""
     line_agent: dict[str, Any] = dict(agent)
-    line_agent["prompt"] = with_knowledge_of(agent["prompt"], body, identity=f"{agent['name']}.")
+    line_agent["prompt"] = with_script_facts(
+        with_knowledge_of(agent["prompt"], body, identity=f"{agent['name']}."),
+        [] if script.is_raw else [(f.question, f.answer) for f in script.faqs],
+    )
     line_agent["structured_script"] = script.model_dump(mode="json")
     return cast(AgentRow, line_agent)
 

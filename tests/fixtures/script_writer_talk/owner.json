@@ -1,0 +1,35 @@
+{
+  "about": "What owners type for their calls, and what a writer made of it (2 Jan 2027). Every business is made up. 'facts' hold an owner's text by language, the facts in it copied as typed, and answers that must be refused because they change, translate or add. 'names' hold a name in capitals as a writer spelled it letter by letter and as it must read; 'letters' hold a line written in English letters and the same line as it should be. The Indian-language text needs native review and is never shown to a caller.",
+  "facts": {
+    "en-IN": {
+      "typed": "Call people who asked about our homes and book a visit. Each home is 1,850 square feet. Prices start at ₹92 lakhs, with 5% off registration. Ask their budget. Offer 11 AM or 4 PM, for example.",
+      "right": ["Each home is 1,850 square feet", "Prices start at ₹92 lakhs", "5% off registration"],
+      "wrong": ["Each home is 1,580 square feet", "Each home is 1,850 sq ft", "Prices start at ₹92 lakhs and go up", "Ask their budget"]
+    },
+    "te-IN": {
+      "typed": "మా ఇళ్ళ గురించి అడిగిన వాళ్ళకి call చేయండి. ఒక్కో ఇల్లు 1,850 square feet. ధర ₹92 లక్షల నుంచి. వాళ్ళ budget అడగండి.",
+      "right": ["ఒక్కో ఇల్లు 1,850 square feet", "ధర ₹92 లక్షల నుంచి"],
+      "wrong": ["ఒక్కో ఇల్లు 1,580 square feet", "Each house is 1,850 square feet", "వాళ్ళ budget అడగండి"]
+    },
+    "hi-IN": {
+      "typed": "हमारे घरों के बारे में पूछने वालों को कॉल करें। हर घर 1,850 स्क्वेयर फीट का है। कीमत ₹92 लाख से शुरू है। उनका बजट पूछें।",
+      "right": ["हर घर 1,850 स्क्वेयर फीट का है", "कीमत ₹92 लाख से शुरू है"],
+      "wrong": ["हर घर 1,580 स्क्वेयर फीट का है", "Every home is 1,850 square feet", "उनका बजट पूछें"]
+    },
+    "kn-IN": {
+      "typed": "ಪ್ರತಿ ಮನೆ 1,850 square feet. ಬೆಲೆ ₹92 ಲಕ್ಷ.",
+      "right": ["ಪ್ರತಿ ಮನೆ 1,850 square feet", "ಬೆಲೆ ₹92 ಲಕ್ಷ"],
+      "wrong": ["ಪ್ರತಿ ಮನೆ 1,580 square feet", "Each home is 1,850 square feet"]
+    }
+  },
+  "names": {
+    "te-IN": [["మేము ఎస్ ఓ ఎల్ వీ ఏ ఎన్ ఈ నుంచి", "మేము SOLVANE నుంచి"], ["ఎస్ఓఎల్‌వీఏఎన్ఈ లో ఉంది", "SOLVANE లో ఉంది"]],
+    "hi-IN": [["हम एस ओ एल वी ए एन ई से हैं", "हम SOLVANE से हैं"]],
+    "kn-IN": [["ಎಸ್ ಓ ಎಲ್ ವೀ ಏ ಎನ್ ಈ ಇಂದ", "SOLVANE ಇಂದ"]]
+  },
+  "letters": {
+    "te-IN": {"wrong": "meeru enni rojullo teesukovali ani unnaru andi", "right": "మీ budget దాదాపు ఎంతలో చూస్తున్నారు?"},
+    "hi-IN": {"wrong": "aap kitne din mein lena chahte hain ji", "right": "आपका बजट कितना है?"},
+    "kn-IN": {"wrong": "nimma budget eshtu antha heli", "right": "ನಿಮ್ಮ budget ಎಷ್ಟು?"}
+  }
+}

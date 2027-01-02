@@ -67,22 +67,138 @@ _PART_LABELS: Final[dict[str, str]] = {
     "script": "The script",
 }
 
+#: The parts a page may ask Pip to write again, by the stable key it sends (the script's own
+#: field), each with every name a page has shown it by: a draft asked for, or a page opened,
+#: before the keys were sent still names the part it means. A step is asked for by
+#: `stages.<its id>`, or by its name.
+PART_NAMES: Final[dict[str, tuple[str, ...]]] = {
+    "business_line": ("Your business in one line", "What the business does"),
+    "identity": ("Its role", "Who the agent is"),
+    "goal": ("The goal", "The main task"),
+    "outbound_purpose": ("Why you are calling", "Why it calls"),
+    "opening_line": ("First thing it says", "Opening line", "The opening line"),
+    "outbound_opening_line": (
+        "First thing it says when it calls",
+        "Opening line when it calls",
+        "The opening line for calls it makes",
+    ),
+    "faqs": ("Quick facts",),
+    "style": ("How it talks", "How it speaks"),
+    "objections": ("If they say no or not now", "When callers push back", "Answers to worries"),
+    "ending": ("How it ends the call",),
+    "step_outcomes": ("What each step must reach",),
+    "example_exchange": ("Example call", "The example call"),
+    "adherence": ("Stick to the steps", "How closely it follows the steps"),
+}
+#: The part name that asks for the whole flow written again from a fresh plan.
+FLOW_PART: Final = "flow"
+STEP_KEY: Final = "stages."
+#: A choice the owner makes, with no words in it to write.
+_CHOICES: Final = frozenset({"adherence"})
+#: Parts with no words of their own to start from, which Pip writes only with the steps.
+_NEEDS_WORDS: Final = frozenset({"style", "step_outcomes", "example_exchange"})
+_STEP_NAMED: Final = re.compile(r"^step\s+(?:“(?P<name>.*)”|(?P<number>\d+))$", re.IGNORECASE)
 _ASIDE: Final = re.compile(r"\s*\([^)]*\)")
 
 
-def part_paths(script: CallScript, label: str) -> list[str]:
-    """The text paths of the part an owner names by its Script tab label ("Quick facts",
-    "How it ends the call"), for a one-part rewrite of a part that is not a step; [] when
-    the label names none."""
-    folded = " ".join(label.split()).casefold()
-    field = next((key for key, name in _PART_LABELS.items() if name.casefold() in folded), None)
-    if field == "faqs":
-        return [f"faqs.{i}.answer" for i in range(len(script.faqs))]
-    if field == "objections":
-        return [f"objections.{i}.response" for i in range(len(script.objections))]
-    if field is not None and isinstance(getattr(script, field, None), str):
-        return [field] if str(getattr(script, field)).strip() else []
-    return []
+def _folded(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def _step_key(script: CallScript, asked: str) -> str | None:
+    """The key of the step `asked` names: by its name, as `part_label` writes it, or by its place
+    for one with no name."""
+    named = _STEP_NAMED.match(" ".join(asked.split()))
+    if named is not None and named["number"]:
+        place = int(named["number"]) - 1
+        return (
+            f"{STEP_KEY}{script.stages[place].id}" if place in range(len(script.stages)) else None
+        )
+    wanted = _folded(named["name"] if named is not None else asked)
+    return next(
+        (
+            f"{STEP_KEY}{s.id}"
+            for s in script.stages
+            if s.name.strip() and _folded(s.name) == wanted
+        ),
+        None,
+    )
+
+
+def asked_part(script: CallScript, asked: str) -> str | None:
+    """The key of the part a one-part request names, or None when it names none: a key as it is,
+    a step by its name, a part by any name a page has shown it by."""
+    if asked == FLOW_PART or asked in PART_NAMES:
+        return asked
+    if asked.startswith(STEP_KEY):
+        return asked if any(asked == f"{STEP_KEY}{s.id}" for s in script.stages) else None
+    wanted = _folded(asked)
+    return _step_key(script, asked) or next(
+        (key for key, names in PART_NAMES.items() if wanted in map(_folded, names)), None
+    )
+
+
+def _part_refused(code: str, title: str, detail: str, remediation: str) -> ProblemError:
+    return ProblemError(
+        kind="validation", code=code, title=title, detail=detail, remediation=remediation
+    )
+
+
+def require_part(script: CallScript, asked: str) -> str:
+    """`asked_part`, refused in the owner's words when Pip cannot write that part alone. Never
+    read as the whole script: a name nothing matched once had all five steps of a script written
+    again for one press on its push-back answers (2 Jan 2027)."""
+    key = asked_part(script, asked)
+    if key is None:
+        raise _part_refused(
+            "script_part_unknown",
+            "Pip cannot find that part",
+            f"This script has no part called “{' '.join(asked.split())[:80]}”, so nothing was "
+            "changed.",
+            "Reload the page, then press the button beside the part you want.",
+        )
+    if key in _CHOICES:
+        raise _part_refused(
+            "script_part_is_a_choice",
+            "That part is a choice",
+            f"“{PART_NAMES[key][0]}” has no words for Pip to write.",
+            "Open Edit script and pick the one you want.",
+        )
+    if key in _NEEDS_WORDS and not part_paths(script, key):
+        raise _part_refused(
+            "script_part_empty",
+            "That part is empty",
+            f"“{PART_NAMES[key][0]}” has no words yet for Pip to write again.",
+            "Write a few words there first, or ask Pip for the whole script.",
+        )
+    return key
+
+
+def _style_paths(script: CallScript) -> list[str]:
+    style = script.style
+    return [
+        *(["style.tone"] if style.tone.strip() else []),
+        *(["style.address_form"] if style.address_form.strip() else []),
+        *(f"style.sample_phrases.{i}" for i in range(len(style.sample_phrases))),
+    ]
+
+
+def part_paths(script: CallScript, part: str) -> list[str]:
+    """The text paths of the part whose key is `part`, for a one-part rewrite of a part that is
+    not a step; [] when it holds no words."""
+    lists = {
+        "faqs": [f"faqs.{i}.answer" for i in range(len(script.faqs))],
+        "objections": [f"objections.{i}.response" for i in range(len(script.objections))],
+        "step_outcomes": [f"step_outcomes.{i}.outcome" for i in range(len(script.step_outcomes))],
+        "example_exchange": [
+            f"example_exchange.{i}.text" for i in range(len(script.example_exchange))
+        ],
+        "style": _style_paths(script),
+    }
+    if part in lists:
+        return lists[part]
+    said = getattr(script, part, None) if part in PART_NAMES else None
+    return [part] if isinstance(said, str) and part not in _CHOICES and said.strip() else []
 
 
 def part_label(part: LeftOut) -> str:
@@ -96,7 +212,8 @@ def owner_rule(rule: str) -> str:
     """A rule the model was told it broke, as the owner reads it: an aside in brackets goes,
     since it may name the vendor a line mentioned (D-679), and the sentence is closed."""
     said = _ASIDE.sub("", rule).strip().rstrip(".;")
-    return f"{said[:1].upper()}{said[1:]}." if said else "It broke one of the call rules."
+    end = "" if said.endswith("?") else "."
+    return f"{said[:1].upper()}{said[1:]}{end}" if said else "It broke one of the call rules."
 
 
 def left_out_record(parts: Sequence[LeftOut]) -> list[dict[str, Any]]:
@@ -218,7 +335,8 @@ def finding_key(problem: str, script: CallScript) -> str:
 
 def fix_left(problems: Sequence[str], script: CallScript) -> list[LeftOut]:
     """Each finding a fix could not clear, as a part of the proposal the owner reads: the
-    step it is in (by id and name) or the field, and the warning itself."""
+    step it is in (by id and name) or the field, and the check's own words, which
+    `script_writer._warnings` puts as a question the owner can answer."""
     left: list[LeftOut] = []
     for problem in problems:
         path, _, rest = problem.partition(": ")
@@ -228,7 +346,7 @@ def fix_left(problems: Sequence[str], script: CallScript) -> list[LeftOut]:
             index = int(parts[1])
             if index < len(script.stages):
                 part, name = f"stages.{script.stages[index].id}", script.stages[index].name
-        left.append(LeftOut(part, name, f"Still to fix: {rest}", unfixed=True))
+        left.append(LeftOut(part, name, rest, unfixed=True))
     return left
 
 
@@ -371,11 +489,15 @@ def script_diff(before: CallScript | None, after: CallScript) -> list[LineChange
 
 __all__ = [
     "FAILED_NOTE",
+    "FLOW_PART",
+    "PART_NAMES",
+    "STEP_KEY",
     "WORKING_PHASES",
     "DraftPhase",
     "LineChange",
     "LineOp",
     "ScriptLine",
+    "asked_part",
     "brief_for",
     "finding_key",
     "fix_left",
@@ -385,6 +507,7 @@ __all__ = [
     "owner_rule",
     "part_label",
     "part_paths",
+    "require_part",
     "script_diff",
     "script_lines",
 ]

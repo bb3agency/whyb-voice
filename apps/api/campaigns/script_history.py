@@ -96,6 +96,23 @@ TASK_CHANGED_SQL: Final = (
 )
 
 
+async def owner_kept(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
+    """Whether the owner has kept the holder's script: the newest version that is a whole script
+    is not one Pip saved with nobody reading it (the first run's, a rewrite). A script with no
+    history is the owner's, as `pip_owns` takes it."""
+    column = _holder_column(kind)
+    reason = (
+        await session.execute(
+            text(
+                f"SELECT reason FROM script_versions WHERE {column} = :h "
+                "AND author = ANY(:whole) ORDER BY created_at DESC, id DESC LIMIT 1"
+            ),
+            {"h": holder_id, "whole": [*_OWNER_ACTIONS, "pip_draft"]},
+        )
+    ).scalar()
+    return reason not in (FIRST_RUN_REASON, REWRITE_REASON)
+
+
 async def pip_owns(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
     """Whether the holder's script is still the one Pip wrote: a `pip_draft` version is on
     file and nothing the owner did comes after the newest one (`owner_made`, or an owner's
@@ -447,6 +464,7 @@ __all__ = [
     "ScriptVersionsOut",
     "Version",
     "nothing_to_put_back",
+    "owner_kept",
     "pip_owns",
     "put_back",
     "record",

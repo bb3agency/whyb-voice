@@ -154,7 +154,8 @@ WORSE = [
 async def test_a_repair_that_makes_a_step_worse_is_not_kept(
     fake: FakeModel, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """FAILS IF: the last answer wins whatever it broke."""
+    """FAILS IF: the last answer wins whatever it broke, or the line no repair cleared is offered
+    to the owner as a fault where the step does without it."""
     caplog.set_level("INFO")
 
     def answer(name: str, request: str) -> dict[str, Any]:
@@ -174,8 +175,9 @@ async def test_a_repair_that_makes_a_step_worse_is_not_kept(
     fake.answer = answer
     result = await write_script(WriteRequest("whole", _context(instruction=OWNER_STEPS)))
     login = next(s for s in result.script.stages if s.name == "Login")
-    assert login.examples[LANG].turns[0] == "Start Login now. Tell me once it is done."
-    assert len([left for left in result.left_out if left.name == "Login"]) == 1
+    turns = login.examples[LANG].turns
+    assert len(turns) == 2 and not {*WORSE, "Start Login now. Tell me once it is done."} & {*turns}
+    assert [left for left in result.left_out if left.name == "Login"] == []
     told = next(r for r in caplog.records if r.message == "script_steps_checked")
     assert told.found_first == told.found_last == ["asks_when_done=1"]  # type: ignore[attr-defined]
     assert told.prompt  # type: ignore[attr-defined]

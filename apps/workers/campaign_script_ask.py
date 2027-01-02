@@ -150,8 +150,6 @@ def task_steps_note(plan: OwnerPlan) -> str:
     return f"Pip read your main task as these steps: {steps}."
 
 
-#: The part name the Script section's "Let Pip map the scenarios" sends (`CampaignFlow`).
-FLOW_PART: Final = "flow"
 Tone = Literal["warm", "respectful", "brief"]
 #: The owner's tone (D-1004), as the writer reads it. Keys are the request's `tone`. None asks
 #: for formal words: every call's register forbids them (`engine._REGISTER_BULLET`), and the
@@ -332,7 +330,6 @@ def sourced_in(evidence: str, sources: str) -> bool:
 
 
 __all__ = [
-    "FLOW_PART",
     "INSTRUCTION_MAX",
     "TASK_STEPS_FORMAT",
     "TASK_STEPS_INSTRUCTION",

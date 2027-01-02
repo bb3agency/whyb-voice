@@ -34,7 +34,7 @@ from apps.api.agents.script_plan import EXAMPLE_LIMITS, ExampleLimits
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.campaigns import workspace
 from apps.api.campaigns.job_ref import Job
-from apps.api.campaigns.script_history import TASK_CHANGED_KEY, pip_owns
+from apps.api.campaigns.script_history import TASK_CHANGED_KEY, owner_kept, pip_owns
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
@@ -90,6 +90,9 @@ class ScriptContext:
     #: The saved script is still the one Pip wrote (`script_history.pip_owns`): a line
     #: carried over from it is Pip's to repair, not the owner's to keep.
     pip_owned: bool = False
+    #: The owner has had `saved` before them and kept it: not one Pip saved on its own, as the
+    #: first run's and a rewrite are (`script_history.owner_kept`).
+    owner_kept: bool = True
     #: A one-part ask from the Script section (`focus.part`) and its language.
     part: str | None = None
     part_language: str | None = None
@@ -179,6 +182,14 @@ class ScriptContext:
         return f"{said}\n{asked}"
 
     @property
+    def owners_typed(self) -> str:
+        """What the owner typed for these calls and this draft, without Pip's wording of it: the
+        only text their quick facts are read from."""
+        return "\n".join(
+            p for p in (self.main_task, self.owner_said.strip() or self.instruction) if p.strip()
+        )
+
+    @property
     def kept_text(self) -> str:
         """The holder's saved script as the owner kept it, for the writer's checks: every
         instruction, action, what-they-see and line. Its screens and buttons are the ones the
@@ -191,6 +202,18 @@ class ScriptContext:
             for _path, text in (*instruction_fields(script), *agent_lines(script))
             if text.strip()
         )
+
+    @property
+    def kept_figures(self) -> str:
+        """The text of the script the owner kept, its quick facts too, whose figures are theirs: a
+        visit time they had kept was called unknown when one part was written again. Nothing
+        for a script no owner has kept, whose figures may be Pip's own."""
+        script = self.saved
+        if script is None or not self.owner_kept or script.raw_override is not None:
+            return ""
+        facts = (f"{f.question} {f.answer}" for f in script.faqs)
+        answers = (o.response for o in script.objections)
+        return "\n".join((self.kept_text, *facts, *answers))
 
     @property
     def kept_steps(self) -> tuple[tuple[str, tuple[str, ...]], ...]:
@@ -446,6 +469,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "campaign", campaign_id)
+        kept = await owner_kept(session, "campaign", campaign_id)
         task_changed = await _task_changed(session, "campaign", campaign_id)
     tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = space.proposal.base_script if space.proposal is not None else space.script
@@ -473,6 +497,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         goal=str(row.goal or ""),
         rewrite=rewrite,
         pip_owned=owned,
+        owner_kept=kept,
         task_changed=task_changed,
         part=str(focus.get("part")) if focus is not None and part_language else None,
         want=str(focus.get("want")) if focus is not None and focus.get("want") else None,
@@ -520,6 +545,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         tenant_leg = google_assist_leg()
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "line", line_id)
+        kept = await owner_kept(session, "line", line_id)
         task_changed = await _task_changed(session, "line", line_id)
     tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = line.proposal.base_script if line.proposal is not None else line.script
@@ -540,6 +566,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         owner_said=said,
         rewrite=rewrite,
         pip_owned=owned,
+        owner_kept=kept,
         task_changed=task_changed,
         part=str(focus.get("part")) if focus is not None and part_language else None,
         part_language=(
