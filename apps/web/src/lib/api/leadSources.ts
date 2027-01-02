@@ -20,6 +20,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
 
@@ -46,6 +47,11 @@ export type IngestActivityItem = Schemas["IngestActivityItemOut"];
 
 export type IngestActivity = Schemas["IngestActivityOut"];
 
+/** A source changed here may be a campaign's linked form, which that campaign's page reads too. */
+function refreshSources(client: QueryClient, session: Session) {
+  void client.invalidateQueries({ queryKey: listKey(session) });
+  void client.invalidateQueries({ queryKey: ["campaign", session.orgSlug] });
+}
 const activityKey = (session: Session) => ["ingest-activity", session.orgSlug];
 
 /**
@@ -150,7 +156,7 @@ export function useCreateLeadSource(session: Session) {
   return useMutation({
     mutationFn: (input: CreateLeadSourceInput) =>
       apiRequest<NewLeadSource>(session, "/v1/lead-sources", { method: "POST", body: input }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: listKey(session) }),
+    onSuccess: () => refreshSources(client, session),
   });
 }
 
@@ -172,7 +178,7 @@ export function useRotateLeadSourceSecret(session: Session) {
       }),
     // The list carries the fingerprint and the grace deadline, both of which this
     // just changed.
-    onSuccess: () => void client.invalidateQueries({ queryKey: listKey(session) }),
+    onSuccess: () => refreshSources(client, session),
   });
 }
 
@@ -188,7 +194,7 @@ export function useSetLeadSourceMapping(session: Session) {
         method: "PUT",
         body: { mapping },
       }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: listKey(session) }),
+    onSuccess: () => refreshSources(client, session),
   });
 }
 
@@ -204,7 +210,7 @@ export function useSetLeadSourceConsentBasis(session: Session) {
         method: "PUT",
         body: { consent_basis: consentBasis },
       }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: listKey(session) }),
+    onSuccess: () => refreshSources(client, session),
   });
 }
 
@@ -215,7 +221,7 @@ export function useSetLeadSourceActive(session: Session) {
       active
         ? apiRequest<void>(session, `/v1/lead-sources/${webhookId}/enable`, { method: "POST" })
         : apiRequest<void>(session, `/v1/lead-sources/${webhookId}`, { method: "DELETE" }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: listKey(session) }),
+    onSuccess: () => refreshSources(client, session),
   });
 }
 
@@ -227,7 +233,7 @@ export function useDeleteLeadSource(session: Session) {
       apiRequest<void>(session, `/v1/lead-sources/${webhookId}/permanently`, { method: "DELETE" }),
     // What it sent leaves "Just arrived" with it.
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: listKey(session) });
+      refreshSources(client, session);
       void client.invalidateQueries({ queryKey: activityKey(session) });
     },
   });

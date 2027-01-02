@@ -558,6 +558,39 @@ async def test_a_second_call_is_not_made_past_the_days_either() -> None:
     assert row.status == "missed" and "too long ago" in row.last_refusal_reason
 
 
+async def test_an_entry_while_their_call_is_booked_keeps_that_call_in_time() -> None:
+    world = await _world()
+    phone = _phone()
+    await world.fill(phone)
+    await world.called(phone, ago=timedelta(days=3))
+    await world.fill(phone)
+    await world.run(
+        "UPDATE campaign_contacts SET call_before = now() - interval '1 second', "
+        "form_asked_at = now() - interval '7 days', last_attempt_at = now() - interval '8 days'"
+    )
+    await world.fill(phone)
+    assert await world.count("scheduled_callbacks") == 1
+    await world.run("UPDATE scheduled_callbacks SET requested_at = now() - interval '1 minute'")
+    assert (await callback_pass.dispatch_due_callbacks(world.tenant, slots=3))["dialled"] == 1
+
+
+async def test_somebody_left_out_as_late_after_a_call_that_never_rang_is_taken_again() -> None:
+    world = await _world()
+    phone = _phone()
+    await world.fill(phone)
+    await world.called(phone, ago=timedelta(days=8), status="pending")
+    # Ours to have placed and not placed: the try was given back, and its call's id stayed.
+    await world.run(
+        "UPDATE campaign_contacts SET attempts = 0, call_before = now() - interval '1 day', "
+        "form_asked_at = now() - interval '8 days'"
+    )
+    async with tenant_session(world.tenant) as session:
+        assert await forms.leave_out_late(session, tenant_id=world.tenant) == 1
+    assert (await world.fill(phone))["blocked"] is None
+    person = await world.person(phone)
+    assert (person.status, person.included, person.left_out) == ("pending", True, None)
+
+
 async def test_in_time_the_agent_goes_on_from_the_last_call() -> None:
     world = await _world()
     phone = _phone()
@@ -648,6 +681,24 @@ async def test_a_form_switched_off_keeps_no_campaign_open() -> None:
     assert (
         await world.one("SELECT campaign_id FROM inbound_webhooks WHERE id = :f", f=world.form)
     )[0] is None
+
+
+async def test_while_it_plays_a_message_its_form_is_the_accounts_to_call() -> None:
+    world = await _world(people=1)
+    spoken = _phone()
+    await world.fill(spoken)
+    await world.called(spoken, ago=timedelta(days=3))
+    await world.run("UPDATE campaigns SET plays_message = true WHERE id = :c", c=world.campaign)
+    before = await world.count("campaign_contacts")
+    for phone in (spoken, _phone()):
+        assert (await world.fill(phone))["blocked"] is None
+    assert await world.count("campaign_contacts") == before
+    assert await world.count("follow_up_runs") == 2, "a message cannot answer who asks for a call"
+    async with tenant_session(world.tenant) as session:
+        (source,) = await sources_of(session)
+        caller = (await source_callers(session, [source]))[source.id]
+        assert caller.caller.chosen_by != "campaign" and caller.follow_up_name is not None
+        assert not await forms.keeps_open(session, world.campaign)
 
 
 async def test_a_repeat_with_a_form_stays_open_until_its_end_date() -> None:

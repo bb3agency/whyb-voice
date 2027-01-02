@@ -194,7 +194,13 @@ async def _suggest(
         campaign = await sorted_people.campaign_of(session, campaign_id)
         seen = await sorted_people.overview(session, campaign)
         people, _total = await sorted_people.page(
-            session, campaign, group=group, reason=None, limit=PEOPLE_READ, offset=0
+            session,
+            campaign,
+            group=group,
+            reason=None,
+            limit=PEOPLE_READ,
+            offset=0,
+            left_to_call=True,
         )
         brief = (
             await session.execute(

@@ -51,7 +51,7 @@ import { SourcesTile } from "./SourcesTile";
 import { SPEED_ID, SpeedDrawer, SpeedTile } from "./SpeedToLead";
 import { TestLeadDrawer } from "./TestLeadDrawer";
 import { useLeadSourcesCopilot } from "./copilot";
-import { addedWords } from "./sourceKinds";
+import { addedWords, readFromSheet } from "./sourceKinds";
 import { sampleText } from "./testSample";
 import { useCallingDraft } from "./useCallingDraft";
 
@@ -118,8 +118,11 @@ export function LeadSourcesScreen() {
   const setActiveFeedback = useActionFeedback(setActive, {
     errorTitle: "Could not switch this source",
     successToast: (_out, vars) => (vars.active ? "Source switched on" : "Source switched off"),
-    successDescription: (_out, vars) =>
-      vars.active ? "New people from it are taken in again." : "New people from it are turned away for now.",
+    successDescription: (_out, vars) => {
+      if (vars.active) return "New people from it are taken in again.";
+      const source = items.find((item) => item.id === vars.webhookId);
+      return source && readFromSheet(source) ? "Its new answers are read once you switch it on." : "New people from it are turned away for now.";
+    },
     undo: (_out, vars) => setActive.mutate({ webhookId: vars.webhookId, active: !vars.active }),
   });
   const removeFeedback = useActionFeedback(remove, { errorDisplay: "inline", successToast: "Source deleted" });

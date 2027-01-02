@@ -24,7 +24,7 @@
   ],
   "notes": [
     "If you release {a person} while you are closed, the call goes out when you next open.",
-    "Anybody you do not call stays on the list.",
+    "Anybody you do not call stays on the list. When a form brings very many {people} in one day, the rest wait here too.",
     "Your hours are at the top of the same screen, under [[When we call them]]. Calls go out only between 9 am and 9 pm, whatever you set.",
     "Only an owner can do this."
   ],

@@ -1105,6 +1105,8 @@ class LeadSourceOut(BaseModel):
     #: own "Call new leads" does (D-1416).
     campaign_id: UUID | None = None
     campaign_name: str | None = None
+    #: Where that campaign stands: one that is not running calls nobody yet, or for now.
+    campaign_status: str | None = None
     # Where the sender posts, built by `ingest_path` like the create response's, so the
     # screen can offer it again later without re-deriving the route in the browser.
     ingest_path: str
@@ -1623,7 +1625,10 @@ async def test_webhook(
     campaign = (
         (
             await session.execute(
-                text("SELECT id, name, agent_id, number_id FROM campaigns WHERE id = :cid"),
+                text(
+                    "SELECT id, name, agent_id, number_id FROM campaigns "
+                    "WHERE id = :cid AND NOT plays_message"
+                ),
                 {"cid": config.campaign_id},
             )
         ).first()
@@ -1872,6 +1877,7 @@ async def list_lead_sources(
                 name=row.name,
                 campaign_id=row.campaign_id,
                 campaign_name=row.campaign_name,
+                campaign_status=row.campaign_status,
                 ingest_path=ingest_path(row.id, row.source, row.entry_kind),
                 entry_kind=cast(Literal["signed", "address", "sheet"], row.entry_kind),
                 caller=_caller_out(callers[row.id]),

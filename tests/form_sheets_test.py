@@ -429,6 +429,17 @@ async def test_a_column_that_is_not_there_is_refused(google: Google) -> None:
     assert refused.status_code == 422 and "phone number" in refused.json()["detail"]
 
 
+async def test_a_linked_sheet_keeps_a_phone_column(google: Google) -> None:
+    world = await _world()
+    form = await _linked(world)
+    async with _client() as http:
+        refused = await http.put(
+            f"/v1/lead-sources/{form}/mapping", headers=world.headers, json={"mapping": {}}
+        )
+    assert refused.status_code == 422 and "phone number" in refused.json()["detail"]
+    assert (await _look(world, form)).startswith("taken=")
+
+
 async def test_answers_older_than_the_days_allowed_are_shown_and_not_called(
     google: Google,
 ) -> None:

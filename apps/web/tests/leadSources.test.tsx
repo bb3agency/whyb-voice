@@ -1580,6 +1580,39 @@ describe("what the page says in one look", () => {
     expect(open.getAttribute("href")).toBe(`/c/acme/campaigns/${campaign_id}?tab=people`);
   });
 
+  it("says when a linked campaign calls nobody yet, and never that it does", async () => {
+    const campaign_id = "018f3c00-0000-7000-8000-0000000000c1";
+    const caller = { ...CALLER, chosen_by: "campaign" as const, follow_up_id: null, follow_up_name: null };
+    const linked = { ...FORM, caller, campaign_id, campaign_name: "January health camp" };
+    await renderPage({
+      [SOURCES_PATH]: sourceList(
+        { ...linked, name: "Draft form", campaign_status: "draft" },
+        { ...linked, id: "s2", name: "Stopped form", campaign_status: "paused" },
+        { ...linked, id: "s3", name: "Running form", campaign_status: "running" },
+        // It plays a message now, so the account's own calls take them.
+        { ...linked, id: "s4", name: "Message form", campaign_status: "running", caller: CALLER },
+      ),
+    });
+    expect(await card("Draft form")).toContain("Asha calls them once it starts");
+    expect(await card("Stopped form")).toContain("Stopped for now, so they wait");
+    expect(await card("Running form")).toContain("January health campAsha calls them");
+    expect(await card("Message form")).not.toContain("January health camp");
+  });
+
+  it("does not say that a switched-off Google Form turns anybody away", async () => {
+    await renderPage({ [SOURCES_PATH]: sourceList({ ...FORM, source: "google_form", entry_kind: "sheet" as const, name: "Sign-up", active: false }) });
+    expect(await card("Sign-up")).toContain("Not read for now");
+    expect(await card("Sign-up")).not.toContain("turned away");
+  });
+
+  it("gives a Meta source's address and no header of ours, which Meta never sends", async () => {
+    await renderPage({ [SOURCES_PATH]: sourceList(leadSource({ caller: CALLER })) });
+    fireEvent.click(await screen.findByRole("button", { name: /^Address of Meta/ }));
+    const address = await screen.findByRole("dialog", { name: /^Address of Meta/ });
+    expect(address.textContent).toContain(`/hooks/v1/ingest/meta/${SOURCE_ID}`);
+    expect(address.textContent).not.toContain("X-Ingest-Secret");
+  });
+
   it("offers a form read from its sheet no address and no secret, and a website's one a new address", async () => {
     const google = { ...FORM, source: "google_form", entry_kind: "sheet" as const, name: "Farm visit sign-up" };
     await renderPage({ [SOURCES_PATH]: sourceList(google) });

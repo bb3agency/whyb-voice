@@ -2,8 +2,8 @@
 
 Who waits longest for a promise comes first: a time they asked for that is today, then one that has
 passed; then the interested, then somebody undecided whose question nobody answered, then the
-rest. A day still to come is last, because that is when they asked to be called. Each person
-carries the reason for the place.
+rest, and then those no call reached. A day still to come is last, because that is when they asked
+to be called. Each person carries the reason for the place.
 
 Somebody may have gone on the do-not-call list, booked, or be on a call with an agent since they
 were given out, so that is asked again at every read: they are left out and counted.
@@ -24,7 +24,7 @@ from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.service import redacted_summary
 from apps.api.crm.why_call import SENTENCE_END
 
-Place = Literal["asked", "overdue", "interested", "question", "rest", "later"]
+Place = Literal["asked", "overdue", "interested", "question", "rest", "not_reached", "later"]
 
 #: The sentences of the last call one person is shown with.
 POINTS: Final = 3
@@ -40,8 +40,8 @@ _LIST_SQL: Final = f"""
   WHERE {MINE}),
 placed AS (
   SELECT m.*, CASE WHEN m.call_on = {_TODAY} THEN 1 WHEN m.call_on < {_TODAY} THEN 2
-    WHEN m.call_on > {_TODAY} THEN 6 WHEN m.grp = 'interested' THEN 3
-    WHEN m.question IS NOT NULL THEN 4 ELSE 5 END AS place
+    WHEN m.call_on > {_TODAY} THEN 7 WHEN m.grp = 'interested' THEN 3
+    WHEN m.question IS NOT NULL THEN 4 WHEN m.grp = 'not_reached' THEN 6 ELSE 5 END AS place
   FROM mine m)
 SELECT m.id, m.lead_id, m.name, m.phone_e164, m.place, m.call_on, m.call_back_at, m.call_id, m.at,
        COALESCE(w.question, m.question) AS question, {shown_note("k", "summary")} AS summary,
@@ -53,10 +53,12 @@ WHERE NOT m.hidden
 ORDER BY m.place, m.call_on NULLS LAST, m.call_back_at NULLS LAST, m.at DESC NULLS LAST, m.id
 LIMIT :limit
 """
-#: How many of this campaign's people the member has written a result for.
+#: How many of this campaign's people the member has written a result for and has no more to call:
+#: one who did not pick up is still waiting, and counted there.
 _DONE_SQL: Final = text(
-    "SELECT count(DISTINCT m.contact_id) FROM campaign_people_marks m WHERE m.campaign_id = :cid "
-    "AND m.kind = 'result' AND m.undone_at IS NULL AND m.by_user_id = CAST(:me AS uuid)"
+    f"{PEOPLE_SQL} SELECT count(*) FROM people p WHERE NOT {MINE} AND EXISTS (SELECT 1 "
+    "FROM campaign_people_marks m WHERE m.contact_id = p.id AND m.kind = 'result' "
+    "AND m.undone_at IS NULL AND m.by_user_id = CAST(:me AS uuid))"
 )
 _PLACES: Final[dict[int, Place]] = {
     1: "asked",
@@ -64,7 +66,8 @@ _PLACES: Final[dict[int, Place]] = {
     3: "interested",
     4: "question",
     5: "rest",
-    6: "later",
+    6: "not_reached",
+    7: "later",
 }
 
 
@@ -98,7 +101,7 @@ class MyCalls:
 async def read(session: AsyncSession, campaign: Campaign, *, me: UUID, limit: int) -> MyCalls:
     given = {**campaign.params, "me": me, "limit": limit}
     rows: list[Any] = list((await session.execute(text(_LIST_SQL), given)).all())
-    done = int(await session.scalar(_DONE_SQL, {"cid": campaign.id, "me": me}) or 0)
+    done = int(await session.scalar(_DONE_SQL, given) or 0)
     questions = await quotes_shown(session, [r.question for r in rows])
     return MyCalls(
         done=done,

@@ -79,7 +79,8 @@ _ENDED: Final = (
     "OR COALESCE(CAST(c.schedule ->> 'until' AS timestamptz) <= now(), false))"
 )
 WAITS_FOR_PEOPLE_SQL: Final = (
-    f"(NOT {_ENDED} AND EXISTS (SELECT 1 FROM inbound_webhooks lf "
+    # One that plays a message takes nobody from a form (`why_not_linkable`), so it waits for none.
+    f"(NOT {_ENDED} AND NOT c.plays_message AND EXISTS (SELECT 1 FROM inbound_webhooks lf "
     "WHERE lf.campaign_id = c.id AND lf.active))"
 )
 #: Of the campaign `c`: running, a linked form, and nobody left to call.
@@ -298,10 +299,10 @@ async def owner_of(
         found = (
             await session.execute(
                 text(
-                    "SELECT agent_id, status = ANY(:open) AND archived_at IS NULL FROM campaigns "
-                    "WHERE id = :cid FOR SHARE"
+                    "SELECT agent_id, status, classification, plays_message, "
+                    "archived_at IS NOT NULL FROM campaigns WHERE id = :cid FOR SHARE"
                 ),
-                {"cid": wanted, "open": list(LINKABLE_STATUSES)},
+                {"cid": wanted},
             )
         ).first()
         held = await session.scalar(
@@ -310,7 +311,15 @@ async def owner_of(
         )
         if found is not None and held is not None and UUID(str(held)) == wanted:
             await look.commit()
-            return Owner(wanted, UUID(str(found[0]))) if found[1] else None
+            # It may have been changed since the form was linked: one that plays a message now
+            # cannot answer somebody who asks for a call.
+            refusal = why_not_linkable(
+                status=str(found[1]),
+                classification=str(found[2]),
+                plays=bool(found[3]),
+                archived=bool(found[4]),
+            )
+            return Owner(wanted, UUID(str(found[0]))) if refusal is None else None
         await look.rollback()
         wanted = UUID(str(held)) if held is not None else None
     return None
@@ -472,7 +481,9 @@ async def join(
         )
         return Joined("updated", contact_id)
     last = max(filter(None, (found.form_asked_at, found.last_attempt_at)), default=None)
-    called = found.attempts > 0 or found.last_call_id is not None
+    # Somebody whose time passed was never called: a call of ours that never rang leaves its id, and
+    # gives back its try (`leave_out_late`).
+    called = found.left_out != "late" and (found.attempts > 0 or found.last_call_id is not None)
     same_request = timedelta(hours=get_settings().form_again_hours)
     if called and last is not None and now - last < same_request:
         return Joined("updated", contact_id)
@@ -515,6 +526,14 @@ async def _asked_again(
         if standing.refusal is not None:
             return Joined(standing.refusal, contact_id)
         if standing.booked:
+            # The call that is booked answers this entry too, so it may be made for as long.
+            await session.execute(
+                text(
+                    "UPDATE campaign_contacts SET call_before = GREATEST(call_before, :before) "
+                    "WHERE id = :id AND call_before IS NOT NULL"
+                ),
+                {"id": contact_id, "before": call_before},
+            )
             return Joined("updated", contact_id)
         if standing.call_id is not None:
             day = await take_a_day(session, source_id=source_id, now=now)

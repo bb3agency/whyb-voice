@@ -11,6 +11,7 @@ import { PERSON_NAME, PersonRow } from "@/components/console/personRow";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatPhone } from "@/components/ui";
+import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import {
@@ -99,12 +100,17 @@ type Sheet =
 
 const one = (person: SortedPerson): Taken => ({ chosen: { contact_ids: [person.id] }, count: 1 });
 
-/** What the reader may do with these people, and the panels it is done in. */
-function useGroupActions(slug: string, campaignId: string, sorted: Sorted | undefined, group: PeopleGroup, reason: string | null) {
+/** What the reader may do with these people, and the panels it is done in. `onDone`: an action went
+ *  through, so whom it was about is no longer picked. */
+function useGroupActions(slug: string, campaignId: string, sorted: Sorted | undefined, group: PeopleGroup, reason: string | null, onDone?: () => void) {
   const { session, href } = useClientRealm();
   const [sheet, setSheet] = useState<Sheet>(null);
   const mayDecide = useWriteAccess(session, "leads:dispatch", "call these people").allowed;
   const close = () => setSheet(null);
+  const done = () => {
+    close();
+    onDone?.();
+  };
   const alone = (sorted?.team.length ?? 0) < 2;
   const you = sorted?.team.find((member) => member.you);
   const take = useSharePeople(session, campaignId);
@@ -112,19 +118,24 @@ function useGroupActions(slug: string, campaignId: string, sorted: Sorted | unde
   const team = (taken: Taken) => {
     // Nobody to share with: the people become the owner's own list to call.
     if (!alone || !you) return setSheet({ kind: "team", taken });
-    take.mutate({ ...taken.chosen, user_ids: [you.id] }, { onSuccess: () => setSheet({ kind: "mine" }) });
+    take.mutate({ ...taken.chosen, user_ids: [you.id] }, {
+      onSuccess: () => {
+        onDone?.();
+        setSheet({ kind: "mine" });
+      },
+    });
   };
   const agent = (taken: Taken) => setSheet({ kind: "agent", taken });
   const unclear = reason === NOT_CLEAR;
   const panels =
     !sorted || !sheet ? null : sheet.kind === "agent" ? (
-      <AgentCallsAgain campaignId={campaignId} sorted={sorted} group={group} taken={sheet.taken} onClose={close} />
+      <AgentCallsAgain campaignId={campaignId} sorted={sorted} group={group} taken={sheet.taken} onClose={close} onDone={done} />
     ) : sheet.kind === "team" ? (
-      <ShareOut campaignId={campaignId} sorted={sorted} taken={sheet.taken} onClose={close} />
+      <ShareOut campaignId={campaignId} sorted={sorted} taken={sheet.taken} onClose={close} onDone={done} />
     ) : sheet.kind === "mine" ? (
       <MyCalls campaignId={campaignId} sorted={sorted} onClose={close} />
     ) : sheet.kind === "result" ? (
-      <HowItWent campaignId={campaignId} sorted={sorted} person={sheet.person} onClose={close} />
+      <HowItWent campaignId={campaignId} sorted={sorted} person={sheet.person} onClose={close} onDone={done} />
     ) : (
       <TheirWords
         campaignId={campaignId}
@@ -249,7 +260,9 @@ export function PeopleOfGroup({ slug, campaignId, group, children }: { slug: str
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const undecided = group === "undecided";
   const people = useSortedGroup(session, campaignId, group, reason, undecided);
-  const act = useGroupActions(slug, campaignId, sorted.data, group, reason);
+  const act = useGroupActions(slug, campaignId, sorted.data, group, reason, () => setPicked(new Set()));
+  // A campaign that plays a message sorts nobody: only the people under this are there to see.
+  if (sorted.error instanceof ApiProblem && sorted.error.code === "campaign_plays_a_message") return <>{children}</>;
   if (sorted.error && !sorted.data)
     return (
       <>
@@ -446,13 +459,13 @@ function ReasonRow({ person, plain, act }: { person: SortedPerson; plain: boolea
       </PersonRow>
     </div>
   );
-  if (plain) return row;
+  if (plain || !(person.to_call || person.with_id)) return row;
   const Team = act.alone ? PhoneCall : Users;
   return (
     <SwipeActions
       label={calledName(person)}
       ends="none"
-      primary={{ id: "agent", label: "Agent calls", icon: <Bot className="size-5" />, onSelect: () => act.agent(one(person)) }}
+      primary={person.to_call ? { id: "agent", label: "Agent calls", icon: <Bot className="size-5" />, onSelect: () => act.agent(one(person)) } : undefined}
       secondary={[
         person.with_id
           ? { id: "result", label: "Add result", icon: <Check className="size-5" />, onSelect: () => act.result(person) }
@@ -495,6 +508,7 @@ function PeopleRows({
                   type="checkbox"
                   className="h-4 w-4 shrink-0 accent-brand-strong touch:h-5 touch:w-5"
                   checked={picked.has(person.id)}
+                  disabled={!person.to_call}
                   aria-label={`Pick ${calledName(person)}`}
                   onChange={(event) => {
                     const next = new Set(picked);

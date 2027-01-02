@@ -340,7 +340,7 @@ async def share(
         shares=shares,
         by_user_id=by_user_id,
         actor=actor,
-        href=f"/campaigns/{campaign_id}",
+        href=mine_href(campaign_id, interested=all(p.group == "interested" for p in people)),
     )
     return Shared(len(leads), left_out, {user: len(shares[user]) for user in members})
 
@@ -368,19 +368,28 @@ async def members(session: AsyncSession, *, me: UUID | None) -> list[Member]:
     return [Member(r[0], str(r[1] or ""), int(r[2]), r[0] == me) for r in rows]
 
 
+def mine_href(campaign_id: UUID, *, interested: bool) -> str:
+    """Where a member starts calling their people of this campaign: its Interested and Undecided
+    tabs have the button, and the page's first tab does not."""
+    return f"/campaigns/{campaign_id}?tab={'leads' if interested else 'undecided'}"
+
+
 #: The members one read names; no account shares a list among more.
 MAX_MEMBERS: Final = 100
 
+#: The latest mark closes them: a result that does, or a move to the not interested, whom nobody
+#: calls again for this campaign.
 _CLOSED_BY_HAND: Final = text(
     "SELECT EXISTS (SELECT 1 FROM campaign_contacts cc JOIN LATERAL ("
-    "  SELECT m.does, m.created_at FROM campaign_people_marks m WHERE m.contact_id = cc.id "
-    "  AND m.kind = 'result' AND m.undone_at IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1"
+    "  SELECT CASE WHEN m.group_key = 'not_interested' THEN 'stop' ELSE m.does END AS does, "
+    "  m.created_at FROM campaign_people_marks m WHERE m.contact_id = cc.id "
+    "  AND m.undone_at IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1"
     ") r ON true WHERE cc.campaign_id = CAST(:cid AS uuid) AND cc.phone_e164 = :phone "
     "AND r.does = ANY(CAST(:closing AS text[])) AND r.created_at > CAST(:since AS timestamptz))"
 )
 
 WITH_A_COLLEAGUE: Final = "Somebody on your team has them to call."
-CLOSED_BY_HAND: Final = "Your team already spoke with them."
+CLOSED_BY_HAND: Final = "Your team closed this for them."
 
 
 _LONG_AGO: Final = datetime(2000, 1, 1, tzinfo=UTC)
@@ -394,7 +403,7 @@ async def why_not_ring(
     since: datetime | None,
     its_own_try: bool = False,
 ) -> str | None:
-    """Why no agent rings this person now: a member has them, or a member's own call closed it for
+    """Why no agent rings this person now: a member has them, or somebody closed it for them on
     this campaign after the call was planned (`since`). Asked right before a dial, so nothing has
     to be put back when it is taken back. `its_own_try`: the campaign's own dial, which only "no
     more calls" stops: one that repeats every week rings those it is done with again."""
@@ -426,6 +435,7 @@ __all__ = [
     "add_result",
     "does_with",
     "members",
+    "mine_href",
     "move",
     "results_of",
     "share",
