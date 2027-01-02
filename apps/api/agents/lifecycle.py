@@ -877,7 +877,13 @@ async def follow_business_rename(
 ) -> None:
     """Every agent's default AI sentence says the business's new name. Without this it kept the
     old one for good: compared with the new name it reads as a person's own words. The caller
-    queues the live agents' republish (`live_apply`, reason "business_name")."""
+    queues the live agents' republish (`live_apply`, reason "business_name").
+
+    What the AI wrote about the business names it too, the company training every agent is told
+    and the examples its owner is shown, so both are written again."""
+    from apps.api.agents.company_training import schedule_write
+    from apps.api.tenancy.business_copy import queue_on_change
+
     agents = (
         await session.execute(
             text("SELECT id FROM agents WHERE tenant_id = :tid AND deleted_at IS NULL ORDER BY id"),
@@ -888,6 +894,8 @@ async def follow_business_rename(
         await _rerender_ai_line(
             session, tenant_id=tenant_id, agent_id=agent_id, old_business=old_business
         )
+    await schedule_write(session, tenant_id, reason="profile_changed")
+    await queue_on_change(session, tenant_id=tenant_id)
 
 
 async def activate_agent(

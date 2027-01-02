@@ -57,3 +57,20 @@ async def test_a_sentence_a_person_wrote_is_left_alone() -> None:
     async with tenant_session(org["id"]) as session:
         await follow_business_rename(session, tenant_id=org["id"], old_business="Old Name Homes")
     assert await _sentence(org) == own
+
+
+async def test_what_the_ai_wrote_about_the_business_is_written_again() -> None:
+    """FAILS IF: every agent goes on being told the old name by the company training until something
+    else about the business changes (a renamed account, 2 Jan 2027)."""
+    org = await _account("en-IN")
+
+    async def queued() -> object:
+        async with tenant_session(org["id"]) as session:
+            return await session.scalar(text("SELECT proposal FROM company_trainings"))
+
+    async with tenant_session(org["id"]) as session:
+        await session.execute(text("UPDATE company_trainings SET proposal = NULL"))
+    assert await queued() is None
+    answer = await _patch(await _admin(), org["id"], {"name": "New Name Homes"})
+    assert answer.status_code == 200, answer.text
+    assert "profile_changed" in str(await queued())

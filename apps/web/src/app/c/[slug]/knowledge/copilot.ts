@@ -18,16 +18,21 @@ import { asText } from "@/lib/copilot/types";
  */
 export function useKnowledgeCopilot({
   body,
+  given,
   setBody,
 }: {
   body: string;
+  /** These words were just given to Pip to teach. The box is then no field of its own: asked to
+   *  teach them, Pip wrote them back into it and the owner went round in a circle. */
+  given: boolean;
   setBody: (value: string) => void;
 }) {
   useCopilotSurface({
     route: "/c/{slug}/knowledge",
     title: "Knowledge",
     realm: "client",
-    fields: [
+    facts: given ? [{ key: "teaching", label: "The words in the box were given to you to teach", value: "yes" }] : [],
+    fields: given ? [] : [
       {
         id: "kb-teach",
         label: "What should your agents know?",

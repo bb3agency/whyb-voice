@@ -115,7 +115,7 @@ export function TeachBox({ allowed, reason }: { allowed: boolean; reason: string
   const valid = useFormValidation();
   const teachField = valid.field("teach", "Write what your agents should know.");
 
-  useKnowledgeCopilot({ body: words, setBody: setWords });
+  useKnowledgeCopilot({ body: words, given: given !== "" && words.trim() === given, setBody: setWords });
 
   // A voice note's words go into the box for the owner to check.
   const voice = useVoiceWords(
