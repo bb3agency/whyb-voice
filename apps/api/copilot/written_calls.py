@@ -18,9 +18,6 @@ from functools import cache
 from importlib import resources
 from typing import Final
 
-from apps.api.copilot import write_tools
-from apps.api.copilot.areas import area_surface
-
 #: What stands in for an old answer that was only a written call.
 NOT_SHOWN: Final = "I couldn't do that one. Please ask me again."
 
@@ -49,16 +46,14 @@ def _our_names() -> re.Pattern[str] | None:
 def tool_names() -> frozenset[str]:
     """Every name the model may call something by, on either console: the area tools it is offered
     and the actions behind them."""
+    # Here, not above: `service` reads this module.
     from apps.api.copilot import service
 
-    offered = {
-        str(tool["function"]["name"])
-        for realm in ("client", "admin")
-        for tool in service.tool_array(realm)
-    }
-    return frozenset(
-        {*offered, *area_surface().find_names, *(tool.name for tool in write_tools.WRITE_TOOLS)}
-    )
+    names: set[str] = set()
+    for realm in ("client", "admin"):
+        names.update(str(tool["function"]["name"]) for tool in service.tool_array(realm))
+        names.update(service.offered_names(realm))
+    return frozenset(names)
 
 
 def writes_a_call(text: str) -> bool:

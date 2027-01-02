@@ -488,11 +488,11 @@ async def test_an_action_written_as_markup_is_never_shown_and_is_called_on_the_r
     assert proposal.tool == "script_draft"
 
 
-async def test_markup_written_twice_ends_in_a_plain_sentence(
+async def test_markup_written_every_time_ends_in_a_plain_sentence(
     gemini_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, _slug, token = await _make_tenant()
-    _scripted(monkeypatch, [_turn(content=_WRITTEN), _turn(content=_WRITTEN)])
+    _scripted(monkeypatch, [_turn(content=_WRITTEN)] * (service.WRITTEN_CALL_RETRIES + 1))
 
     said = _said(await _run(tenant_id, token))
 
