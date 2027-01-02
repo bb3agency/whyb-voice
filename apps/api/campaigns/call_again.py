@@ -140,7 +140,7 @@ async def book(
             "campaign_not_calling",
             "This campaign does not call anybody now, so nobody can be called again from it.",
         )
-    note = None if aim is None and group == "not_reached" else clean_aim(aim or "")
+    note = None if aim is None else clean_aim(aim)
     today = ist_wall_clock(moment).date()
     if when == "day" and (day is None or not today <= day <= today + MAX_HORIZON):
         raise ProblemError.business_rule(
@@ -149,6 +149,9 @@ async def book(
     people, left_out = await sorted_people.chosen(
         session, campaign, group=group, reason=reason, contact_ids=contact_ids, limit=MAX_AT_ONCE
     )
+    if note is None and any(p.group != "not_reached" for p in people):
+        # Nobody has spoken with the not reached, so only they need no words of their own.
+        clean_aim("")
     # Somebody booked by an earlier press is called once, for what that press said.
     waiting = await _booked_again(session, [p.phone_e164 for p in people])
     left_out += len(people)

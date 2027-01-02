@@ -820,6 +820,81 @@ async def test_a_call_due_while_somebody_has_them_is_not_made() -> None:
     assert (row.status, row.last_refusal_reason) == ("cancelled", people_moves.WITH_A_COLLEAGUE)
 
 
+async def test_somebody_moved_to_not_interested_is_not_rung_by_a_call_booked_before() -> None:
+    made = await _sorted()
+    who = await made.person("undecided")
+    await made.again(contact_ids=[who.id])
+    booked = datetime.now(UTC)
+
+    async def refused(**said: Any) -> str | None:
+        async with tenant_session(made.tenant) as session:
+            return await people_moves.why_not_ring(
+                session,
+                campaign_id=made.campaign,
+                phone_e164=who.phone,
+                **({"since": booked} | said),
+            )
+
+    assert await refused() is None
+    mark = await made.move(who, "not_interested")
+    assert await refused() == people_moves.CLOSED_BY_HAND
+    assert await refused(since=None, its_own_try=True) == people_moves.CLOSED_BY_HAND
+    await made.undo(mark)
+    assert await refused() is None
+    await made.move(who, "interested")
+    assert await refused() is None
+
+
+async def test_one_picked_by_hand_is_called_again_without_words_only_if_never_reached() -> None:
+    made = await _sorted()
+    silent = await made.person(None, status="failed")
+    spoken = await made.person("undecided")
+    (row,), _ = await made.page("not_reached")
+    assert row.to_call
+    assert (await made.again(contact_ids=[silent.id], aim=None)).people == 1
+    with pytest.raises(ProblemError, match="Say what your agent should do"):
+        await made.again(contact_ids=[spoken.id], aim=None)
+
+
+async def test_who_may_be_called_alone_is_said_of_each_person() -> None:
+    made = await _sorted()
+    gone_off = await made.person("undecided")
+    await made.person("undecided")
+    said_no = await made.person("not_interested")
+    async with tenant_session(made.tenant) as session:
+        await add_to_dnc(session, tenant_id=made.tenant, phone_e164=gone_off.phone, source="manual")
+    people, _ = await made.page("undecided")
+    assert {p.id == gone_off.id: p.to_call for p in people} == {True: False, False: True}
+    (no,), _ = await made.page("not_interested")
+    assert no.id == said_no.id and not no.to_call
+
+
+async def test_sharing_leads_each_member_to_the_button_that_starts_their_calls() -> None:
+    made = await _sorted()
+    priya = await made.member("Priya")
+    for group, tab in (("undecided", "undecided"), ("interested", "leads")):
+        who = await made.person(group)
+        async with tenant_session(made.tenant) as session:
+            await people_moves.share(
+                session,
+                tenant_id=made.tenant,
+                campaign_id=made.campaign,
+                group=None,
+                reason=None,
+                contact_ids=[who.id],
+                user_ids=[priya],
+                by_user_id=made.owner,
+                actor=str(made.owner),
+            )
+        told = await made.run(
+            "SELECT payload ->> 'href' FROM outbox_messages WHERE job = :j "
+            "AND payload ->> 'user_id' = :u ORDER BY created_at DESC, id DESC LIMIT 1",
+            j=handing.TELL_JOB,
+            u=str(priya),
+        )
+        assert told.scalar_one() == f"/campaigns/{made.campaign}?tab={tab}"
+
+
 async def test_one_person_is_given_to_somebody_else_and_back() -> None:
     made = await _sorted()
     who = await made.person("undecided")
@@ -940,10 +1015,43 @@ async def test_my_calls_stand_in_the_order_to_call_them() -> None:
         ("Rest", "rest"),
         ("Later", "later"),
     ]
-    assert (mine.done, mine.waiting, mine.left_out) == (1, 6, 1)
+    assert (mine.done, mine.waiting, mine.left_out) == (0, 6, 1), (
+        "somebody who did not pick up is still to be called, and is not done too"
+    )
     assert mine.people[3].question == "Is there a bus?"
     assert mine.people[0].points == ["She wants the check-up and must ask her son first."]
     assert others.people == []
+
+
+async def test_my_calls_count_each_person_once_and_say_who_was_never_reached() -> None:
+    made = await _sorted()
+    won, silent, closed = [
+        await made.person(g, status="connected" if g else "failed")
+        for g in ("undecided", None, "interested")
+    ]
+    priya = await made.member("Priya")
+    await made.give(priya, won, silent, closed)
+    await made.result(won, "no_answer", by_user_id=priya, anybodys=False)
+    await made.result(won, "call_later", by_user_id=priya, anybodys=False)
+    await made.move(closed, "not_interested")
+
+    async def mine() -> my_calls.MyCalls:
+        async with tenant_session(made.tenant) as session:
+            campaign = await sorted_people.campaign_of(session, made.campaign)
+            return await my_calls.read(session, campaign, me=priya, limit=50)
+
+    now = await mine()
+    assert (now.done, now.waiting) == (0, 2), "and nobody the owner moved to not interested"
+    assert {p.id: p.place for p in now.people} == {won.id: "rest", silent.id: "not_reached"}
+    own = next(r for r in await _results(made) if r.does == "stop")
+    await made.result(won, own.key, by_user_id=priya, anybodys=False)
+    now = await mine()
+    assert (now.done, now.waiting) == (1, 1)
+
+
+async def _results(made: Sorted) -> list[people_moves.Result]:
+    async with tenant_session(made.tenant) as session:
+        return await people_moves.results_of(session, made.campaign)
 
 
 async def test_a_day_written_down_is_a_reminder_on_that_members_bell(
@@ -966,6 +1074,7 @@ async def test_a_day_written_down_is_a_reminder_on_that_members_bell(
         (item,) = await sources.calls_again(session, user_id=priya)
         assert await sources.calls_again(session, user_id=made.owner) == []
     assert item.title == "1 person to call again today"
+    assert item.href == f"/campaigns/{made.campaign}?tab=undecided"
 
 
 # --- the suggested aim --------------------------------------------------------------------
@@ -1022,7 +1131,11 @@ async def test_an_aim_is_asked_for_once_until_the_calls_change() -> None:
         (SON, "Did your son agree?")
     ]
     await made.person("undecided")
-    assert (await ask()).state == "making" and await queued() == 2
+    again = await ask()
+    assert again.state == "making" and await queued() == 2
+    assert [e.person.id for e in again.examples] == [who.id]
+    await made.move(who, "not_interested")
+    assert (await ask()).examples == [], "nobody opens a call with somebody who is left alone"
 
 
 async def test_the_worker_keeps_the_aim_and_joins_reasons_that_say_the_same(

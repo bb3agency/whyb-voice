@@ -186,6 +186,12 @@ _TO_CALL: Final = (
     "AND (p.grp IN ('interested', 'undecided') OR (p.grp = 'not_reached' "
     "  AND p.reason NOT IN ('gone', 'do_not_call'))))"
 )
+#: May be called when they are picked one by one: the not clear too, since somebody looked at each.
+_MAY_PICK: Final = (
+    "(NOT p.done AND NOT p.stopped AND NOT p.never AND NOT p.held AND p.included "
+    "AND p.grp <> 'not_interested' "
+    "AND p.status NOT IN ('pending', 'dialing') AND p.reason IS DISTINCT FROM 'gone')"
+)
 #: Why somebody who still could be called is not in `_TO_CALL`, one reason each, so that a group's
 #: done, its asides and its `to_call` add up to its count.
 _ASIDE: Final = (
@@ -193,9 +199,13 @@ _ASIDE: Final = (
     "WHEN p.never THEN 'never' WHEN NOT p.included THEN 'off' "
     "WHEN p.booked_again OR p.status IN ('pending', 'dialing') THEN 'agent' END"
 )
-#: On the list of the member `:me`, and not to be called this minute: on the do-not-call list, done,
-#: booked since, or on a call with an agent.
-MINE: Final = "(p.held AND p.assigned_to = CAST(:me AS uuid) AND NOT p.stopped)"
+#: On the list of the member `:me`, but for whoever the owner moved to the not interested since; and
+#: not to be called this minute: on the do-not-call list, done, booked since, or on a call with an
+#: agent.
+MINE: Final = (
+    "(p.held AND p.assigned_to = CAST(:me AS uuid) AND NOT p.stopped "
+    "AND NOT (p.by_hand AND p.grp = 'not_interested'))"
+)
 NOT_NOW: Final = (
     "(p.never OR p.done OR p.phone_e164 IN (SELECT ap.phone_e164 FROM appointments ap "
     "  WHERE ap.phone_e164 IS NOT NULL AND ap.state <> 'cancelled' AND ap.starts_at > now()) "
@@ -444,6 +454,8 @@ class Person:
     #: Put here by hand.
     moved: bool
     said: list[Said]
+    #: An action on them alone takes them (`chosen`).
+    to_call: bool
 
 
 #: The people a filter leaves. `reason` is asked by the keys it is stored under; "not clear" and "no
@@ -472,7 +484,8 @@ def _filter(campaign: Campaign, group: PeopleGroup, reason: str | None) -> dict[
 _PERSON_COLUMNS: Final = (
     "p.id, p.lead_id, p.name, p.phone_e164, p.grp, p.unclear, p.reason, p.answer, p.goal_reason, "
     f"p.attempts, {CALL_ON} AS call_on, CASE WHEN p.held THEN p.assigned_to END AS with_id, "
-    "p.result_id, p.result_label, p.call_id, p.at, p.by_hand, p.result_by, p.done_label, p.done"
+    "p.result_id, p.result_label, p.call_id, p.at, p.by_hand, p.result_by, p.done_label, p.done, "
+    f"{_MAY_PICK} AS to_call"
 )
 
 
@@ -499,13 +512,16 @@ async def page(
     reason: str | None,
     limit: int,
     offset: int,
+    left_to_call: bool = False,
 ) -> tuple[list[Person], int]:
-    """One page of a group: those who named the nearest day first, then the latest called."""
+    """One page of a group: those who named the nearest day first, then the latest called.
+    `left_to_call`: only whom an action on the whole group would take."""
+    left = f"AND {_TO_CALL} " if left_to_call else ""
     rows = (
         await session.execute(
             text(
                 f"{PEOPLE_SQL} SELECT {_PERSON_COLUMNS}, count(*) OVER () AS total "
-                f"FROM people p {_FILTER} "
+                f"FROM people p {_FILTER} {left}"
                 f"ORDER BY {CALL_ON} NULLS LAST, p.at DESC NULLS LAST, p.id "
                 "LIMIT :limit OFFSET :offset"
             ),
@@ -557,6 +573,7 @@ async def _people(session: AsyncSession, campaign: Campaign, rows: Sequence[Any]
                 called_at=r.at,
                 moved=bool(r.by_hand),
                 said=quoted.get(r.call_id, []),
+                to_call=bool(r.to_call),
             )
         )
     return found
@@ -616,12 +633,7 @@ async def chosen(
     again either way; a wrong reading is put right by moving them first."""
     if contact_ids is not None:
         params: dict[str, Any] = {**campaign.params, "ids": list(contact_ids)}
-        which = "WHERE p.id = ANY(CAST(:ids AS uuid[]))"
-        may = (
-            "NOT p.done AND NOT p.stopped AND NOT p.never AND NOT p.held AND p.included "
-            "AND p.grp <> 'not_interested' "
-            "AND p.status NOT IN ('pending', 'dialing') AND p.reason IS DISTINCT FROM 'gone'"
-        )
+        which, may = "WHERE p.id = ANY(CAST(:ids AS uuid[]))", _MAY_PICK
     else:
         assert group is not None
         params = _filter(campaign, group, reason)

@@ -116,7 +116,8 @@ def _being_made(saved: dict[str, Any], now: datetime) -> bool:
 
 
 async def read(session: AsyncSession, campaign: Campaign, group: AimedGroup) -> Aim:
-    """What is suggested now. An example whose person is gone, or was moved on, is left out."""
+    """What is suggested now. An example whose person is gone, was moved on or is not to be called
+    any more is left out."""
     saved = await _saved(session, campaign.id, group)
     state: State = "making" if _being_made(saved, datetime.now(UTC)) else "none"
     if not saved.get("aim"):
@@ -133,9 +134,13 @@ async def read(session: AsyncSession, campaign: Campaign, group: AimedGroup) -> 
         [
             Example(people[contact_id], opens)
             for contact_id, opens in kept.items()
-            if contact_id in people and people[contact_id].said
+            if contact_id in people and _still_one(people[contact_id], group)
         ],
     )
+
+
+def _still_one(person: Person, group: AimedGroup) -> bool:
+    return person.group == group and person.to_call and bool(person.said)
 
 
 async def ask(
