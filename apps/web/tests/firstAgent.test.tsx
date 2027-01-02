@@ -43,7 +43,7 @@ import type { CallSummary } from "@/lib/api/client";
 
 import { DEFAULT_AGENT_LANGUAGES, NO_BUSINESS_COPY, problem, renderClientPage, type Routes } from "./harness";
 
-/** The brief typed in the 28 Nov trial run (docs/evidence/outpero-vs-calevate-2026-11-28). */
+/** The brief typed in the 28 Nov trial run (docs/evidence/competitor-a-vs-calevate-2026-11-28). */
 const BRIEF_TEXT =
   "We are Rytu Khata, an app that helps farmers keep their farm expenses, crop sales and profit on their phone. " +
   "Call farmers who registered on our website rytukhata.com but have not started using the app. Help them install " +

@@ -30,7 +30,7 @@ import { FIRST, GO_LIVE } from "../../_ui/copy";
  *
  * What is done, what the trial has left (as calls where that can be said honestly), and the
  * next step: add credit to go live. No go-live reward: that is recorded as a possible feature
- * only (onboarding-vs-outpero §7).
+ * only (onboarding-vs-competitor-a §7).
  */
 export function TeamStep({
   agent,

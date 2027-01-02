@@ -1,6 +1,6 @@
 Calevate trial workspace rytu-khata-trial, first-run agent "Anjali" (Telugu, Akshita Studio voice),
 first campaign "Your first calls" (Draft), as read from the campaign page 28 Nov 2026 right after
-"Meet your agent" step 3. Written by Pip from the same brief + facts as Outpero (brief.txt +
+"Meet your agent" step 3. Written by Pip from the same brief + facts as Competitor A (brief.txt +
 free / Hyderabad / 9-6 / two never-rules), with the 3 Calevate questions: Q1 skipped, Q2 English, Q3 skipped.
 
 Main task: the whole brief pasted verbatim (incl. "Call only between 9am and 6pm", the two

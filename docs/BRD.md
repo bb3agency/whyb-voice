@@ -29,7 +29,7 @@ Parent brand: BuiltByThree. WHYB Voice runs as a product brand; the operating le
   cannot call a fresh web/Meta lead within seconds.
 - Existing options: US platforms (USD billing, weak Indic languages, India telephony
   surcharges), Indian self-serve platforms (client does everything themselves), or local
-  resellers like Outpero (service-only, hand-built per client, Telugu/Hindi, built on a
+  resellers like Competitor A (service-only, hand-built per client, Telugu/Hindi, built on a
   third-party no-code platform).
 
 Wedge: an India-native managed offering with (a) genuinely multilingual architecture,
@@ -78,7 +78,7 @@ In scope v1:
    with an optional free-text per-call context note appended to the agent's CallContext;
    runs the same compliance pre-checks as webhook dispatch (DNC, calling hours, caps).
    (b) "AI callback" on needs-follow-up calls — one click re-dispatches the agent with
-   context from the flagged call, via the engine's context-injection webhook (Outpero's
+   context from the flagged call, via the engine's context-injection webhook (Competitor A's
    equivalent button only tells the human to call; ours closes the loop with AI).
    Boundaries: extraction schemas (the per-agent variables the AI extracts) are now
    self-serve — the client (owner role) CAN add/edit/delete their agents' variables, and
@@ -115,13 +115,13 @@ used only for follow-up notifications); building our own STT/TTS/LLM; GPU self-h
 
 ## 5. Competitive Landscape (as researched, July 2026)
 
-- **Outpero** (direct comp, Telugu) — **re-scoped Aug 2026 after an authenticated in-product
-  teardown** (full evidence: `docs/evidence/outpero-teardown-aug2026.md`; the July demo-only
-  read below is superseded). Outpero is the product of **OpenDG Pvt Ltd**, a Hyderabad agency
+- **Competitor A** (direct comp, Telugu) — **re-scoped Aug 2026 after an authenticated in-product
+  teardown** (full evidence: `docs/evidence/competitor-a-teardown-aug2026.md`; the July demo-only
+  read below is superseded). Competitor A is the product of a Hyderabad agency
   founded 2014 (ISO 9001:2015) — NOT a beginner service shop. They productised a decade of
   manual phone-lead work, i.e. **our own thesis, shipped by an incumbent with a client base
   and local GTM.** Verified stack: React SPA + Supabase auth + custom FastAPI-style REST
-  (`api.outpero.com`). **TTS vendors read directly from their shipped JS (11 Aug 2026):
+  (`api.competitor-a.example`). **TTS vendors read directly from their shipped JS (11 Aug 2026):
   `value→sarvam_per_min`, `standard→smallest_per_min`, `premium→cartesia_per_min`** — i.e.
   their ₹3 tier is **Sarvam**, ₹5 is **Smallest.ai**, and the ₹7 "exclusive native Telugu"
   tier is **Cartesia**. Every one of those three is also on a rented orchestrator's supported-TTS list (Bolna's), so
@@ -194,7 +194,7 @@ used only for follow-up notifications); building our own STT/TTS/LLM; GPU self-h
     client-facing QA reports + human curation), not the mere existence of gap-surfacing.
   - Positioning note retained: their branding is Telugu-first; genuine sustained Telugu quality
     across dialects remains the field's open flank, and is a measured claim not a given.
-- **OmniDimension**: platform Outpero-class resellers use; ~$0.04/min usage, white-label
+- **OmniDimension**: platform Competitor A-class resellers use; ~$0.04/min usage, white-label
   program; 3,500-token prompt guidance; USD/US entity. We deliberately do NOT build on it
   (competitor's supplier; no differentiation; usage visible to their ecosystem).
 - **Supplier pool / price anchors** (verified Aug 2026, D-31/D-32): **Bolna** 6.00¢→4.51¢
@@ -297,7 +297,7 @@ against a non-empty table because a lot's rates are frozen at purchase),
 `billing/rates.py::VoiceTier = Literal["clear", "studio"]`, the credit-lot and pack responses,
 and `usage_events.meta.voice_tier`. Two reasons: the vendor behind a rung must be able to change
 without a client-visible rename (a client who bought "Studio" was sold a voice, not a supplier),
-and `standard`/`premium` are Outpero's rung names (TRD §10.3), so using them would read as a
+and `standard`/`premium` are Competitor A's rung names (TRD §10.3), so using them would read as a
 copy.
 
 ### 6.4 Fixed costs and burn
@@ -353,7 +353,7 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 | R-08 | Two-person team overbuild (platform before client) | Medium | High | ROADMAP gate: client #1 live on a partly-manual stack before multi-tenant polish. |
 | R-09 | Runaway usage cost (client campaign misfire) | Low | Medium | Per-tenant hard caps enforced pre-dispatch; prepaid credit; alerts. |
 | R-10 | Telugu voice quality below expectation — no rung has a recorded ear test on a real call yet | Medium | Medium | Two rungs, chosen **per agent** (D-547, D-687): **Clear** speaks Sarvam's voices and **Studio** speaks Cartesia, both on our own keys, priced as two per-minute rates on every pack and frozen on the credit each purchase buys (§6.1, `billing/credit_packs.PACK_CATALOGUE`). So the mitigation if one rung's Telugu disappoints is the other, with a caveat that is part of the mitigation: Telugu–English code-mixing is **absent from Cartesia's docs** and must not be promised (Hinglish is documented; Telugu-English is not) — VENDOR-PUBLISHED, relayed research over `docs.cartesia.ai`, 7 Sep 2026, `docs/evidence/cartesia-tts-verification-2026-09-06.md` §A4, host egress-blocked here. The founder has placed Telugu test calls in production (24–28 Oct 2026), which shaped the call rules (D-877, D-887, D-894, D-910, D-912, D-921); the recorded ear test on Bolna or our own loop, OPERATIONS §2 gate E-2, is not filed. |
-| R-11 | **Self-serve motion creates telecom-compliance exposure** (D-34): anyone can sign up and dial, but TRAI/DLT liability lands on us as Telemarketer. A single abusive self-serve account can trigger TSP action against our Telemarketer registration — which is one registration for the whole platform — and damage every client on it | Medium once self-serve ships | **Critical** | Non-negotiable, ships WITH the self-serve flow, not after: platform-fixed calling hours (not user-editable); DNC scrub on **every** dispatch path incl. instant (Hard Rule 5 — this is precisely where Outpero fails, teardown §9c); an AI disclosure sentence on every agent, mandatory and non-blank, whose in-call delivery the client may switch off and is audited for doing (D-163) while the truthful ANSWER when asked stays unconditional; durable versioned consent-attestation ledger; per-account concurrency + spend caps; business KYC verified before any account dials or buys a number (numbers are taken in the client's own business name, `apps/api/campaigns/new_number_papers.py`); AUP with enforcement teeth (throttle/suspend on abuse signals); the accepted no-cold-calls pledge (D-692); the complaint-spike campaign pause that resumes only after the client reviews it (D-773); and the big red switch. **There is no manual review of the first campaign** (D-783, founder, 15 Oct 2026, superseding D-51: "this [adds] friction between the client and us while they try WHYB Voice in trial"). Residual: a self-serve or trial account can dial a campaign nobody at WHYB Voice has read. |
+| R-11 | **Self-serve motion creates telecom-compliance exposure** (D-34): anyone can sign up and dial, but TRAI/DLT liability lands on us as Telemarketer. A single abusive self-serve account can trigger TSP action against our Telemarketer registration — which is one registration for the whole platform — and damage every client on it | Medium once self-serve ships | **Critical** | Non-negotiable, ships WITH the self-serve flow, not after: platform-fixed calling hours (not user-editable); DNC scrub on **every** dispatch path incl. instant (Hard Rule 5 — this is precisely where Competitor A fails, teardown §9c); an AI disclosure sentence on every agent, mandatory and non-blank, whose in-call delivery the client may switch off and is audited for doing (D-163) while the truthful ANSWER when asked stays unconditional; durable versioned consent-attestation ledger; per-account concurrency + spend caps; business KYC verified before any account dials or buys a number (numbers are taken in the client's own business name, `apps/api/campaigns/new_number_papers.py`); AUP with enforcement teeth (throttle/suspend on abuse signals); the accepted no-cold-calls pledge (D-692); the complaint-spike campaign pause that resumes only after the client reviews it (D-773); and the big red switch. **There is no manual review of the first campaign** (D-783, founder, 15 Oct 2026, superseding D-51: "this [adds] friction between the client and us while they try WHYB Voice in trial"). Residual: a self-serve or trial account can dial a campaign nobody at WHYB Voice has read. |
 
 ## 10. Assumptions Log (all remaining assumptions — everything else is decided/verified)
 

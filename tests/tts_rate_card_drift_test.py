@@ -192,7 +192,7 @@ def test_a_thousands_separator_is_not_a_different_price() -> None:
 
 
 def test_a_rate_outside_section_10_1_is_not_read() -> None:
-    """§10's headline paragraph and §10.3's Outpero reconstruction both quote TTS money,
+    """§10's headline paragraph and §10.3's Competitor A reconstruction both quote TTS money,
     and neither is the rate card. Bounding the parse to §10.1 is what keeps a discussion
     of somebody else's pricing from being read as a claim about ours."""
     assert not guard.doc_tts_rates("Sonic 3.5 costs ₹61.75 / 10,000 chars, they say.\n")

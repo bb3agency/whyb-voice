@@ -351,7 +351,7 @@ the CPaaS the TM" — no, per Plivo (§2), on the 140 leg only.
 
 ## The observation
 
-The founder placed a call through a competitor (Outpero) and read the caller ID off the
+The founder placed a call through a competitor (Competitor A) and read the caller ID off the
 handset: **`+918765267389` — an ordinary 10-digit Indian mobile number.** Not 140. Not 160.
 
 **EVIDENCE CLASS: DIRECT OBSERVATION**, by the founder, 18 Sep 2026. The strongest single

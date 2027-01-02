@@ -124,7 +124,7 @@ Competitors already run Hyderabad city pages naming Telugu and localities.
   plausibly lands in the ₹5,000-₹30,000+ range — label ESTIMATE, needs own campaign data.
 
 ### Gaps
-- Outpero's programmatic city pages: no search result referenced Outpero. UNKNOWN from this pass.
+- Competitor A's programmatic city pages: no search result referenced Competitor A. UNKNOWN from this pass.
 - Telugu YouTube business creators, WhatsApp communities, Zoho Marketplace and AWS Marketplace India listing terms,
   IndiaMART software listings: not covered within budget. UNKNOWN.
 - GeM SaaS-specific rules (subscription/per-minute pricing, data location): UNKNOWN.

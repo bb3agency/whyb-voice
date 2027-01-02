@@ -160,7 +160,7 @@ CLASSES: Final[tuple[SpecimenClass, ...]] = (
         ),
     ),
     # The founder's calls of 20-22 Oct 2026 (D-856,
-    # `docs/evidence/call-quality-vs-outpero-2026-10-23.md`).
+    # `docs/evidence/call-quality-vs-competitor-a-2026-10-23.md`).
     SpecimenClass(
         key="specimen_half_answer",
         title="Cuts in mid-answer",

@@ -943,20 +943,20 @@ catalogue reference deliberately so the figure is identical on a laptop, in CI a
 founder's screen. `billing/rates.py::llm_inr_per_ktok` is the billing door and it **raises**
 for a model nobody has attested — an unpriced minute is unmetered spend, not a free one.
 
-### 10.3 Reconstructing Outpero's economics (why their ₹3/₹5/₹7 tiers work)
+### 10.3 Reconstructing Competitor A's economics (why their ₹3/₹5/₹7 tiers work)
 
 > **SUPERSEDED where it proposes a voice-quality ladder.** Our own voices are two rungs chosen
 > per agent (D-547, D-687): **Clear** (Sarvam's voice on our key) and **Studio** (Cartesia on
 > our key), on the card in BRD §6.1 (D-728: ₹4.50 and ₹6.00 on every pack). The
 > v2 and v3 Sarvam figures below are the historical inputs this reconstruction was built on,
-> and Outpero's own `rates.sarvam_per_min` is THEIR bundle's symbol for THEIR tier and was
+> and Competitor A's own `rates.sarvam_per_min` is THEIR bundle's symbol for THEIR tier and was
 > never ours. Whether Studio's Telugu beats Clear's is the ear test (OPERATIONS §2 gate T-6).
 
 With the verified Sarvam rate card, their pricing reconciles cleanly — and the reconstruction
 is instructive because **they buy the same inputs we do.** Confidence is marked per line.
 
 **★ Their voice tiers are TTS-VENDOR tiers — read directly out of their shipped JS bundle
-(`app.outpero.com/assets/*`, 11 Aug 2026), not inferred:**
+(`app.competitor-a.example/assets/*`, 11 Aug 2026), not inferred:**
 
 ```
 value:    rates.sarvam_per_min      →  ₹3/min
@@ -965,7 +965,7 @@ premium:  rates.cartesia_per_min    →  ₹7/min
 ```
 The same `rates` object also carries `ai_per_use` (their AI-generation charge), and voices
 carry a `provider` field plus `voice_id`. **This is verified evidence, and it corrects an
-earlier assumption in this document:** the ₹7 "exclusive Outpero native Telugu speakers"
+earlier assumption in this document:** the ₹7 "exclusive Competitor A native Telugu speakers"
 tier is **Cartesia**, not a premium Sarvam voice — and **Sarvam is their cheapest tier.**
 A third vendor appears that we had not tracked: **Smallest.ai** (Indian TTS) at the ₹5 tier.
 *(Smallest's public rate reads ~$0.09/min of generated audio, which is too vague and too high
@@ -973,7 +973,7 @@ to reconcile — do not build on it without direct verification.)*
 
 > ⚠⚠ **"SARVAM IS THEIR CHEAPEST TIER" IS TRUE AND HAS ALREADY MISLED A READER OF THIS
 > DOCUMENT. THE VENDOR IS NOT THE MODEL.** On 6 Sep 2026 a session read that sentence and
-> concluded that Outpero sell *"the identical Sarvam voice at ₹3/min — same inputs, 40%
+> concluded that Competitor A sell *"the identical Sarvam voice at ₹3/min — same inputs, 40%
 > cheaper"*, and carried that into a pricing recommendation. It is wrong, and the arithmetic
 > in this very section is what refutes it: **a ₹3/min tier cannot carry a Sarvam v3 TTS
 > leg.** §10.1 prices v3 at **₹1.08–1.62/call-minute** and v2 at **₹0.54–0.81** (v2 was live
@@ -1006,7 +1006,7 @@ to reconcile — do not build on it without direct verification.)*
 | Telephony (India mobile) | ₹0.35–0.50/min | estimate |
 | Orchestration | **unknown** | ⚠ **NOT ESTABLISHED — see below** |
 
-> ⚠ **Correction — do not repeat the earlier claim that Outpero self-orchestrates.** That was
+> ⚠ **Correction — do not repeat the earlier claim that Competitor A self-orchestrates.** That was
 > an inference from their security page ("the voice engine", private-network agent API) and
 > their mid-call cross-provider failover, and it was stated far more confidently than the
 > evidence supports. **Evidence now points the other way, or at least muddies it:
@@ -1040,7 +1040,7 @@ to reconcile — do not build on it without direct verification.)*
 
 The ₹2.89–4.28 own-stack range (as §10.1 derived it in Aug 2026) is **variable cost only**. It is not what a minute actually costs us
 until the fixed base is carried. Applying the D-32 floor rule to ourselves (we applied it to
-LiveKit and to Outpero; it binds here too):
+LiveKit and to Competitor A; it binds here too):
 
 *(This section's variable band read **₹2.98–4.32** from this document's first commit until
 20 Aug 2026 — the ₹2.89 floor with two digits transposed, and the pre-D-400 ₹4.32 ceiling.
@@ -1075,7 +1075,7 @@ minutes**, not one client's usage:
 2. **Our unit economics are a volume story, not a rate story.** Nothing about the model works
    at one client and everything works at five. That makes client #2–5 an economic
    requirement, not just growth.
-3. **This is precisely the structure Outpero already uses, at a different price point.** Their
+3. **This is precisely the structure Competitor A already uses, at a different price point.** Their
    **₹1,899/employee/month recovers fixed cost per seat**, which lets their per-minute rate sit
    close to variable cost (₹3/₹5/₹7). Their effective rate therefore behaves exactly like ours:
    **₹19/min at 100 min/month, ₹7.8 at 500, ₹6.4 at 1,000, ₹5.3 at 5,000** — i.e. their "from
@@ -1085,8 +1085,8 @@ minutes**, not one client's usage:
    advertise the bundle. **Any competitive comparison must be made on effective ₹/min at a
    stated monthly volume, never on headline rates.**
 
-**What the Aug-2026 Outpero teardown adds to this model** (evidence:
-`docs/evidence/outpero-teardown-aug2026.md`): a direct competitor in our exact segment
+**What the Aug-2026 Competitor A teardown adds to this model** (evidence:
+`docs/evidence/competitor-a-teardown-aug2026.md`): a direct competitor in our exact segment
 retails at **₹3/₹5/₹7 per minute by voice tier**, which is at or below our *cost* on a
 rented engine. They achieve it by **self-orchestrating** (their own voice engine — proven
 by their mid-call cross-provider failover, which is impossible without owning the pipeline)
@@ -1098,7 +1098,7 @@ Telugu" voices are the ₹7 Premium tier**, so the ₹3.5 headline and the Telug
 mutually exclusive.
 
 **Single-vendor concentration risk (new, act on this).** We currently take *both* STT and
-TTS from Sarvam. Outpero deliberately runs two model vendors and fails over between them
+TTS from Sarvam. Competitor A deliberately runs two model vendors and fails over between them
 mid-call. Add **Cartesia Sonic as a second TTS candidate** to the pilot: Telugu (`te`) is
 supported (verified in their TTS API docs, 42 languages), and at the Scale tier
 ($299/mo ≈ 10,667 TTS-minutes → ~$0.028/TTS-min → **≈ ₹1.0–1.5 per call-minute** at our

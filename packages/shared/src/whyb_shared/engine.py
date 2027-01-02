@@ -1876,7 +1876,7 @@ _REGISTER_BULLET: Final = (
 #: (D-856). It used to be split with `CALL_INSTRUCTIONS`, which the engine reads on calls only,
 #: so the practice tests ran without half the rules the calls had and a call read several of
 #: them twice. The turn bullets answer the founder's calls of 20-22 Oct 2026 against a
-#: competitor's call he judged natural (`docs/evidence/call-quality-vs-outpero-2026-10-23.md`):
+#: competitor's call he judged natural (`docs/evidence/call-quality-vs-competitor-a-2026-10-23.md`):
 #: - "React, then ask" replaces the vendor's "never reply with only an acknowledgement and a
 #:   question", which the agent read as "skip the reaction": it asked "do you want to know the
 #:   price?" four calls running instead of reacting and saying it.

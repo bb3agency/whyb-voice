@@ -212,7 +212,7 @@ Unit tests hold the writer, the plans, the starters and the budget to the same r
   - `tests/ai_notice_introduction_test.py`;
   - `tests/script_assist_prompt_test.py` — [script_assist.py:119](apps/workers/script_assist.py);
   - `scripts/register_eval`, the register evaluation for language packs — [engine.py:4668-4670](packages/shared/src/calevate_shared/engine.py)
-- **Not run live.** D-856's register and chat evaluations were "Not measured live: no Google or engine key in the lane" — [ROADMAP D-856, line 1087](docs/ROADMAP.md); [evidence doc §10](docs/evidence/call-quality-vs-outpero-2026-10-23.md)
+- **Not run live.** D-856's register and chat evaluations were "Not measured live: no Google or engine key in the lane" — [ROADMAP D-856, line 1087](docs/ROADMAP.md); [evidence doc §10](docs/evidence/call-quality-vs-competitor-a-2026-10-23.md)
 
 ### Gaps
 - No rubric item scores sales effectiveness: value stated, close attempted, or conversion. The judge scores task correctness only.
@@ -220,12 +220,12 @@ Unit tests hold the writer, the plans, the starters and the budget to the same r
 ## 7. Known gaps recorded in docs and memories
 
 ### Cited Findings
-- **The 23 Oct comparison (D-856).** Its five calls were all trial calls placed with an inbound receptionist agent. Failure classes found: pitch-first openings, the wrong frame when ringing out, asking leave instead of telling, re-asking or guessing half answers, two questions at once, offering what nothing can do, fillers, textbook register (17 of 40 replies), double or empty closes, prices as Telugu number words (unresolved), flat stress, and missed opening audio — [call-quality-vs-outpero-2026-10-23.md §1-§4](docs/evidence/call-quality-vs-outpero-2026-10-23.md)
+- **The 23 Oct comparison (D-856).** Its five calls were all trial calls placed with an inbound receptionist agent. Failure classes found: pitch-first openings, the wrong frame when ringing out, asking leave instead of telling, re-asking or guessing half answers, two questions at once, offering what nothing can do, fillers, textbook register (17 of 40 replies), double or empty closes, prices as Telugu number words (unresolved), flat stress, and missed opening audio — [call-quality-vs-competitor-a-2026-10-23.md §1-§4](docs/evidence/call-quality-vs-competitor-a-2026-10-23.md)
 - **Open points from the same doc and memory:**
   - H5: Telugu-script loanwords, untested; it reverses an 11 Oct decision. Founder on 23 Oct: keep loanwords in Latin letters (rememory 7812aa59).
   - Default Telugu fillers: "TO BUILD".
-  - AI-notice default: "answer pending" — rememory 7812aa59; [evidence §9](docs/evidence/call-quality-vs-outpero-2026-10-23.md)
-- **Gaps from the Outpero map** (rememory a298c206, flagged SUSPECT because the sources changed since): two strictness levels only, no per-section on/off (founder: keep it that way), no JSON import/export (founder: yes), typed-only Pip (founder: yes to spoken), untyped pre-call variables (founder: yes to types), FAQ absorbed into pinned facts, and branches sent as free text.
+  - AI-notice default: "answer pending" — rememory 7812aa59; [evidence §9](docs/evidence/call-quality-vs-competitor-a-2026-10-23.md)
+- **Gaps from the Competitor A map** (rememory a298c206, flagged SUSPECT because the sources changed since): two strictness levels only, no per-section on/off (founder: keep it that way), no JSON import/export (founder: yes), typed-only Pip (founder: yes to spoken), untyped pre-call variables (founder: yes to types), FAQ absorbed into pinned facts, and branches sent as free text.
 - **Native review pending** for every trade-plan line and every te/hi notice line — [trade_playbooks.py:20-23](apps/api/agents/trade_playbooks.py); [disclosure.py:155-170](apps/api/compliance/disclosure.py)
 - **From the 30 Oct comparison:** the lead name was overwritten by the agent's name (a fix lane is running); the agent stacked its next question after answering "who is this?" — rememory 518ac2e3
 - **Default disclosure is OFF** pending review "before client traffic" — [models.py:694-699](apps/api/agents/models.py)

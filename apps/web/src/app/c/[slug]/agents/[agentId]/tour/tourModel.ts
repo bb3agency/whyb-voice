@@ -4,7 +4,7 @@
  *
  * Five steps at most. Tours longer than five finish under half the time and user-started
  * ones finish far more often than ones that start themselves (Chameleon's benchmarks,
- * VENDOR-PUBLISHED, docs/evidence/onboarding-vs-outpero-2026-10-23.md §4 item 4), so the
+ * VENDOR-PUBLISHED, docs/evidence/onboarding-vs-competitor-a-2026-10-23.md §4 item 4), so the
  * tour only ever opens because the owner asked for it.
  */
 

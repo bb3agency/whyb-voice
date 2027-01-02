@@ -1,15 +1,15 @@
-# Live call quality: our calls against Outpero's call — 23 October 2026 (D-856)
+# Live call quality: our calls against Competitor A's call — 23 October 2026 (D-856)
 
 **What this is.** Five of our real calls (Raghava Organics, Telugu, 20-22 Oct 2026) set beside one
-Outpero call the founder judged excellent (22 Oct 2026), turn by turn, scored with our own checks.
+Competitor A call the founder judged excellent (22 Oct 2026), turn by turn, scored with our own checks.
 It lists the failure classes in our calls, the root cause of each in our prompt, script or writer,
-and what D-856 changed. Related: `script-vs-outpero-2026-10-23.md` (script structure, H1-H4),
-`outpero-onboarding-2026-10-22.md` §4,
+and what D-856 changed. Related: `script-vs-competitor-a-2026-10-23.md` (script structure, H1-H4),
+`competitor-a-onboarding-2026-10-22.md` §4,
 `telugu-register-2026-10-21.md`, `docs/PROMPT-GUIDE.md`.
 
 **Evidence classes.** Every transcript is FOUNDER-RELAYED (pasted from the engine's dashboard of
-the time, ThinnestAI since retired by D-1124, our call page and Outpero's call page). Whether Outpero's agent lines are its model's text or a
-transcription of its voice is UNKNOWN; ours are the model's text as the engine stored it. Outpero's
+the time, ThinnestAI since retired by D-1124, our call page and Competitor A's call page). Whether Competitor A's agent lines are its model's text or a
+transcription of its voice is UNKNOWN; ours are the model's text as the engine stored it. Competitor A's
 in-call model, prompt and latency are UNKNOWN (the founder reports Gemini 2.5 Flash / Flash-Lite and
 replies "well under 500-600 ms", neither measured here). One competitor call is an example, not a
 measurement.
@@ -23,7 +23,7 @@ measurement.
 | C | 21 Oct 10:00 | same | trial test call | "slight interruptions" |
 | D | 22 Oct, call 1 | same, new opening line | trial test call | 8/10, "almost exactly how I wanted"; flat, robotic stress |
 | E | 22 Oct, call 2 | same | trial test call | 5/10; opening not heard, no reason given for the call |
-| O | 22 Oct | Outpero test agent (introduced itself as Sanjana), Madhav Real Estate, bulk follow-up | Outpero rang the founder | "as if a real human"; replies felt under 500-600 ms; barge-in handled well |
+| O | 22 Oct | Competitor A test agent (introduced itself as Sanjana), Madhav Real Estate, bulk follow-up | Competitor A rang the founder | "as if a real human"; replies felt under 500-600 ms; barge-in handled well |
 
 Every one of our five calls was an **outbound test call placed with an inbound receptionist agent**
 (`agents/trial_calls.py`: a trial test call may use any ready agent and opens with its usual
@@ -49,7 +49,7 @@ lines only, no number).
 Words in ours (replies holding each): మరియు 7, ధర 6, వివరాలు 3, అమ్ముతాము 3, సహజంగా 1, నాణ్యత, పరిమాణం, అవసరం,
 సమాచారం, క్షమించండి 1 each.
 
-**What the numbers say.** Outpero's replies are not shorter than ours: its median is 124 characters
+**What the numbers say.** Competitor A's replies are not shorter than ours: its median is 124 characters
 and our own length check fails 7 of its 10 replies. Length is not where we lose. What differs is
 what a turn does (§3). Our "one question a turn" check also failed 6 of its 10 replies, most of them
 one question said twice ("which area? any particular area in mind?") or one question with its
@@ -248,7 +248,7 @@ speaker's review like the rest of `spoken_style.json`. A third job ("call my lis
 
 ## 9. Hypotheses and founder questions
 
-- **H5 (new).** Outpero writes English loanwords in Telugu script; we require English letters. If
+- **H5 (new).** Competitor A writes English loanwords in Telugu script; we require English letters. If
   the Latin-letter rule pushes the model to the native word (మరియు, వివరాలు) rather than a script
   switch, a variant that allows Telugu-script loanwords would cut textbook words. Testable with
   `register_eval` once a variant is added; Cartesia's reading of Telugu-script loanwords would need

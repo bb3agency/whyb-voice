@@ -1,4 +1,4 @@
-# Outpero's built-in AI, tested 28 Nov 2026
+# Competitor A's built-in AI, tested 28 Nov 2026
 
 ## 1. Rehearse (typed call), employee "Tarun" (Rytu Khata install script), ₹0.20/message, 7 messages
 Opening shown: "హలో అండి, తో మాట్లాడుతున్నానా?" — the {Lead Name} variable is blank in a rehearsal

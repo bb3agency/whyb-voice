@@ -38,7 +38,7 @@ The only ranked survey data on Indian SMB AI concerns (Salesforce) puts security
   - regional-language surcharges of ₹1–3/min;
   - onboarding fees of ₹1–10L. — [caller.digital pricing](https://caller.digital/voice-ai-pricing-india)
 - VENDOR-CLAIM (MyOperator, analysis of 200+ live agents, updated 24 Oct 2026). On staff job loss, it frames AI as "not about replacing humans": the three case studies added zero headcount and moved staff to judgement work. It runs no survey of owner or staff fears. — [MyOperator](https://myoperator.com/blog/how-indian-smbs-use-ai-agents-2026-myoperator-deployments)
-- VENDOR-CLAIM (Outpero, 14 Oct 2026). Positions a hybrid model: AI for repetitive, time-critical calls and humans for novel, negotiation or complaint calls. — [Outpero cost blog](https://www.outpero.com/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
+- VENDOR-CLAIM (Competitor A, 14 Oct 2026). Positions a hybrid model: AI for repetitive, time-critical calls and humans for novel, negotiation or complaint calls. — [Competitor A cost blog](https://www.competitor-a.example/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
 - VENDOR-CLAIM (caller.digital FAQ). Calls the objection "Our customers won't accept AI" outdated in 2026. This is a sales claim. — [caller.digital FAQ](https://caller.digital/blog/voice-ai-india-faq-50-questions-2026)
 
 ### Inferences
@@ -91,12 +91,12 @@ Telugu AI-calling competitors converge on four frames:
 Adjacent SMB SaaS (Khatabook, Vyapar) grew on vernacular-first design, WhatsApp-native workflows, word-of-mouth between merchants, and freemium. Most of the adjacent evidence is secondary.
 
 ### Cited Findings
-- VENDOR-CLAIM (Outpero, 14 Oct 2026). Its frames:
+- VENDOR-CLAIM (Competitor A, 14 Oct 2026). Its frames:
   - "AI employees";
   - the fair comparison is cost per covered hour, not one salary;
   - recruitment of ₹5k–20k per hire, 2–6 week ramp-up, attrition;
   - a 30-second callback, conceding it depends on how fast the lead source delivers;
-  - everyday spoken Telugu with English switching, and callers never asked to choose a language. — [Outpero](https://www.outpero.com/blog/telugu-ai-voice-agent-vs-human-telecaller-cost); [Outpero Telugu page](https://outpero.com/telugu-ai-voice-agents)
+  - everyday spoken Telugu with English switching, and callers never asked to choose a language. — [Competitor A](https://www.competitor-a.example/blog/telugu-ai-voice-agent-vs-human-telecaller-cost); [Competitor A Telugu page](https://competitor-a.example/telugu-ai-voice-agents)
 - VENDOR-CLAIM. Low-price anchors:
   - NaCaller "from ₹3/min", no setup fee, 10 languages — [NaCaller](https://nacaller.com/)
   - Resonera ₹5/min flat plus 100 free minutes a month — [Resonera](https://resonera.ai/ai-calling-in/telugu)
@@ -123,7 +123,7 @@ Vendors offer sample calls, free credits or minutes, and live demos. Buyer guide
 
 ### Cited Findings
 - VENDOR-CLAIM. Formats on offer:
-  - Outpero: "Hear sample calls", 50 free credits with no card, "Talk to us"; no public demo number on the cost page. — [Outpero](https://www.outpero.com/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
+  - Competitor A: "Hear sample calls", 50 free credits with no card, "Talk to us"; no public demo number on the cost page. — [Competitor A](https://www.competitor-a.example/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
   - Resonera: 100 free minutes a month. — [Resonera](https://resonera.ai/ai-calling-in/telugu)
 - OPINION (JoyzAI buyer's guide). Test with real customers or representative sample calls, interrupt mid-sentence, and measure qualification rate, escalation rate and cost per qualified lead. — [JoyzAI](https://joyz.ai/blog/best-ai-voice-calling-agent-in-telugu/)
 - OPINION (caller.digital). Buyers should insist on a 30-day pilot and a walk-away clause within 60 days. — [caller.digital](https://caller.digital/voice-ai-pricing-india)
@@ -138,11 +138,11 @@ Vendors offer sample calls, free credits or minutes, and live demos. Buyer guide
 ## 5. Pricing perception: per-minute vs flat vs outcome, telecaller comparison, GST
 
 ### Takeaway
-Telugu-capable AI calling is listed at about ₹3–6/min (vendor price pages). Hyderabad telecallers earn about ₹12k–20k/month fixed pay (job boards). Competitors therefore anchor on "₹10–13k of AI vs ₹18k+ per human". Vendors add the hidden-fee fear to that anchor. Outpero shows 18% GST explicitly. There is no survey of owner preference between per-minute, flat and outcome pricing.
+Telugu-capable AI calling is listed at about ₹3–6/min (vendor price pages). Hyderabad telecallers earn about ₹12k–20k/month fixed pay (job boards). Competitors therefore anchor on "₹10–13k of AI vs ₹18k+ per human". Vendors add the hidden-fee fear to that anchor. Competitor A shows 18% GST explicitly. There is no survey of owner preference between per-minute, flat and outcome pricing.
 
 ### Cited Findings
 - JOB-BOARD DATA (WorkIndia, 2026 Hyderabad listings). Telecaller fixed pay is about ₹12k–15k for freshers and ₹15k–20k with 1+ years. Collection roles pay more. — [WorkIndia](https://www.workindia.in/telecalling-jobs-in-s-r-nagar-hyderabad/)
-- VENDOR-CLAIM (Outpero). Its worked example: 2,000 min × ₹5 + ₹649 number = ₹10,649 before GST, about ₹12,566 with 18% GST. It compares this with ₹18k per telecaller, or ₹36k–54k for 2–3 hires. Premium voices are ₹6.8/min. — [Outpero](https://www.outpero.com/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
+- VENDOR-CLAIM (Competitor A). Its worked example: 2,000 min × ₹5 + ₹649 number = ₹10,649 before GST, about ₹12,566 with 18% GST. It compares this with ₹18k per telecaller, or ₹36k–54k for 2–3 hires. Premium voices are ₹6.8/min. — [Competitor A](https://www.competitor-a.example/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
 - VENDOR-CLAIM. Other price points:
   - JoyzAI ₹4/min + ₹1,100/month number + ₹10,000 setup;
   - Sarvam ₹3.50/min;
@@ -157,7 +157,7 @@ Telugu-capable AI calling is listed at about ₹3–6/min (vendor price pages). 
 - OPINION (Mewayz, unsourced). A ₹3,999/month subscription is 2.5–8% of a tier-2/3 owner's personal draw. — [Mewayz](https://mewayz.com/blog/how-indian-smbs-buy-software-2026)
 
 ### Inferences
-- Calevate's ₹4.50–6.00/min sits at the upper middle of listed Telugu rates, so pure price is not a winning frame. Two things are defensible: "no monthly fee, no number fee, no setup fee" as a fact-check against fees vendors list (JoyzAI's ₹10k setup, Outpero's ₹649/month number), and the all-in, GST-shown total. Whether Calevate charges a number fee was not verified here, so check before claiming it.
+- Calevate's ₹4.50–6.00/min sits at the upper middle of listed Telugu rates, so pure price is not a winning frame. Two things are defensible: "no monthly fee, no number fee, no setup fee" as a fact-check against fees vendors list (JoyzAI's ₹10k setup, Competitor A's ₹649/month number), and the all-in, GST-shown total. Whether Calevate charges a number fee was not verified here, so check before claiming it.
 - The telecaller comparison only holds at the right volume. At ₹5/min, ₹15k buys 3,000 minutes. An owner whose volume is 500 minutes a month is comparing ₹2,500 with a salary. That frame helps for low-volume shops too, but as "cheaper than a part-timer", not "replaces an employee".
 
 ### Gaps
@@ -197,14 +197,14 @@ Calevate's compliance and disclosure choices line up with the strongest consumer
   - compliance is a top SMB AI concern — [CRN India](https://www.crn.in/?p=68989)
 - **Option C, "Pay only for minutes used, the total shown with GST":** a transparent price as the answer to the hidden-fee fear vendors themselves name.
   - the 2–4× hidden-cost claim and the list of fees — [caller.digital](https://caller.digital/voice-ai-pricing-india)
-  - setup and number fees at competitors — [JoyzAI](https://joyz.ai/blog/best-ai-voice-calling-agent-in-telugu/); [Outpero](https://www.outpero.com/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
+  - setup and number fees at competitors — [JoyzAI](https://joyz.ai/blog/best-ai-voice-calling-agent-in-telugu/); [Competitor A](https://www.competitor-a.example/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
 - **Option D, "Your staff do the closing; the agent does the first call and the follow-ups":** a hybrid model, not replacement.
   - zero added headcount in the case studies — [MyOperator](https://myoperator.com/blog/how-indian-smbs-use-ai-agents-2026-myoperator-deployments)
-  - hybrid framing — [Outpero](https://www.outpero.com/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
+  - hybrid framing — [Competitor A](https://www.competitor-a.example/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
   - 55% of Indians expect AI to help jobs — [Ipsos](https://www.ipsos.com/en-in/trust-and-transparency-emerge-key-cornerstones-ai-usage-among-indians-ipsos-ai-monitor-2025)
 - **Proof elements:**
   - a Telugu demo the owner calls and can interrupt — [JoyzAI](https://joyz.ai/blog/best-ai-voice-calling-agent-in-telugu/)
-  - free trial minutes, as competitors offer — [Resonera](https://resonera.ai/ai-calling-in/telugu); [Outpero](https://www.outpero.com/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
+  - free trial minutes, as competitors offer — [Resonera](https://resonera.ai/ai-calling-in/telugu); [Competitor A](https://www.competitor-a.example/blog/telugu-ai-voice-agent-vs-human-telecaller-cost)
   - a same-trade peer case study, after Khatabook's word-of-mouth — [Inc42](https://inc42.com/startups/sequoia-surge-backed-khatabook-is-helping-indian-shopkeepers-get-cashback/)
   - a per-business rupee calculator against a ₹12–20k telecaller — [WorkIndia](https://www.workindia.in/telecalling-jobs-in-s-r-nagar-hyderabad/)
 

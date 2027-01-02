@@ -93,7 +93,7 @@ describe("the lane C5 public pages", () => {
     // `/trust` quotes the claims it refuses, in its own section; the bans run on the rest.
     const refusals = container.querySelector("#not-claimed")?.textContent ?? "";
     const text = mainText(container).replace(refusals, "");
-    expect(text).not.toMatch(/outpero/i);
+    expect(text).not.toMatch(/competitor[ -]a\b/i);
     expect(text).not.toMatch(/\bworkspaces?\b/i);
     expect(text).not.toMatch(/trusted by|case study|testimonial|\d+\+?\s*(businesses|clients|customers)\b/i);
     expect(text).not.toMatch(/\b(best|leading|#1|number one|guaranteed)\b/i);
@@ -261,7 +261,7 @@ describe("the compare pages, held for counsel (K-3)", () => {
     const { container } = render(await ComparePage({ params: Promise.resolve({ slug }) }));
     const text = mainText(container);
     expect(text).toMatch(/Draft for review/);
-    expect(text).not.toMatch(/outpero|bolna|exotel/i);
+    expect(text).not.toMatch(/competitor[ -]a\b|bolna|exotel/i);
     expect(text).toMatch(/to be checked again by/);
     // Every cell about the alternative is a question.
     for (const row of COMPARE_COPY.find((page) => page.slug === slug)?.rows ?? []) {

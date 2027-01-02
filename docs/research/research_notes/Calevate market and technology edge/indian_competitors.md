@@ -2,12 +2,12 @@
 
 All pages were read on 30 Oct 2026 unless a different date is given. "CLAIM" marks a vendor's marketing statement that nobody has measured. "SNIPPET" means the figure came only from a search-engine summary and the full page was not read, usually because it returned 403. Prices exclude GST unless stated. UNKNOWN means the vendor does not publish the figure.
 
-Coverage note: I read the primary pricing pages of Bolna, Ringg, Sarvam, Smallest.ai, Outpero and OmniDimension (the last as a snippet), plus Gnani's homepage. I did not read primary pages for Exotel, Ozonetel, Knowlarity, Haptik, Yellow.ai, SquadStack, Rezo, Subverse, CallHippo, Convin, Unpod, Vocallabs, VoiceGenie or Superbot. Their figures below come from third-party or competitor-authored sources and are labelled that way.
+Coverage note: I read the primary pricing pages of Bolna, Ringg, Sarvam, Smallest.ai, Competitor A and OmniDimension (the last as a snippet), plus Gnani's homepage. I did not read primary pages for Exotel, Ozonetel, Knowlarity, Haptik, Yellow.ai, SquadStack, Rezo, Subverse, CallHippo, Convin, Unpod, Vocallabs, VoiceGenie or Superbot. Their figures below come from third-party or competitor-authored sources and are labelled that way.
 
 ## 1. Who the players are, and SMB vs enterprise
 
 ### Takeaway
-The products an Indian SMB can actually sign up for themselves are Bolna, Ringg, Sarvam's voice agents, Smallest.ai Atoms, OmniDimension, Outpero, Vyora and Bolti. Gnani, Haptik, Yellow.ai, SquadStack, Exotel, Ozonetel and MyOperator are sold through sales teams and pitched at enterprise or mid-market buyers. Most of the self-serve tools are developer-flavoured builders. Only Outpero, Vyora and Calevate package the product as a business tool for a non-technical SMB owner.
+The products an Indian SMB can actually sign up for themselves are Bolna, Ringg, Sarvam's voice agents, Smallest.ai Atoms, OmniDimension, Competitor A, Vyora and Bolti. Gnani, Haptik, Yellow.ai, SquadStack, Exotel, Ozonetel and MyOperator are sold through sales teams and pitched at enterprise or mid-market buyers. Most of the self-serve tools are developer-flavoured builders. Only Competitor A, Vyora and Calevate package the product as a business tool for a non-technical SMB owner.
 
 ### Cited Findings
 - **Bolna** (Bengaluru, founded 2024, YC):
@@ -34,7 +34,7 @@ The products an Indian SMB can actually sign up for themselves are Bolna, Ringg,
   - Closed the first tranche of a $300M Series B at a $1.5B valuation on 15 Jun 2026, led by HCLTech and Bessemer. Source: [Ravan.ai](https://www.ravan.ai/blog/india-voice-ai-in-2026-market-leaders-government-initiatives-and-what-comes-next), secondary, SNIPPET.
   - Its voice-agent platform is now self-serve, with published plans from pay-as-you-go up to ₹1,99,999 a month. [Sarvam docs pricing](https://docs.sarvam.ai/voice-agents/pricing.md)
   - Inc42 reported that it was opening the agents platform to public use. [Inc42](https://inc42.com/buzz/exclusive-sarvam-ai-to-open-voice-ai-agents-platform-for-public-use/) (SNIPPET, date not read)
-- **Outpero** (OpenDG, Hyderabad): self-serve, per-minute, no monthly fee. Changes are in §2. [outpero.com/pricing](https://www.outpero.com/pricing)
+- **Competitor A** (Hyderabad): self-serve, per-minute, no monthly fee. Changes are in §2. [competitor-a.example/pricing](https://www.competitor-a.example/pricing)
 - **OmniDimension**: self-serve, priced in USD with a free tier, monthly plans from $20, and an India SEO blog. [omnidim.io/pricing](https://omnidim.io/pricing) (SNIPPET)
 - **Vyora AI**:
   - A no-code outbound-calling platform "for Indian SMBs" in 8 regional languages, starting at ₹799 a month. [Capterra IN](https://www.capterra.in/software/1103158/vyora-ai)
@@ -66,7 +66,7 @@ The products an Indian SMB can actually sign up for themselves are Bolna, Ringg,
 
 ### Inferences
 - The enterprise players (Gnani, Haptik, Yellow, SquadStack, Ozonetel) are not real alternatives for a 1–20 seat Telugu SMB. Their sales cycles, quotes and FDE-led deployments price SMBs out.
-- The real SMB fight is with the self-serve builders (Bolna, Ringg, Sarvam, Smallest, OmniDimension, Bolti) and the SMB-packaged tools (Outpero, Vyora, MyOperator).
+- The real SMB fight is with the self-serve builders (Bolna, Ringg, Sarvam, Smallest, OmniDimension, Bolti) and the SMB-packaged tools (Competitor A, Vyora, MyOperator).
 - The builders need someone to write prompts and wire up telephony. That is the gap Calevate's "business tool" packaging addresses.
 - Sarvam is the most dangerous on price and Telugu. It is an Indian-language specialist with self-serve rates of ₹3.00–3.50 a minute.
 
@@ -77,7 +77,7 @@ The products an Indian SMB can actually sign up for themselves are Bolna, Ringg,
 ## 2. Published pricing (INR), trials, numbers and concurrency
 
 ### Takeaway
-Self-serve headline rates now cluster between ₹3 and ₹6 a minute. Sarvam is the cheapest with Telugu included, at ₹3.50 pay-as-you-go plus ₹0.40 a minute of telephony and ₹59 per number. Calevate's Clear at ₹4.50 is mid-pack. Studio at ₹6.00 matches Ringg and Bolti, and the Pilot rates of Bolna and Sarvam undercut it. Outpero has added a Custom tier from ₹3.5 a minute and 50 free credits.
+Self-serve headline rates now cluster between ₹3 and ₹6 a minute. Sarvam is the cheapest with Telugu included, at ₹3.50 pay-as-you-go plus ₹0.40 a minute of telephony and ₹59 per number. Calevate's Clear at ₹4.50 is mid-pack. Studio at ₹6.00 matches Ringg and Bolti, and the Pilot rates of Bolna and Sarvam undercut it. Competitor A has added a Custom tier from ₹3.5 a minute and 50 free credits.
 
 ### Cited Findings
 
@@ -86,7 +86,7 @@ Self-serve headline rates now cluster between ₹3 and ₹6 a minute. Sarvam is 
 | **Sarvam voice agents** | PAYG ₹3.50; Pro ₹3.25; Growth ₹3.15; Business ₹3.00; Enterprise custom (2 lakh+ min) | PAYG none; Pro ₹9,999, Growth ₹49,999 and Business ₹1,99,999 minimums, each returned in full as credits | Extra: Sarvam/Vobiz ₹0.20 per 30s pulse; BYO telephony free (Exotel, Smartflo, Plivo, Twilio, Vobiz, InTalk, Pulse); forward to PSTN ₹0.40 per 30s | ₹59 per 30 days | 4 / 10 / 30 / 200 | Not stated | [docs.sarvam.ai](https://docs.sarvam.ai/voice-agents/pricing.md) |
 | **Bolna** | PAYG $0.06 (₹5.52), down to about ₹4.15 on large top-ups; Pilots about 4.2¢ (~₹4) for 12,000 min at $500, about 4.6¢ for 6,500 min at $300 | None; credits from $10 to $5,000; Pilots is one-time and carries over | Extra, per minute, amount not shown | UNKNOWN | Pilots: 25 | $5 credits | [bolna.ai/pricing](https://www.bolna.ai/pricing) |
 | **Ringg AI** | ₹6 per connected minute ($0.10); WhatsApp/chat ₹2 per 5-min session | None (PAYG); committed plans on request | Ringg telephony included; BYO allowed | ₹499/month | 5 included; +5 for ₹1,995 | Free credits, amount not stated | [ringg.ai/pricing.md](https://www.ringg.ai/pricing.md) |
-| **Outpero** | Standard ₹5; Premium ₹6.8; Custom from ₹3.5 (high volume, sales) | None; no setup fee | Included in the number fee | ₹649/month incl. 1 channel; extra channel ₹649/month | 1 per channel | 50 free credits, no card | [outpero.com/pricing](https://www.outpero.com/pricing) |
+| **Competitor A** | Standard ₹5; Premium ₹6.8; Custom from ₹3.5 (high volume, sales) | None; no setup fee | Included in the number fee | ₹649/month incl. 1 channel; extra channel ₹649/month | 1 per channel | 50 free credits, no card | [competitor-a.example/pricing](https://www.competitor-a.example/pricing) |
 | **Smallest.ai Atoms** | $0.09–$0.21/min by model choice, plus $0.01/min hosting; Enterprise "as low as" $0.05; no INR list | None (PAYG); AWS Marketplace shows a $1,999/month plan with ~16,667 min | BYO at cost | $10/month | 20 (PAYG, not expandable) | $10 credits | [smallest.ai/pricing](https://smallest.ai/pricing); [AWS](https://aws.amazon.com/marketplace/pp/prodview-zny27wjkv6tu2) |
 | **OmniDimension** | $0.063 (Starter), $0.06 (Jump Starter), $0.056 (Growth); Enterprise to $0.035; own blog says "as low as ₹3.5" | $20 / $50 / $200 a month | UNKNOWN | ~$5/month (third-party) | Extra slot $6.74/month (third-party) | 20 free minutes | [omnidim.io/pricing](https://omnidim.io/pricing) (SNIPPET) |
 | **Bolti** | ₹6 | No minimum | BYO SIP | UNKNOWN | UNKNOWN | 50 min | [MyOperator](https://myoperator.com/blog/top-10-voice-ai-agents-india-2026) |
@@ -110,13 +110,13 @@ Further pricing findings:
 ### Inferences
 - **All-in comparison** (my arithmetic from the published pages, approximate):
   - Sarvam PAYG with its own telephony is about ₹3.50 + ₹0.40 = ₹3.90 a minute, before 60-second rounding and GST.
-  - On a 1.5-minute call, Sarvam bills 2 agent minutes, so about ₹7.80 a call. Ringg (per-second billing) and Outpero (connected talk-time) come out lower per call.
+  - On a 1.5-minute call, Sarvam bills 2 agent minutes, so about ₹7.80 a call. Ringg (per-second billing) and Competitor A (connected talk-time) come out lower per call.
   - Per-second versus 60-second pulse billing is a real differentiator for short SMB calls. Calevate should state its own billing pulse.
-- **Number rental**: Sarvam ₹59, Ringg ₹499, Outpero ₹649, Smallest $10. Calevate's number price is a lever against Outpero and Ringg.
+- **Number rental**: Sarvam ₹59, Ringg ₹499, Competitor A ₹649, Smallest $10. Calevate's number price is a lever against Competitor A and Ringg.
 - **Where Calevate sits**:
-  - Clear at ₹4.50 is cheaper than Bolna PAYG (₹5.52 plus telephony), Outpero Standard (₹5) and Ringg (₹6).
-  - It is dearer than Sarvam (about ₹3.90 all-in) and than Bolna Pilots and Outpero Custom (about ₹3.5–4).
-  - Studio at ₹6.00 is priced against Outpero Premium (₹6.8), so it undercuts the closest premium competitor by ₹0.80.
+  - Clear at ₹4.50 is cheaper than Bolna PAYG (₹5.52 plus telephony), Competitor A Standard (₹5) and Ringg (₹6).
+  - It is dearer than Sarvam (about ₹3.90 all-in) and than Bolna Pilots and Competitor A Custom (about ₹3.5–4).
+  - Studio at ₹6.00 is priced against Competitor A Premium (₹6.8), so it undercuts the closest premium competitor by ₹0.80.
 
 ### Gaps
 - Bolna's telephony per-minute rate and number rental are not shown.
@@ -128,15 +128,15 @@ Further pricing findings:
 ## 3. Features: inbound/outbound, campaigns, WhatsApp, CRM, workflows, Telugu, cloning, transfer, latency
 
 ### Takeaway
-Telugu is now table stakes: Bolna, Ringg, Sarvam, Outpero, Bolti, MyOperator and Gnani all list it. WhatsApp is bundled by Outpero and Ringg (as a separate ₹2 product) and by MyOperator, and Sarvam offers it only on Enterprise. Few self-serve tools advertise a built-in CRM with lead extraction. Latency figures are all vendor CLAIMS.
+Telugu is now table stakes: Bolna, Ringg, Sarvam, Competitor A, Bolti, MyOperator and Gnani all list it. WhatsApp is bundled by Competitor A and Ringg (as a separate ₹2 product) and by MyOperator, and Sarvam offers it only on Enterprise. Few self-serve tools advertise a built-in CRM with lead extraction. Latency figures are all vendor CLAIMS.
 
 ### Cited Findings
-- **Outpero**:
+- **Competitor A**:
   - Every tier includes instant leads and bulk campaigns, inbound, caller memory, in-call actions, WhatsApp, calendar and custom API integrations, recordings, summaries and captured fields, and auto-retries and callbacks.
   - It supports 7 languages, named as Tamil, Telugu, Kannada, Malayalam, Hindi and Marathi (the seventh is not named).
   - Its page does not mention a CRM.
   - Its worked example: 2,000 calls × 1.5 min costs about ₹15,649 plus GST, about ₹8 a call.
-  - Source: [outpero.com/pricing](https://www.outpero.com/pricing)
+  - Source: [competitor-a.example/pricing](https://www.competitor-a.example/pricing)
 - **Sarvam**:
   - Supports 11 Indian languages plus English, including Telugu, with code-mixed speech.
   - Workflows, WhatsApp campaigns, custom tool authoring and forward-deployed engineers are Enterprise only.
@@ -168,7 +168,7 @@ Telugu is now table stakes: Bolna, Ringg, Sarvam, Outpero, Bolti, MyOperator and
 - **Hindi latency anecdote**: one write-up measured about 800ms per turn in English versus 2.5–4s per turn in Hindi before switching to Sarvam streaming. This is a single anecdote. [growwstacks](https://growwstacks.com/blog/sarvam-ai-tts-stt-voice-agent-test)
 
 ### Inferences
-- **Calevate's distinct bundle**: CRM with schema-driven lead extraction, plus WhatsApp follow-ups, plus instant new-lead calls, at no monthly fee, in Telugu. None of the self-serve builders publishes that combination. Outpero is closest, but its page names no CRM.
+- **Calevate's distinct bundle**: CRM with schema-driven lead extraction, plus WhatsApp follow-ups, plus instant new-lead calls, at no monthly fee, in Telugu. None of the self-serve builders publishes that combination. Competitor A is closest, but its page names no CRM.
 - **What competitors offer that Calevate may not**:
   - Gnani: voice biometrics, on-prem deployment.
   - Ringg: chat and browser agents, and an evals product.
@@ -207,5 +207,5 @@ Independent user reviews are scarce. G2 returned 403, Capterra listings show 0 r
 
 ### Gaps
 - No primary G2, Capterra or Reddit reviews were read: G2 returned 403 and Capterra has 0 ratings.
-- Complaints about Outpero, Sarvam agents, Bolna and Ringg could not be sourced independently.
+- Complaints about Competitor A, Sarvam agents, Bolna and Ringg could not be sourced independently.
 - To close this, someone needs to read G2, Capterra, Reddit and LinkedIn directly in a browser, or run test calls on each product.

@@ -1,9 +1,9 @@
 # Redesign, 28 Nov 2026: plan
 
-Why: the founder built the same agent on Outpero and on WHYB Voice side by side on 28 Nov
+Why: the founder built the same agent on Competitor A and on WHYB Voice side by side on 28 Nov
 2026 and agreed with seven criticisms (first screen, one home per agent, the campaign
 wall, the trial sidebar, builder jargon, tour and voice prices, colour). Evidence:
-`docs/evidence/outpero-vs-calevate-2026-11-28/LOG.md`.
+`docs/evidence/competitor-a-vs-calevate-2026-11-28/LOG.md`.
 
 This plan **evolves REDESIGN-2** (`docs/design/REDESIGN-2.md`, approved 10 Oct 2026); it
 does not replace it.
@@ -280,7 +280,7 @@ The first-run result screen keeps linking with `?tour=1`.
 ## 8. Colour
 
 **Decided: A, "Khata ledger"** (28 Nov 2026; tokens, roles, ratios and what is left for each lane are in `COLOUR-OPTIONS.md`). Background: the founder rejected "forest green + warm off-white + warm accent" on 28 Nov as
-too close to Outpero's structure (off-white + grey + one strong hue). The tokens in
+too close to Competitor A's structure (off-white + grey + one strong hue). The tokens in
 `globals.css` now carry the ledger palette. Fixed already:
 
 * Light only (D-471). No large dark panels (founder, 23 Oct 2026: "something light not

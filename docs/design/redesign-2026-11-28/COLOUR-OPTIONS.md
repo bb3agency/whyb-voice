@@ -1,14 +1,14 @@
 # Colour direction (28 Nov 2026)
 
 Status: **DECIDED — A, "Khata ledger"**. Decided by Claude on 28 Nov 2026 under the founder's
-rule of the same day ("be creative, never copy Outpero, don't ask — decide"; rememory 729dfe15).
+rule of the same day ("be creative, never copy Competitor A, don't ask — decide"; rememory 729dfe15).
 Built in `apps/web/src/app/globals.css`.
 
 ## Why the colours changed
-Founder, 28 Nov 2026, after building the same agent on Outpero and WHYB Voice side by side
-(docs/evidence/outpero-vs-calevate-2026-11-28/): "we are lacking proper colours … it's white and
-green only". He said not to copy Outpero ("we can be creative") and rejected "forest green + warm
-off-white + warm accent" as the same structure as Outpero's (off-white + grey + one strong hue).
+Founder, 28 Nov 2026, after building the same agent on Competitor A and WHYB Voice side by side
+(docs/evidence/competitor-a-vs-calevate-2026-11-28/): "we are lacking proper colours … it's white and
+green only". He said not to copy Competitor A ("we can be creative") and rejected "forest green + warm
+off-white + warm accent" as the same structure as Competitor A's (off-white + grey + one strong hue).
 
 Binding earlier decisions the palette keeps:
 - No large dark panels anywhere (founder, 23 Oct 2026, rememory f0b9ae8b).

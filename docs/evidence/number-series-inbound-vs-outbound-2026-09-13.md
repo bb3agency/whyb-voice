@@ -146,16 +146,16 @@ buys a proper 10-digit number" is ambiguous, and the ambiguity is the entire que
 ordinary 10-digit mobile is the practice TRAI's own Press Release 11/2025 §4(c) describes the
 amendment as restricting. Neither may be written down anywhere as our compliance basis.
 
-#### 2.6.2 Outpero DOES use ordinary 10-digit numbers — what that proves, and what it does not
+#### 2.6.2 Competitor A DOES use ordinary 10-digit numbers — what that proves, and what it does not
 
-> ⚠ **This clause said the opposite for a few hours and was wrong.** It read that Outpero's use
+> ⚠ **This clause said the opposite for a few hours and was wrong.** It read that Competitor A's use
 > of ordinary numbers was *"not established from their public material"*, that the `+91 98765…`
 > on their site was an inbound display rather than a proven outbound CLI, and that their
 > conversational inbound product was *"coming soon"*. That was an accurate description of their
 > **marketing pages** and a poor description of **reality** — and preferring a document over a
 > witness is the failure this rule set usually points the other way.
 
-**FOUNDER-OBSERVED, 13 Sep 2026:** the founder has used Outpero's product directly, **both
+**FOUNDER-OBSERVED, 13 Sep 2026:** the founder has used Competitor A's product directly, **both
 inbound and outbound**, and both legs present **ordinary 10-digit Indian numbers**. Their
 conversational inbound answering is live, not forthcoming.
 
@@ -172,7 +172,7 @@ from a vendor's own web copy. Three things follow, and they are worth having:
 **And the distinction this clause was written to protect survives intact: vendor behaviour is
 not regulatory authority.** What the founder observed proves the **carrier permits the traffic**
 — which is exactly what §2.6's transition gap predicts and which materially de-risks our build.
-It does not establish that the traffic is compliant, who Outpero's registered Principal Entity
+It does not establish that the traffic is compliant, who Competitor A's registered Principal Entity
 is, whether their customers hold PE registrations, or what authority their carrier relies on.
 
 So it changes the engineering risk and not the legal question. `docs/TRD.md` §10 refuses this

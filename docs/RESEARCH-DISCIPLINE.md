@@ -47,7 +47,7 @@ Mixing layers produces a **~4× error**. This is not hypothetical — it happene
 **R6 — Never compare on headline per-minute rates.** Always compute **effective ₹/min at a
 stated monthly volume**, with fixed monthly costs amortised in. Monthly floors dominate at
 launch volume. This applies to **our own marketing copy too**, not just to competitors — we
-criticised Outpero for advertising "from ₹3.5/min" while omitting their ₹1,899/mo fee, so we
+criticised Competitor A for advertising "from ₹3.5/min" while omitting their ₹1,899/mo fee, so we
 do not get to do the same thing.
 
 **R7 — An inference stated confidently in conversation is the same error as stating it in a
@@ -65,10 +65,10 @@ Recorded because each was caught by the founder, not by me.
 | 1 | Reported "zero Bolna claims survived verification" as a footnote, implying weakness | It was a **coverage gap in that research run**. A direct fetch of bolna.ai afterwards surfaced 5 named case studies with metrics that changed the evidence base. → **R2** |
 | 2 | Injected a named open-source framework as "the fallback engine" across seven docs | **No fallback engine is designated.** Engine risk is carried by the VoiceEngine adapter contract + conformance suite. Own orchestration appears only in D-02's phase-2 trajectory. Founder correction — do not re-add. |
 | 3 | Treated Telugu quality as a platform differentiator | Under BYOK the models are identical across platforms, so it isn't one — **except** turn detection, which is orchestration-layer. → **R4** |
-| 4 | Claimed "Outpero self-orchestrates and pays no platform fee" as fact | **Retracted.** It was inferred from their security page + mid-call failover. Their TTS trio (Sarvam/Smallest/Cartesia) exactly matches Bolna's supported-provider list, which is equally consistent with them *being a customer*. Their orchestration layer is **UNKNOWN**. → **R7** |
+| 4 | Claimed "Competitor A self-orchestrates and pays no platform fee" as fact | **Retracted.** It was inferred from their security page + mid-call failover. Their TTS trio (Sarvam/Smallest/Cartesia) exactly matches Bolna's supported-provider list, which is equally consistent with them *being a customer*. Their orchestration layer is **UNKNOWN**. → **R7** |
 | 5 | Guessed their premium tier was a cloned Sarvam voice | Their shipped JS says otherwise: `value:sarvam_per_min`, `standard:smallest_per_min`, `premium:cartesia_per_min`. **Sarvam is their cheapest tier.** Read the code before theorising. |
 | 6 | Compared Cartesia Line's $0.06 against Vapi's $0.05 as equivalent | Vapi's is an orchestration tax *on top of* model spend; Line's bundles models. **"Appears to" resolved to CONFIRMED (Aug 2026, D-88)**: Line's LLM is BYOK via LiteLLM but Ink 2 (STT) and Sonic 3.5 (TTS) have no swap interface — from Cartesia's own Line SDK README, which is first-party where their docs site is unreachable from our build environment. The lesson survives the confirmation: the error was comparing the numbers before establishing the layer. → **R5** |
-| 7 | Amortised Outpero's monthly fee into their effective rate but left **our** fixed costs outside ours | Applied the same rule to ourselves (TRD §10.2) — and it revealed that D-11's ₹6–8/min overage is below true cost under ~5,000 platform min/month. → **R6** |
+| 7 | Amortised Competitor A's monthly fee into their effective rate but left **our** fixed costs outside ours | Applied the same rule to ourselves (TRD §10.2) — and it revealed that D-11's ₹6–8/min overage is below true cost under ~5,000 platform min/month. → **R6** |
 | 8 | Recorded "Sarvam's v2 TTS model is discontinued" (D-20) | Wrong — that came from *ThinnestAI's* model listing, not Sarvam's. v2 is live at **half** the v3 price (D-35). Read the vendor's own rate card, not a reseller's. |
 
 ---
@@ -94,7 +94,7 @@ Derived from what ThinnestAI failed and Bolna passed:
 - **Responsiveness** — open two threads (technical + commercial) and time the replies. *This
   is the gate ThinnestAI failed; a good product with unresponsive people is the same trap.*
 - **Commercials in writing** — the actual number, not a range in a sales call
-- **SLA vs Terms** — check the contract against the marketing. Outpero advertises "99.9%
+- **SLA vs Terms** — check the contract against the marketing. Competitor A advertises "99.9%
   Uptime SLA" in three places while Terms §9 disclaims any availability guarantee and §11
   caps liability at 3 months of fees — the same cap that helped disqualify ThinnestAI
 - **Exit terms** — data export, deletion with proof, notice period
@@ -111,9 +111,9 @@ of a competitor is only usable once client #1 plus published QA reports exist.
   when marketing and docs did not. Their legal pages deliberately withhold sub-processor names.
 - **Know what a source can and cannot prove.** A client bundle can never reveal a voice
   platform's orchestrator — calls run over PSTN, never through the browser.
-- **Watch for self-contradiction.** Outpero's docs say 10 retry attempts; their product UI
+- **Watch for self-contradiction.** Competitor A's docs say 10 retry attempts; their product UI
   says 3. Their pricing page says a 20-credit signup bonus; their docs say 100. Cite neither
   without re-checking.
-- **Some SPAs serve stale text to extractors.** docs.outpero.com returns the previous page's
+- **Some SPAs serve stale text to extractors.** docs.competitor-a.example returns the previous page's
   body to text extraction — screenshots were required. Verify your tool actually read what
   you think it read.

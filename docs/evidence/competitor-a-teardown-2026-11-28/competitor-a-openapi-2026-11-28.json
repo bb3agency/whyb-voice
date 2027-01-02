@@ -3436,15 +3436,15 @@
     "securitySchemes": {
       "ApiKey": {
         "bearerFormat": "op_live_…",
-        "description": "Create a key on the Developers page of your Outpero dashboard.",
+        "description": "Create a key on the Developers page of your Competitor A dashboard.",
         "scheme": "bearer",
         "type": "http"
       }
     }
   },
   "info": {
-    "description": "Place calls, read results and run campaigns with your Outpero AI employees. Guides: https://docs.outpero.com/#api",
-    "title": "Outpero API",
+    "description": "Place calls, read results and run campaigns with your Competitor A AI employees. Guides: https://docs.competitor-a.example/#api",
+    "title": "Competitor A API",
     "version": "1.0.0"
   },
   "openapi": "3.1.0",
@@ -5460,7 +5460,7 @@
     },
     "/events/{event_id}": {
       "get": {
-        "description": "Fetch an event by the id in a webhook to confirm it really came from Outpero.",
+        "description": "Fetch an event by the id in a webhook to confirm it really came from Competitor A.",
         "operationId": "v1_event_events__event_id__get",
         "parameters": [
           {
@@ -6899,7 +6899,7 @@
     },
     "/webhook-endpoints/{endpoint_id}/rotate-secret": {
       "post": {
-        "description": "Returns a new secret. For 24 hours each delivery also carries X-Outpero-Signature-Previous, signed with the old one, so you can switch over without missing a message.",
+        "description": "Returns a new secret. For 24 hours each delivery also carries X-Competitor-A-Signature-Previous, signed with the old one, so you can switch over without missing a message.",
         "operationId": "v1_rotate_webhook_endpoints__endpoint_id__rotate_secret_post",
         "parameters": [
           {
@@ -7080,7 +7080,7 @@
   ],
   "servers": [
     {
-      "url": "https://api.outpero.com/v1"
+      "url": "https://api.competitor-a.example/v1"
     }
   ]
 }

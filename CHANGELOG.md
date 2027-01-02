@@ -1043,7 +1043,7 @@ that failed before it.
   "Before it can call"), and links can be set without dragging.
 - A trial account sees a short sidebar until its first test call; the full sidebar is grouped.
 - A five-step tour you start yourself, and each voice shows its price a minute, to the paisa.
-- Outpero teardown and master plan written (docs/evidence/outpero-teardown-2026-11-28).
+- Competitor A teardown and master plan written (docs/evidence/competitor-a-teardown-2026-11-28).
 
 ## 0.5.98 — 28-Nov-2026
 

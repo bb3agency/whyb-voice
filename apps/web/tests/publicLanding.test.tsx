@@ -311,7 +311,7 @@ describe("the landing page's claims", () => {
      * words of every call leave India. Every ban above stops the
      * page SAYING something false; none of them stops it implying it by omission, which
      * is the shape a competitor teardown found on the other side of this market
-     * (`docs/evidence/outpero-teardown-aug2026.md` §9b: they admit offshore processing
+     * (`docs/evidence/competitor-a-teardown-aug2026.md` §9b: they admit offshore processing
      * in a privacy policy nobody reads). So the qualifying clause is asserted, not
      * merely permitted.
      */
