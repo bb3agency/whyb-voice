@@ -325,17 +325,22 @@ goes by itself:
 - Its sub-account is made at the first payment, and its certificate is sent for that sub-account as soon as it
   has paid **and** is verified **and** holds a certificate, whichever comes last. A free trial files nothing. A
   client that was ready before this, or whose job was lost, is picked up by the quarter-hourly check.
-- Plivo says when it has decided, usually within minutes. Approved: the client gets one email and a bell note
-  and chooses and buys its own number on its Phone numbers page, at our price, into its own sub-account and
+- Plivo says when it has decided, usually within minutes. Approved: the client gets one email, a bell note
+  and, where it agreed to them, one WhatsApp message (D-1421), and chooses and buys its own number on its Phone numbers page, at our price, into its own sub-account and
   under its own papers. The list then says **Client's turn**. You can still get it one yourself.
-- Turned down: you get `number_application_turned_down`, and the client is asked for a fresh certificate. That
+- Turned down: every admin gets an email, and a WhatsApp message, with the owner's name, phone number and the
+  phone company's reason, so one of us can ring the client and help it through (D-1421). The same is on the
+  client's New numbers page. The client is told too, without the phone company's name or reason, and is asked
+  for a fresh certificate. That
   certificate is sent by itself. The same papers are never sent again by themselves, and neither are suspended
   or lapsed ones.
 - The drawer says who sent each one: *Sent by itself*, *Sent by one of us*, *Filed by hand*.
 - To stop it, switch off **Send clients' documents by itself** (Platform configuration). It
   acts at once; every client then waits for your press.
 - The client can buy only while our written permission to supply numbers and a client monthly price are both
-  recorded. Without either, an approved client stays **Our turn**.
+  recorded. Without either, an approved client stays **Our turn**, and is told that we are getting its number.
+- A client verified through DigiLocker alone has sent no certificate, and nothing can be filed without one: it is
+  asked for its company or Udyam certificate once, by itself.
 
 Everywhere else, and whenever you want to step in, by hand:
 

@@ -30,7 +30,8 @@
   ],
   "notes": [
     "The first month's rent is taken from your credit when you buy, then each month you keep it.",
-    "On a free trial, test calls ring from a shared number."
+    "On a free trial, test calls ring from a shared number.",
+    "Your papers are checked before you get a number. We tell you the answer by email, and on WhatsApp if you turned it on. If they are not accepted, our team is told too and helps you."
   ],
   "screen": "/c/{slug}/phone-number",
   "permission": "org:manage",

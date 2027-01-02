@@ -6,7 +6,7 @@
  * when the answer comes (`live/topics`, "numbers"). Who does the checking is never named here (D-679).
  */
 
-import { Building2, CircleCheck, Hourglass, Lock, Mail, MessageCircle, PauseCircle, Phone, PhoneCall, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, CircleCheck, Hourglass, Lock, Mail, MessageCircle, PauseCircle, Phone, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { LightBand, TintCard } from "@/components/console/lightCards";
@@ -16,7 +16,7 @@ export type PathState = "done" | "now" | "checking" | "failed" | "held" | "locke
 
 const LOOK: Record<PathState, { place: Place; mark: LucideIcon; tint: string }> = {
   done: { place: "green", mark: CircleCheck, tint: "text-(--place)" },
-  now: { place: "sunrise", mark: PhoneCall, tint: "text-(--place)" },
+  now: { place: "sunrise", mark: ArrowRight, tint: "text-(--place)" },
   checking: { place: "sea", mark: Hourglass, tint: "text-(--place)" },
   failed: { place: "rose", mark: TriangleAlert, tint: "text-(--place)" },
   held: { place: "festival", mark: PauseCircle, tint: "text-(--place)" },

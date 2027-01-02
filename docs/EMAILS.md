@@ -93,6 +93,7 @@ company's support desk.
 | N16 | Event destination paused | a client's server kept refusing the events we sent, so we stopped sending to it (D-1049) | billing address + active owners | `workers/webhooks_breaker.py` |
 | N20 | API key about to stop | a working API key used in the last 30 days lapses within 14 days, and again within 3 | billing address + active owners | `workers/api_key_expiry.py` |
 | N17 | Next step for a new number | an operator presses for the client's turn: start, one more certificate, confirm, choose who answers, move callers (D-1117) | billing address + active owners | `workers/new_numbers.py` |
+| N23 | The answer to a client's number approval (D-1421) | the phone company approves, suspends or lets lapse a client's papers, where no step of its own (N17) tells it; once for each change | billing address + active owners, and by WhatsApp | `workers/papers_news.py` |
 | N18 | Complaint about a call | the phone company forwards a complaint against the client's number | billing address + active owners | `workers/carrier_complaints.py` |
 
 ### Billing (`BIL`)
@@ -143,6 +144,7 @@ company's support desk.
 | O11 | A payment dispute ended: won, lost or closed (D-1301) | the outcome the client is told of in B8 | every super admin and admin | `workers/team_news.py` |
 | O12 | A client paid, for credit or a monthly fee (D-1308) | a payment online is credited, once for each; not a bank transfer one of us recorded | every super admin and admin, and by WhatsApp (credit only) to those who switched it on under Warn me | `workers/team_news.py` |
 | O13 | A client accepted or refused an offer (D-1326) | the client answers in Billing | every super admin and admin | `workers/commitments.py` |
+| O14 | A client's papers need us (D-1421) | the phone company turns down, suspends or lets lapse a client's papers, or would not take them; once for each filing | every super admin and admin, and by WhatsApp | `workers/team_news.py` |
 | O6 | A client asks for more calls at once | a client asks from its Numbers page | every super admin and admin | `workers/call_line_requests.py` |
 
 ### Not sent
