@@ -37,6 +37,7 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ShowAll } from "@/components/showAll";
 import { NoticeBox, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
 import type { CallOutcomes, CallOutcomesJob } from "@/lib/api/callOutcomes";
+import { useCampaigns } from "@/lib/api/campaigns";
 import type { JobKind } from "@/lib/api/campaignWorkspace";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useInboundLines } from "@/lib/api/inboundLines";
@@ -309,12 +310,27 @@ function Chips({ name, none, children }: { name: string; none: string; children:
   );
 }
 
-/** The job's state as its own page says it. A line's takes the line's own read: nothing is said until that is known. */
+/** The job's state as its own list says it. Both take their own read, which alone says why a campaign
+ *  paused or that it waits for people: nothing is said until that is known. */
 function JobState({ job }: { job: LeadFieldsJob }) {
   const { session } = useClientRealm();
   const phoneServiceDown = usePhoneServiceDown(session);
   const lines = useInboundLines(session, job.kind === "line");
-  if (job.kind === "campaign") return <CampaignStatusPill status={job.status} phoneServiceDown={phoneServiceDown} />;
+  const campaigns = useCampaigns(session, job.kind === "campaign");
+  if (job.kind === "campaign") {
+    if (campaigns.isLoading) return null;
+    // That read stops at the newest campaigns, so an old one may not be on it.
+    const campaign = campaigns.data?.find((one) => one.id === job.id);
+    return (
+      <CampaignStatusPill
+        status={campaign?.status ?? job.status}
+        pauseReason={campaign?.pause_reason}
+        startsAt={campaign?.scheduled_start_at}
+        phoneServiceDown={phoneServiceDown}
+        waitingForPeople={campaign?.waiting_for_people}
+      />
+    );
+  }
   const line = lines.data?.find((one) => one.id === job.id);
   return line ? <LineStatusPill line={line} /> : null;
 }
