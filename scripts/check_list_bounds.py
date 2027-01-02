@@ -1015,6 +1015,12 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "columns' CHECKs and the response model's `max_length`)."
         )
     ),
+    "GET /v1/call-outcomes/{kind}/{job_id}": BoundedByConstruction(
+        by=(
+            "one job's outcomes, at most `MAX_BUSINESS_OUTCOMES` (the response model's "
+            "`max_length` and the column's CHECK)."
+        )
+    ),
     "PUT /v1/call-outcomes/{kind}/{job_id}": BoundedByConstruction(
         by=(
             "one job's outcomes, at most `MAX_BUSINESS_OUTCOMES` (the request and response "
