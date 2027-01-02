@@ -523,6 +523,7 @@ CONDITIONAL_KEYS: dict[str, dict[str, str]] = {
         "payment_id": "only for a payment",
         "paid_at": "only for a payment",
         "paid_for": "only for a payment",
+        "status": "only for documents that were not taken",
     },
     "send_push": {"test_device_id": "only for the test button's own push"},
 }

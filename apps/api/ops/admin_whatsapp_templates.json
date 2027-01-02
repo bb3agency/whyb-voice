@@ -50,6 +50,35 @@
     "footer": "WHYB Voice system alert",
     "button": { "text": "Open alerts", "path": "/admin/ops/alerts" }
   },
+  "check_passed": {
+    "setting": "whatsapp_template_check_passed",
+    "to": "client",
+    "category": "UTILITY",
+    "header": "You are approved",
+    "body": "🏢 *Account:* {{1}}\n✅ *Approved:* {{2}}\n👉 *Next:* {{3}}\n\nYou get this because WhatsApp alerts are on for your account.",
+    "examples": ["Sunrise Homes", "Your business, for a phone number", "Choose your number"],
+    "footer": "WHYB Voice account alert",
+    "button": { "text": "Open dashboard", "path": "/c?open=phone-number" }
+  },
+  "check_failed": {
+    "setting": "whatsapp_template_check_failed",
+    "to": "client",
+    "category": "UTILITY",
+    "header": "Not approved yet",
+    "body": "🏢 *Account:* {{1}}\n⚠️ *Not approved yet:* {{2}}\n👉 *What to do:* {{3}}\n\nOur team has been told and can help you.",
+    "examples": ["Sunrise Homes", "Your business, for a phone number", "Send a fresh copy of your certificate"],
+    "footer": "WHYB Voice account alert",
+    "button": { "text": "Open dashboard", "path": "/c?open=phone-number" }
+  },
+  "client_kyc_failed": {
+    "setting": "whatsapp_template_client_kyc_failed",
+    "category": "UTILITY",
+    "header": "A client's KYC needs you",
+    "body": "🏢 *Client:* {{1}}\n⚠️ *What happened:* {{2}}\n📝 *Reason given:* {{3}}\n👤 *Owner:* {{4}}\n📞 *Phone:* {{5}}\n\nPlease contact them and help them through it.",
+    "examples": ["Sunrise Homes", "Plivo turned down its documents", "The name does not match the certificate", "Lakshmi", "+91 90000 00010"],
+    "footer": "WHYB Voice system alert",
+    "button": { "text": "Open its documents", "path": "/admin/new-numbers" }
+  },
   "payment_received": {
     "setting": "whatsapp_template_payment_received",
     "to": "client",

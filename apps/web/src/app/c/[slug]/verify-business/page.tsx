@@ -134,7 +134,7 @@ export default function VerifyBusinessPage() {
     ) : null;
   // Where numbers are not bought that way, and while the answer is unknown, there is no row: the
   // journey's own screen reports a failed read.
-  const numbersRow = ownNumbers.data?.available ? <PhoneNumbersNext status={ownNumbers.data} /> : null;
+  const numbersRow = ownNumbers.data ? <PhoneNumbersNext status={ownNumbers.data} /> : null;
   // Only a registration somebody filed: since D-692 none is needed to call.
   const dltRow = dlt.data?.recorded ? <DltRow registration={dlt.data} /> : null;
 

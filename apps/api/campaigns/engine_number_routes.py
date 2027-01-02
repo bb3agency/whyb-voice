@@ -38,7 +38,8 @@ from apps.api.campaigns.engine_number_purchase import (
     unfinished_purchase,
 )
 from apps.api.campaigns.number_catalog import NumberDirection
-from apps.api.campaigns.own_numbers import BoughtForClient
+from apps.api.campaigns.number_pricing import attested_price_inr
+from apps.api.campaigns.own_numbers import BoughtForClient, client_application
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.autodialer import (
     MAX_DECLARED_CLIS,
@@ -48,6 +49,7 @@ from apps.api.compliance.autodialer import (
     read_declaration,
     record_declaration,
 )
+from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.trial_access import read_trial_access
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -97,7 +99,8 @@ class OwnNumbersStatusOut(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    #: False on a deployment where numbers are not bought here; every journey field is empty.
+    #: False where numbers are not bought here but got for the business: `step` is empty, and where
+    #: its check and its papers stand is said all the same.
     available: bool
     #: The account has made its first payment (`billing/first_payment.has_paid`). Its own
     #: calling account is set up on that payment, so an unpaid account that never had a trial
@@ -112,7 +115,8 @@ class OwnNumbersStatusOut(BaseModel):
     blocker: str | None
     kyc_status: str | None
     #: The business-details application, sent for the account: `none`, `submitted`, `accepted`,
-    #: `rejected` or `unknown`; None before the business is verified.
+    #: `rejected`, `on_hold` (our team is sorting it out) or `unknown`; None before the business is
+    #: verified.
     business_status: str | None
     #: When the application being checked, or turned down, was sent.
     business_submitted_at: datetime | None
@@ -134,16 +138,22 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
     paid = await has_paid(session, tenant_id=principal.tenant_id)
     trial = await _trial_stage(session, principal.tenant_id)
     if not clients_buy_numbers():
+        # Its papers go and are decided all the same; only the number is got for it.
+        kyc = await read_kyc(session, tenant_id=principal.tenant_id)
+        application = (
+            await client_application(session, principal.tenant_id) if kyc.is_verified else None
+        )
+        price = await attested_price_inr(session)
         return OwnNumbersStatusOut(
             available=False,
             paid=paid,
             trial=trial,
             step=None,
             blocker=None,
-            kyc_status=None,
-            business_status=None,
-            business_submitted_at=None,
-            inr_per_month=None,
+            kyc_status=kyc.status or "not_started",
+            business_status=application.status if application else None,
+            business_submitted_at=application.submitted_at if application else None,
+            inr_per_month=str(price.inr_per_month) if price is not None else None,
         )
     readiness = await purchase_readiness(session, tenant_id=principal.tenant_id)
     unconfirmed = await unfinished_purchase(session, tenant_id=principal.tenant_id)

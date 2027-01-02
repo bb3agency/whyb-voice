@@ -3,7 +3,7 @@
 One application per account (`number_applications`), filed by itself (`papers_by_itself`, D-1134)
 or on an operator's press, and read back until it is decided (`workers/new_numbers`). What the
 answer makes the client's to do is told to it once, in the transaction that records the answer
-(`_say_what_is_next`). The certificates are read from the encrypted store and
+(`_tell_of_answer`). The certificates are read from the encrypted store and
 opened in memory for that one request; nothing about them is logged.
 
 A filing is two steps apart from the account's answer: `sending` is committed first, and the
@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 from whyb_shared.config import EngineName
 
+from apps.api.admin.team_news import owe_papers_trouble
 from apps.api.campaigns.carrier_accounts import (
     ensure_carrier_account,
     on_plivo,
@@ -41,6 +42,7 @@ from apps.api.campaigns.new_numbers import (
     tell_client,
 )
 from apps.api.campaigns.number_accounts import clients_buy_on
+from apps.api.campaigns.papers_news import owe_news
 from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.kyc_documents import open_document
 from apps.api.core.errors import ProblemError
@@ -279,7 +281,7 @@ async def send_papers(
             account_ref=filed_for,
         )
         await audit(session, account)
-        await _say_what_is_next(session, tenant_id=tenant_id, account=account, status=state.status)
+        await _tell_of_answer(session, tenant_id=tenant_id, account=account, before="sending")
         after = await read_journey(session, tenant_id=tenant_id)
     log.info(
         "number_papers_sent",
@@ -340,27 +342,56 @@ FRESH_CERTIFICATE_NOTE: Final = (
 )
 
 
+async def _tell_of_answer(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    account: PapersAccount,
+    before: PapersStatus,
+) -> None:
+    """Promise everybody their message about the answer just recorded, in its transaction: the
+    client its next step, or the news alone where nothing is its to do, and us the trouble."""
+    application = await read_application(session, tenant_id=tenant_id, account=account)
+    if application is None:
+        return
+    now = application.status
+    with_its_step = await _say_what_is_next(
+        session, tenant_id=tenant_id, account=account, status=now
+    )
+    await owe_news(
+        session,
+        tenant_id=tenant_id,
+        before=before,
+        now=now,
+        sent_at=application.sent_at,
+        told_with_its_step=with_its_step,
+    )
+
+
 async def _say_what_is_next(
     session: AsyncSession, *, tenant_id: UUID, account: PapersAccount, status: PapersStatus
-) -> None:
-    """Tell the client, in the transaction that records the account's new answer, when that answer
-    makes the next step its own: accepted, where it buys its own number, and turned down, where a
-    fresh certificate files itself. Anything else is an operator's, who is alarmed
-    (`workers/new_numbers`)."""
+) -> bool:
+    """Tell the client when the account's new answer makes the next step its own: accepted, where it
+    buys its own number, and turned down, where a fresh certificate files itself. True when its
+    message about that step carries the answer."""
     if status not in ("accepted", "rejected"):
-        return
+        return False
     journey = await read_journey(session, tenant_id=tenant_id)
     if journey.account != account:
-        return
+        return False
     told = journey.task.told_step if journey.task is not None else None
-    if journey.step == "number" and journey.buys_for_itself and told != "number":
-        await tell_client(session, tenant_id=tenant_id)
-    elif journey.step == "fix" and status == "rejected" and files_itself():
+    if journey.step == "number" and journey.buys_for_itself:
+        if told != "number":
+            await tell_client(session, tenant_id=tenant_id)
+        return True
+    if journey.step == "fix" and status == "rejected" and files_itself():
         rows = await certificates(session, tenant_id=tenant_id)
         kind: CertificateKind = "gst" if rows and rows[0].kind == "gst" else "registration"
         await tell_client(
             session, tenant_id=tenant_id, certificate=kind, note=FRESH_CERTIFICATE_NOTE
         )
+        return True
+    return False
 
 
 #: An open account approved where numbers are sold, with no number from there ever, and never
@@ -470,6 +501,13 @@ async def record_refusal(tenant_id: UUID, *, account: PapersAccount, note: str) 
             attempt=before.attempt if before is not None else 1,
             sent=True,
         )
+        # Never filed, so ours to put right: the client reads that we are sending them.
+        await owe_papers_trouble(
+            session,
+            tenant_id=tenant_id,
+            status="not_filed",
+            dedupe_key=f"{tenant_id}:{datetime.now(UTC).isoformat()}",
+        )
 
 
 async def check_papers(
@@ -557,8 +595,11 @@ async def check_papers(
             )
             return None
         if state.status != now.status:
-            await _say_what_is_next(
-                session, tenant_id=tenant_id, account=account, status=state.status
+            await _tell_of_answer(
+                session,
+                tenant_id=tenant_id,
+                account=account,
+                before=now.status,
             )
     return state
 

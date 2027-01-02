@@ -1859,6 +1859,14 @@ class Settings(BaseSettings):
     # Everyone on a client's campaign has been called once (D-1315). Same file, same rule.
     whatsapp_template_campaign_round: str = Field(default="whyb_campaign_round_v1", max_length=128)
 
+    # What became of a client's business check, to its owner, and one that failed, to our admins
+    # (D-1421). Same file, same rule.
+    whatsapp_template_check_passed: str = Field(default="whyb_check_passed_v1", max_length=128)
+    whatsapp_template_check_failed: str = Field(default="whyb_check_failed_v1", max_length=128)
+    whatsapp_template_client_kyc_failed: str = Field(
+        default="whyb_client_kyc_failed_v1", max_length=128
+    )
+
     # ---- Auto-healer (D-701) --------------------------------------------------------
     # The global kill switch. Off stops every automatic repair, every line hold and every
     # scheduled sweep the healer runs; detection, the health score and notices carry on.

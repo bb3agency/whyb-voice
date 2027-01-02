@@ -273,9 +273,15 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
   );
 }
 
+/** A certificate we asked for: where it is sent, and what we wrote about it. */
+export interface CertificateAsked {
+  upload: ReactNode;
+  note: string | null;
+}
+
 /** The three steps, and the purchase once the server says the account is ready. `children`: what
  *  else this business should know first (our note to it, its old number). */
-export function OwnNumbersJourney({ status, certificate, children }: { status: OwnNumbersStatus; certificate?: ReactNode; children?: ReactNode }) {
+export function OwnNumbersJourney({ status, certificate, children }: { status: OwnNumbersStatus; certificate?: CertificateAsked; children?: ReactNode }) {
   const stage = numberStage(status);
   if (stage !== "journey") return <CreditFirst status={status} stage={stage} />;
   return (
@@ -285,11 +291,12 @@ export function OwnNumbersJourney({ status, certificate, children }: { status: O
   );
 }
 
-function Journey({ status, certificate, children }: { status: OwnNumbersStatus; certificate?: ReactNode; children?: ReactNode }) {
+function Journey({ status, certificate, children }: { status: OwnNumbersStatus; certificate?: CertificateAsked; children?: ReactNode }) {
   const { session, href } = useClientRealm();
   const write = useOwnAccess(session, "org:manage", "get a phone number");
   const from = useFromHere();
   const optIn = useMyAlertOptIn(session);
+  const canAddCredit = useCanAddCredit();
   const [hasBought, setHasBought] = useState(false);
   const ready = status.step === "ready";
   const price = status.inr_per_month === null ? null : `${formatPayableINR(status.inr_per_month)} a month`;
@@ -307,6 +314,8 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
 
   const details = status.business_status ?? "none";
   const approved = details === "accepted" && status.step !== "business_details";
+  // Where we do not sell numbers on this screen we get the business its number ourselves.
+  const weGetIt = !status.available;
   const sent = status.business_submitted_at ? `Sent ${formatIST(status.business_submitted_at)}` : null;
   const approval: PathStop = !verified
     ? { state: "locked", words: "Comes next" }
@@ -314,17 +323,23 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
       ? { state: "done", words: "Approved" }
       : details === "rejected"
         ? { state: "failed", words: "Not approved yet", under: sent }
+        : certificate
+          ? { state: "now", words: "One more paper" }
         : details === "on_hold"
           ? { state: "held", words: "On hold" }
           : details === "none"
-            ? { state: "checking", words: "Going out now" }
+            ? status.paid
+              ? { state: "checking", words: "Going out now" }
+              : { state: "locked", words: "After you add credit" }
             : { state: "checking", words: "Being checked", under: sent };
 
   const number: PathStop = hasBought
     ? { state: "done", words: "Yours" }
     : ready
       ? { state: "now", words: "Choose it", under: price }
-      : { state: "locked", words: status.step === "price" ? "Not on sale yet" : "Comes last", under: price };
+      : weGetIt && approved
+        ? { state: "checking", words: "We are getting it", under: price }
+        : { state: "locked", words: status.step === "price" ? "Not on sale yet" : "Comes last", under: price };
 
   const tell = (
     <HowWeTell
@@ -363,12 +378,19 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
           )
         ) : approval.state === "failed" ? (
           <PathCard state="failed" title="Not approved yet">
-            <p>{certificate ? "Your certificate was not accepted. Send a fresh, clear copy." : "Our team is looking at why, and will contact you."}</p>
-            {certificate}
+            <p className="whitespace-pre-line">
+              {certificate ? (certificate.note ?? "Your certificate was not accepted. Send a fresh, clear copy.") : "Our team is looking at why, and will contact you."}
+            </p>
+            {certificate?.upload}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
               <span className="text-body text-ink-muted">Our team knows and can help.</span>
               {help("Talk to us")}
             </div>
+          </PathCard>
+        ) : approval.state === "now" && certificate ? (
+          <PathCard state="now" title="One more paper from you">
+            {certificate.note ? <p className="whitespace-pre-line">{certificate.note}</p> : null}
+            {certificate.upload}
           </PathCard>
         ) : approval.state === "held" ? (
           <PathCard state="held" title="Your approval is on hold">
@@ -376,8 +398,26 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
             {help("Talk to us")}
           </PathCard>
         ) : !approved ? (
-          <PathCard state="checking" title={details === "none" ? "We are sending your papers" : "Your papers are being checked"}>
-            <p>Nothing to do now. This page changes by itself.</p>
+          details === "none" && !status.paid ? (
+            <PathCard state="now" title="Add credit to go on">
+              <p>Your papers go for approval once you add credit.</p>
+              {canAddCredit ? (
+                <Link href={from(href(`/c/${session.orgSlug}/billing?tab=credits`))} className={PRIMARY_BUTTON}>
+                  Add credit
+                </Link>
+              ) : (
+                <p className="text-ink-muted">{ASK_OWNER()}</p>
+              )}
+            </PathCard>
+          ) : (
+            <PathCard state="checking" title={details === "none" ? "We are sending your papers" : "Your papers are being checked"}>
+              <p>Nothing to do now. This page changes by itself.</p>
+              {tell}
+            </PathCard>
+          )
+        ) : weGetIt ? (
+          <PathCard state="done" title="Approved">
+            <p>We are getting your number. Nothing to do now.</p>
             {tell}
           </PathCard>
         ) : status.step === "price" ? (
@@ -395,7 +435,6 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
             />
           </PathCard>
         )}
-        {!ready && <RestrictionNote reason={write.reason} />}
       </div>
     </Section>
   );

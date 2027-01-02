@@ -1,5 +1,6 @@
-"""Tell every operator what happened with a client: it signed up, it paid, or its payment dispute
-ended. By email, and a payment also by WhatsApp to each admin who switched that on for the warnings
+"""Tell every operator what happened with a client: it signed up, it paid, its payment dispute
+ended, or its documents were not taken where its phone number is rented. By email; a payment and the
+documents also by WhatsApp to each admin who switched that on for the warnings
 (`ops/admin_warnings`).
 
 Promised by `admin/team_news` through the outbox. Every live super admin and admin is told, as they
@@ -20,15 +21,22 @@ from whyb_shared import verticals
 from apps.api.admin.team_news import TEAM_NEWS_JOB
 from apps.api.billing.display import display_inr
 from apps.api.billing.trials import USED_BEFORE_REASON, read_trial
+from apps.api.campaigns.new_numbers import Journey, read_journey
+from apps.api.campaigns.papers_news import Contact, owner_contact
 from apps.api.core.brand import PRODUCT
-from apps.api.core.console_links import admin_client_link, admin_payments_link
+from apps.api.core.console_links import (
+    admin_client_link,
+    admin_new_numbers_link,
+    admin_payments_link,
+)
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import ist_moment
 from apps.api.core.queue import job_try
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from apps.api.ops.admin_warnings import everybody, send_whatsapp
+from apps.api.ops.admin_warnings import TemplateKey, everybody, send_whatsapp
 from apps.workers.call_line_requests import mail_operators
 from apps.workers.email_render import OPERATOR_REASON, Email, product_email
+from apps.workers.new_numbers import spoken as spoken_number
 from apps.workers.whatsapp import Destination
 
 log = get_logger(__name__)
@@ -37,6 +45,8 @@ JOB_NAME: Final = TEAM_NEWS_JOB
 #: Past this many sign-ups in an India day the rest are read on the Clients page: a program that
 #: signs up must not fill our mailboxes and hide the alarms in them.
 SIGN_UP_EMAILS_A_DAY: Final = 20
+#: The phone company's reason in a WhatsApp message; the email has it whole.
+_REASON_MOST: Final = 200
 
 _OUTCOMES: Final[dict[str, str]] = {
     "won": "The bank decided for us: the payment stands.",
@@ -69,6 +79,91 @@ def signed_up_email(
         cta="Open the client",
         url=admin_client_link(tenant_id),
         reason=OPERATOR_REASON,
+    )
+
+
+#: What happened to a client's documents: the heading, the first line, the WhatsApp value.
+_PAPERS: Final[dict[str, tuple[str, str, str]]] = {
+    "rejected": (
+        "KYC turned down",
+        "Plivo did not accept its documents, so it cannot have a number yet.",
+        "Plivo turned down its documents",
+    ),
+    "suspended": (
+        "KYC suspended",
+        "Plivo suspended its documents. Its calls out are held until you clear it.",
+        "Plivo suspended its documents",
+    ),
+    "expired": (
+        "KYC has lapsed",
+        "Plivo no longer holds its documents, so they have to be sent again.",
+        "Its documents lapsed at Plivo",
+    ),
+    "not_filed": (
+        "KYC could not be sent",
+        "Its documents could not be sent to Plivo, and are not tried again by themselves.",
+        "Its documents could not be sent to Plivo",
+    ),
+}
+
+
+def papers_trouble_email(
+    *, journey: Journey, status: str, contact: Contact | None, tenant_id: UUID
+) -> Email:
+    heading, line, _ = _PAPERS[status]
+    application = journey.application
+    told = (
+        "We asked the client for a fresh certificate."
+        if journey.step == "certificate"
+        else "The client has not been told: this one is ours to put right."
+        if status == "not_filed"
+        else "We told the client, and that our team will contact them."
+    )
+    facts = [
+        ("Reason given", (application.note if application else None) or "None was given."),
+        ("Owner", (contact.name if contact else None) or "Not on file"),
+        ("Phone", spoken_number(contact.phone) if contact and contact.phone else "Not on file"),
+        ("Email", (contact.email if contact else None) or "Not on file"),
+    ]
+    if application is not None:
+        facts.append(("Sent", ist_moment(application.sent_at)))
+    return product_email(
+        look="team_client",
+        tag=("Needs a call", "warn"),
+        subject=f"{PRODUCT}: {journey.client}, {heading}",
+        preheader=line,
+        heading=f"{journey.client}: {heading}",
+        lines=[line, told],
+        facts=facts,
+        cta="Open its documents",
+        url=admin_new_numbers_link(tenant_id),
+        reason=OPERATOR_REASON,
+    )
+
+
+async def _papers_trouble(tenant_id: UUID, status: str, *, attempt: int) -> Email | None:
+    """None when the answer changed before this could be said."""
+    async with tenant_session(tenant_id) as session:
+        journey = await read_journey(session, tenant_id=tenant_id)
+        contact = await owner_contact(session, tenant_id=tenant_id)
+    now = journey.application.status if journey.application else "none"
+    if now != ("rejected" if status == "not_filed" else status):
+        return None
+    if attempt == 1:
+        note = " ".join(((journey.application.note if journey.application else None) or "").split())
+        await _whatsapp_admins(
+            (
+                journey.client,
+                _PAPERS[status][2],
+                note[:_REASON_MOST] or "None was given",
+                (contact.name if contact else None) or "Not on file",
+                spoken_number(contact.phone) if contact and contact.phone else "Not on file",
+            ),
+            tenant_id=tenant_id,
+            key="client_kyc_failed",
+        )
+    return papers_trouble_email(
+        journey=journey, status=status, contact=contact, tenant_id=tenant_id
     )
 
 
@@ -140,7 +235,9 @@ def client_paid_email(
     )
 
 
-async def _whatsapp_admins(values: tuple[str, ...], *, tenant_id: UUID) -> None:
+async def _whatsapp_admins(
+    values: tuple[str, ...], *, tenant_id: UUID, key: TemplateKey = "client_paid"
+) -> None:
     """One try each: the email says the same and is tried again until it arrives."""
     async with untenanted_session() as session:
         admins = await everybody(session)
@@ -150,7 +247,7 @@ async def _whatsapp_admins(values: tuple[str, ...], *, tenant_id: UUID) -> None:
             continue
         to = Destination(to_e164=admin.whatsapp_to, opt_in_at=admin.verified_at)
         try:
-            sent += (await send_whatsapp(to, "client_paid", values)).delivered
+            sent += (await send_whatsapp(to, key, values)).delivered
         except Exception as exc:
             log.warning("team_news_whatsapp_failed", extra={"error": type(exc).__name__})
     log.info("team_news_whatsapp_sent", extra={"tenant_id": str(tenant_id), "sent": sent})
@@ -221,6 +318,11 @@ async def tell_our_team(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             tenant_id=tenant_id,
             last_today=place == SIGN_UP_EMAILS_A_DAY,
         )
+    elif payload["kind"] == "papers_trouble":
+        trouble = await _papers_trouble(tenant_id, str(payload["status"]), attempt=job_try(ctx))
+        if trouble is None:
+            return "superseded"
+        message = trouble
     elif payload["kind"] == "client_paid":
         message = await _client_paid(business, payload, attempt=job_try(ctx))
     else:
@@ -241,6 +343,7 @@ __all__ = [
     "client_paid_email",
     "dispute_ended_email",
     "method_words",
+    "papers_trouble_email",
     "signed_up_email",
     "tell_our_team",
 ]

@@ -480,6 +480,7 @@ from apps.workers.owner_digest import MORNING_MINUTE as OWNER_DIGEST_MORNING_MIN
 from apps.workers.owner_digest import SEND_HOUR as OWNER_DIGEST_HOUR
 from apps.workers.owner_digest import SEND_MINUTE as OWNER_DIGEST_MINUTE
 from apps.workers.owner_digest import send_morning_digests, send_owner_digests
+from apps.workers.papers_news import tell_of_number_papers
 from apps.workers.people_given import tell_people_given
 from apps.workers.pinned_facts import recompile_pinned_facts
 from apps.workers.pip_notes import (
@@ -970,6 +971,8 @@ FUNCTIONS: list[Any] = [
         notify_call_lines_request,
         # And when a client signs up, or its payment dispute ends (`admin/team_news`).
         tell_our_team,
+        # What the phone company decided on a client's documents (`campaigns/papers_news`).
+        tell_of_number_papers,
         # The same for anything else a client asked us for (`tenancy/client_requests.ask`).
         notify_client_request,
         # The written erasure request to a voice platform that deletes no single call, from

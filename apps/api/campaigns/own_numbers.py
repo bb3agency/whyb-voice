@@ -90,7 +90,7 @@ NO_REGION: Final = "Other areas"
 
 #: Where the client's application stands: the account's three review states, `none` (nothing
 #: filed yet) and `unknown` (its state was not one we know).
-ApplicationStatus = Literal["none", "submitted", "accepted", "rejected", "unknown"]
+ApplicationStatus = Literal["none", "submitted", "accepted", "rejected", "on_hold", "unknown"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,21 +113,23 @@ _SHOWN: Final[dict[str, ApplicationStatus]] = {
     "submitted": "submitted",
     "accepted": "accepted",
     "rejected": "rejected",
-    "suspended": "rejected",
-    "expired": "none",
+    # Neither is the client's to put right, and our team is told of both (`papers_news`).
+    "suspended": "on_hold",
+    "expired": "on_hold",
     "unknown": "unknown",
 }
 
 
-async def client_application(
-    session: AsyncSession, tenant_id: UUID, *, on: EngineName
-) -> ClientApplication:
-    """The client's own application on `on`'s account as recorded, in the caller's session."""
+async def client_application(session: AsyncSession, tenant_id: UUID) -> ClientApplication:
+    """The client's own application as recorded, in the caller's session."""
     recorded = await read_application(session, tenant_id=tenant_id, account=PAPERS_ACCOUNT)
     if recorded is None:
         return ClientApplication(status="none")
     if recorded.status == "rejected" and recorded.filed_by == "itself" and recorded.ref is None:
         # Never filed: our own sending was refused, which is ours to put right.
+        return ClientApplication(status="none")
+    if recorded.status == "expired" and recorded.ref is None:
+        # It never arrived there, and is sent again by itself (`papers_by_itself`).
         return ClientApplication(status="none")
     status = _SHOWN[recorded.status]
     return ClientApplication(
@@ -334,7 +336,7 @@ async def buy_for_client(
                 raise
             return _bought(recorded.number_id, e164, recorded.price)
         async with tenant_session(tenant_id) as session:
-            application = await client_application(session, tenant_id, on=on)
+            application = await client_application(session, tenant_id)
         if application.ref is None:
             raise NotBoughtError(
                 ProblemError.business_rule(

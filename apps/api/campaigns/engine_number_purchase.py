@@ -99,7 +99,7 @@ async def purchase_readiness(session: AsyncSession, *, tenant_id: UUID) -> Purch
     price = await attested_price_inr(session)
     on = clients_buy_on()
     application = (
-        await own_numbers.client_application(session, tenant_id, on=on)
+        await own_numbers.client_application(session, tenant_id)
         if kyc.is_verified and on is not None
         else None
     )

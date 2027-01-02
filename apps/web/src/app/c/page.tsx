@@ -21,7 +21,7 @@
  * opening (`ConsoleOpening`), not a page of its own. `replace`, never `push`: leaving it in the history means Back from the dashboard
  * lands here and immediately bounces forward again — a Back button that does nothing.
  *
- * `?open=billing` and `?open=campaigns` go on to that page: a WhatsApp button has one fixed address
+ * `?open=billing`, `?open=campaigns` and `?open=phone-number` go on to that page: a WhatsApp button has one fixed address
  * for everybody, so it cannot name the business.
  *
  * WHAT IT DOES NOT DO IS INVENT AN ACCOUNT. A person who belongs to more than one gets
@@ -114,7 +114,7 @@ const SIDE_READ_MS = 4_000;
 /** The page a WhatsApp button asked for, as the end of an account's address; "" for its dashboard. */
 const asked = () => {
   const open = new URLSearchParams(window.location.search).get("open");
-  return open === "billing" || open === "campaigns" ? `/${open}` : "";
+  return ["billing", "campaigns", "phone-number"].includes(open ?? "") ? `/${open}` : "";
 };
 
 function Resolve() {

@@ -33,7 +33,7 @@ import { ConfirmCallingNumber } from "./CallingNumberConfirm";
 import { SPAM_COPY, SpamSteps } from "./SpamLabels";
 import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { ExistingNumberSection } from "./ExistingNumber";
-import { AskForANumber, Certificate, NewNumberTask, NewNumberWords, doneByBuying } from "./NewNumber";
+import { AskForANumber, Certificate, NewNumberTask, NewNumberWords, onTheWay } from "./NewNumber";
 import { NumberAssignment } from "./NumberAssignment";
 import { OwnNumbersJourney, ReleaseOwnNumber } from "./OwnNumbers";
 import { StoppedNumbersRow } from "./StoppedNumbers";
@@ -92,16 +92,13 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
   const own = useOwnNumbersStatus(session);
   const ownNumbers = own.data?.available === true;
   // A business on the way to its number does that one thing: the screen offers no other way to get
-  // one. Where it buys its own, choosing it is that one thing, so the buying screen stands in for the task.
+  // one. Until there is a number, where it stands is the picture of its way to one, whoever gets it.
   const newNumber = useNewNumber(session);
   const callLines = useMyCallLines(session);
   const messages = useCallerMessages(session);
-  const buying =
-    newNumber.data !== undefined &&
-    own.data?.available !== false &&
-    (doneByBuying(newNumber.data) || newNumber.data.step === "certificate");
-  const moving =
-    newNumber.data !== undefined && !buying && !["not_started", "done"].includes(newNumber.data.step);
+  const task = newNumber.data;
+  const buying = task !== undefined && onTheWay(task);
+  const moving = task !== undefined && !buying && !["not_started", "done"].includes(task.step);
   // Getting a number comes first while there is none or the new one is on its way, and stays where
   // it is once it is bought: moved below the list it was drawn afresh, and "is yours", with what was
   // charged and the line to put live, was gone as it appeared.
@@ -124,13 +121,13 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
         onRetry={() => void own.refetch()}
       />
     </Panel>
-  ) : ownNumbers ? (
+  ) : ownNumbers || (buying && own.data.trial === null) ? (
     <OwnNumbersJourney
       status={own.data}
-      certificate={newNumber.data?.step === "certificate" ? <Certificate wanted={newNumber.data.certificate ?? "registration"} /> : undefined}
+      certificate={task?.step === "certificate" ? { upload: <Certificate wanted={task.certificate ?? "registration"} />, note: task.note } : undefined}
     >
       <ReadAgainFailed what="Your number options did not load again." read={own} />
-      {buying && newNumber.data && newNumber.data.step !== "certificate" && <NewNumberWords task={newNumber.data} />}
+      {buying && task.step !== "certificate" && <NewNumberWords task={task} />}
     </OwnNumbersJourney>
   ) : own.data.trial !== null ? (
     <Panel className="empty:hidden">
