@@ -496,6 +496,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry("follow_up_stop_person", "leads", "stop all that goes out to one person"),
     AreaEntry("follow_up_change_next", "leads", "another time, or a call, for one person's next"),
     AreaEntry("follow_up_call_now", "leads", "call one person of the Follow-ups now"),
+    AreaEntry("follow_up_person_done", "leads", "take one person off Needs you, once seen to"),
     AreaEntry(
         "script_draft",
         "agents",

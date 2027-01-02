@@ -54698,7 +54698,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received" | "campaign_round" | "system_alarm" | "check_passed" | "check_failed" | "client_kyc_failed";
+            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received" | "campaign_round" | "system_alarm" | "documents_result" | "client_kyc_failed";
             /** Name */
             name: string;
             /**

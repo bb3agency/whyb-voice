@@ -124,6 +124,7 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "follow_up_stop_person": _l("Preparing to stop it", "Prepared to stop it"),
     "follow_up_change_next": _l("Preparing the change", "Prepared the change"),
     "follow_up_call_now": _l("Preparing the call", "Prepared the call"),
+    "follow_up_person_done": _l("Preparing to mark it done", "Prepared to mark it done"),
     "knowledge_note_save": _l("Saving a note", "Saved a note"),
     "number_release": _l("Releasing the number", "Released the number"),
     "agent_test_call": _l("Placing a test call", "Placed a test call"),

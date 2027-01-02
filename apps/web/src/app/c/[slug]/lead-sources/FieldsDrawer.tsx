@@ -193,13 +193,16 @@ export function FieldsDrawer({
             )}
           </>
         )}
-        <RadioGroup
-          label="What this form is"
-          name={`${ids}-basis`}
-          options={BASES}
-          value={basis}
-          onChange={(next) => setBasis(next === "application" ? "application" : "inquiry")}
-        />
+        {/* A campaign calls its people within seven days whatever the form is. */}
+        {source.campaign_id ? null : (
+          <RadioGroup
+            label="What this form is"
+            name={`${ids}-basis`}
+            options={BASES}
+            value={basis}
+            onChange={(next) => setBasis(next === "application" ? "application" : "inquiry")}
+          />
+        )}
 
         {fixed ? null : (
         <fieldset className="space-y-2">

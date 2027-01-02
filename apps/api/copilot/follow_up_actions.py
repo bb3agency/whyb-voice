@@ -222,7 +222,7 @@ async def _ingredients(session: AsyncSession) -> list[str]:
 
 #: How many people of each kind the list names; the page has them all.
 _PEOPLE_SHOWN: Final = 5
-_NEED_WORDS: Final[dict[people.NeedKind, str]] = {
+NEED_WORDS: Final[dict[people.NeedKind, str]] = {
     "call": "a call needs you",
     "booking": "their booking needs you",
     "wrote": "answered on WhatsApp",
@@ -243,7 +243,7 @@ async def _people_lines(session: AsyncSession) -> list[str]:
     ]
     for row in found.of("needs_you")[:_PEOPLE_SHOWN]:
         if row.need is not None:
-            lines.append(f"- needs you: {_who(row)} · {_NEED_WORDS[row.need.kind]}")
+            lines.append(f"- needs you: {_who(row)} · {NEED_WORDS[row.need.kind]}")
     for row in found.of("next")[:_PEOPLE_SHOWN]:
         if row.next is not None:
             what = (

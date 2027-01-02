@@ -1,16 +1,19 @@
-"""Pip on one person's plan (D-1418): stop everything for them, change what is next, call them now.
+"""Pip on one person's plan (D-1418): stop everything for them, change what is next, call them now,
+and take them off Needs you (D-1423).
 
-The three buttons of a person's page (`/follow-ups/people/[leadId]`), each running the function its
+The four buttons of a person's page (`/follow-ups/people/[leadId]`), each running the function its
 route runs (`follow_ups/plan.py`) under the permission that route declares. All are `confirm`: they
 stop, move or place a call or a message, and none has an exact inverse. A card about what is next
-carries its token, so one that changed meanwhile is refused rather than changed unseen.
+carries its token, so one that changed meanwhile is refused rather than changed unseen; so does a
+card that takes somebody off Needs you, or a call of theirs nobody has seen would be marked seen to.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, replace
-from datetime import datetime
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Any, Final
 from uuid import UUID, uuid4
 
@@ -32,12 +35,13 @@ from apps.api.copilot.actions import (
     principal_of,
 )
 from apps.api.copilot.console_actions import _callback_time, _plan_call_place, _refuse_standing
+from apps.api.copilot.follow_up_actions import NEED_WORDS
 from apps.api.copilot.tools import _clean
 from apps.api.core.owner_text import counted
 from apps.api.crm import swipe
 from apps.api.crm.service import lead_phone
 from apps.api.follow_ups import plan
-from apps.api.follow_ups.people import Thing
+from apps.api.follow_ups.people import NeedKind, Thing
 from apps.api.tenancy.own_words import words_here
 
 _PERMISSION: Final = "leads:dispatch"
@@ -364,11 +368,113 @@ FOLLOW_UP_CALL_NOW: Final = ActionTool(
 )
 
 
+# --- done with them -----------------------------------------------------------------------
+
+
+class _DoneArgs(_PersonArgs):
+    #: Why they were on Needs you when the card was drawn; never the model's to give.
+    seen: str | None = None
+
+
+class _DoneSigned(_DoneArgs):
+    seen: str
+
+
+async def _why_needed(
+    session: AsyncSession, actor: ToolActor, lead_id: UUID
+) -> tuple[NeedKind, str, int]:
+    """Why they need the owner, a mark that changes with any of it, and how many calls it is."""
+    phone, _name = await lead_phone(session, lead_id)
+    read = await plan.read(session, tenant_id=actor.tenant_id, lead_id=lead_id)
+    need = read.row.need
+    if need is None:
+        raise WriteRefusedError(
+            "they are not on Needs you, so there is nothing to mark done; say so",
+            plain="They are not on Needs you.",
+        )
+    if need.kind == "booking":
+        words = await words_here(session)
+        raise WriteRefusedError(
+            "their booking needs the owner: it is answered on the booking (appointment_change), "
+            "never marked done",
+            plain=f"Their {words.booking} needs you. Answer it on their {words.booking}.",
+        )
+    calls = await plan.calls_to_see_to(session, phone=phone, lead_id=lead_id, now=datetime.now(UTC))
+    told = "|".join([need.kind, need.at.isoformat(), *map(str, calls)])
+    return need.kind, sha256(told.encode()).hexdigest()[:16], len(calls)
+
+
+async def _plan_done(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
+    parsed = parse_args(_DoneArgs, args)
+    phone, name = await lead_phone(session, parsed.lead_id)
+    kind, seen, calls = await _why_needed(session, actor, parsed.lead_id)
+    marked = (
+        f" {counted(calls, 'call')} of theirs is marked seen to."
+        if calls == 1
+        else (f" {counted(calls, 'call')} of theirs are marked seen to." if calls else "")
+    )
+    return Plan(
+        object_id=str(parsed.lead_id),
+        title="Done with them",
+        summary=f"Take this person off Needs you, because you have seen to them.{marked}",
+        current=f"{on_card(name, phone)}: {NEED_WORDS[kind]}",
+        proposed="Off Needs you",
+        cost=None,
+        reversal="Nothing is sent, and nothing planned for them is called off. If they call or "
+        "write again, they come back.",
+        args={"lead_id": str(parsed.lead_id), "seen": seen},
+    )
+
+
+async def _execute_done(
+    session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
+) -> Executed:
+    """`POST /v1/follow-ups/people/{lead_id}/handled`."""
+    parsed = parse_args(_DoneSigned, args)
+    _kind, seen, calls = await _why_needed(session, actor, parsed.lead_id)
+    if seen != parsed.seen:
+        raise WriteRefusedError(
+            "something new needs the owner since this was proposed; read them again first",
+            plain="Something new came from them. Look at it first.",
+        )
+    await plan.handled(session, lead_id=parsed.lead_id, user_id=principal_of(actor).client_user_id)
+    left = (await plan.read(session, tenant_id=actor.tenant_id, lead_id=parsed.lead_id)).row.need
+    return Executed(
+        applied=True,
+        detail="They are off Needs you."
+        if left is None
+        else f"Marked done. They are still on Needs you: {NEED_WORDS[left.kind]}.",
+        audit_summary={"calls": calls, "still_needed": left is not None},
+    )
+
+
+FOLLOW_UP_PERSON_DONE: Final = ActionTool(
+    name="follow_up_person_done",
+    tier="confirm",
+    undo=None,
+    permission=_PERMISSION,
+    object_type="lead",
+    audit_action="follow_up.person_handled",
+    where=_WHERE,
+    schema=action_schema(
+        "follow_up_person_done",
+        "Propose taking one person off Needs you. Only when the user says they have dealt with "
+        "this person, or asks for it: never because a call or a message looks settled to you. "
+        "Sends nothing and cancels nothing. Not for a booking that needs the owner."
+        + PROPOSES_ONLY,
+        {"lead_id": _LEAD_ID},
+    ),
+    plan=_plan_done,
+    execute=_execute_done,
+)
+
+
 #: Appended to `WRITE_TOOLS` in this order (wire order).
 FOLLOW_UP_PEOPLE_ACTIONS: Final[tuple[ActionTool, ...]] = (
     FOLLOW_UP_STOP_PERSON,
     FOLLOW_UP_CHANGE_NEXT,
     FOLLOW_UP_CALL_NOW,
+    FOLLOW_UP_PERSON_DONE,
 )
 
 __all__ = ["FOLLOW_UP_PEOPLE_ACTIONS"]

@@ -406,7 +406,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const panels: Record<CampaignTab, () => ReactNode> = {
     script: () => (
       <FoldGroup rows>
-        <OnTheCall view={message} set={setPlays} plays={plays} canWrite={write.allowed} refusal={refusal} />
+        <OnTheCall campaignId={campaignId} view={message} set={setPlays} plays={plays} canWrite={write.allowed} refusal={refusal} />
         {plays || playedOnce ? (
           <HideFolds hidden={!plays}>
             <MessageSection

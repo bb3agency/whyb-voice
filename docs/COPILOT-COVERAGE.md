@@ -194,7 +194,7 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | one person | Call them now | leads_do:follow_up_call_now | confirm | BUILT (D-1418) |
 | one person | Another time for what is next, or a call instead of a message | leads_do:follow_up_change_next | confirm | BUILT (D-1418) |
 | one person | Stop everything for them | leads_do:follow_up_stop_person | confirm | BUILT (D-1418) |
-| one person | Done with them | (none) | now | MISSING |
+| one person | Done with them | leads_do:follow_up_person_done | confirm | BUILT (D-1423) |
 | follow-up | "What does this one do / who is in it?" | leads_find:follow_up_read | read | BUILT (D-940) |
 | follow-ups | New Follow-up from a sentence | leads_do:follow_up_draft | confirm | BUILT (D-940) |
 | follow-ups | New from a ready-made one (explains what is missing) | leads_do:follow_up_draft (starter) | confirm | BUILT (D-940) |

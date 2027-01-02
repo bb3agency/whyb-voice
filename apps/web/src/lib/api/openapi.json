@@ -98484,8 +98484,7 @@
               "payment_received",
               "campaign_round",
               "system_alarm",
-              "check_passed",
-              "check_failed",
+              "documents_result",
               "client_kyc_failed"
             ],
             "title": "Key",

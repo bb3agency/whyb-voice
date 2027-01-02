@@ -147,6 +147,7 @@ const INVALIDATES: Record<string, readonly (readonly string[])[]> = {
   follow_up_stop_person: PERSON_KEYS,
   follow_up_change_next: PERSON_KEYS,
   follow_up_call_now: PERSON_KEYS,
+  follow_up_person_done: PERSON_KEYS,
   // A plan: refreshed once it finishes (`refreshAfterPlan`); the leads gain a run.
   follow_up_start: [["follow-ups"], ["leads"], ["lead"]],
 };

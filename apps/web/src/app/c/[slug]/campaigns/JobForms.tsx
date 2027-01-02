@@ -170,13 +170,25 @@ function FormState({ form }: { form: LinkedForm }) {
   );
 }
 
-function UnlinkForm({ campaignId, form, onClose }: { campaignId: string; form: LinkedForm; onClose: () => void }) {
+/** Who calls the people a form brings once this campaign does not. */
+export function CalledInstead() {
   const { session } = useClientRealm();
   const own = useOwnWords();
-  const unlink = useUnlinkSource(session, campaignId);
-  const unlinking = useActionFeedback(unlink, { errorDisplay: "inline", successToast: "Form unlinked" });
   const followUp = useLeadCalling(session).data?.new_leads_follow_up;
   const taker = `“${followUp?.name ?? `Call new ${own.people}`}”`;
+  return (
+    <span className="block">
+      {followUp && followUp.status !== "live"
+        ? `${taker} is ${followUp.status === "paused" ? "paused" : "off"}, so whoever fills it in from now on is saved and not called.`
+        : `${taker} calls whoever fills it in from now on.`}
+    </span>
+  );
+}
+
+function UnlinkForm({ campaignId, form, onClose }: { campaignId: string; form: LinkedForm; onClose: () => void }) {
+  const { session } = useClientRealm();
+  const unlink = useUnlinkSource(session, campaignId);
+  const unlinking = useActionFeedback(unlink, { errorDisplay: "inline", successToast: "Form unlinked" });
   return (
     <ConfirmDialog
       title={`Unlink ${formName(form)}?`}
@@ -187,11 +199,7 @@ function UnlinkForm({ campaignId, form, onClose }: { campaignId: string; form: L
       onCancel={onClose}
       onConfirm={() => unlink.mutate(form.id, { onSuccess: onClose })}
     >
-      <span className="block">
-        {followUp && followUp.status !== "live"
-          ? `${taker} is ${followUp.status === "paused" ? "paused" : "off"}, so whoever fills it in from now on is saved and not called.`
-          : `${taker} calls whoever fills it in from now on.`}
-      </span>
+      <CalledInstead />
       {form.waiting > 0 ? (
         <span className="block">
           {people(form.waiting)} it brought {form.waiting === 1 ? "stays" : "stay"} on this campaign.

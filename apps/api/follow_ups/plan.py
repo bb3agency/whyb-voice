@@ -670,13 +670,10 @@ async def _leave_out_of_campaigns(session: AsyncSession, *, tenant_id: UUID, pho
     return left
 
 
-async def handled(
-    session: AsyncSession, *, lead_id: UUID, user_id: UUID | None, now: datetime | None = None
-) -> None:
-    """Somebody of the business has seen to them: off "Needs you". Calls are marked as the call page
-    marks them, a Follow-up that ended has it written on it."""
-    moment = now or datetime.now(UTC)
-    phone, _name = await lead_phone(session, lead_id)
+async def calls_to_see_to(
+    session: AsyncSession, *, phone: str, lead_id: UUID, now: datetime
+) -> list[UUID]:
+    """The calls with this person that still ask for somebody: what `handled` marks seen to."""
     calls = await session.execute(
         text(
             "SELECT c.id FROM calls c WHERE (c.to_e164 = :phone OR c.from_e164 = :phone "
@@ -685,13 +682,19 @@ async def handled(
             "SELECT 1 FROM scheduled_callbacks s WHERE s.source_call_id = c.id "
             "AND s.status = 'completed')) AND c.created_at > :since ORDER BY c.id"
         ),
-        {
-            "phone": phone,
-            "lid": lead_id,
-            "since": moment - timedelta(days=people.FINISHED_DAYS),
-        },
+        {"phone": phone, "lid": lead_id, "since": now - timedelta(days=people.FINISHED_DAYS)},
     )
-    for call_id in [UUID(str(one)) for one in calls.scalars()]:
+    return [UUID(str(one)) for one in calls.scalars()]
+
+
+async def handled(
+    session: AsyncSession, *, lead_id: UUID, user_id: UUID | None, now: datetime | None = None
+) -> None:
+    """Somebody of the business has seen to them: off "Needs you". Calls are marked as the call page
+    marks them, a Follow-up that ended has it written on it."""
+    moment = now or datetime.now(UTC)
+    phone, _name = await lead_phone(session, lead_id)
+    for call_id in await calls_to_see_to(session, phone=phone, lead_id=lead_id, now=moment):
         await swipe.set_call_follow_up(
             session, call_id, state="resolved", expected=(False, None), user_id=user_id
         )

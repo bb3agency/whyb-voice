@@ -225,7 +225,7 @@ class JobRuleView:
     outcomes: list[Choice] = field(default_factory=list)
     #: The choice fields on the job's own list.
     fields: list[Choice] = field(default_factory=list)
-    #: Confirmed team addresses that hear now (the owner is told besides).
+    #: How many people besides the owner hear now (`others_told`).
     team_addresses: int = 0
 
 
@@ -569,6 +569,25 @@ async def live_contacts(session: AsyncSession) -> list[UUID]:
     return [UUID(str(r[0])) for r in rows]
 
 
+#: A team address that is the owner's own (their login's email or phone, or the billing address the
+#: owner's mail goes to) is nobody else, and two addresses of one member are one person.
+_OTHERS_SQL: Final = (
+    "SELECT count(DISTINCT COALESCE(m.user_id::text, t.address)) FROM ("
+    f"SELECT address FROM team_alert_contacts WHERE {_LIVE_SQL}) t "
+    "LEFT JOIN LATERAL (SELECT m.user_id, m.role FROM memberships m JOIN users u "
+    "ON u.id = m.user_id WHERE u.deactivated_at IS NULL "
+    "AND (lower(u.email) = t.address OR u.phone = t.address) "
+    "ORDER BY m.role = 'owner' DESC, m.user_id LIMIT 1) m ON true "
+    "WHERE m.role IS DISTINCT FROM 'owner' AND NOT EXISTS (SELECT 1 FROM organizations o "
+    "WHERE lower(o.billing_email) = t.address)"
+)
+
+
+async def others_told(session: AsyncSession) -> int:
+    """How many people besides the owner hear now, as the screens say it."""
+    return int(await session.scalar(text(_OTHERS_SQL)) or 0)
+
+
 async def team_covers(session: AsyncSession, *, call_id: UUID, channel: str, address: str) -> bool:
     """Was a team alert about this call queued to this owner address? Then the owner's own
     alert on that channel is skipped: the team alert reaches the same inbox or phone, with
@@ -646,11 +665,10 @@ async def read_agent_alerts(session: AsyncSession, *, agent_id: UUID) -> AgentAl
     await _assert_agent(session, agent_id)
     rows = (await session.execute(text(_AGENT_JOBS_SQL), {"aid": agent_id, "n": MAX_HOLDERS})).all()
     in_call = await load_in_call(session, agent_id)
-    heard_by = len(await live_contacts(session))
     return AgentAlertsView(
         in_call=in_call,
-        in_call_live=in_call and heard_by > 0,
-        team_addresses=heard_by,
+        in_call_live=in_call and bool(await live_contacts(session)),
+        team_addresses=await others_told(session),
         jobs=[
             JobLink(
                 HolderRef("campaign" if kind == "campaign" else "line", UUID(str(job_id))),
@@ -785,7 +803,7 @@ async def read_job_rule(session: AsyncSession, job: HolderRef) -> JobRuleView:
         saved=saved is not None,
         outcomes=outcomes,
         fields=fields,
-        team_addresses=len(await live_contacts(session)),
+        team_addresses=await others_told(session),
     )
 
 

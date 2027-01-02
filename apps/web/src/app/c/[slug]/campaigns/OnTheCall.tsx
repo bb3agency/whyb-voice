@@ -1,11 +1,18 @@
 "use client";
 
 import { AudioLines, Phone } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import { useActionFeedback } from "@/components/arc/feedback";
+import { ConfirmDialog } from "@/components/confirmDialog";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice } from "@/components/ui";
+import { useLinkedForms } from "@/lib/api/linkedForms";
 import type { useCampaignMessage, useSetPlaysMessage } from "@/lib/api/playedMessage";
+import { useClientRealm } from "@/lib/api/session";
+
+import { CalledInstead } from "./JobForms";
+import { formName } from "./formParts";
 
 const CHOICES = [
   { plays: false, label: "Agent talks", Icon: Phone },
@@ -18,12 +25,14 @@ const CHOICES = [
  * its own.
  */
 export function OnTheCall({
+  campaignId,
   view,
   set,
   plays,
   canWrite,
   refusal,
 }: {
+  campaignId: string;
   view: ReturnType<typeof useCampaignMessage>;
   set: ReturnType<typeof useSetPlaysMessage>;
   plays: boolean;
@@ -31,6 +40,11 @@ export function OnTheCall({
   refusal: string | undefined;
 }) {
   const name = useId();
+  const { session } = useClientRealm();
+  // A form's people are for an agent to talk to: a campaign that plays a message takes none.
+  const forms = useLinkedForms(session, campaignId).data?.forms.filter((form) => form.active) ?? [];
+  const [asking, setAsking] = useState(false);
+  const switching = useActionFeedback(set, { errorDisplay: "inline" });
   const held = !canWrite || view.data?.can_change !== true;
   // Off for everybody, there is no choice to make. A campaign that plays one already is held, and is
   // given back to its agent here.
@@ -64,7 +78,7 @@ export function OnTheCall({
                   name={name}
                   checked={on}
                   disabled={held}
-                  onChange={() => set.mutate(value)}
+                  onChange={() => (value && forms.length > 0 ? setAsking(true) : set.mutate(value))}
                   className="sr-only"
                 />
                 <Icon aria-hidden className="size-3.75 shrink-0" />
@@ -74,7 +88,24 @@ export function OnTheCall({
           })}
         </div>
       </div>
-      {set.error != null || view.error != null ? (
+      {asking ? (
+        <ConfirmDialog
+          title="Play a message instead?"
+          confirmLabel="Play a message"
+          pendingLabel="Switching"
+          tone="primary"
+          status={switching.status}
+          error={set.error}
+          onCancel={() => setAsking(false)}
+          onConfirm={() => set.mutate(true, { onSuccess: () => setAsking(false) })}
+        >
+          <span className="block">
+            {forms.length === 1 ? `${formName(forms[0]!)} stops` : `Your ${forms.length} linked forms stop`} bringing people here.
+          </span>
+          <CalledInstead />
+        </ConfirmDialog>
+      ) : null}
+      {(set.error != null && !asking) || view.error != null ? (
         <div className="px-(--panel-x) pb-3">
           {set.error != null ? (
             <ProblemNotice error={set.error} />

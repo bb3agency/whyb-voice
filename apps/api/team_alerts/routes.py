@@ -167,7 +167,7 @@ class AgentTeamAlertOut(BaseModel):
     in_call: bool
     #: Whether it can now: switched on and a confirmed team address hears.
     in_call_live: bool
-    #: Confirmed team addresses that hear now; the owner hears besides.
+    #: How many people besides the owner hear now.
     team_addresses: int
     #: Its open campaigns and lines, each with its own after-call alerts, newest first.
     jobs: list[TeamAlertJobOut]
@@ -192,7 +192,7 @@ class JobTeamAlertOut(BaseModel):
     saved: bool
     #: Of the rule as it is now; sent back with a save.
     digest: str
-    #: Confirmed team addresses that hear now; the owner hears besides.
+    #: How many people besides the owner hear now.
     team_addresses: int
     #: The agent's outcomes, which this job's calls end on.
     outcomes: list[TeamAlertChoiceOut]

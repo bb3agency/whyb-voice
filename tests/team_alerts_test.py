@@ -1109,3 +1109,30 @@ async def test_an_address_taken_off_and_added_again_waits_for_its_next_code(
     with pytest.raises(ProblemError) as many:
         await add_and_remove("c@example.com")
     assert many.value.code == "team_addresses_too_fast"
+
+
+async def test_told_counts_people_besides_the_owner() -> None:
+    """FAILS IF: the owner's own second address, or the billing one their mail goes to, is said as
+    another person."""
+    t = await _tenant()
+    async with tenant_session(t.tenant_id) as session:
+        owner = str(
+            await session.scalar(
+                text(
+                    "SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id "
+                    "WHERE m.role = 'owner' LIMIT 1"
+                )
+            )
+        )
+        await session.execute(text("UPDATE organizations SET billing_email = 'Money@Example.com'"))
+
+    async def told() -> int:
+        async with tenant_session(t.tenant_id) as session:
+            return await service.others_told(session)
+
+    assert await told() == 0
+    await _verified_contact(t, owner.lower())
+    await _verified_contact(t, "money@example.com")
+    assert await told() == 0
+    await _verified_contact(t, "mate@example.com")
+    assert await told() == 1
