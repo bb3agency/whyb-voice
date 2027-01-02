@@ -11,9 +11,10 @@ rule PROMPT-GUIDE §2's template and both splicers already follow.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
-from whyb_shared.call_script import QUICK_FACTS_HEADER
+from whyb_shared.call_script import QUICK_FACTS_HEADER, quick_fact_lines, splice_quick_facts
 
 # The section marker PROMPT-GUIDE §2 uses. One spelling: two modules writing different
 # headers would each silently append their own block.
@@ -158,6 +159,26 @@ def with_knowledge_of(source: str | None, body: str, *, identity: str) -> str:
     return _with_quick_facts_of((source or "").splitlines(), out)
 
 
+def with_script_facts(body: str, facts: Sequence[tuple[str, str]]) -> str:
+    """`body` with a campaign's or line's own quick facts first in its [QUICK FACTS] section,
+    before the client's pinned ones (`with_knowledge_of`), which are on every agent and say
+    nothing of this work. A fact already there word for word is not said twice."""
+    lines = body.splitlines()
+    held = _section_of(lines, QUICK_FACTS_HEADER)
+    if held is None:
+        return splice_quick_facts(body, facts) + "\n" if quick_fact_lines(facts) else body
+    section = "\n".join(["", *lines[held[0] + 1 : held[1]], ""])
+    own = [
+        said
+        for fact in facts
+        if (said := quick_fact_lines([fact])) and f"\n{said}\n" not in section
+    ]
+    if not own:
+        return body
+    at = held[0] + 1
+    return "\n".join([*lines[:at], *own, *lines[at:]]).strip() + "\n"
+
+
 __all__ = [
     "T0_HEADER",
     "T0_KNOWLEDGE_MARKER",
@@ -165,4 +186,5 @@ __all__ = [
     "intake_lines",
     "splice_t0_block",
     "with_knowledge_of",
+    "with_script_facts",
 ]
