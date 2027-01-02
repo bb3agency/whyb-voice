@@ -1380,6 +1380,18 @@ describe("a portal or CRM that pushes to an address", () => {
     expect(await screen.findByRole("menuitem", { name: "Issue a new address" })).toBeTruthy();
   });
 
+  it("asks what the form is only where the account calls its people: a campaign keeps to its seven days", async () => {
+    await renderPage({
+      [SOURCES_PATH]: sourceList(
+        leadSource({ id: PUSH_ID, source: "website_form", campaign_id: "c1", campaign_name: "Farm visits", campaign_status: "running" }),
+      ),
+    });
+    await chooseRowAction(PUSH_ID, "Change field names");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Phone")).toBeTruthy();
+    expect(within(dialog).queryByText("What this form is")).toBeNull();
+  });
+
   it.each(["indiamart", "leadsquared"] as const)(
     "%s: no field names to change, only what the leads are, and the preset is never written",
     async (kind) => {

@@ -18,6 +18,7 @@ import {
   resultsFixture,
 } from "./campaignFixtures";
 import { messageView, playedMessage } from "./fixtures/campaignMessage";
+import { LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { problem, renderClientPage, type Routes } from "./harness";
@@ -107,6 +108,38 @@ describe("what the call does", () => {
     await waitFor(() => expect(sent).toEqual([{ plays_message: false }]));
     await waitFor(() => expect(screen.queryByText("On the call")).toBeNull());
     expect(row("Goal")).not.toBeNull();
+  });
+
+  it("says what stops before a campaign with a linked form plays a message, and switches only on a yes", async () => {
+    const sent: unknown[] = [];
+    const form = {
+      id: "f1", name: "Farm visit sign-up", source: "google_form", kind: "google_form", active: true, entries: 4, entries_today: 0,
+      last_entry_at: null, waiting: 0, waiting_for_a_day: 0, daily_limit: 200, late: 0, problem: null, fields: [], mapping: {},
+    };
+    await renderClientPage(
+      campaignPage(),
+      routes(messageView(), {
+        [`/v1/campaigns/${ID}/forms`]: { forms: [form, { ...form, id: "f2", name: "Old form", active: false }], refusal: null },
+        ...LEAD_CALLING_ROUTES,
+        [`PUT /v1/campaigns/${ID}/plays`]: (call: { body: unknown }) => {
+          sent.push(JSON.parse(String(call.body)));
+          return messageView({ plays_message: true });
+        },
+      }),
+    );
+    await waitFor(() => expect(choice("Plays a message").disabled).toBe(false));
+    fireEvent.click(choice("Plays a message"));
+    const asked = await screen.findByRole("dialog");
+    expect(asked.textContent).toContain("Farm visit sign-up stops bringing people here.");
+    fireEvent.click(within(asked).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent).toEqual([]);
+    expect(choice("Agent talks").checked).toBe(true);
+
+    fireEvent.click(choice("Plays a message"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Play a message" }));
+    await waitFor(() => expect(sent).toEqual([{ plays_message: true }]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("goes back with the server's words when the choice is refused", async () => {

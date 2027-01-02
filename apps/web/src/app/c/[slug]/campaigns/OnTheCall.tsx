@@ -42,10 +42,12 @@ export function OnTheCall({
   const name = useId();
   const { session } = useClientRealm();
   // A form's people are for an agent to talk to: a campaign that plays a message takes none.
-  const forms = useLinkedForms(session, campaignId).data?.forms.filter((form) => form.active) ?? [];
+  const linked = useLinkedForms(session, campaignId);
+  const forms = linked.data?.forms.filter((form) => form.active) ?? [];
   const [asking, setAsking] = useState(false);
   const switching = useActionFeedback(set, { errorDisplay: "inline" });
-  const held = !canWrite || view.data?.can_change !== true;
+  // Held until the forms are read, or a quick press would switch without saying what it stops.
+  const held = !canWrite || view.data?.can_change !== true || linked.isPending;
   // Off for everybody, there is no choice to make. A campaign that plays one already is held, and is
   // given back to its agent here.
   if (view.data?.offered === false && !plays) return null;

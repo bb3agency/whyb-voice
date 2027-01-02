@@ -16,7 +16,7 @@ import { useFreshRow } from "@/lib/useFreshRow";
 
 import { FormMark, formName } from "../campaigns/formParts";
 import { arrivalsOf, waitingToBeRead, type Arrivals } from "./sourceArrivals";
-import { META_SOURCE, addedWords, fieldsMenuLabel, readFromSheet, savesWithoutCalling, secretInAddress, sourceIcon, sourceLogo } from "./sourceKinds";
+import { META_SOURCE, addedWords, fieldsMenuLabel, hasFixedFields, readFromSheet, savesWithoutCalling, secretInAddress, sourceIcon, sourceLogo } from "./sourceKinds";
 
 /** One source's name, everywhere it is spoken: the kind plus when it was added (IST), which tells two of one kind apart without an id. */
 export function rowName(source: Pick<LeadSource, "source" | "created_at" | "name">): string {
@@ -166,7 +166,10 @@ export function SourceCards({
           ...(source.source === META_SOURCE
             ? [{ id: "meta", label: "Meta setup and recovery", onSelect: () => onMeta(source) }]
             : []),
-          { id: "fields", label: fieldsMenuLabel(source.source), onSelect: () => onFields(source), disabled: !canWrite },
+          // A source whose fields are fixed, and whose people a campaign calls, has nothing to choose there.
+          ...(hasFixedFields(source.source) && source.campaign_id
+            ? []
+            : [{ id: "fields", label: fieldsMenuLabel(source.source), onSelect: () => onFields(source), disabled: !canWrite }]),
           ...(readFromSheet(source)
             ? []
             : [
