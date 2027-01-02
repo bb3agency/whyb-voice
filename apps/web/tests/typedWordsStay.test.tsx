@@ -185,7 +185,7 @@ describe("an answer being typed", () => {
       "acme",
       shared,
     );
-    expect(await screen.findByText("1,234 callers asked")).toBeTruthy();
+    expect(await screen.findByText("Asked on 1,234 calls")).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Your answer to/), { target: { value: "Yes, all of Guntur." } });
     open = false;
     await act(async () => shared.invalidateQueries({ queryKey: ["teach-questions"] }));

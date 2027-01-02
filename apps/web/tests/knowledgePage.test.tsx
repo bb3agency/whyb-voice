@@ -167,7 +167,7 @@ describe("the questions waiting", () => {
   it("says the tab's own count, and opens them", async () => {
     await open(waiting);
     expect(await screen.findByText("3 questions")).toBeTruthy();
-    expect(screen.getByText("7 callers asked. Pip has a draft")).toBeTruthy();
+    expect(screen.getByText("Asked on 7 calls. Pip has a draft")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Questions 3" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Answer them" }));
     expect(await screen.findByLabelText("Your answer to: Question a?")).toBeTruthy();

@@ -102,7 +102,7 @@ describe("the questions to answer", () => {
     const list = await screen.findByRole("list", { name: "Questions to answer" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.textContent).toContain("3 callers asked");
+    expect(rows[0]!.textContent).toContain("Asked on 3 calls");
     expect(within(rows[0]!).getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe(
       "/c/acme/calls/call-9",
     );
@@ -211,7 +211,7 @@ describe("the questions to answer", () => {
   it("puts the question back with its calls, sends the dismissal's own time, and gives the focus back", async () => {
     const { calls } = await renderList([], dismissable([question(), timings]));
     fireEvent.click(await removeFirst());
-    expect(await screen.findByText("3 callers asked")).toBeTruthy();
+    expect(await screen.findByText("Asked on 3 calls")).toBeTruthy();
     expect(screen.queryByText(/Removed from the list/)).toBeNull();
     const sent = calls.find((c) => c.path.endsWith("/dismiss/undo"));
     expect(JSON.parse(sent!.body!)).toEqual({ dismissed_at: DISMISSED_AT });
@@ -360,7 +360,7 @@ describe("what callers will ask, before a script is live", () => {
     const list = await screen.findByRole("list", { name: "What callers will ask" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(rows[0]?.textContent).toContain("3 callers asked");
+    expect(rows[0]?.textContent).toContain("Asked on 3 calls");
     // What the caller said is there once the question is opened, not on every closed row.
     expect(rows[0]?.textContent).not.toContain("Delivery Kukatpally ki undha?");
     fireEvent.click(within(rows[0]!).getByRole("button", { name: /^Answer: / }));
@@ -378,7 +378,7 @@ describe("what callers will ask, before a script is live", () => {
   it("keeps the card and its Undo when the only question is removed", async () => {
     await renderBefore([], dismissable([question()]));
     fireEvent.click(await removeFirst());
-    expect(await screen.findByText("3 callers asked")).toBeTruthy();
+    expect(await screen.findByText("Asked on 3 calls")).toBeTruthy();
     expect(screen.queryByText(/Removed from the list/)).toBeNull();
   });
 
