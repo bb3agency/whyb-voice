@@ -2089,7 +2089,7 @@ def stored_voice_tier(name: str) -> VoiceTier | None:
 #: Clear rung on 18 Sep 2026 and cost the client nothing.
 #:
 #: The names are also deliberately not the ones the comparable product uses -- theirs are
-#: `standard` and `premium` (TRD §10's Outpero reading, VERIFIED from their code), and a
+#: `standard` and `premium` (TRD §10's Competitor A reading, VERIFIED from their code), and a
 #: ladder that copies its rungs' names reads as a copy of the product. They avoid ranking
 #: language for a reason that outlives the naming: "basic" would be a claim about the Clear
 #: voice this repo has no measurement to support, and TRD §10 already records one reader

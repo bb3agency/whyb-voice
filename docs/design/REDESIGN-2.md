@@ -222,8 +222,8 @@ serif was taken (the brand decision wins).
 - **Service logos** (`components/console/serviceLogo.tsx`): official full-colour icons, small,
   always beside the service's name, never for our own vendors.
 - **No bottom tab bar** on phones; the menu button opens the sidebar.
-- **Competitor context.** Use the Outpero teardown to judge what a voice-agent SaaS client
-  needs: rememory "outpero teardown" (parts 1–7), `docs/evidence/outpero-teardown-aug2026.md`,
+- **Competitor context.** Use the Competitor A teardown to judge what a voice-agent SaaS client
+  needs: rememory "competitor-a teardown" (parts 1–7), `docs/evidence/competitor-a-teardown-aug2026.md`,
   and the gap report of 9 Oct 2026. Useful patterns: agents treated like staff with clear tabs,
   a "talk to your agent" test moment, credit shown as a runway, one-form campaign setup with
   sensible defaults, a plain post-call webhook description, and the narrow Google Calendar

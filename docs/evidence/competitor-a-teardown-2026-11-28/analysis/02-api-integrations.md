@@ -1,9 +1,9 @@
-# 02: Developer platform and integrations, Outpero v1 compared with Calevate 0.5.98
+# 02: Developer platform and integrations, Competitor A v1 compared with Calevate 0.5.98
 
 Written 28 Nov 2026 against branch `rel-0.5.98` (worktree rel596). Read-only research.
 
 **Sources.**
-- Outpero's side is VENDOR-PUBLISHED: `../outpero-openapi-2026-11-28.json` (OpenAPI 3.1, 37 operations), `../public-site-and-docs.md` §4, and `../screens/app-routes.md` (#/developers, #/settings/credentials, employee Actions and Outcomes tabs).
+- Competitor A's side is VENDOR-PUBLISHED: `../competitor-a-openapi-2026-11-28.json` (OpenAPI 3.1, 37 operations), `../public-site-and-docs.md` §4, and `../screens/app-routes.md` (#/developers, #/settings/credentials, employee Actions and Outcomes tabs).
 - Our side was read from the code in this tree. Each claim names the file it came from.
 - Where a check was not run, the text says so.
 
@@ -13,15 +13,15 @@ Written 28 Nov 2026 against branch `rel-0.5.98` (worktree rel596). Read-only res
 
 ## 0. The finding in one paragraph
 
-Our integration *plumbing* is better than Outpero's at almost every joint. That covers signed webhooks with rotation, a persisted retry ladder, Send again, opt-in transcripts with audit, native Meta and portal intake, a lead dry-run, launch-check, required idempotency with in-doubt handling, sealed saved credentials, seven in-call action kinds with a 6-second budget, and RFC 9457 errors with `remediation`.
+Our integration *plumbing* is better than Competitor A's at almost every joint. That covers signed webhooks with rotation, a persisted retry ladder, Send again, opt-in transcripts with audit, native Meta and portal intake, a lead dry-run, launch-check, required idempotency with in-doubt handling, sealed saved credentials, seven in-call action kinds with a 6-second budget, and RFC 9457 errors with `remediation`.
 
 **But we have no public API at all.** `apps/api/core/auth.py::_credential` accepts only the session cookie (plus the local-only `dev:` bearer), and refuses any other bearer silently. Its docstring calls it "a sentence for an integrator we do not have".
 
-So everything a CRM, n8n flow or agency would automate has to be done by a person in the dashboard. That covers placing a call, reading results, running a campaign, adding to DNC and registering a webhook. Outpero has sold that since 16 Oct 2026.
+So everything a CRM, n8n flow or agency would automate has to be done by a person in the dashboard. That covers placing a call, reading results, running a campaign, adding to DNC and registering a webhook. Competitor A has sold that since 16 Oct 2026.
 
 It is the single largest gap in this area, and most of the remaining gaps hang off it: keys, scopes, rate-limit headers, API activity, an events feed, Postman and n8n assets, and a versioning policy.
 
-The good news is structural. Every operation Outpero exposes already exists here behind a session, and goes through the compliance gate (`compliance/service.check_dispatch`) and the idempotency triad (`reliability/service.claim_idempotency`). The work is a **machine principal plus a curated, frozen surface**, not new business logic.
+The good news is structural. Every operation Competitor A exposes already exists here behind a session, and goes through the compliance gate (`compliance/service.check_dispatch`) and the idempotency triad (`reliability/service.claim_idempotency`). The work is a **machine principal plus a curated, frozen surface**, not new business logic.
 
 ---
 
@@ -33,7 +33,7 @@ Legend:
 - **WEAKER**: we have it, but it is worse.
 - **LACK**: grepped, not found.
 
-| # | Capability | Outpero (28 Nov) | Calevate (file) | Verdict |
+| # | Capability | Competitor A (28 Nov) | Calevate (file) | Verdict |
 |---|---|---|---|---|
 | A1 | Machine authentication (API keys) | `Bearer op_live_…`, shown once, fingerprint stored, checksum suffix for secret scanners, max 10 keys, browser origins refused (403) | None. `core/auth.py:_credential` is cookie-only; `grep` for api_keys / access_tokens / ApiKey in apps/api and packages finds nothing | **LACK** |
 | A2 | Key scopes | Full access or Read only (2 levels) | RBAC exists (`core/rbac.py`: `calls:read`, `calls:read_raw`, `leads:read/write/dispatch`, `org:manage`, `wallet:read`…) but nothing binds it to a key | **LACK** (good foundation) |
@@ -54,7 +54,7 @@ Legend:
 | B7 | Endpoint creation safety | Key-holder creates | Step-up code per create (D-730); SSRF guard re-checked at delivery, IDNA ambiguity refused (WEBHOOKS §1.6) | **BETTER** for humans; it blocks machine creation (see design G4) |
 | B8 | Native destinations | Webhook only (+ per-employee legacy webhook) | Webhook, Google Sheets (client's own Google, `drive.file`), LeadSquared (`integrations/models.py:40`) | **BETTER** |
 | B9 | Events feed (pull) | `GET /events` kept for 30 days, `GET /events/{id}` | None; the delivery log is per delivery, not per event | **LACK** |
-| C1 | Lead intake auth | `POST /lead-intake/<connection-id>` + `X-Outpero-Lead-Secret` | `POST /hooks/v1/ingest/{webhook_id}` + `X-Ingest-Secret`, compared in constant time, every rotation secret accepted (WEBHOOKS §2.1) | **PARITY** |
+| C1 | Lead intake auth | `POST /lead-intake/<connection-id>` + `X-Competitor-A-Lead-Secret` | `POST /hooks/v1/ingest/{webhook_id}` + `X-Ingest-Secret`, compared in constant time, every rotation secret accepted (WEBHOOKS §2.1) | **PARITY** |
 | C2 | Intake dedupe | "Duplicate leads within a few minutes ignored" | Body-hash dedupe per source; sender-id dedupe for portals; `leadgen_id` for Meta; LeadSquared echo check (memory 46e844e3) | **BETTER** |
 | C3 | Intake consent | Not in the contract | `consent_field`; the lead is saved but not called without an affirmation; portal enquiries carry a 7-day permission; IndiaMART bought leads are not called (WEBHOOKS §2.3, §2.7) | **BETTER** |
 | C4 | Meta Lead Ads | Docs: via Zapier. Product page lists FB/IG lead ads | Native: handshake, `X-Hub-Signature-256`, `leadgen_id` dedupe, redrive after Meta gives up, `GraphLeadRetriever` (`ingest/meta.py`, `ingest/graph.py`). **But the Page token is operator-attached** (`META_PAGE_ACCESS_TOKENS`, no route; `meta.py:86-110`), and no live Meta delivery has ever been read (`meta.py` "Still owed") | **WEAKER in practice** (better design, but no self-serve connect; unproven live) |
@@ -68,8 +68,8 @@ Legend:
 | D5 | Saved credentials | Save once, reused by any action | `integration_credentials`, sealed with AAD per tenant and credential (`actions/credentials.py:60-220`), rotate, test, OAuth connect for Google, Zoho and HubSpot | **BETTER** |
 | E1 | Automation-tool templates | n8n, Make, Zapier, Pabbly guides; 4 importable n8n workflows | One sentence: "Another CRM? Use Zapier, Make or Pabbly." (`IntegrationsScreen.tsx:146`). No guide, template or app | **LACK** |
 | E2 | API activity log | Every request, newest first, bodies never stored, filter all / succeeded / errors | None (the only "api_activity"-like hit is unrelated, `compliance/rights_desk_routes.py`) | **LACK** |
-| E3 | Developer docs site | docs.outpero.com/#api: quickstart, concepts, reference, guides, changelog | `docs/WEBHOOKS.md` is excellent but lives in the repo; no public page under `apps/web/src/app` (only `resources`, `status`, `security`…) | **LACK** (public) |
-| E4 | Public status page | None (status.outpero.com is NXDOMAIN) | `apps/web/src/app/status` | **BETTER** |
+| E3 | Developer docs site | docs.competitor-a.example/#api: quickstart, concepts, reference, guides, changelog | `docs/WEBHOOKS.md` is excellent but lives in the repo; no public page under `apps/web/src/app` (only `resources`, `status`, `security`…) | **LACK** (public) |
+| E4 | Public status page | None (status.competitor-a.example is NXDOMAIN) | `apps/web/src/app/status` | **BETTER** |
 | E5 | Conversational setup | None | Pip can create and edit endpoints and lead sources, rotate, resend (memory fd606025, D-893) | **BETTER** (unique) |
 
 ### What to do with the August "differentiation table" (memory 777dd436)
@@ -108,7 +108,7 @@ Effort is engineering hours for one agent. A gap whose closure depends on someth
   - "Manage DNC".
   - `calls:read_raw` is never grantable to a key in v1, because raw transcripts stay human-only (HR5).
 - **Bound to an agent allow-list (optional) and a source-IP allow-list (optional).** An agency's n8n box gets a key that can only dial through agent X from IP Y.
-- **Expiry by default (90 days) with a renewal nudge.** Outpero keys never expire.
+- **Expiry by default (90 days) with a renewal nudge.** Competitor A keys never expire.
 - **Key format.** `cvk_live_<base62 32>_<crc32>`, plus `cvk_test_` for sandbox keys (G9). Register the prefix with GitHub secret scanning when that programme is available to us; that is an external step, verify the programme's terms first.
 
 **Design**
@@ -132,7 +132,7 @@ Effort is engineering hours for one agent. A gap whose closure depends on someth
 ### G2. Curated public surface `/api/v1` over existing doors (LACK)
 
 **Better than theirs**
-- **One call endpoint for every mode.** Outpero restricts `POST /calls` to "instant-mode employees" and needs campaigns for bulk. Ours wraps `crm/one_call.OneCallIn`, which already takes `phone | lead_id`, an agent, a purpose and `at` (scheduled), and goes through `lead_dial.place_lead_call` / `swipe.schedule_lead_callback` with the gate.
+- **One call endpoint for every mode.** Competitor A restricts `POST /calls` to "instant-mode employees" and needs campaigns for bulk. Ours wraps `crm/one_call.OneCallIn`, which already takes `phone | lead_id`, an agent, a purpose and `at` (scheduled), and goes through `lead_dial.place_lead_call` / `swipe.schedule_lead_callback` with the gate.
 - **The response says *why* a call cannot go now and when it can** (`opens_at`, already in `one_call.py:122`), not just `blocked`.
 - **`GET /api/v1/calls/{id}?wait=30` long-poll.** It holds until the call reaches a terminal state or 30 s pass, so n8n users need neither polling loops nor webhooks for simple flows. It is cheap with the existing live-call topic.
 - **Results carry our business outcome** (`business_outcome`, `business_outcome_label`), the agent's own goal. Theirs carry 4 fixed labels.
@@ -184,7 +184,7 @@ Effort is engineering hours for one agent. A gap whose closure depends on someth
   - `call.not_connected`, carrying our honest reason vocabulary: no answer, busy, refused by gate (with rule), erased, out of hours, deferred to `opens_at`.
   - `call.inbound_missed`, with the missed-caller call-back the agent scheduled, if any.
   - `campaign.status_changed`, which subsumes started, paused (with *why*: the big red switch, spend cap, out of credits, owner), resumed and stopped.
-  - `lead.consent_changed` and `dnc.added`. These are compliance events for CRMs that must stop marketing the same person elsewhere. Outpero has no equivalent. Masked phone by default (B6).
+  - `lead.consent_changed` and `dnc.added`. These are compliance events for CRMs that must stop marketing the same person elsewhere. Competitor A has no equivalent. Masked phone by default (B6).
 - Keep `campaign.completed` and `call.updated`, which theirs lack.
 - **`"*"` subscription = "all current events", never future ones by default.** We said every event is a payload promise (`integrations/service.py:114`). A future event is opt-in, with a per-endpoint `auto_subscribe_new_events` switch. That is safer than theirs, where a new event lands on an unprepared receiver.
 - **Test event** `POST /v1/integrations/endpoints/{id}/test` (and `/api/v1` twin). It sends a signed, synthetic envelope marked `"test": true`, recorded in the delivery log as `test`. Its data is synthetic, never a real lead.
@@ -203,7 +203,7 @@ Effort is engineering hours for one agent. A gap whose closure depends on someth
 
 ### G5. Events feed (pull) with replay cursor (LACK)
 
-**Better than theirs.** `GET /api/v1/events?after=<event_id>&type=` returns the same envelopes webhooks carry, for 30 days, plus a durable **per-key cursor** (`GET /api/v1/events/next`, acknowledged with `POST …/ack`). A receiver behind a firewall that cannot accept webhooks gets exactly-once-per-cursor consumption. Outpero offers list-only.
+**Better than theirs.** `GET /api/v1/events?after=<event_id>&type=` returns the same envelopes webhooks carry, for 30 days, plus a durable **per-key cursor** (`GET /api/v1/events/next`, acknowledged with `POST …/ack`). A receiver behind a firewall that cannot accept webhooks gets exactly-once-per-cursor consumption. Competitor A offers list-only.
 
 **Design.** Envelopes are already stored in the outbox (`KEEP_PAYLOAD_AFTER_RUN_JOBS`). Add an append-only `integration_events` row per event at fan-out (event id, type, created_at, data with masking at *read* time per key scope), with a 30-day retention sweep. Erasure goes through `retention._erase_outbox_messages`' sibling.
 
@@ -233,7 +233,7 @@ Plus, beyond theirs:
 
 ### G7. Self-serve Meta Lead Ads connect + live proof (WEAKER in practice)
 
-**Better than theirs.** A "Connect Facebook Page" button: OAuth with `pages_show_list`, `leads_retrieval`, `pages_manage_metadata`, and the app subscribes the Page to `leadgen` itself. The client never pastes a verify token, and our `leadgen_id` dedupe, redrive and consent rule stay as built. Outpero still routes Meta through Zapier in its docs.
+**Better than theirs.** A "Connect Facebook Page" button: OAuth with `pages_show_list`, `leads_retrieval`, `pages_manage_metadata`, and the app subscribes the Page to `leadgen` itself. The client never pastes a verify token, and our `leadgen_id` dedupe, redrive and consent rule stay as built. Competitor A still routes Meta through Zapier in its docs.
 
 **Design.** This *changes* the documented decision that the Page token lives only in `META_PAGE_ACCESS_TOKENS` (`ingest/meta.py:86-110`). Per-tenant tokens would move into `integration_credentials`, sealed like every other client credential (D-700 pattern, AAD = tenant + credential id). That needs a decision-log row superseding the env-only rule, because the module argues against a DB-held token. The argument was "no runtime secret-fetching client"; sealed client credentials have since become the repo's one way (`actions/credentials.py`), so the argument has moved. **Flag this to the founder; do not silently pick.**
 
@@ -250,7 +250,7 @@ Plus, beyond theirs:
 ### G8. Published developer docs + OpenAPI + Postman + automation templates (LACK)
 
 **Better than theirs**
-- **Generated, not hand-written.** `app.calevate.tech/developers` (or `calevate.tech/developers`) renders from `public-openapi.json` (G2) and WEBHOOKS.md, so the docs cannot drift from the code. Outpero's docs already contradict their own product: DNC on Instant, `call.ended` vs `call.completed`, ₹6.8 vs ₹7 (public-site §6.16).
+- **Generated, not hand-written.** `app.calevate.tech/developers` (or `calevate.tech/developers`) renders from `public-openapi.json` (G2) and WEBHOOKS.md, so the docs cannot drift from the code. Competitor A's docs already contradict their own product: DNC on Instant, `call.ended` vs `call.completed`, ₹6.8 vs ₹7 (public-site §6.16).
 - **Generated assets.** Postman collection, an n8n *community node* (`n8n-nodes-calevate`, generated from the OpenAPI), a Make custom app and Zapier templates. A real n8n node beats their "Copy as n8n node" snippets: credentials are stored once and the trigger node uses the events feed (G5) or webhooks.
 - **Telugu-first worked examples.** The quickstart includes "IndiaMART enquiry → Telugu call → result in Google Sheet", using our native portal intake plus Sheets destination with **zero code**. That says what we are without naming anyone.
 - **Hard-rule-visible docs.** Each operation page states which gate it passes through and which refusal codes it can return, generated from a route annotation listing `check_dispatch` rules.
@@ -265,7 +265,7 @@ Plus, beyond theirs:
 
 ### G9. Sandbox: test keys that dial nobody (LACK; theirs is `dry_run` only)
 
-**Better than theirs.** A `cvk_test_` key runs against the real tenant config with the **fake engine** (`ENGINE=fake` exists for tests, `apps/api/engine/fake.py`). Calls "complete" with a scripted transcript, fire real signed webhooks marked `"livemode": false`, are never billed, and never touch the voice platform. Integrators can build a full round trip (place → webhook → write-back) before spending a rupee. Outpero's `dry_run` only validates; it cannot exercise the webhook path.
+**Better than theirs.** A `cvk_test_` key runs against the real tenant config with the **fake engine** (`ENGINE=fake` exists for tests, `apps/api/engine/fake.py`). Calls "complete" with a scripted transcript, fire real signed webhooks marked `"livemode": false`, are never billed, and never touch the voice platform. Integrators can build a full round trip (place → webhook → write-back) before spending a rupee. Competitor A's `dry_run` only validates; it cannot exercise the webhook path.
 
 **Design**
 - Test-mode rows live in the same tables with `livemode=false` (a column on calls, leads and integration_events), excluded from analytics, billing and the cost ratchets.
@@ -302,7 +302,7 @@ Start honest: one version, plus a written promise (additive-only within a versio
 
 ### G12. Speed-to-lead proof on intake (adjacent; flagged to the analytics lane)
 
-Outpero's Instant analytics charts qualify rate by first-call delay. Our intake already timestamps receipt and dial, so the feature is a read on existing data. It is listed here only because sales will ask whether the API path is as fast. Route it to the analytics analysis rather than duplicating it.
+Competitor A's Instant analytics charts qualify rate by first-call delay. Our intake already timestamps receipt and dial, so the feature is a read on existing data. It is listed here only because sales will ask whether the API path is as fast. Route it to the analytics analysis rather than duplicating it.
 
 ---
 
@@ -313,7 +313,7 @@ Impact is judged on three things: deals lost without it (agency, CRM-led SMB, In
 | Rank | Gap | Verdict | Why it ranks here | Effort |
 |---|---|---|---|---|
 | 1 | **G1 Machine API keys with RBAC scopes** | LACK | Without it nothing else in this area exists; agencies and CRM-led clients cannot integrate at all | 10-14 h |
-| 2 | **G2 Public `/api/v1` surface (calls, leads, campaigns, DNC, agents, balance)** | LACK | The thing Outpero launched on 16 Oct; every RFP from a CRM-using SMB asks "do you have an API" | 24-32 h (first slice 10 h) |
+| 2 | **G2 Public `/api/v1` surface (calls, leads, campaigns, DNC, agents, balance)** | LACK | The thing Competitor A launched on 16 Oct; every RFP from a CRM-using SMB asks "do you have an API" | 24-32 h (first slice 10 h) |
 | 3 | **G3b Per-person pacing rule in `check_dispatch` (all doors)** | LACK | An API without it is a harassment-complaint vector under TCCCPR; it protects every existing door today too | 4-5 h |
 | 4 | **G4a Failure-state events: `call.not_connected`, `call.inbound_missed`, `campaign.status_changed`** | WEAKER | CRMs need to know "we couldn't reach them" to hand off to a human; today they hear only successes | 6-8 h |
 | 5 | **G7 Self-serve Meta Lead Ads connect (+ live proof)** | WEAKER in practice | Meta lead ads are the largest instant-lead source for Indian SMBs; ours needs an operator today and is unproven live | 12-16 h + Meta App Review |

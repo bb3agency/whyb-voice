@@ -3,7 +3,7 @@
 A starter used to carry one generic step list for every trade, and the AI script writer
 (`apps/workers/script_assist`) got a brief and five answers with no step shape at all, so each
 agent re-invented the call. The founder's real calls of 20-22 Oct 2026 broke in the same
-places every time (`docs/evidence/call-quality-vs-outpero-2026-10-23.md`): a pitch where a
+places every time (`docs/evidence/call-quality-vs-competitor-a-2026-10-23.md`): a pitch where a
 question belonged, "do you want to know the price?" instead of the price, a half answer
 re-asked or guessed, two questions at once, a close that offered what nothing on the call
 could do. So each job's call is planned ONCE here, and `agents/starters` builds every

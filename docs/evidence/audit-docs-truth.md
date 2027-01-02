@@ -45,7 +45,7 @@ Total: **12**.
 ## F-1 — The BRD instructs sales to make the exact data-residency claim the landing page was made to stop making · **HIGH**
 
 **Doc:** `docs/BRD.md:141-142` — in the competitive-positioning section, listed as a
-verifiable sales wedge against Outpero:
+verifiable sales wedge against Competitor A:
 
 > **data may be processed outside India** (we are India-resident by design)
 

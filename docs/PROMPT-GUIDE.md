@@ -200,7 +200,7 @@ layers stay within their 14 Oct size (the three-language cap below):
   size.
 
 **What the October calls showed (D-856, 23 Oct 2026).** Five Raghava test calls against one
-competitor call the founder judged natural (`docs/evidence/call-quality-vs-outpero-2026-10-23.md`).
+competitor call the founder judged natural (`docs/evidence/call-quality-vs-competitor-a-2026-10-23.md`).
 The competitor's turns were not shorter; they reacted, asked one thing with choices, offered a
 reading of a half answer, and closed on what happens next. HOW TO SPEAK says (the reaction as
 D-894 amended it, below):

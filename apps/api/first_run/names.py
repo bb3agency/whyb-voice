@@ -2,7 +2,7 @@
 
 The name itself is the admin's default agent (`agents/default_agent.read_default_agent`;
 "Anjali" until the console sets another). The name on the screen and the name the agent gives
-on the call are the same one (Outpero's screen said "Gayatri" while its agent called itself
+on the call are the same one (Competitor A's screen said "Gayatri" while its agent called itself
 "Sanjana"), so the script's identity section opens with it. The owner can rename it before the
 first call.
 """

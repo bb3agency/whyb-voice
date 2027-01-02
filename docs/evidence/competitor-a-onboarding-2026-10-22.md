@@ -1,18 +1,18 @@
-# Outpero: new-client onboarding, first test call and agent-page tour — 22 October 2026
+# Competitor A: new-client onboarding, first test call and agent-page tour — 22 October 2026
 
 **EVIDENCE CLASS: FOUNDER-OBSERVED, FIRST-HAND, 22 October 2026.** The founder signed up to
-`app.outpero.com` as a new client (Google sign-in, test business "Madhav Real Estate"), went
+`app.competitor-a.example` as a new client (Google sign-in, test business "Madhav Real Estate"), went
 through the whole first-employee setup, took the test call on their own phone and then the
-10-step tour of the employee page. 28 screenshots in `outpero_onboarding_screenshots/` (git-ignored,
+10-step tour of the employee page. 28 screenshots in `competitor_a_onboarding_screenshots/` (git-ignored,
 local only; they show the founder's sign-in email and phone numbers, so they are not committed and
 those values are not copied here). Times below are the screenshot file times (IST, 22 Oct 2026).
 
-Public pages re-read on 22 Oct 2026 for §7: `outpero.com`, `outpero.com/ai-employee`,
-`outpero.com/pricing`. `docs.outpero.com` returned only its title to our fetcher (a client-rendered
+Public pages re-read on 22 Oct 2026 for §7: `competitor-a.example`, `competitor-a.example/ai-employee`,
+`competitor-a.example/pricing`. `docs.competitor-a.example` returned only its title to our fetcher (a client-rendered
 page), so nothing below comes from their docs.
 
-Earlier work on the same product: `outpero-teardown-aug2026.md` (authenticated walkthrough,
-10 Aug 2026), `outpero-research-log.md`, `outpero-numbers-and-calling-policy-2026-09-20.md`.
+Earlier work on the same product: `competitor-a-teardown-aug2026.md` (authenticated walkthrough,
+10 Aug 2026), `competitor-a-research-log.md`, `competitor-a-numbers-and-calling-policy-2026-09-20.md`.
 This file is observation only; the comparison with Calevate comes after the founder's answers.
 
 ---
@@ -228,7 +228,7 @@ What the transcript and screens show, without judging quality yet:
 8. **This is Voice.** Two tiers, and the one you pick sets what every call costs.
    - **Premium voices: 32, ₹6.8/min**, "most natural-sounding". **Standard: 23, ₹5/min**, "great
      everyday quality".
-   - Filters: language, mood, gender. Codes like P02, P01, S39 with gender, an "OUTPERO SPECIAL"
+   - Filters: language, mood, gender. Codes like P02, P01, S39 with gender, an "COMPETITOR A SPECIAL"
      badge, and "Great Telugu · Warm / Professional / Calm…". P02 (female, Professional) was
      selected for this employee.
    - **Ambient sound** is on by default, volume 0.40, with a choice of ambience (Office, Call
@@ -259,7 +259,7 @@ What the transcript and screens show, without judging quality yet:
 | Free credits | 20 at signup, +300 first hire | **50 at signup, no card**; the app shows +300 when the employee goes live on own number |
 | Number | included with the hire fee | **₹649 / month** per number, one channel; each extra channel ₹649 |
 | Inbound | "coming soon" in product | **"NEW"** in the sidebar; marketed as "Answers your number, day and night" |
-| API | lead-intake webhook | "Build on Outpero with our API": POST lead intake, outcome by webhook; in-app "Get an API key" |
+| API | lead-intake webhook | "Build on Competitor A with our API": POST lead intake, outcome by webhook; in-app "Get an API key" |
 | 99.9% uptime SLA | claimed in three places | **not found** on the pages read |
 | Customer proof | none anywhere | **"Trusted by 5,000+ businesses"**, still with no named customer, logo or testimonial |
 | Languages | Telugu-led | "Speaks 7 Indian languages" (the list includes English) |
@@ -275,7 +275,7 @@ Prices exclude 18% GST. The figures are VENDOR-PUBLISHED, read from the pages na
   cover: Hyderabad").
 - **Name.** "Sanjana" was heard on the call, not a transcript artefact. No screen explained it.
 - **Phone number.** The founder typed a different number after taking the launch-screen screenshot;
-  Outpero called the number typed.
+  Competitor A called the number typed.
 - **Voice.** No voice choice and no preview were offered during setup; P02 was picked for the
   employee.
 - **How the call felt, founder's judgement.**

@@ -14,8 +14,8 @@ Recorded first, because they bound what this audit could actually check.
 
 - **`docs/evidence/raghava-platform-teardown.md` does not exist.** `docs/evidence/`
   holds five files: `bolna-pilot-scorecard.md`, `cartesia-byoc-question.md`,
-  `extraction-provider-scorecard.md`, `outpero-research-log.md`,
-  `outpero-teardown-aug2026.md`. The teardown that does exist has no §5.7 — its §5 is
+  `extraction-provider-scorecard.md`, `competitor-a-research-log.md`,
+  `competitor-a-teardown-aug2026.md`. The teardown that does exist has no §5.7 — its §5 is
   "CRM, results & analytics" — and names no frontend defects anywhere. So **"the nine
   frontend defects we designed out" could not be checked against anything**, and this
   report makes no claim about them. (`raghava` appears in this repo only as the

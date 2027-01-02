@@ -131,7 +131,7 @@ describe.each(PAGES)("$name", ({ kind, page }) => {
   it("claims nothing we cannot show, and names nobody it should not", () => {
     expect(prose).not.toMatch(/trusted by|case study|testimonial|\d+\+?\s*(clients|customers) (use|trust)/i);
     expect(prose).not.toMatch(/\b(best|leading|#1|number one|guaranteed|revolutionary|seamless|cutting[- ]edge)\b/i);
-    expect(prose).not.toMatch(/outpero|edesy|caller\.digital|echoleads|\bworkspaces?\b/i);
+    expect(prose).not.toMatch(/competitor[ -]a\b|edesy|caller\.digital|echoleads|\bworkspaces?\b/i);
     expect(prose).not.toMatch(/data stays in india|india[- ]resident/i);
     // Spoken Telugu and Hindi wording is the founder's to write.
     expect(prose, "Telugu or Devanagari script").not.toMatch(/[\u0900-\u097F\u0C00-\u0C7F]/);

@@ -1,6 +1,6 @@
-# Outpero Product Teardown — August 2026 (authenticated, in-product)
+# Competitor A Product Teardown — August 2026 (authenticated, in-product)
 
-**Provenance.** Live walkthrough of `app.outpero.com` on 10 Aug 2026 using a real
+**Provenance.** Live walkthrough of `app.competitor-a.example` on 10 Aug 2026 using a real
 account (Raghava Organics), plus their marketing site and their own shipped code/network
 traffic. Everything here is observed first-party, not inferred. This supersedes the
 July-2026 external teardown in BRD §5 (which was demo-video + marketing only).
@@ -15,7 +15,7 @@ code and assets are theirs.
 
 ## 0. TL;DR — what changed and what it means
 
-- **They are not a "beginner service shop."** Outpero is the product of **OpenDG Pvt Ltd**,
+- **They are not a "beginner service shop."** Competitor A is the product of another company,
   a Hyderabad agency founded 2014 (ISO 9001:2015). They productised a decade of manual
   phone-lead work — **the exact thesis Calevate is built on**, shipped by an incumbent.
 - **The product is real, self-serve, and mature.** Agent builder, schema-driven CRM,
@@ -35,11 +35,11 @@ code and assets are theirs.
 
 ## 1. Verified technical architecture
 
-| Layer | Outpero | Source of truth |
+| Layer | Competitor A | Source of truth |
 |---|---|---|
 | Frontend | React SPA (Vite, code-split: react/supabase/framer-motion/charts), on Cloudflare | JS bundle names + CF beacon/`cdn-cgi/rum` |
 | Auth | **Supabase** (JWT bearer; API rejects cookie fetch with "Missing bearer token") | `vendor-supabase` bundle + API behavior |
-| Backend | Custom REST at **`api.outpero.com`**, FastAPI-shaped resource routes | Live XHR capture |
+| Backend | Custom REST at **`api.competitor-a.example`**, FastAPI-shaped resource routes | Live XHR capture |
 | Voice models | **Sarvam + Cartesia** | `sarvam-logo.png` + `cartesia-logo.png` in their own assets |
 | Numbers | India **mobile** numbers, bought in-app | "Available mobile numbers · India" |
 | Edge | Cloudflare | insights beacon |
@@ -89,7 +89,7 @@ adopting are flagged **[ADOPT]**.
 - Language modes: **Telugu+English** (speaks Telugu, switches to English when the caller
   does) or English; plus **"Also speak Hindi (Beta)."**
 - **Voice catalog is tier-priced** — this is how ₹3/5/7 works:
-  - **Premium ₹7/min** — "exclusive Outpero native Telugu speakers" (P01/P02/P06/P07/P09)
+  - **Premium ₹7/min** — "exclusive Competitor A native Telugu speakers" (P01/P02/P06/P07/P09)
   - **Standard ₹5/min** (S03/S36/S39/S41/S47)
   - **Value ₹3/min** — "budget-friendly Telugu" (V01–V04)
   - Filter by personality × language × gender.
@@ -153,7 +153,7 @@ where we enforce compliance server-side.
 - **Enterprise (>₹50,000):** custom per-minute rates, higher concurrency, named contact,
   **₹1,899 hire fee waived.**
 
-**Effective first-month out-of-pocket for an SMB:** Outpero ≈ **₹2,241** (one employee,
+**Effective first-month out-of-pocket for an SMB:** Competitor A ≈ **₹2,241** (one employee,
 GST-in) vs Calevate D-11 ≈ **₹55k–105k** (setup + first retainer). That gap is the decision.
 
 ---
@@ -248,9 +248,9 @@ Read in full: Terms (25 Jul), Privacy (28 Jul), Refund (25 Jul), Security & Sub-
 (25 Jul), Acceptable Use (1 Aug), Contact. **This section corrects two overstatements in an
 earlier draft of §4/§9** — their compliance is stronger than a first pass suggested.
 
-**Entity & people.** OPENDG PRIVATE LIMITED · **GSTIN 36AACCO6812H1ZH** · Regus, Krishe
-Sapphire, Madhapur, Hyderabad 500081 · founder **Vatsal Sarakadam** (vatsal@outpero.com) ·
-support@outpero.com, **response within 1 business day** · Grievance Officer named per IT Act
+**Entity & people.** a parent company · GSTIN published · an office in
+Hyderabad · a named founder ·
+support@competitor-a.example, **response within 1 business day** · Grievance Officer named per IT Act
 2000 · governing law India, **exclusive jurisdiction Hyderabad**.
 
 **⚠ CORRECTION 1 — they DO keep a consent ledger.** Privacy §2: when a client accepts Terms
@@ -266,7 +266,7 @@ lists, requires a lawful basis per number, and requires the client to **produce 
 that basis (plus their privacy policy and the recording) within 24 hours** of a complaint.
 
 **The genuinely load-bearing constraint they carry (and buyers will miss):** numbers bought
-through Outpero are provisioned on a licensed Indian operator after **KYC** and are
+through Competitor A are provisioned on a licensed Indian operator after **KYC** and are
 **"for transactional and service calls… NOT for unsolicited promotional or marketing
 calling."** That is effectively the 160-series restriction. Their "bulk campaign" product is
 therefore only lawful over existing-relationship/opt-in lists — a real ceiling on the cold-
@@ -329,7 +329,7 @@ already BYOK — so their "native Telugu" advantage is a *voice-catalog and tuni
 not a model advantage we cannot match.
 
 **Same footer repeats the SLA claim.** It renders **"All systems operational · 99.9% Uptime
-SLA"** beside "© 2026 Outpero. A product by OpenDG Private Limited. Made in India, for India."
+SLA"** beside "© 2026 Competitor A. A product by its parent company. Made in India, for India."
 This is the *third* placement of a 99.9% SLA promise (marketing page, app footer, plan copy)
 against Terms §9's explicit refusal to guarantee availability — the contradiction is systematic,
 not a one-off typo.
@@ -341,15 +341,15 @@ Contact, Privacy, Terms, Refund.
 
 **`/about`** is pure agency positioning (outcome-first, business-audit-always, ROI-tracked;
 three systems: Revenue Capture ₹60k+, Ops Efficiency ₹1L+, Digital Salesman/Web Capture ₹50k+;
-plus 19 pre-built solutions from ₹14,999; free 30-minute strategy call; founder reachable at
-vatsal@). Two things worth noting: it carries **no team page, no client names, no testimonials
+plus 19 pre-built solutions from ₹14,999; free 30-minute strategy call; founder reachable by
+email). Two things worth noting: it carries **no team page, no client names, no testimonials
 and no case studies** — consistent with every other page on the property, so *"zero verifiable
 customer proof"* remains true across their entire estate and stays our strongest counter-pitch.
-And it **does not repeat opendg.org's "founded 2014 / 194+ businesses grown" claim** — the
-parent-company credibility story is absent from the Outpero-branded property, so a prospect
+And it **does not repeat competitor-a-parent.example's "founded 2014 / 194+ businesses grown" claim** — the
+parent-company credibility story is absent from the Competitor A-branded property, so a prospect
 comparing us sees no track record either.
 
-**Docs site** (`docs.outpero.com`, 27 topics): confirms **one employee = exactly one channel**
+**Docs site** (`docs.competitor-a.example`, 27 topics): confirms **one employee = exactly one channel**
 (instant / bulk / inbound — cannot mix; switchable later), and that inbound is **"coming soon."**
 Sections include employee lifecycle, call script & flow, voice & sound, actions & integrations,
 post-call data & webhooks, publishing changes, versions & starting over, calling rules &
@@ -420,7 +420,7 @@ marketing sells inbound 24/7. The receptionist flank is open.
 **★ Lead intake contract (published verbatim in their docs):**
 
 ```
-POST https://api.outpero.com/leads/in/<your-employee-token>
+POST https://api.competitor-a.example/leads/in/<your-employee-token>
 Content-Type: application/json
 
 { "phone": "+91 XXXXX 43210",
@@ -470,7 +470,7 @@ mid-call* and deserve a deliberate push; voice/extraction/training are lower-ris
 higher-frequency. An unsaved-changes banner offers **Apply to live calls** or **Undo changes**
 — *"nothing goes live silently in the background."*
 
-**Versioning is shallow:** *"Outpero keeps your last **3** published versions, restorable at
+**Versioning is shallow:** *"Competitor A keeps your last **3** published versions, restorable at
 any time."* No diffs, no author/audit trail, no environments. **Switch channel** rebuilds a
 hired employee between Instant and Bulk without a second hire fee or re-provisioning;
 **Start from scratch** wipes script/training/call history while keeping the number, credit
@@ -497,8 +497,8 @@ cheap, visible win for us.**
 
 ## 10. The D-11 pricing collision (decision required — see ROADMAP D-34)
 
-Outpero's productised self-serve tier (₹0 setup, ₹1,899/mo, ₹3–7/min) **invalidates the
-evidence D-11 cited** ("Outpero's ₹60k+ setup pricing norms"). The ₹60k+ figure still
+Competitor A's productised self-serve tier (₹0 setup, ₹1,899/mo, ₹3–7/min) **invalidates the
+evidence D-11 cited** ("Competitor A's ₹60k+ setup pricing norms"). The ₹60k+ figure still
 exists, but only on their **agency** packages — the *product* an SMB actually shops sits at
 ~₹2,241 first month. This does not automatically break D-11 (we sell a managed service with
 curation, QA, and compliance a ₹1,899 self-serve plan does not include), but the sales

@@ -25,10 +25,10 @@ interface CategoryRow {
  *
  * ## Why categories and not names (D-679)
  *
- * WHYB Voice does not name its telephony or voice providers publicly. The founder chose the model a competitor already
- * publishes (app.outpero.com/security, read 6 Oct 2026): a table of CATEGORIES, and a named
- * list on request. The named list lives in `docs/legal/SUBPROCESSOR-REGISTER.md`, which is
- * never rendered; the per-vendor evidence classes this header used to carry moved there with
+ * WHYB Voice does not name its telephony or voice providers publicly. The founder chose the model a
+ * competitor already publishes (read 6 Oct 2026): a table of CATEGORIES, and a named list on
+ * request. The named list lives in `docs/legal/SUBPROCESSOR-REGISTER.md`, which is never
+ * rendered; the per-vendor evidence classes this header used to carry moved there with
  * it.
  *
  * ## What moving to categories must NOT do

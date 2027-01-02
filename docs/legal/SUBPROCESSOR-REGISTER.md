@@ -2,7 +2,7 @@
 
 **Not published.** `/legal/subprocessors` lists sub-processors by CATEGORY only and says a
 named list is available on request (D-679, founder decision 6 Oct 2026: WHYB Voice does not
-name its telephony or voice providers publicly; reference model app.outpero.com/security, read by the founder 6 Oct
+name its telephony or voice providers publicly; reference model app.competitor-a.example/security, read by the founder 6 Oct
 2026). This file is that named list. It is what an "on request" answer is built from, and
 it is what `scripts/check_subprocessor_coverage.py` reads.
 
@@ -63,7 +63,7 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 <!-- register:end -->
 
 Why these five are named publicly: Razorpay is the payment gateway a client pays through
-and sees on its own checkout, as Outpero names theirs. Google (Sheets, Calendar), Meta
+and sees on its own checkout, as Competitor A names theirs. Google (Sheets, Calendar), Meta
 (Lead Ads, WhatsApp) and the two WhatsApp providers are services a client connects to its
 own account with its own consent or credential, so the client necessarily knows the
 counterparty and naming it reveals nothing about our supply chain. Every telephony, voice,

@@ -1,4 +1,4 @@
-# 04: business model and operations, Outpero against Calevate (28 Nov 2026)
+# 04: business model and operations, Competitor A against Calevate (28 Nov 2026)
 
 Scope: pricing and what an owner pays, billing UX, numbers and KYC, concurrency, calling hours
 and retries, DNC, caller memory and call-backs, notifications, data export and privacy,
@@ -8,14 +8,14 @@ Read-only analysis. Nothing in the code was changed.
 
 ## Sources and evidence classes
 
-- **Outpero:** `../public-site-and-docs.md` (public pages, VENDOR-PUBLISHED, read 28 Nov 2026)
+- **Competitor A:** `../public-site-and-docs.md` (public pages, VENDOR-PUBLISHED, read 28 Nov 2026)
   and `../screens/app-routes.md` (first-hand in-app read, 28 Nov 2026). Calevate's side of
-  the same build: `../../outpero-vs-calevate-2026-11-28/LOG.md` (first-hand, 28 Nov 2026).
+  the same build: `../../competitor-a-vs-calevate-2026-11-28/LOG.md` (first-hand, 28 Nov 2026).
 - **Calevate:** code at `794e7acdc` (branch rel-0.5.98), read for this analysis. File paths
   are cited at each point. Decision IDs come from rememory. A decision memory is a claim
   about the past, so it is used only where the code agrees with it or where it is labelled.
 - **Labels used below:** CODE (read in this tree), FIRST-HAND (the 28 Nov LOG),
-  VENDOR-PUBLISHED (Outpero's pages), VENDOR-STATED (a vendor by email, relayed),
+  VENDOR-PUBLISHED (Competitor A's pages), VENDOR-STATED (a vendor by email, relayed),
   DECISION (a founder decision row, value not read from production), UNKNOWN.
 - **What was not verified:** the production `platform_config` values, in particular the
   attested number price, the console concurrent-call ceiling, and the trial
@@ -27,7 +27,7 @@ Read-only analysis. Nothing in the code was changed.
 
 ### 1.1 Price facts side by side
 
-| Item | Outpero (28 Nov) | Calevate (code) | Verdict |
+| Item | Competitor A (28 Nov) | Calevate (code) | Verdict |
 |---|---|---|---|
 | Per minute, everyday voice | Standard ₹5 + 18% GST = **₹5.90** paid (VENDOR-PUBLISHED /pricing) | Clear **₹4.50** on every pack, no GST (CODE `apps/api/billing/credit_packs.py:209-246`; `apps/api/billing/gst.py`, `apps/web/src/lib/gstStatus.ts:11`) | **BETTER**: 23.7% less cash for a buyer without GST registration; 10% less against ₹5.00 for a buyer who claims input credit |
 | Per minute, top voice | Premium ₹6.8 + GST = **₹8.024** (the docs say ₹7) | Studio **₹6.00**, no GST (CODE, same file) | **BETTER**: 25.2% less cash; 11.8% less against ₹6.8 net |
@@ -41,14 +41,14 @@ Read-only analysis. Nothing in the code was changed.
 | GST shown | "Total with GST" shown live (₹9,999 becomes ₹11,798.82) | Statement and pricing page say we charge no GST and issue no tax invoice (CODE `gst.py`, `GST_STATUS_SENTENCE`) | **BETTER** on cash price. **WEAKER** for a GST-registered buyer, who gets a bill of supply (Rule 49) and no input tax credit |
 | Credit validity | "Credits never expire" (FIRST-HAND #/billing) | Bought credit lapses 12 months after purchase; credit bought before 27 Oct 2026 and free grants never lapse (D-897/D-900, Terms rev 19; CODE `apps/web/src/lib/legal/refunds.ts`) | **WEAKER**: a visible gap on the one screen where an owner decides to pay |
 | Refunds | Two contradictory policies: the marketing site refunds unused credit within 180 days of closure; the app (3 Nov) says purchased credit is non-refundable | One policy, hash-guarded: unused credit forfeited at closure; refunds for duplicates, credit not delivered, our errors, and a top-up taken by mistake within 30 days (unspent part) (CODE `refunds.ts` §§2-4; D-980 caps a refund at unspent, unlapsed credit) | **BETTER** on consistency and on the 30-day mistaken top-up. PARITY on closure |
-| Running out | Graceful goodbye at zero; a live call is capped to what the balance affords | Low-balance alert panel, auto-recharge, spend cap (CODE `billing/auto_recharge*.py`, `caps.py`, `billing/LowBalanceAlertPanel.tsx`) | **BETTER**: Outpero shows no auto-recharge |
+| Running out | Graceful goodbye at zero; a live call is capped to what the balance affords | Low-balance alert panel, auto-recharge, spend cap (CODE `billing/auto_recharge*.py`, `caps.py`, `billing/LowBalanceAlertPanel.tsx`) | **BETTER**: Competitor A shows no auto-recharge |
 
-### 1.2 Outpero's worked example, priced on our card
+### 1.2 Competitor A's worked example, priced on our card
 
-Outpero's example (/pricing): 2,000 connected calls of 1.5 minutes each is 3,000 billed
+Competitor A's example (/pricing): 2,000 connected calls of 1.5 minutes each is 3,000 billed
 minutes on one number. Both sides bill in 30 s blocks, so the billed minutes are the same.
 
-| | Outpero ex GST | Outpero paid (+18%) | Calevate paid (no GST) |
+| | Competitor A ex GST | Competitor A paid (+18%) | Calevate paid (no GST) |
 |---|---|---|---|
 | Everyday voice, 3,000 min | ₹15,000 | ₹17,700 | Clear ₹13,500 |
 | Number | ₹649 | ₹765.82 | N (DECISION ₹499) |
@@ -56,7 +56,7 @@ minutes on one number. Both sides bill in 30 s blocks, so the billed minutes are
 | Top voice, 3,000 min + number | ₹21,049 | ₹24,837.82 | Studio ₹18,000 + N (₹18,499 at ₹499) |
 | 1,000 contacts on 3 lines | Number + 2 channels ₹1,947/month (₹2,297.46 paid) | 2 lines free; a 3rd by request, at no fee in code | |
 
-With N at ₹499, the Clear month comes to ₹4,466.82 (24.2%) less cash than Outpero Standard.
+With N at ₹499, the Clear month comes to ₹4,466.82 (24.2%) less cash than Competitor A Standard.
 **This is our strongest commercial fact, and no public page states it.** /pricing reads the
 live rate card and quotes no competitor (CODE `apps/web/src/app/pricing/page.tsx`).
 
@@ -65,7 +65,7 @@ live rate card and quotes no competitor (CODE `apps/web/src/app/pricing/page.tsx
 **P-1 (presentation). An all-in "what you actually pay" line on /pricing and in the app.**
 - Show cash per minute with tax included, on both sides of a worked month, built from the live
   rate card plus the attested number price. Name no competitor in the client app. Mention
-  Outpero only on a compare page (G-3) that carries a dated source line.
+  Competitor A only on a compare page (G-3) that carries a dated source line.
 - Add a clear sentence for the GST-registered buyer: we charge no GST, so there is no input
   credit to claim, and the comparison should be made against their pre-GST price.
 - Acceptance:
@@ -86,7 +86,7 @@ live rate card and quotes no competitor (CODE `apps/web/src/app/pricing/page.tsx
   volume fills a Cartesia plan) is the honest trigger. Today nothing qualifies.
 
 **P-3 (RECOMMENDATION, founder decision). Credit validity.**
-- Outpero says "Credits never expire" on its billing screen, and ours lapse after 12 months.
+- Competitor A says "Credits never expire" on its billing screen, and ours lapse after 12 months.
 - Options:
   - (a) keep 12 months and state it beside the pack, as we already do (`TopUp.creditLapse`);
   - (b) extend to 24 months for packs of ₹10,000 or more;
@@ -101,7 +101,7 @@ live rate card and quotes no competitor (CODE `apps/web/src/app/pricing/page.tsx
 **P-4 (product). Buy extra calls at once without waiting for us.**
 - Today a client asks, an operator approves, and the cap is applied in the client's workspace
   (`call_lines.py` docstring).
-- Outpero sells lines at ₹649 each and self-serve. We cannot yet sell them freely: our
+- Competitor A sells lines at ₹649 each and self-serve. We cannot yet sell them freely: our
   account-wide vendor ceiling is 20 concurrent calls (VENDOR-STATED 23 Oct, `config.py:653-662`;
   the code default is 5), and that pool is shared by every client.
 - RECOMMENDATION:
@@ -122,7 +122,7 @@ live rate card and quotes no competitor (CODE `apps/web/src/app/pricing/page.tsx
 
 ## 2. Billing UX
 
-| Capability | Outpero | Calevate | Verdict |
+| Capability | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | Spend by agent | "Spending by employee" 7/30/90 days, with share, calls, minutes and per call | `by_agent` on the spend and history routes (CODE `billing/spend_routes.py:221,478`, `history_routes.py:101`); `WhereItWent.tsx`, `SpendPanel.tsx` | PARITY |
 | Cost explainer | "What calls cost": rates, 30 s worked examples, ₹0 unanswered, AI actions ~₹0.2 | `WhatCallsCost.tsx`, `VoiceTiers.tsx`; `billing_step_seconds` on the card (CODE `payment_routes.py:458-460`) | PARITY. Check that we give a 30 s worked example ("40 s = one minute"); theirs is very clear |
@@ -140,10 +140,10 @@ computed from the pack's frozen rates and rounded down. Acceptance: the figures 
 
 ## 3. Numbers and KYC
 
-| Step | Outpero | Calevate | Verdict |
+| Step | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | KYC | PAN, then Aadhaar via DigiLocker, on the first purchase only. "Numbers in 5 minutes" | Manual review or DigiLocker (Aadhaar or PAN) (D-692), plus business details sent to the numbering authority in the client's own name through its own workspace (D-693; memory c7170e1b). KYC is refused during a trial (`trial_kyc_unavailable`) and the workspace is created on first payment (D-697) | **BETTER** on liability isolation (a complaint touches only that client's numbers). **WEAKER** on time to a number: credit, then KYC, then business details, then purchase, in sequence |
-| Choice | Mobile and landline tabs, search, 50 listed | `number_catalog.py`, `engine_number_purchase.py`, bring-your-own via forwarding (`phone-number/existing-number`) | PARITY. Bring-your-own is **BETTER**: Outpero has none |
+| Choice | Mobile and landline tabs, search, 50 listed | `number_catalog.py`, `engine_number_purchase.py`, bring-your-own via forwarding (`phone-number/existing-number`) | PARITY. Bring-your-own is **BETTER**: Competitor A has none |
 | Lapse handling | Auto-renews from credit; on failure it emails, retries and then releases | `number_rental.py` renewals, `number_holds` | PARITY (not traced end to end here) |
 
 **N-1. Let a trial account start KYC and business details before it pays.**
@@ -162,7 +162,7 @@ computed from the pack's frozen rates and rounded down. Acceptance: the figures 
 
 ## 4. Concurrency, calling hours, retries, list hygiene
 
-| Item | Outpero | Calevate | Verdict |
+| Item | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | Per-campaign concurrency | 1–20 | Slider up to `campaign_max_concurrency` (default 10, ceiling 20; `config.py:252,1907`), clamped to plan ceiling, pool and account lines (`campaigns/service.py:623-635`) | PARITY on the ceiling. The 28 Nov LOG C12-c defect: the screen shows a default of 3 as if the owner chose it |
 | Calling hours | Fixed: Bulk 09–21, Instant 06–22 | Outbound 09:00–21:00 IST, half-open, for every dial (`compliance/service.py:27,208-211,342`) | PARITY on bulk. Our instant-lead calls get the narrower window. Theirs at 06–22 reaches later leads; ours is the conservative reading (SEC-COMP §2.5). Keep it |
@@ -192,7 +192,7 @@ says "Holiday: not calling". Effort: S.
 
 ## 5. DNC coverage
 
-| | Outpero | Calevate | Verdict |
+| | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | Coverage | The app says every path refuses a number on the list. The Help centre still says DNC is "not yet applied to Instant"; the API says it is | One gate, `check_dispatch`, for every dial: trial test calls, campaigns, instant leads, callbacks (`compliance/service.py`) | **BETTER** (one predicate, no contradictions) |
 | Global and national | None visible | Platform-wide global suppression and recorded national preference scrubs (`compliance/national_dnd_routes.py`); DNC pushed into the client's own engine workspace (`engine_dnc.py`) | **BETTER** |
@@ -204,7 +204,7 @@ Move: none in product. Marketing should say it plainly (G-2).
 
 ## 6. Caller memory and call-backs
 
-| | Outpero | Calevate | Verdict |
+| | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | Memory | "Smart follow-ups", one switch that both remembers callers and books call-backs. A "Remembered callers" table per employee, cleared there | Per-agent `caller_memory_enabled` switches caller memory on or off. It needs the owner's accepted statement (version 3, D-971; `MEMORY_ON_SQL`, D-900) and refuses sensitive-data accounts. Our own store was removed (D-973) | PARITY on ability. **WEAKER** on visibility: we have no "who is remembered" table, because the memory lives in the engine |
 | Known defect | – | Recap on a placed call resumed the last call and asserted its outcome ("we installed the app"), memory 45ac22b9. A founder decision on (a), (b) or (c) is pending | Open |
@@ -224,7 +224,7 @@ creates the existing starter. Feature audit F1 #7 already ranks it as S.
 
 ## 7. Notifications
 
-| Channel | Outpero | Calevate | Verdict |
+| Channel | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | Bell | Per-type Bell and Pop-up settings for 6 types; always-on for money, numbers, campaigns and problems | One bell feed from the attention queue plus announcements (`notifications/service.py`, D-869), toned per kind. **No per-type preferences** | **WEAKER** |
 | Pop-ups | Per type, per device, "pause 1 hour / rest of today"; live "instant lead being called" pop-up | Four kinds only (`lead_hot`, `call_failed`, `credit_low`, `inbound_stopped`), browser Notification API, **tab open only**; no service worker or PWA (`apps/web/src/lib/desktopAlerts.ts:34`; `apps/web/public` has no manifest) | **WEAKER** |
@@ -235,7 +235,7 @@ creates the existing starter. Feature audit F1 #7 already ranks it as S.
 
 **A-1. Alert preferences per kind** (bell, pop-up, email, WhatsApp) with quiet hours (IST) and
 a daily cap.
-- Keep money, number, KYC, inbound-stopped and failed-call alerts always on, as Outpero does;
+- Keep money, number, KYC, inbound-stopped and failed-call alerts always on, as Competitor A does;
   that split is sound.
 - Acceptance:
   - one `notification_preferences` row per person, tenant-scoped with FORCEd RLS and a
@@ -263,7 +263,7 @@ cron claim is per day (CAS), so one send per day is unchanged.
 
 ## 8. Data export, privacy controls, consent records, retention
 
-| | Outpero | Calevate | Verdict |
+| | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | Export | "Export all calls (CSV)" with transcripts; leads CSV | Calls CSV with full numbers, owner-only, audit-logged, typed code required (`crm/routes.py:255-295`, D-730); per-person subject export (`compliance/export_routes.py`) | **BETTER** on control. Check the friction: a typed code on every export may annoy owners, but it is deliberate |
 | Deletion | By email to support | Self-serve erasure desk with a deadline queue (`data-rights/`, `rights_desk.py`, `deletion_proof.py`), and erasure pushed into the engine workspace | **BETTER** |
@@ -271,7 +271,7 @@ cron claim is per day (CAS), so one send per day is unchanged.
 | Consent per contact | One checkbox per campaign | `consent_ledger` (append-only, hard rule 4), list source and consent date, spoken consent (`spoken_consent.py`), WhatsApp opt-in | **BETTER** |
 | Retention | Recordings and transcripts kept with no limit while the account is active (in-app: recordings "deleted after a while") | Recording 90 days, transcript 365 days (anonymised), lead 1,095 days, consent log 2,555 days (`compliance/retention_defaults.py:15-64`) | **BETTER** for DPDP's storage-limitation principle. **WEAKER** if an owner wants old recordings: say so at the point they look for one |
 | Sub-processors | Categories only, plus Supabase, Razorpay, PostHog | `/legal/subprocessors` | **BETTER** |
-| Status page | None (status.outpero.com does not resolve) | `/status` (`apps/web/src/app/status/page.tsx`) | **BETTER** |
+| Status page | None (status.competitor-a.example does not resolve) | `/status` (`apps/web/src/app/status/page.tsx`) | **BETTER** |
 
 Move: none in product. These are sales assets (G-2).
 
@@ -290,7 +290,7 @@ is not what the code does.** The difference is real but narrower:
   are account switches, `organizations.notice_ai_enabled` and `notice_recording_enabled`, and
   both have `server_default=false()` (CODE `apps/api/tenancy/models.py:342-345`). When a switch
   is on, the notice is woven into the opening line (D-971).
-- **Outpero:**
+- **Competitor A:**
   - an "AI disclosure (recommended)" switch per employee;
   - a recording notice switch;
   - every inbound caller "first hears that the call is recorded" (VENDOR-PUBLISHED #inbound);
@@ -329,7 +329,7 @@ The law-driven ones stay. The move is ordering, not removal:
 
 ## 10. Positioning, marketing, partners, proof
 
-| | Outpero | Calevate | Verdict |
+| | Competitor A | Calevate | Verdict |
 |---|---|---|---|
 | Public pages | About 1,500 URLs built 4–22 Oct: 118 blog posts, 444 Q&A pages, 103 glossary terms, 58 compare, 14 alternatives, 171 city pages, 235 industry and industry×city pages | 11 public routes plus 8 legal documents (`apps/web/src/lib/site.ts:99-167`, `app/sitemap.ts`) | **WEAKER** on reach |
 | Compare pages | 35 vendors, with competitor prices quoted (some dated "checked 30 July 2026") | None. /why-calevate argues against a salary, not a vendor | **LACK** |
@@ -358,7 +358,7 @@ The law-driven ones stay. The move is ordering, not removal:
 
 **G-2. A "the rules on every dial" page as the trust wedge.**
 - Put each claim from §9's "can make" list beside the mechanism.
-- Outpero's own Terms put AI and recording disclosure and TRAI duties on the customer (Terms
+- Competitor A's own Terms put AI and recording disclosure and TRAI duties on the customer (Terms
   §05/§07, AUP); ours enforce them in the product. Say that without naming them.
 - Acceptance: every claim links to a public doc section; there are no superlatives.
 - Effort: S.
@@ -366,15 +366,15 @@ The law-driven ones stay. The move is ordering, not removal:
 **G-3. Compare pages, few and dated.**
 - One page per real alternative a Telugu SMB weighs: a human telecaller, an IVR, a generic
   telecalling SaaS.
-- At most one page names Outpero, only if the founder agrees. It must quote their figures with
+- At most one page names Competitor A, only if the founder agrees. It must quote their figures with
   URL and date and show our live figures. It must not copy their wording or structure; the
-  founder rule is "never copy Outpero".
+  founder rule is "never copy Competitor A".
 - Acceptance:
   - a "checked on <date>" line;
   - a re-check reminder at 30 days, matching the rememory `recheck_after` convention.
 - Effort: S per page.
 
-**G-4. A partner programme with published terms.** Outpero has a form and no terms; publishing
+**G-4. A partner programme with published terms.** Competitor A has a form and no terms; publishing
 terms is the better move.
 - RECOMMENDATION:
   - a referral credit to the agency per referred paying client, paid as calling credit, not

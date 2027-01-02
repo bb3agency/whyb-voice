@@ -1,38 +1,38 @@
-# 01: Client screens and UX flows, Outpero (28 Nov 2026) compared with Calevate 0.5.98
+# 01: Client screens and UX flows, Competitor A (28 Nov 2026) compared with Calevate 0.5.98
 
 Scope: every client-facing screen and flow. The developer platform is analysed in
 `02-api-integrations.md`, call/script quality in `03-ai-quality.md`, money and operations in
 `04-business-ops.md`. This file touches those only where a screen is involved, and points to
 them instead of repeating them.
 
-Founder rule (memory 729dfe15, 28 Nov 2026): Outpero is evidence of what owners expect, never a
+Founder rule (memory 729dfe15, 28 Nov 2026): Competitor A is evidence of what owners expect, never a
 template. Every proposal in §4 is a Calevate design: it starts from our data model (D-997:
 the agent is staff; a campaign or an Inbound line is the job and holds the script), our hard
-rules and our owner words (PLAN.md §6), not from Outpero's layout.
+rules and our owner words (PLAN.md §6), not from Competitor A's layout.
 
 ## 0. Evidence and method
 
 | Source | What it is | Evidence class |
 | --- | --- | --- |
-| `../screens/app-routes.md` | Outpero app, screen by screen, logged in, 28 Nov 2026 | First-hand observation |
+| `../screens/app-routes.md` | Competitor A app, screen by screen, logged in, 28 Nov 2026 | First-hand observation |
 | `../ai-tests.md` | Rehearse, Swara edit, inbound clinic build, 28 Nov 2026 | First-hand observation |
-| `../public-site-and-docs.md` | Outpero marketing, docs, API, 28 Nov 2026 | VENDOR-PUBLISHED |
-| 31 Outpero screenshots, not kept in the repository | Viewed for this analysis | First-hand |
-| `../../outpero-vs-calevate-2026-11-28/LOG.md` | Same agent built on both, 28 Nov 2026 | First-hand |
+| `../public-site-and-docs.md` | Competitor A marketing, docs, API, 28 Nov 2026 | VENDOR-PUBLISHED |
+| 31 Competitor A screenshots, not kept in the repository | Viewed for this analysis | First-hand |
+| `../../competitor-a-vs-calevate-2026-11-28/LOG.md` | Same agent built on both, 28 Nov 2026 | First-hand |
 | `docs/design/redesign-2026-11-28/PLAN.md` | The four redesign lanes now running | Repo plan |
 | rememory 04ccf39c, 0425a8ae, a2fe78cd, 79070e65, 729dfe15 | Teardown and decision memories | Repo-internal claims |
 | `apps/web/src/app/c/[slug]/**`, `apps/web/src/lib/**`, `apps/api/**` at `rel-0.5.98` (HEAD c34a0434e) | Our side, read and grepped for every row | Code read |
 
-Method for our side: for each Outpero feature I grepped the client realm (and the api where a
+Method for our side: for each Competitor A feature I grepped the client realm (and the api where a
 screen needs a server read) before writing a verdict. "Not found" below means a grep for the
 named terms returned nothing; the terms are given so the next reader can repeat it. Nothing was
 run in a browser for this file; verdicts are from code, not from use.
 
 Caveats on the evidence itself:
 
-* Outpero's account was empty (1 draft employee, 0 calls), so Leads, Conversations,
+* Competitor A's account was empty (1 draft employee, 0 calls), so Leads, Conversations,
   Performance and Instant analytics were seen as structure (filters, columns, KPIs) only. No
-  claim here is about how Outpero's charts behave with data.
+  claim here is about how Competitor A's charts behave with data.
 * Verdicts: **BETTER** (ours does more or does it more safely), **PARITY**, **WEAKER** (we have
   it, owners get less from it), **LACK** (not found), **DELIBERATE** (we chose not to, with the
   decision named).
@@ -47,7 +47,7 @@ DELIBERATE 3 · not a gap 3.
 
 ### 1.1 Global chrome (sidebar, header, floating help)
 
-| # | Outpero | Calevate (file) | Verdict | Note |
+| # | Competitor A | Calevate (file) | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | G-1 | Sidebar in 4 short groups (AI employees / Results / Calling / Workspace), ~13 items | `lib/clientNav.ts` (36 items, 5 groups), `ClientSidebar.tsx` | WEAKER | Founder agreed (79070e65). **Lane 4** groups it and adds the trial sidebar. |
 | G-2 | Employee list nested under "All employees" in the sidebar | none (Agents is one link) | WEAKER | Small accounts have 1 to 3 agents; jumping straight to one is two clicks for us. See P-27. |
@@ -55,35 +55,35 @@ DELIBERATE 3 · not a gap 3.
 | G-4 | Search ⌘K | Admin only: `app/admin/AdminCommandPalette.tsx`; the client realm has none (grep `CommandPalette|⌘K` in `app/c` empty). A ready component exists: `components/interior/command-palette.tsx` | **LACK** | P-02. |
 | G-5 | Header "0 on calls · 0.0/min" always shown | `components/console/liveCalls.tsx` `LiveCallsPill` (count, opens the call or the filtered log; hidden at zero; says "couldn't check" on a failed read) | PARITY | Ours does not show the money rate while calls run; see P-29. Hiding at zero is deliberate and fine. |
 | G-6 | Notifications bell (alt+T) | `ClientTopHeader.tsx` `NotificationBell` over `/v1/notifications`, unread count, "N things need attention in all", marks seen on close | BETTER | Ours merges the attention queue, announcements and plan events and never draws a failed read as all-clear. |
-| G-7 | Credits card pinned at the foot of the sidebar ("50 · 7–10 min of calls · Add credits") | `CreditChip` in the header (`TrialBanner.tsx`, `ClientTopHeader.tsx`), only when low or stopped; `CallingCreditTile.tsx` on the dashboard | PARITY | Ours stays quiet when healthy (one filled action per view). Outpero's "minutes left" translation is worth borrowing into our chip; see P-29. |
+| G-7 | Credits card pinned at the foot of the sidebar ("50 · 7–10 min of calls · Add credits") | `CreditChip` in the header (`TrialBanner.tsx`, `ClientTopHeader.tsx`), only when low or stopped; `CallingCreditTile.tsx` on the dashboard | PARITY | Ours stays quiet when healthy (one filled action per view). Competitor A's "minutes left" translation is worth borrowing into our chip; see P-29. |
 | G-8 | "Take the tour" for the whole app | Agent page only: `agents/[agentId]/tour/` (owner-started, `?tour=1`) | WEAKER | P-17. **Lane 4** grows the agent tour to 5 steps; an account-level tour is NEW. |
 | G-9 | "Help and docs" link to a 27-topic help centre | No help link in `ClientTopHeader.tsx` or `ClientSidebar.tsx`; Pip (`ClientCopilotDock`) and ⓘ tips are the help | WEAKER | P-16. Pip answering in Telugu is stronger than a docs site; the gap is a human route and a browsable "how it works". |
 | G-10 | Floating "Support and feedback" | Not found (grep `Contact support|Send feedback|Report a problem` in `app/c`, `components/copilot`) | **LACK** | P-16. `components/copilot/AnswerRating.tsx` rates Pip answers only. |
 | G-11 | Dark theme toggle | Dormant by decision D-471 (light only); PLAN.md §8 | DELIBERATE | Founder 23 Oct 2026: "something light not dark". |
 | G-12 | "Prefer the old look? Open the old app" | none | n/a | Not a gap; we migrate rather than keep two apps (quality bar: one way per problem). |
-| G-13 | — | `ViewSwitch` (`components/MobilePreview.tsx`): the owner can preview any screen at phone width from a desktop | BETTER | Outpero has nothing like it. |
-| G-14 | — | `TrialChip`, `TrialBanner.tsx`, `TrialLockNotice.tsx`: trial days and minutes always visible | BETTER | Outpero shows credits only. |
+| G-13 | — | `ViewSwitch` (`components/MobilePreview.tsx`): the owner can preview any screen at phone width from a desktop | BETTER | Competitor A has nothing like it. |
+| G-14 | — | `TrialChip`, `TrialBanner.tsx`, `TrialLockNotice.tsx`: trial days and minutes always visible | BETTER | Competitor A shows credits only. |
 
 ### 1.2 Home / dashboard
 
-Outpero's home IS the new-employee card plus 14 photo templates (`core-3.jpg`). It shows no
+Competitor A's home IS the new-employee card plus 14 photo templates (`core-3.jpg`). It shows no
 results at all. Ours (`DashboardScreen.tsx`, 443 lines) is a results home.
 
-| # | Outpero | Calevate (file) | Verdict | Note |
+| # | Competitor A | Calevate (file) | Verdict | Note |
 | --- | --- | --- | --- | --- |
-| H-1 | Results on home | `DashboardScreen.tsx`: `Metric`s, `DailyCalls`, `OutcomeSplit`, `SentimentSplit`, `WeekRecap`, `LatestCalls`, `AgentsAtAGlance`, `PipNotes`, `PinnedCards` | BETTER | Outpero has none on home. Keep. |
+| H-1 | Results on home | `DashboardScreen.tsx`: `Metric`s, `DailyCalls`, `OutcomeSplit`, `SentimentSplit`, `WeekRecap`, `LatestCalls`, `AgentsAtAGlance`, `PipNotes`, `PinnedCards` | BETTER | Competitor A has none on home. Keep. |
 | H-2 | — | `NextSteps.tsx`, `SetupChecklist.tsx`, `go-live/GoLiveGuide.tsx` | BETTER | A live checklist of what blocks going live. |
 | H-3 | — | `CallingCreditTile`, `SpendThisMonth`, `CostPerLead` | BETTER | Cost per lead on home is unique in this comparison. |
 | H-4 | — | `HeldNumberNotice`, `LineNotice`, `ExistingNumberPrompt`, `homeNotices.tsx`, missed calls today (`_ui/copy.ts:26`) | BETTER | Problems surface on home with one button each. |
 | H-5 | — | `TrialCallPanel.tsx`, `TestCallStatus.tsx`, `TestCallTranscript.tsx` on home during the trial | BETTER | |
 | H-6 | "What should your next AI employee do?" card is the first thing seen, every visit | Only in first run (`agents/first/BriefStep.tsx`) and `agents/new/BuildAgent.tsx` | WEAKER | For an account with no live agent the home should be the brief card; once there is work, results win. P-19. **Lane 1** builds the card; placing it on home is NEW. |
 | H-7 | 14 photo trade templates with one-line use cases | AI-written per-business examples (`lib/useVerticalExamples.ts`, D-827) as placeholders; job starters exist for follow-ups (`follow-ups/Starters.tsx`: call new leads, qualify, missed-call call-back, appointment reminder, payment reminder, win back) | WEAKER | Ours is personalised but invisible until you type; theirs is browsable. P-20. |
-| H-8 | "Copied a script from another Outpero employee? Paste it here" | Campaign duplicate (`CampaignHeaderActions.tsx`); no paste-a-script import found (grep `paste.*script|import.*script`) | WEAKER | P-21. |
+| H-8 | "Copied a script from another Competitor A employee? Paste it here" | Campaign duplicate (`CampaignHeaderActions.tsx`); no paste-a-script import found (grep `paste.*script|import.*script`) | WEAKER | P-21. |
 | H-9 | — | `DailySummaryOffer.tsx` offers the evening summary from home | BETTER | |
 
 ### 1.3 Agents list
 
-| # | Outpero (`01-home-2.jpg`) | Calevate | Verdict | Note |
+| # | Competitor A (`01-home-2.jpg`) | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | A-1 | Card per employee: status pill, role, last active, job chip, voice chip, number chip | `agents/Roster.tsx` row: direction, language, numbers count, own AI model, calls total, last call, `ReadinessScore`, `VoiceTierBadge`, `LiveBadge` | PARITY | Same facts in a denser row. |
 | A-2 | Stats on the card: Calls today / Leads / Qualified | Calls total and last call only (`Roster.tsx:243-247`) | WEAKER | An owner opens this list to ask "is it working today?". P-03. |
@@ -95,13 +95,13 @@ results at all. Ours (`DashboardScreen.tsx`, 443 lines) is a results home.
 
 ### 1.4 Agent page
 
-Outpero: one employee = one job, 8 tabs (Overview · Campaigns · Call script · Training · Actions
+Competitor A: one employee = one job, 8 tabs (Overview · Campaigns · Call script · Training · Actions
 · Outcomes · Voice · Settings), `15-employee-tabs-*.jpg`. Ours today: 4 tabs, D-997
 (`agents/[agentId]/sections/agentSections.tsx`: Overview · Actions · Settings · Training), the
 script lives on the job. **Lane 2** moves to six owner-word tabs (`script, knowledge, actions,
 notes, voice, settings`).
 
-| # | Outpero | Calevate | Verdict | Note |
+| # | Competitor A | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | E-1 | Header: status, role · job · voice · credits used; Live/Paused switch; View results; Rehearse; Test call | `sections/agentHeader.tsx`: On/Off switch (trial meaning "on for test calls"), Try it, Put it live, Show me around, this month's charge | PARITY | Lane 2 adds "Calls (n)". |
 | E-2 | Overview: amber "listen before you let it loose" card + Going live checklist (3) | `sections/overview.tsx`, `SetupChecklist`, `AgentReadinessPanel`, `PendingBanner` | PARITY | Ours is a checklist with readiness; theirs has a sharper warning sentence. Keep ours; see 03 for the test-call habit. |
@@ -131,7 +131,7 @@ notes, voice, settings`).
 
 Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 
-| # | Outpero | Calevate | Verdict | Note |
+| # | Competitor A | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | F-1 | One card: brief + language + "Natural spoken" + mic + templates + job radios | 4 steps, job at step 3 (`agents/first/**`, `lib/firstAgent.ts`) | WEAKER | **Lane 1** one card, three steps. |
 | F-2 | 4 follow-up questions read from the brief, chips that fill the box, auto-advance on a tap | `QuestionsStep.tsx`: 3 questions, one off-target, one generic (LOG C5, C7) | WEAKER | Question quality is 03's; the chip-fills-box and tap-advances interaction is screen work. P-22 (NEW). |
@@ -143,13 +143,13 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 | F-8 | Workspace step: none on this run (existing account) | `/signup`: name, kind of business (8), billing email, proposed web address; LOG C1: the proposed address collided with the founder's live account with no warning before submit | WEAKER (defect) | P-23. Not covered by any lane. |
 | F-9 | — | "Rytu Khata is set up" screen says what happens next and that nothing is charged (LOG C2) | BETTER | |
 | F-10 | Brief box kept typed text intact | C3-a garbled input; reported fixed (memory a2fe78cd, `brief ?? ownBrief`); Lane 1 acceptance re-tests 800 chars | PARITY (reported) | |
-| F-11 | — | Voice notes (3 × 30 s) and files (PDF, Word, Excel, CSV, photo) on the brief (`BriefDocuments.tsx`) | BETTER | Outpero takes a mic, not files. |
+| F-11 | — | Voice notes (3 × 30 s) and files (PDF, Word, Excel, CSV, photo) on the brief (`BriefDocuments.tsx`) | BETTER | Competitor A takes a mic, not files. |
 | F-12 | — | "Talk it through with Pip instead" | BETTER | |
 | F-13 | Opening shown before the call | "It says first" stale (C11-d) | WEAKER | **Lane 1**. |
 
 ### 1.6 Campaigns: list, builder, results
 
-| # | Outpero (`core-5`, `core-8`, `core-11`) | Calevate | Verdict | Note |
+| # | Competitor A (`core-5`, `core-8`, `core-11`) | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | C-1 | List: Lists, New campaign, empty state | `campaigns/CampaignsListScreen.tsx`: status chips Running/Paused/Scheduled/Drafts/Finished/Stopped/Archived with counts, search | BETTER | |
 | C-2 | Pre-gate modal "You need a phone number first … Continue anyway / Get a number" | `LaunchGate.tsx`, `blockerCopy.tsx`, `StartCampaign.tsx` (7 checks, each with Show me) | BETTER | Ours is a server gate (hard rule 5, SECURITY-COMPLIANCE §3). "Show me" dead (C13-a): **Lane 3**. |
@@ -175,7 +175,7 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 
 ### 1.7 Leads
 
-| # | Outpero (`core-2.jpg`) | Calevate | Verdict | Note |
+| # | Competitor A (`core-2.jpg`) | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | L-1 | KPIs Total / Qualified / Pending callback / Hot | Stage chips with counts (`leads/LeadsScreen.tsx:280-295`) | PARITY | |
 | L-2 | Views Pipeline (kanban) / List / Cards | Table (`LeadTable.tsx`) and phone list with swipe actions (`LeadsPhoneList.tsx`); `StatusSelect.tsx:9` mentions "the board" but no board exists (grep `LeadBoard|BoardView|view=board` empty) | **LACK** (board) | P-06. |
@@ -188,17 +188,17 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 
 ### 1.8 Conversations / call log / call page
 
-| # | Outpero | Calevate | Verdict | Note |
+| # | Competitor A | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | K-1 | Conversations: refresh, Export CSV, KPIs Calls / Qualified / Credits used | `calls/CallsScreen.tsx`: filters (how it ended, when, which way, handled, campaign or line, call-back), saved views, export (owner, audited), live rows (`liveRows.tsx`), phone list with swipe (`CallsPhoneList.tsx`) | BETTER | Credits used on the log: not on ours; folded into P-24. |
 | K-2 | "Recordings deleted after a while, transcript and summary kept" stated on the list | Retention sentence not found on the list (grep `retention|deleted after` in `calls/`; one hit in `TranscriptCard.tsx`) | WEAKER | One line, P-26. |
 | K-3 | Call detail: recording, summary, sentiment, talk ratio, next step, transcript, extracted data, notes, share, call back | `calls/[callId]/**`: `RecordingCard`, `TranscriptCard` (redacted by default, raw behind role + audit), `CapturedDetails`, `InsightsCard`, `KeyMomentsCard`, `CallStepsCard`, `CallMistakesCard`, `CallQualityCard`, `CallVerdict`, `CallBackAction`, `AssistCard`, `DisclosureNotice` | BETTER | Talk ratio, notes and share are missing: P-07 (notes), P-26 (talk ratio, share). |
-| K-4 | — | `make-a-call/MakeCallScreen.tsx`: one call to one person from the console | BETTER | Outpero places single calls only through the API. |
-| K-5 | — | `callbacks/CallbacksScreen.tsx`, `follow-ups/**`, `attention/page.tsx`, `quality/QualityScreen.tsx`, `improve/page.tsx` | BETTER | Five follow-through screens Outpero lacks. |
+| K-4 | — | `make-a-call/MakeCallScreen.tsx`: one call to one person from the console | BETTER | Competitor A places single calls only through the API. |
+| K-5 | — | `callbacks/CallbacksScreen.tsx`, `follow-ups/**`, `attention/page.tsx`, `quality/QualityScreen.tsx`, `improve/page.tsx` | BETTER | Five follow-through screens Competitor A lacks. |
 
 ### 1.9 Performance
 
-| # | Outpero | Calevate (`performance/**`) | Verdict | Note |
+| # | Competitor A | Calevate (`performance/**`) | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | P-a | Range 7/30/90/custom | Dates picker, clamped (`PerformanceScreen.tsx:84`), "Include my test calls" | PARITY | |
 | P-b | Filters employee, channel, Issues only, min duration | none on the screen (grep `agent_id|direction` in `PerformanceScreen.tsx`) | WEAKER | P-24. |
@@ -214,7 +214,7 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 
 ### 1.10 Instant leads (new-lead calling)
 
-| # | Outpero | Calevate (`lead-sources/**`) | Verdict | Note |
+| # | Competitor A | Calevate (`lead-sources/**`) | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | I-1 | Tabs Activity / Analytics / Queue / Sources | One screen "Leads & hours": plan, held leads, sources, delivery log | PARITY | |
 | I-2 | Sources: generic webhook, Sheets, Meta via Zapier (docs), Zapier/Make | `sourceKinds.ts`: website form, Meta Lead Ads (native), Zoho, Sheets, custom POST, IndiaMART, 99acres, MagicBricks, Housing.com, LeadSquared | BETTER | Native Meta and Indian property portals. JustDial / Sell.Do: 02 G11. |
@@ -226,7 +226,7 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 
 ### 1.11 Inbound / receptionist
 
-| # | Outpero (`#/inbound`) | Calevate (`inbound/**`) | Verdict | Note |
+| # | Competitor A (`#/inbound`) | Calevate (`inbound/**`) | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | N-1 | Status line "Not answering · 0 answered today" | Not on the Inbound list or line page (grep `today|answered` in `inbound/`) | WEAKER | P-05. |
 | N-2 | Setup checklist 0/3: number · receptionist · attach | Line page folds Voice → Main task → Sources → Script → Actions → Outside hours → Numbers → Test call (`InboundLineScreen.tsx:1-12`), `PutLineLive.tsx`, `lineStatus.tsx` | PARITY | |
@@ -240,7 +240,7 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 
 ### 1.12 Phone numbers
 
-| # | Outpero (`13-*.jpg`) | Calevate (`phone-number/**`) | Verdict | Note |
+| # | Competitor A (`13-*.jpg`) | Calevate (`phone-number/**`) | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | U-1 | "Your number is who customers see"; no number → test calls on a shared line | `PhoneNumberScreen.tsx` two halves: numbers from Calevate, your existing number | BETTER | |
 | U-2 | Mobile / Landline tabs, search, list with ₹649/mo each, 20 of 50, Load more | `OwnNumbers.tsx` search by city / digits, "Choose a number", our price `inr_per_month`, refusals in words (`number_price_not_attested`, `number_insufficient_credit`) | PARITY | Landline vs mobile choice not seen (grep `landline` hits only the forwarding half); UNVERIFIED whether the catalogue offers both. |
@@ -249,18 +249,18 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 
 ### 1.13 Credits and billing
 
-| # | Outpero | Calevate (`billing/**`) | Verdict | Note |
+| # | Competitor A | Calevate (`billing/**`) | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | B-1 | KPIs balance, spent 24 h, calls 30 days, last top-up | `WalletHero.tsx`, `SpendPanel.tsx`, `SpendChart.tsx` | PARITY | |
 | B-2 | Tabs Overview / Statement / Billing details | `tabs.ts`: credits, usage, statements, transactions (`TransactionsTab.tsx`, `StatementsView.tsx`, `statementCsv.ts`, `ReceiptSheet.tsx`, `invoice/page.tsx`) | BETTER | |
 | B-3 | Spending by employee (7/30/90) | "Where the money went", per agent and per call (`SpendPanel.tsx:37`), `WhereItWent.tsx`, `CostPerResult.tsx` | BETTER | Cost per result beats spend share. |
 | B-4 | "What calls cost": rates, ₹0 unanswered, 30-s blocks with worked examples, AI actions ~₹0.2 | `WhatCallsCost.tsx` (30-second steps D-681, rounding example at :166, GST position), `VoiceTiers.tsx` | PARITY | Prices are 04's. |
 | B-5 | Add credits: 5 packs with free credits, talk time per tier, "Total with GST" live | `TopUp.tsx` (talk time per pack, smallest pack covering a month at :735), `AddCredit.tsx`, `LotsPanel.tsx` (frozen per-lot rates) | PARITY | |
-| B-6 | — | `AutoRechargePanel.tsx`, `LowBalanceAlertPanel.tsx`, `UnfinishedPayments.tsx`, `PlatformFeeCard.tsx`, `InvoicedAccount.tsx` | BETTER | Outpero: no auto-debit. |
+| B-6 | — | `AutoRechargePanel.tsx`, `LowBalanceAlertPanel.tsx`, `UnfinishedPayments.tsx`, `PlatformFeeCard.tsx`, `InvoicedAccount.tsx` | BETTER | Competitor A: no auto-debit. |
 
 ### 1.14 Settings, notifications, privacy
 
-| # | Outpero (`#/settings`) | Calevate | Verdict | Note |
+| # | Competitor A (`#/settings`) | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | S-1 | General: business name, default language | `settings/business/**` (`ProfileSection`, `SetupWizard`, `BusinessCopySection`) | BETTER | AI-written business copy (D-827). |
 | S-2 | Smart follow-ups (memory + call-backs, one switch) at account level | Per agent (`panels/callerContinuity.tsx`) | PARITY | |
@@ -272,34 +272,34 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 | S-8 | Remembered callers: per employee table Caller / Employee / Calls / Last outcome / Last call; banner when off | Switch only (`callerContinuity.tsx`); no list, no "forget this caller" (grep `forget|clear` empty there); person-level erasure in `data-rights/Erasure.tsx` | **LACK** | DPDP-shaped: an owner should see what is remembered. P-13. |
 | S-9 | DNC: applies to every path incl. test calls; bulk add; columns Phone / Reason / Added | `do-not-call/**` (`SuppressedList.tsx`, `RestoreDialog.tsx`, `ConsentPosture.tsx`, `sources.ts`), national DND (`apps/api/compliance/national_dnd_routes.py`), platform DNC | BETTER | |
 | S-10 | Saved credentials reused by every action | `integrations/ConnectedAccounts.tsx`, `agents/actions/AccountRow.tsx` | PARITY | |
-| S-11 | Privacy: "What you've agreed to" with date and version; Export all calls (CSV); deletion by email | `agreements/**` (versions, accept panel), calls/leads export, `data-rights/**` (register, subject export, erasure), `caller-notice/**`, `breach-playbook/**`, `messaging-consent/**` | BETTER | Self-serve erasure vs Outpero's email-support. |
-| S-12 | — | Team and roles (`settings/team/**`), AI model choice (`settings/models/**`), call notices (`settings/call-notices`), line protection, AI help (`ai-assist/**`) | BETTER | Outpero has one login per account. |
+| S-11 | Privacy: "What you've agreed to" with date and version; Export all calls (CSV); deletion by email | `agreements/**` (versions, accept panel), calls/leads export, `data-rights/**` (register, subject export, erasure), `caller-notice/**`, `breach-playbook/**`, `messaging-consent/**` | BETTER | Self-serve erasure vs Competitor A's email-support. |
+| S-12 | — | Team and roles (`settings/team/**`), AI model choice (`settings/models/**`), call notices (`settings/call-notices`), line protection, AI help (`ai-assist/**`) | BETTER | Competitor A has one login per account. |
 
 ### 1.15 Developers
 
-| # | Outpero | Calevate | Verdict | Note |
+| # | Competitor A | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | DEV-1 | `#/developers`: keys, quickstart, webhooks with events, API activity | `integrations/**` webhooks (signed, secret shown once, `DeliveryLog.tsx`, `EventChoices.tsx`), lead intake; no tenant API keys (grep `api_key_hash|client_api_keys` in `apps/api` empty) | **LACK** (keys, public API) | Owned by 02 (G1–G10). The screen consequence: a "For developers" page needs 02's G1 first. |
 
 ### 1.16 Help, tour, search, mobile
 
-| # | Outpero | Calevate | Verdict | Note |
+| # | Competitor A | Calevate | Verdict | Note |
 | --- | --- | --- | --- | --- |
 | Q-1 | Help centre, 27 topics, "Last updated" on each | Pip in the header (`ClientCopilotDock`), ⓘ tips, `assistant/AssistantScreen.tsx` | WEAKER | P-16. |
-| Q-2 | Public status page | none (status.outpero.com NXDOMAIN) | — | Ours: `apps/web/src/app/status/StatusScreen.tsx`. **BETTER.** |
+| Q-2 | Public status page | none (status.competitor-a.example NXDOMAIN) | — | Ours: `apps/web/src/app/status/StatusScreen.tsx`. **BETTER.** |
 | Q-3 | ⌘K search | none for clients | **LACK** | P-02. |
 | Q-4 | Mobile bottom nav Home/Team/New/Leads/More (Aug, memory 694cc713; not re-observed 28 Nov) | Off-canvas sidebar ("Open navigation", `ClientTopHeader.tsx:70`), phone lists with swipe (`LeadsPhoneList.tsx`, `CallsPhoneList.tsx`), `responsive.test.ts`, phone-specific layouts (`LeadsToolbar.tsx:24`) | PARITY | A bottom bar for the three things owners do on a phone: P-27. |
 
 ---
 
-## 2. Where we are ahead (keep these; do not trade them for Outpero's shape)
+## 2. Where we are ahead (keep these; do not trade them for Competitor A's shape)
 
 1. **Hard rule 5 on screen**: truthful answers always, notices woven into each agent's own
-   opening (D-971); Outpero's AI disclosure is an optional switch (E-17).
+   opening (D-971); Competitor A's AI disclosure is an optional switch (E-17).
 2. **The compliance gate with words and Show me** (C-2, C-8, C-11): list source and consent date,
    not one tick. Keep the six Hear-it ticks (PLAN.md §10).
 3. **Results home** (H-1 to H-5, H-9): cost per lead, missed calls today, next steps, held
-   numbers. Outpero's home shows no results.
+   numbers. Competitor A's home shows no results.
 4. **One agent, many jobs** (E-11, D-997): changing work never wipes call history.
 5. **Shared knowledge with review** (E-7): teach by text, mic, photo or file; nothing saved
    until kept; pinned facts; questions from real calls.
@@ -318,7 +318,7 @@ Covered at length by LOG.md and the redesign. Rows are kept so nothing is lost.
 15. **Team, roles and WhatsApp alerts to the team** (S-5, S-12).
 16. **Self-serve data rights, breach playbook, privacy notice builder** (S-11).
 17. **Public status page** (Q-2), phone preview switch (G-13), trial chip (G-14).
-18. **Failure honesty**: every read that fails says so in words (live pill, bell, charts). Outpero's
+18. **Failure honesty**: every read that fails says so in words (live pill, bell, charts). Competitor A's
     failed test call left no record and no error (LOG O10).
 
 ---
@@ -338,7 +338,7 @@ Everything in §4 marked NEW is outside all four lanes.
 
 ## 4. Proposals for every WEAKER and LACK
 
-Each is a Calevate design, not Outpero's. Effort: S (under a day), M (one to three days),
+Each is a Calevate design, not Competitor A's. Effort: S (under a day), M (one to three days),
 L (more, or crosses api + web + engine). "Lane" says who covers it.
 
 ### P-01 Hear it before a phone can ring (F-5, F-6, N-5) — NEW, M
@@ -710,4 +710,4 @@ tap-to-answer questions (P-22), account tour (P-17), brief card on home (P-19), 
   agent's voice (P-01). Each must be answered from the engine's docs or code before its
   proposal is built.
 * Whether the number catalogue offers landlines (U-2).
-* Outpero's data screens with real data: their account was empty.
+* Competitor A's data screens with real data: their account was empty.

@@ -88,7 +88,7 @@ apps/api/_ratchet_probe/
 .taste-skill/
 
 # Founder-captured competitor screenshots: they show personal sign-in details, so they stay local.
-outpero_onboarding_screenshots/
+*_onboarding_screenshots/
 .next-build/
 .next-prev/
 .next-standby/

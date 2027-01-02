@@ -47,7 +47,7 @@ month (up to ~22,000 call-min at 360 cpm), 15 TTS concurrency, applied by coupon
 one-week review, with NO funding, structure or geography requirement stated on the page.
 Rs 315,744 of plan fee over the year. Whether an Indian sole proprietorship qualifies is
 UNKNOWN and is answered only by applying. A direct competitor at our scale displays
-"BACKED BY ... CARTESIA | Startups" in its footer (`outpero-teardown-aug2026.md:323`).
+"BACKED BY ... CARTESIA | Startups" in its footer (`competitor-a-teardown-aug2026.md:323`).
 
 **Concurrency is NOT a blocker, and the report explains why the earlier reading was wrong:**
 the 2/3/5/15 figures are TTS-API concurrent CONTEXTS (one per utterance in flight), and

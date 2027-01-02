@@ -380,8 +380,8 @@ that carries the call runs it on US infrastructure today — and `publicLanding.
 now pins that clause the same way it pins "checked, not proved by a build". This is the
 consumer-law axis rather than the DPDP one: a residency claim on a marketing page is a
 promise to a prospect. The competitor teardown is the reason to bother getting it right
-rather than merely legal — Outpero admits offshore processing in a privacy policy nobody
-reads (`docs/evidence/outpero-teardown-aug2026.md` §9b), and a differentiator that only
+rather than merely legal — Competitor A admits offshore processing in a privacy policy nobody
+reads (`docs/evidence/competitor-a-teardown-aug2026.md` §9b), and a differentiator that only
 survives because the buyer did not check is not one.
 
 The finding as recorded:

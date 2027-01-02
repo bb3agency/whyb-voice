@@ -441,14 +441,14 @@ leaves less than 1,700 of the 8,000.
 ## Founder decisions: agent page, script builder and call settings (10 Oct 2026)
 
 Design reports: script builder research (market evidence, vendor limits, critique, validation
-states, AI change flow) and the whole-agent-page redesign around the founder's Outpero
+states, AI change flow) and the whole-agent-page redesign around the founder's Competitor A
 screenshots ("don't copy; improvise and make a better version in function and UI/UX").
 
-1. **Flow view:** a visual flow canvas on desktop; on phones an Outpero-like list whose order
+1. **Flow view:** a visual flow canvas on desktop; on phones an Competitor A-like list whose order
    comes from drag-and-drop reordering (improved, not copied). Canvas and list are two views
    of ONE saved model: the order of sections, branches and content are identical on both, and
    any edit in one shows in the other.
-2. **Strictness:** two options only (not three, not Outpero's five).
+2. **Strictness:** two options only (not three, not Competitor A's five).
 3. **Testing:** test what is live only — no hidden draft copy of the agent at the engine.
 4. **Saving:** autosaved draft plus one "Put it live", with history and restore; no Save →
    Apply and no version numbers shown.
@@ -464,7 +464,7 @@ screenshots ("don't copy; improvise and make a better version in function and UI
 9. **Quick facts** move into Knowledge as pinned facts (migrated); taught rules go to the script.
 10. **Leads & hours is per CLIENT, not per agent** (lead sources, wait before calling,
     calling hours, after-hours handling incl. hold-for-me, retries), designed better than
-    Outpero's Instant leads.
+    Competitor A's Instant leads.
 11. **Improvement loop in this build:** "Make this call a test" and "Where it struggled → Fix in
     script / Add the answer".
 12. **"Say these exact words"** stays, with an honest note that only the opening line is

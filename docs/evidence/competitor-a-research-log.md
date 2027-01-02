@@ -1,15 +1,15 @@
-# Outpero — Raw Research Log (Aug 2026)
+# Competitor A — Raw Research Log (Aug 2026)
 
 The **working notes** from the authenticated teardown, in the order they were captured.
 Exported from the local rememory store so the raw evidence travels with the repo.
 
-- **Conclusions** live in `outpero-teardown-aug2026.md` — read that first.
+- **Conclusions** live in `competitor-a-teardown-aug2026.md` — read that first.
 - **This file** is the audit trail: what was observed, when, from which surface, and which
   claims were later **corrected**. Two parts were wrong and are marked inline.
 - Method rules that came out of this: `docs/RESEARCH-DISCIPLINE.md`.
 
-Provenance: live walkthrough of `app.outpero.com` on a real account (Raghava Organics),
-their marketing site, `docs.outpero.com` (27 topics), their full legal set, and their
+Provenance: live walkthrough of `app.competitor-a.example` on a real account (Raghava Organics),
+their marketing site, `docs.competitor-a.example` (27 topics), their full legal set, and their
 shipped JS bundle. No other tenant's data was accessed; their gated `/admin/*` returned 403
 and was not probed. No test calls were placed.
 
@@ -21,7 +21,7 @@ and was not probed. No test calls were placed.
 `vendor-motion`, `vendor-charts`), served via Cloudflare.
 **Auth:** Supabase — the API rejects cookie-based fetch with `{"detail":"Missing bearer
 token"}`, i.e. Supabase JWTs in an `Authorization` header.
-**Backend:** custom REST at `api.outpero.com`, FastAPI-shaped.
+**Backend:** custom REST at `api.competitor-a.example`, FastAPI-shaped.
 
 Endpoints the SPA calls: `GET /accounts/me`, `/employees`, `/billing`,
 `/billing/usage?days=30`, `/numbers`, `/campaigns`, `/calls?limit=1000`, `/calls/live`,
@@ -148,8 +148,8 @@ exactly this. **No PII redaction observed** — raw phone numbers and locations 
 Read in full: Terms (25 Jul), Privacy (28 Jul), Refund (25 Jul), Security & Sub-processors
 (25 Jul), Acceptable Use (1 Aug), Contact.
 
-**Entity:** OPENDG PRIVATE LIMITED · GSTIN 36AACCO6812H1ZH · Madhapur, Hyderabad · founder
-**Vatsal Sarakadam** · support replies "within 1 business day" · India law, **exclusive
+**Entity:** a parent company · GSTIN published · Hyderabad · a named
+founder · support replies "within 1 business day" · India law, **exclusive
 jurisdiction Hyderabad**.
 
 > ⚠ **CORRECTION 1 — they DO keep a consent ledger.** Privacy §2: accepting Terms or
@@ -209,8 +209,8 @@ the SLA claim contradicted by their Terms.
 
 **★ Zero customer proof across the entire estate** — no team page, no client names, no
 testimonials, no case studies on the homepage, `/about`, `/ai-employee`, the dashboard, or
-the docs. `/about` also omits opendg.org's "founded 2014 / 194+ businesses / ISO 9001" story,
-so the Outpero brand shows **no track record of its own**.
+the docs. `/about` also omits competitor-a-parent.example's "founded 2014 / 194+ businesses / ISO 9001" story,
+so the Competitor A brand shows **no track record of its own**.
 
 ---
 
@@ -258,7 +258,7 @@ full live conversation, **even if your setup looks complete on screen**."*
 **★ Lead intake contract, published verbatim in their docs:**
 
 ```
-POST https://api.outpero.com/leads/in/<your-employee-token>
+POST https://api.competitor-a.example/leads/in/<your-employee-token>
 Content-Type: application/json
 
 { "phone": "+91 XXXXX 43210", "name": "Priya Reddy",
@@ -303,7 +303,7 @@ outbound is not.
 
 ## Part 9b — Corrections from their shipped code (supersede Parts 1/4/7)
 
-Read directly from `app.outpero.com/assets/*`:
+Read directly from `app.competitor-a.example/assets/*`:
 
 ```
 value:    rates.sarvam_per_min      →  ₹3/min
@@ -319,7 +319,7 @@ and **Sarvam is their *cheapest* tier**. A third vendor appears that we had not 
 **Smallest.ai** at ₹5. *(Smallest's public rate reads ~$0.09/min of generated audio — too vague
 to reconcile; not built upon.)*
 
-> ⚠ **RETRACTED: "Outpero self-orchestrates / pays no platform fee."** Inferred from their
+> ⚠ **RETRACTED: "Competitor A self-orchestrates / pays no platform fee."** Inferred from their
 > security page and mid-call failover, and stated far more confidently than the evidence
 > supported. **Sarvam, Smallest and Cartesia are all three on Bolna's published supported-TTS
 > list** — a vendor trio matching a rented orchestrator's provider menu is at least as

@@ -1,10 +1,10 @@
-# Calevate master plan after the Outpero teardown (28 Nov 2026)
+# Calevate master plan after the Competitor A teardown (28 Nov 2026)
 
 Written 28 Nov 2026 (IST) on `rel-0.5.98` (worktree `rel596`, HEAD `01c56b73b`). Read-only on
 code: this file is the only thing written. It turns the five teardown analyses, the
 side-by-side build log and the redesign plan into one dependency-ordered build.
 
-**Founder rule (rememory 729dfe15, 28 Nov 2026):** Outpero is evidence of what owners expect,
+**Founder rule (rememory 729dfe15, 28 Nov 2026):** Competitor A is evidence of what owners expect,
 never a template. Claude decides, proceeds and lists its choices; nothing below asks the
 founder a question except where a standing decision says that subject is his (notices,
 D-692, money he has not set, support staffing). Every design is Calevate's own, built on our
@@ -26,7 +26,7 @@ different files cannot collide:
 | `AIQ·` | `analysis/03-ai-quality.md` | scorecard rows 1..30, improvements G1..G15, ranks 1..15 |
 | `BIZ·` | `analysis/04-business-ops.md` | P-1..P-4, B-1, N-1, H-1, H-2, M-1, M-2, A-1..A-5, §9 ordering, G-1..G-5, ranks 1..15 |
 | `MKT·` | `analysis/05-market-research.md` | regulation rows R1..R8 (§4 table, in order), patterns T1..T11 (§3), opportunities L1..L10 (§6), table stakes TS (§2) |
-| `LOG·` | `../outpero-vs-calevate-2026-11-28/LOG.md` | O1..O10, C1..C13 and defects C3-a, C8-a, C8-b, C11-a..d, C12-a..c, C13-a |
+| `LOG·` | `../competitor-a-vs-calevate-2026-11-28/LOG.md` | O1..O10, C1..C13 and defects C3-a, C8-a, C8-b, C11-a..d, C12-a..c, C13-a |
 | `RD·` | `docs/design/redesign-2026-11-28/PLAN.md`, `COLOUR-OPTIONS.md` | §1..§11, lanes 1-4 |
 
 Plan items are `W<workstream>.<n>`. Evidence classes follow hard rule 11: CODE (read in this
@@ -55,7 +55,7 @@ one agent with many jobs; shared, reviewed knowledge; script depth (step outcome
 push-backs, branches, reviewed Pip diffs, 30 versions, the healer); a 17-lens leads view;
 native Meta, IndiaMART and property-portal intake; signed webhooks with immediate-kill
 rotation and opt-in transcripts; seven in-call action kinds with a 6 s budget; and price:
-Clear ₹4.50 against Outpero Standard ₹5.90 paid, a 3,000-minute month **24.2% less cash**
+Clear ₹4.50 against Competitor A Standard ₹5.90 paid, a 3,000-minute month **24.2% less cash**
 (₹13,999 vs ₹18,465.82, with the number at the D-681 ₹499 DECISION value, attestation not
 read; BIZ·04 §1.2).
 
@@ -64,7 +64,7 @@ read; BIZ·04 §1.2).
   other way to hear it, a 3-minute cap that cuts a 4-5 minute walkthrough.
 - **First run is ~2x slower**: ~4 min and 9 screens against ~2 min and 6 (LOG scorecard); the
   redesign lanes cut it to 3 steps (done, pending release).
-- **No public API**: 0 operations against Outpero's 37, no keys, no events feed, no
+- **No public API**: 0 operations against Competitor A's 37, no keys, no events feed, no
   published docs (API·02 §0).
 - **Call quality measured behind the rule text**: bundled actions in 9 turns, four bare
   "Okay"s taken as done, two false completion summaries on the 27-28 Nov founder calls;
@@ -104,7 +104,7 @@ read; BIZ·04 §1.2).
 
 | Decision | Reason |
 | --- | --- |
-| Calls to one person capped at **3 per 24 h** per account across every dial path (campaign, new-lead, follow-up, call-back, missed-caller call-back, Pip, one call, API) | One predicate in the gate protects the person from every door; matches the market default (Outpero API docs) without claiming a regulatory figure |
+| Calls to one person capped at **3 per 24 h** per account across every dial path (campaign, new-lead, follow-up, call-back, missed-caller call-back, Pip, one call, API) | One predicate in the gate protects the person from every door; matches the market default (Competitor A API docs) without claiming a regulatory figure |
 | Meta Page tokens stored as the client's **sealed saved credential** (`integration_credentials`, AAD tenant + credential) to allow self-serve connect | Sealed client credentials are now the repo's one way (`actions/credentials.py`); the env-only argument in `ingest/meta.py:86-110` ("no runtime secret-fetching client") no longer holds; needs a decision row superseding it |
 | Owner **"Never" rules enforced by a post-call check and a publish check**, without changing D-1017 storage (they stay pinned facts) | AIQ·G9 found no checker reads them; enforcing at the readers keeps D-1017's one fact store |
 | Trial test-call cap **recommended 300 s** (operator console `trial_call_max_seconds`; code default 180 per D-904 unchanged) | Real guided calls ran 4-5 minutes (LOG·C11-b); a console value, not a code change |
@@ -278,7 +278,7 @@ dialled or what may be claimed.
 
 ### W0.10 Comparative advertising
 
-- **Claude choice:** no public page names Outpero in this plan; compare pages are against the
+- **Claude choice:** no public page names Competitor A in this plan; compare pages are against the
   real alternatives a Telugu SMB weighs (human telecaller, IVR, generic telecalling software)
   (BIZ·G-3). Naming a competitor carries a trade-mark and comparative-advertising risk that a
   dated price line does not remove; revisit only with counsel.
@@ -368,7 +368,7 @@ lane 1 merged. Question quality is W3.11.
 
 **W1.10 Re-run the side-by-side build on 0.5.99.** Re-do LOG C1-C13 by hand once the release
 holds the redesign, W1.1-W1.3 and the 0.5.98 fixes; record as
-`docs/evidence/outpero-vs-calevate-2026-11-28/RERUN.md`. Closes the "reported fixed, not
+`docs/evidence/competitor-a-vs-calevate-2026-11-28/RERUN.md`. Closes the "reported fixed, not
 re-verified" rows: LOG·C3-a, C11-d, C12-a, C12-b, C13-a, C8-a, UX·F-3, F-10. Effort 2 h.
 
 ### W2 Public API and integrations
@@ -880,7 +880,7 @@ superlatives. 5 h copy + 2 h page.
 
 **W11.2 Compare pages, few and dated (BIZ·G-3; MKT §5).** Three pages: vs a human telecaller, vs
 an IVR, vs generic telecalling software; each with a live-rate-card worked month and a
-"checked on <date>" line with a 30-day recheck. No page names Outpero (W0.10). 3 h each.
+"checked on <date>" line with a 30-day recheck. No page names Competitor A (W0.10). 3 h each.
 
 **W11.3 A small, true content estate (BIZ·G-1; MKT·L10).** ~20 hand-written pages: Telugu, the 8
 business kinds on /signup, the 5 jobs (receptionist, missed-call call-back, lead call,
@@ -1455,7 +1455,7 @@ P-24, 18 P-25, 19 P-13, 20 P-11).
 5. Missed-caller call-back defaults on only for new lines (W4.2).
 6. The four document acceptances become one tick with links; pledge and own-number stay
    separate (W1.5), against RD §10's lane rule, with its own decision row.
-7. No public page names Outpero (W0.10).
+7. No public page names Competitor A (W0.10).
 8. No fixed monthly or outcome pricing (W9.10); prices unchanged (W9.7).
 9. MCP after the n8n node (W2.16).
 10. Owner Never rules identified by classification at check time, so D-1017 storage is

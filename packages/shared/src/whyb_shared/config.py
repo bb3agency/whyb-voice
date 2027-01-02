@@ -2204,7 +2204,7 @@ class Settings(BaseSettings):
     # TO RESTORE POSTHOG: product analytics is a BROWSER concern and never belonged in
     # backend Settings. It restores as `NEXT_PUBLIC_POSTHOG_KEY` in `apps/web`, with a
     # DPDP sub-processor entry and the same field masking the teardown note records for
-    # the competitor (docs/evidence/outpero-teardown-aug2026.md §9) — not as a Python
+    # the competitor (docs/evidence/competitor-a-teardown-aug2026.md §9) — not as a Python
     # config field.
     sentry_dsn: str | None = None
     # Stamped onto every error so a report names the deploy that produced it.

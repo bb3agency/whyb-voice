@@ -18,7 +18,7 @@ Every competitor price below is the vendor's list price on the day I read it. Re
 
 | Vendor | Target | Languages | Pricing (exact, as published) | Headline features | Proof | Distinctive | Evidence |
 |---|---|---|---|---|---|---|---|
-| **Outpero** (OpenDG Pvt Ltd, Hyderabad) | Indian SMBs and mid-market that call a lot: BFSI, real estate, health, education, auto, e-com, restaurants, recruitment | 7: Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi, English | Standard **₹5/min**, Premium **₹6.8/min**, Custom **from ₹3.5/min**, all ex-GST. No setup or base fee. Business number **₹649/mo**. **50 free credits**, no card. ₹1 = 1 credit. 30-s blocks. Unanswered calls are free. ([outpero.com](https://outpero.com), [pricing detail in public-site-and-docs.md](../public-site-and-docs.md)) | Inbound receptionist; instant lead call in about 30 s; bulk campaigns with hours, pacing and retry; HubSpot, Zoho, Sheets, Google Calendar; WhatsApp sent mid-call; webhooks, Pabbly, Meta Lead Ads; describe-by-voice builder; public REST API v1 | **No named customers.** "5,000+ businesses" is not backed up | Programmatic SEO estate of about 1,500 URLs; `/partners/apply`; named Telugu voice personas | READ-AT-SOURCE |
+| **Competitor A** (Hyderabad) | Indian SMBs and mid-market that call a lot: BFSI, real estate, health, education, auto, e-com, restaurants, recruitment | 7: Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi, English | Standard **₹5/min**, Premium **₹6.8/min**, Custom **from ₹3.5/min**, all ex-GST. No setup or base fee. Business number **₹649/mo**. **50 free credits**, no card. ₹1 = 1 credit. 30-s blocks. Unanswered calls are free. ([competitor-a.example](https://competitor-a.example), [pricing detail in public-site-and-docs.md](../public-site-and-docs.md)) | Inbound receptionist; instant lead call in about 30 s; bulk campaigns with hours, pacing and retry; HubSpot, Zoho, Sheets, Google Calendar; WhatsApp sent mid-call; webhooks, Pabbly, Meta Lead Ads; describe-by-voice builder; public REST API v1 | **No named customers.** "5,000+ businesses" is not backed up | Programmatic SEO estate of about 1,500 URLs; `/partners/apply`; named Telugu voice personas | READ-AT-SOURCE |
 | **Bolna** (Bengaluru, YC; $6.3M seed led by General Catalyst, Jan 2026) | Enterprises and developers. Self-serve entry | Hindi, English, 22+ Indian languages incl. Hinglish, Tamil, Telugu | PAYG **from ₹5.52 (6¢)/min, falling to ₹4.6 (5¢)** with bigger top-ups. Pilot pack **₹3.83–4.25/min** ($300/$500 one-time, up to 25 concurrent). Enterprise **as low as ₹1.5/min**. The rate bundles STT, LLM, TTS, telephony and platform. **$5 free** at signup. BYOK on all plans. ([bolna.ai/pricing](https://www.bolna.ai/pricing)) | Agent Studio no-code builder; own ASR ("Syl"); campaigns; analytics; SIP; web calls; MCP; CLI; on-prem; browser agents | Bitespeed, Meritto, Simplilearn, GoKwik, Unacademy, Spinny, Kissht and others. Says "1,000+ companies" | **Truecaller partnership (19 Nov 2026):** brand name and logo, call reason, post-call actions and an optional **"AI call" watermark** on the recipient's screen ([CXOToday](https://cxotoday.com/media-coverage/bolna-and-truecaller-partner-to-bring-trust-and-transparency-to-ai-voice-calls/)) | READ-AT-SOURCE (pricing); SECONDARY (funding: [YourStory](https://yourstory.com/ai-story/voice-ai-startup-bolna-raises-63m-led-by-general-catalyst)) |
 | **Sarvam Voice Agents** | Indian businesses of all sizes. Self-serve | 11 Indian languages plus English, code-mixed | PAYG **₹3.50/min** (4 concurrent). Pro **₹3.25**. Growth **₹3.15** (₹49,999/mo minimum, returned as credits). Business **₹3.00**. Enterprise custom from 2 lakh min/mo. Agent minutes billed in **60-s pulses**. Telephony **₹0.20 per 30-s pulse**. Number **₹59 per 30 days**. **Simulated test run ₹2/run**. ([sarvam.ai pricing](https://www.sarvam.ai/products/voice-agents/pricing)) | Model stack included in the minute rate; BYO telephony (Exotel, Smartflo, Plivo, Twilio and others); workflows and custom tools only on Enterprise | Not checked this session | **Paid call simulation is a priced line item.** Its own models (Saaras, Bulbul) are the cost floor | READ-AT-SOURCE |
 | **Ringg AI** (Bengaluru; $10M Series A extension from Peak XV, Aug 2026) | Enterprises (Cred, Flipkart, Practo, Groww, Policybazaar) | Not on the pages I read | **₹6/connected min** incl. telephony, billed per second. Number **₹499/mo**. 2 concurrent included, then **₹1,995 per block of 5**. Advanced analytics **₹2/call**. Chat and WhatsApp agents **₹2 per 5-min session**. Browser agents **₹15/min**. Evals custom. ([ringg.ai/pricing](https://ringg.ai/pricing)) | Its own STT and TTS; analytics; chat, WhatsApp and browser agents | Runs in 1,200 Practo clinics; about 20M call attempts/mo ([TechCrunch](https://techcrunch.com/2026/08/25/indias-ringg-gets-backing-from-peak-xv-as-it-pushes-voice-ai-past-the-phone-call)) | Moving from calls to "agents that finish the task". Sells through GCCs | READ-AT-SOURCE |
@@ -43,15 +43,15 @@ Every competitor price below is the vendor's list price on the day I read it. Re
 | Vendor | List price per minute | Telephony |
 |---|---|---|
 | Sarvam | ₹3.50 | ₹0.20 per 30 s on top (about ₹3.90 all-in) |
-| Outpero Custom | ₹3.5 | — |
+| Competitor A Custom | ₹3.5 | — |
 | Edesy | ₹4 | — |
 | Bolna | ₹4.6–5.52 | Included |
-| Outpero Standard | ₹5 | — |
+| Competitor A Standard | ₹5 | — |
 | Ringg | ₹6 | Included |
-| Outpero Premium | ₹6.8 | — |
+| Competitor A Premium | ₹6.8 | — |
 
-- **Number rental** runs from Sarvam's ₹59 to Ringg's ₹499 and Outpero's ₹649 a month.
-- **Concurrency** is now a priced line: Ringg ₹1,995 per 5 lines, Outpero ₹649 per channel, Retell $8 a line, Vapi $10 a line.
+- **Number rental** runs from Sarvam's ₹59 to Ringg's ₹499 and Competitor A's ₹649 a month.
+- **Concurrency** is now a priced line: Ringg ₹1,995 per 5 lines, Competitor A ₹649 per channel, Retell $8 a line, Vapi $10 a line.
 - **Flat-fee and per-conversation models** exist (Vomyra unlimited from ₹19,999/mo; Haptik from ₹10,000 per bundle of conversations), but the market default is per minute.
 - **Caller Digital's warning:** headline rates (₹2–12) differ from effective all-in cost (₹6–25/min) once pulses, retries and failed attempts are counted. Their worked example is illustrative, not contract rates.
 
@@ -61,7 +61,7 @@ Every competitor price below is the vendor's list price on the day I read it. Re
 
 Key: Y = stated on the vendor's own page I read · P = partial or limited · — = not found on the pages I read (absence of evidence, not evidence of absence) · ? = not checked.
 
-| Capability | Outpero | Bolna | Sarvam | Ringg | SquadStack | Smallest Atoms | Vomyra | VoiceGenie | Retell | Vapi |
+| Capability | Competitor A | Bolna | Sarvam | Ringg | SquadStack | Smallest Atoms | Vomyra | VoiceGenie | Retell | Vapi |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Inbound receptionist | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |
 | Outbound bulk campaigns with retry | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |
@@ -105,15 +105,15 @@ Key: Y = stated on the vendor's own page I read · P = partial or limited · —
 
 Most "owner love" evidence in this market is vendor-authored. G2 blocked automated reads in an earlier session (REPORTED, feature-audit 9 Nov). Reddit evidence reached me only second-hand, so the owner-sentiment lines below are labelled.
 
-1. **Setup effort decides adoption.** Guides and vendor round-ups repeat that owners reject setup that takes over an hour or needs dialogue trees and API wiring. Outpero's describe-by-voice builder and Bolna's Agent Studio both answer this. (SECONDARY: [Brilo.ai roundup, which quotes Reddit second-hand: UNVERIFIED](https://www.brilo.ai/resources/best-ai-voice-agent-small-business); [OnceHub 2026 guide](https://www.oncehub.com/blog/best-ai-phone-agents-for-small-businesses-a-2026-buyers-guide))
+1. **Setup effort decides adoption.** Guides and vendor round-ups repeat that owners reject setup that takes over an hour or needs dialogue trees and API wiring. Competitor A's describe-by-voice builder and Bolna's Agent Studio both answer this. (SECONDARY: [Brilo.ai roundup, which quotes Reddit second-hand: UNVERIFIED](https://www.brilo.ai/resources/best-ai-voice-agent-small-business); [OnceHub 2026 guide](https://www.oncehub.com/blog/best-ai-phone-agents-for-small-businesses-a-2026-buyers-guide))
 2. **Caller trust and hang-up fear** are the most cited owner worry ("will they hang up when they hear it's AI"). It is answered by naturalness plus visible legitimacy. Bolna and Truecaller (brand, reason, AI watermark) is the first India product aimed at it. (SECONDARY / UNVERIFIED for the Reddit quote; READ-AT-SOURCE [CXOToday](https://cxotoday.com/media-coverage/bolna-and-truecaller-partner-to-bring-trust-and-transparency-to-ai-voice-calls/))
 3. **Call simulation before go-live.** Retell has persona-based scenarios with criteria and mocks, runnable in CI. Vapi has testing on every plan. Sarvam prices it at ₹2 a run. No Indian SMB product makes it owner-facing. (READ-AT-SOURCE)
 4. **QA scoring on every call.** SquadStack scores 23 parameters per call. Retell sells AI QA at $0.10/min. VoiceGenie is adding it in Jan 2027. (READ-AT-SOURCE)
 5. **Human hand-off with context.** VoiceGenie shows the conversation on screen. SquadStack's model is a human pod. Exotel's Harmony has one supervisor watching many bots. G2 reviewers of Smith.ai praise smooth AI-to-human handoff. (READ-AT-SOURCE / SECONDARY [G2 Smith.ai](https://www.g2.com/products/smith-ai-ai-receptionists/reviews))
-6. **Speed-to-lead.** Outpero calls a lead in about 30 s; SquadStack has its AI lead manager. The industry statistics on how fast a lead goes cold are widely quoted but **UNVERIFIED** here. I did not read a primary study, so do not use them in copy.
-7. **WhatsApp as the second channel.** It is used for mid-call and post-call messages (Outpero, Vomyra) and for AI agents (Ringg at ₹2 per 5-min session, Haptik per conversation). The WhatsApp Business **Calling** API is in beta in India, with Exotel, Infobip and Engati as partners ([Exotel](https://exotel.com/blog/introducing-whatsapp-business-calling-api-beta/), [Meta docs](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling)). Whether it is generally available is UNVERIFIED.
-8. **Missed-call call-back** is an Outpero inbound feature. It was not seen elsewhere in what I read.
-9. **Voice cloning and voice choice:** Vomyra clones voices and lets you pick the model; Outpero merchandises named Telugu personas. Owners like to "hear the voice" before they buy.
+6. **Speed-to-lead.** Competitor A calls a lead in about 30 s; SquadStack has its AI lead manager. The industry statistics on how fast a lead goes cold are widely quoted but **UNVERIFIED** here. I did not read a primary study, so do not use them in copy.
+7. **WhatsApp as the second channel.** It is used for mid-call and post-call messages (Competitor A, Vomyra) and for AI agents (Ringg at ₹2 per 5-min session, Haptik per conversation). The WhatsApp Business **Calling** API is in beta in India, with Exotel, Infobip and Engati as partners ([Exotel](https://exotel.com/blog/introducing-whatsapp-business-calling-api-beta/), [Meta docs](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling)). Whether it is generally available is UNVERIFIED.
+8. **Missed-call call-back** is an Competitor A inbound feature. It was not seen elsewhere in what I read.
+9. **Voice cloning and voice choice:** Vomyra clones voices and lets you pick the model; Competitor A merchandises named Telugu personas. Owners like to "hear the voice" before they buy.
 10. **Fixed monthly cost.** Vomyra's "unlimited" plans and Haptik's conversation bundles show demand for a predictable bill, even with fair-use limits. Per-minute pricing stays the default ([Inc42](https://inc42.com/features/the-unit-economics-of-indias-voice-ai-boom/)).
 11. **Outcomes over minutes.** Ringg's stated direction is agents that complete the task (bookings, cart recovery, KYC). Inc42 founders expect hybrid pricing: a base fee plus outcome incentives.
 
@@ -142,7 +142,7 @@ Most "owner love" evidence in this market is vendor-authored. G2 blocked automat
 ## 5. Go-to-market patterns
 
 - **Programmatic SEO is the main acquisition channel for Indian challengers.**
-  - Outpero has about 1,500 URLs: 58 /compare pages covering 35 vendors, 171 city pages and 235 industry pages (READ-AT-SOURCE, [public-site-and-docs.md](../public-site-and-docs.md)).
+  - Competitor A has about 1,500 URLs: 58 /compare pages covering 35 vendors, 171 city pages and 235 industry pages (READ-AT-SOURCE, [public-site-and-docs.md](../public-site-and-docs.md)).
   - Edesy runs `/alternatives/<vendor>` and `/vs/<vendor>` pages plus "X alternatives 2026" and "X pricing" blog posts.
   - Ringg publishes competitor review pages (`/blogs/gnani-ai-reviews`).
   - Caller Digital publishes a "pricing teardown".
@@ -150,25 +150,25 @@ Most "owner love" evidence in this market is vendor-authored. G2 blocked automat
   - (SECONDARY: URLs seen in search results this session.)
 - **Partner and reseller programmes:**
   - Vomyra white-label: partners keep up to 50% margin.
-  - Outpero `/partners/apply`, terms not published.
+  - Competitor A `/partners/apply`, terms not published.
   - Retell Solution Partner tiers (Gold, Diamond, Elite; free; certification) plus a 15%-for-2-years affiliate programme ([Dub](https://partners.dub.co/retell), SECONDARY).
   - Synthflow white-label inside its enterprise agreement.
   - No formal Bolna programme was found.
 - **Free trials and credits:**
-  - Outpero 50 credits (about 10 min at ₹5).
+  - Competitor A 50 credits (about 10 min at ₹5).
   - Bolna $5. Smallest $10. Retell $10. Vapi $5. VoiceGenie $2, plus $10 once a carrier is connected.
   - Vomyra sells a paid trial at ₹599.
   - Synthflow and SquadStack have no trial (sales-led).
   - **Calevate's trial is 15 Studio minutes, and self-serve signup is off (REPORTED).**
 - **Pricing models:**
-  - Per minute is dominant (Outpero, Bolna, Sarvam, Ringg, Smallest, VoiceGenie, Retell, Bland, Vapi).
+  - Per minute is dominant (Competitor A, Bolna, Sarvam, Ringg, Smallest, VoiceGenie, Retell, Bland, Vapi).
   - Platform fee plus per minute: Sarvam Growth's minimum, Bland Build $299, Vapi Pro $999.
   - Flat unlimited: Vomyra.
   - Per conversation: Haptik.
   - Per seat for human-assist: VoiceGenie Desk, Ozonetel.
   - Outcome or hybrid: SquadStack, Caller Digital, Nurix; mostly enterprise and collections.
   - Concurrency and number rental are now separate meters almost everywhere.
-- **Proof is the gap among SMB-focused Indian challengers.** Outpero names no customers; Edesy's testimonials look generic; Vomyra's case studies are anonymised. Enterprise players (SquadStack, Ringg, Bolna) lead with logos.
+- **Proof is the gap among SMB-focused Indian challengers.** Competitor A names no customers; Edesy's testimonials look generic; Vomyra's case studies are anonymised. Enterprise players (SquadStack, Ringg, Bolna) lead with logos.
 
 ---
 
@@ -184,12 +184,12 @@ These are opportunities that no vendor I read covers well for Indian SMBs:
    - an AI and recording notice in the opening line (D-971).
 
    Bolna gets the AI label through Truecaller. Calevate can make "your business name shows on the caller's screen, and the call is declared and honest" a standard SMB promise. A Truecaller-for-Business integration is worth evaluating, but **UNVERIFIED** for SMB pricing.
-4. **Compliance as a visible product, not a footnote.** It covers number declaration, 140 versus 1600 guidance, 7-day enquiry evidence kept per lead, verifiable consent records and a DND sync. Outpero and SquadStack only claim "DLT and consent checks" or "TRAI ready". Nobody shows the owner the evidence trail.
+4. **Compliance as a visible product, not a footnote.** It covers number declaration, 140 versus 1600 guidance, 7-day enquiry evidence kept per lead, verifiable consent records and a DND sync. Competitor A and SquadStack only claim "DLT and consent checks" or "TRAI ready". Nobody shows the owner the evidence trail.
 5. **QA scorecard on every call, included in the price.** SquadStack (enterprise) and Retell ($0.10/min) charge for or reserve QA scoring. An SMB-priced scorecard for each call, with "what the agent didn't know" fed back into the knowledge base, is open ground.
-6. **Proof.** Outpero publishes no named customers. Real Hyderabad case studies with owner consent beat their "5,000+" figure.
+6. **Proof.** Competitor A publishes no named customers. Real Hyderabad case studies with owner consent beat their "5,000+" figure.
 7. **Honest bill preview.** Caller Digital shows headline and effective rates diverging two- to four-fold. A pre-campaign cost estimate counting pulses, retries and connect rate, plus a cost per completed conversation on the dashboard, would be unique among SMB vendors.
-8. **WhatsApp as a real channel, not just a link.** Ringg and Haptik price WhatsApp agents. Outpero only sends messages. Use one knowledge base for calls and WhatsApp replies, and follow WhatsApp Calling (beta in India) as it matures.
-9. **Partner programme with published terms.** Outpero's has no published terms. Vomyra's is a margin promise behind annual plans. Meta-lead agencies and BNI members in Hyderabad are reachable with a transparent revenue share and per-client workspaces (already in D-693).
+8. **WhatsApp as a real channel, not just a link.** Ringg and Haptik price WhatsApp agents. Competitor A only sends messages. Use one knowledge base for calls and WhatsApp replies, and follow WhatsApp Calling (beta in India) as it matures.
+9. **Partner programme with published terms.** Competitor A's has no published terms. Vomyra's is a margin promise behind annual plans. Meta-lead agencies and BNI members in Hyderabad are reachable with a transparent revenue share and per-client workspaces (already in D-693).
 10. **Programmatic SEO done honestly.** Answer the competitor estates with Telugu-first city × vertical pages and measured comparison pages, with sources cited, rather than vendor-claim tables.
 
 ---

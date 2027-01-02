@@ -1,8 +1,8 @@
-# 03 · AI quality end to end: Outpero vs Calevate (28 Nov 2026)
+# 03 · AI quality end to end: Competitor A vs Calevate (28 Nov 2026)
 
 Scope: brief → follow-up questions → script → AI editing → knowledge/training → rehearsal →
 in-call behaviour → post-call → strictness/raw prompting → versions. Read-only gap analysis.
-Founder rule applies throughout: never copy Outpero; every proposal below is Calevate-native
+Founder rule applies throughout: never copy Competitor A; every proposal below is Calevate-native
 and no proposal hand-writes a Telugu or Hindi line for an agent to say (lines come from the
 writer, checked by code and reviewed by the owner/founder).
 
@@ -10,9 +10,9 @@ writer, checked by code and reviewed by the owner/founder).
 
 | Source | What it is | Class |
 |---|---|---|
-| `../ai-tests.md` (Rehearse, Swara edit, clinic build) | first-hand in Outpero's app, 28 Nov 2026 | OBSERVED |
+| `../ai-tests.md` (Rehearse, Swara edit, clinic build) | first-hand in Competitor A's app, 28 Nov 2026 | OBSERVED |
 | `../screens/app-routes.md` (Training, Outcomes, Settings) | first-hand, 28 Nov 2026 | OBSERVED |
-| `../../outpero-vs-calevate-2026-11-28/LOG.md`, `outpero_script.txt`, `calevate_script.txt` | same brief built on both, 28 Nov 2026 | OBSERVED |
+| `../../competitor-a-vs-calevate-2026-11-28/LOG.md`, `competitor_a_script.txt`, `calevate_script.txt` | same brief built on both, 28 Nov 2026 | OBSERVED |
 | Founder test calls 27 Nov 21:35 and 28 Nov 00:48 (scratchpad notes `call_2135.md`, `call_0048.md`) | real Rytu Khata calls, transcripts + call page | OBSERVED |
 | Calevate code at `794e7acdc` (rel-0.5.98) | read at source this session, paths cited | CODE (what the code says, not what a call did) |
 | rememory 47c56d9a, 2d1e84b8, 7b05bdb2, d9155474, 04ccf39c and others cited | prior sessions' decisions | REPORTED unless re-read in code here |
@@ -26,14 +26,14 @@ those defects, and `origin/production` holds them since 02:25 IST 28 Nov. The 00
 CODE-ONLY: no call, no first-run run and no eval run has been observed on it.** That is
 itself gap #1-#3's root: we ship rule text faster than we measure it.
 
-Scale used: BETTER / PARITY / WEAKER / LACK (Calevate relative to Outpero), on what each
+Scale used: BETTER / PARITY / WEAKER / LACK (Calevate relative to Competitor A), on what each
 product actually produced, with the code position noted separately where it differs.
 
 ---
 
 ## 1. Scorecard
 
-| # | Dimension | Outpero (observed) | Calevate (observed, then code) | Score |
+| # | Dimension | Competitor A (observed) | Calevate (observed, then code) | Score |
 |---|---|---|---|---|
 | 1 | Brief intake | 636-char brief taken intact; job type on the same screen | 803 chars typed became 821 garbled (C3-a); job asked at step 3. Code: C3-a and job preselect fixed in `ac52ba316` | WEAKER observed; PARITY in code, unverified |
 | 2 | Follow-up questions | 4, all read from the brief (price, place, hours, Never chips); clinic: 1 question, chips generic | 3: districts served (wrong for an app), languages (useful), generic "one thing". Code: `apps/workers/first_run.py:132` `QUESTIONS_INSTRUCTION` now forbids place questions for remote businesses and asks hours/never with trade-fit Never options | WEAKER observed; claimed BETTER in code, unverified |
@@ -59,7 +59,7 @@ product actually produced, with the code position noted separately where it diff
 | 22 | Code-mix | Natural Tenglish, "Telugu enhance" tick | Natural on both calls; owner setting light/natural/heavy (`call_script.py:641` `CODE_MIX_SENTENCES`); some textbook words ("మరియు") still spoken | PARITY |
 | 23 | Outcome labels | 4 labels, long classifier-style definitions with explicit NOT-interested exclusions, editable | Per-agent outcomes, AI-drafted once, editable, max 8, meaning ≤200 chars (`packages/shared/src/calevate_shared/business_outcomes.py:33-35`), plus derived system outcome | PARITY (shorter definitions) |
 | 24 | Auto capture fields | Job-fit data fields (Callback time, Interest level enum, Farm name/location, First expense/sale); clinic: Date-typed field | Typed fields exist (text/number/bool/enum/date, `extraction.py:28`), but the Rytu agent's drafted fields were mostly judgements (Installation Status, Setup Progress, Interaction Outcome, Campaign Goal Met) that then contradicted the step reading (Installation Status "Not mentioned" while confirmed at turn 13 on 00:48) | WEAKER |
-| 25 | Summaries / call page truth | Not observed (their test call failed silently) | False completion summary on BOTH founder calls; markers quoting lines that do not say it; step 3 side step marked Done. Code: `apps/workers/step_truth.py` strips completion clauses by regex, widened again in 0.5.98 | LACK of evidence for Outpero; Calevate WEAKER than it should be |
+| 25 | Summaries / call page truth | Not observed (their test call failed silently) | False completion summary on BOTH founder calls; markers quoting lines that do not say it; step 3 side step marked Done. Code: `apps/workers/step_truth.py` strips completion clauses by regex, widened again in 0.5.98 | LACK of evidence for Competitor A; Calevate WEAKER than it should be |
 | 26 | Strictness | Global slider Flexible 1-5 | Per-step "say" mode (exact words, `call_script.py:847`) + example-led steps; no global dial | PARITY (different shape) |
 | 27 | Power / raw prompting | "Your prompt, nothing added" keeping core safety | `CallScript.raw_override` exists (`call_script.py:1009`, 20,000 chars, `promo`/`unbacked_promise` still checked); prompt anatomy is admin-only (`apps/api/agents/prompt_anatomy.py`); hard rule 5 layers can never be dropped | PARITY for experts, deliberate; no owner-visible "what it is told" |
 | 28 | Versions | Published version + timestamp; switching job saves a version | 30 versions per holder, owner-made never pruned, put-back with CAS (D-1039) | BETTER |
@@ -77,16 +77,16 @@ behaviour.
 ## 2. Findings by stage, with what each actually produced
 
 ### 2.1 Brief and follow-up questions
-- Outpero asked four brief-specific questions and turned them into Training. Its mistakes are
+- Competitor A asked four brief-specific questions and turned them into Training. Its mistakes are
   in the mapping, not the asking: "Hyderabad" became a service area AND a price condition;
-  calling hours became support hours. Outpero's clinic flow asked one question with generic
+  calling hours became support hours. Competitor A's clinic flow asked one question with generic
   chips ("never guarantee returns") that do not fit a clinic.
 - Calevate (pre-0.5.98) asked a service-area question for an app. `QUESTIONS_INSTRUCTION`
   (`apps/workers/first_run.py:132`) now says not to and asks Never options "that fit what this
   business does". `apps/api/first_run/questions.written_questions` drops items that break a
   rule. No run has measured either.
 - Neither product separates *business location* from *service area* from *calling window*
-  from *opening hours* as four distinct facts; Outpero's errors show why that matters.
+  from *opening hours* as four distinct facts; Competitor A's errors show why that matters.
   Calevate's `hours` kind already says "never when the agent calls" — one of the four.
 
 ### 2.2 Script generation
@@ -97,11 +97,11 @@ behaviour.
   one-pass writer.
 - Pre-0.5.98 output still had: no opening, a 3-task step, a "confirm all done" close, brief
   pasted as main task with 0 facts. 0.5.98 addresses each (`45ce56730`). Not re-run.
-- Outpero's examples teach the model to bundle ("open Chrome … then tell me"), and its
+- Competitor A's examples teach the model to bundle ("open Chrome … then tell me"), and its
   rehearsal bundled accordingly. Our `STEP_INSTRUCTION` forbids it in the examples; the 00:48
   call bundled anyway, which is why 0.5.98 also put the rule on the step's action list
   (`ACTIONS_LEAD`).
-- Trade safety rails: Outpero's clinic script put emergency first (good) but no "no medical
+- Trade safety rails: Competitor A's clinic script put emergency first (good) but no "no medical
   advice"; it promised "booking confirmed" with nothing connected. Calevate has promise
   blocking but no trade-derived safety rails at all (`grep -i emergenc` over
   `apps/api/agents/trade_playbooks.py` and starters: nothing; `trade_playbooks.JOB_SHAPES` is
@@ -128,7 +128,7 @@ behaviour.
   reading a fact list.
 
 ### 2.5 Rehearsal
-- Outpero's Rehearse runs the employee's real script, shows tool calls with reasons and "Not
+- Competitor A's Rehearse runs the employee's real script, shows tool calls with reasons and "Not
   actually run". It is how an owner sees "it would hang up here, because…".
 - Calevate's Try it chat (`apps/api/teach/try_chat.py`) reaches only the agent's live engine
   agent or the "Just the business" copy; since D-1019 an agent holds no engine agent of its own,
@@ -191,8 +191,8 @@ ratchet only shrinks. Measure: `uv run python -m scripts.eval_calls --live --hol
 + `tests/call_sim_test.py` equality ratchet.
 
 ### G2. Rehearse the real script: typed rehearsal on campaigns and Inbound lines, tool calls and turn checks inline — M
-Why: owners cannot type through the script they launch; Outpero can. Ours can be better:
-Outpero shows tool calls; we can also show, per agent turn, the check that fails ("two things
+Why: owners cannot type through the script they launch; Competitor A can. Ours can be better:
+Competitor A shows tool calls; we can also show, per agent turn, the check that fails ("two things
 to do in one turn", "asked them to report back", "textbook word") because `turn_checks` already
 computes them.
 Build: "Rehearse" on the campaign and line pages using the test copy republished with that
@@ -256,7 +256,7 @@ field has a non-text type where one fits. Measure: unit test over the drafter's 
 
 ### G7. A targeted edit mode for free-form changes — M
 Why: a four-line change re-plans and rewrites every step; faithfulness and speed both suffer
-(rows 9-10). Outpero's editor is fast because it edits.
+(rows 9-10). Competitor A's editor is fast because it edits.
 Build: `WriteRequest("edit")`: one small request reads the instruction against the script's
 outline and returns `{paths, change_per_path}`; only those steps/lines go through `step_writer`
 or `lines`; untouched stages are byte-identical (asserted); a global rule ("one action per turn
@@ -269,7 +269,7 @@ in `holder_script_written`.
 
 ### G8. Sensitivity rails derived from what the business does, not a clinic table — M
 Why: a health, money or legal business needs "never advise / never guarantee / urgent → say
-where to get help" whatever the trade label (founder: not clinic-centric). Outpero got emergency
+where to get help" whatever the trade label (founder: not clinic-centric). Competitor A got emergency
 right and medical advice wrong; we have neither.
 Build: the business copy (`BusinessFit`) gains a `sensitive` set read from the brief by the
 model (health advice, money advice, legal advice, urgent danger); each maps to English writer
@@ -312,7 +312,7 @@ Acceptance: the Rytu brief yields "Based in Hyderabad" (not a service area) and 
 9 and 6" (not support hours). Measure: G3's first-run case.
 
 ### G12. Outcome definitions an owner can make precise — S
-Why: Outpero's labels carry inclusion and exclusion criteria; ours cap meaning at 200 chars
+Why: Competitor A's labels carry inclusion and exclusion criteria; ours cap meaning at 200 chars
 with neutral starters, so "Interested" vs "Not interested" drift.
 Build: `BusinessOutcome` gains `counts_when` / `not_when` (bounded), drafted per job by
 `business_outcomes_draft`, shown as two short lines in the editor; the extraction prompt renders
@@ -328,7 +328,7 @@ Build: a sim persona that stops after step N (N from the script) and a scorecard
 Acceptance: 0 `claimed_complete`, 0 `left_unsaid` across 10 live runs. Measure: G1 harness.
 
 ### G14. Numbers on emergency and price lines, checked — S
-Why: our rules are better than Outpero's output on paper; no Telugu observation exists of an
+Why: our rules are better than Competitor A's output on paper; no Telugu observation exists of an
 urgent number or a fee spoken by our agent.
 Build: add a fee and an urgent number to the clinic case; run `turn_checks` `spoken_number`
 and the digit-by-digit rule in the sim.
@@ -336,7 +336,7 @@ Acceptance: urgent numbers digit by digit with a pause each; amounts the English
 D-1024. Measure: G1/G8 cases.
 
 ### G15. Let the owner see what their agent is told, and a stick-to-script dial that maps to what exists — S
-Why: Outpero offers strictness and raw prompting; we have per-step "say" mode and admin-only
+Why: Competitor A offers strictness and raw prompting; we have per-step "say" mode and admin-only
 anatomy. A raw prompt for clients would conflict with hard rule 5 only if it could drop the
 platform floor, which `raw_override` does not.
 Build: an owner-facing read-only view of the OWNER part of the compiled prompt (never the

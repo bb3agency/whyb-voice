@@ -91,10 +91,12 @@ Method & evidence:
     first-party, mark verified vs inferred, compare like with like, never rank on
     headline per-minute rates. Includes the eight mistakes already made and corrected,
     and the vendor due-diligence bar. **Read before any vendor evaluation.**
-11b. **evidence/** — committed research artifacts: `outpero-teardown-aug2026.md`
+11b. **evidence/** — committed research artifacts: `competitor-a-teardown-aug2026.md`
     (conclusions from the authenticated competitor teardown) and
-    `outpero-research-log.md` (the raw working notes behind it, including which
-    findings were later retracted). The vendors' pages that code and
+    `competitor-a-research-log.md` (the raw working notes behind it, including which
+    findings were later retracted). That competitor is written as Competitor A and its
+    addresses as `competitor-a.example`: its real name is never written in this repository,
+    and `tests/unnamed_competitor_guard_test.py` refuses it. The vendors' pages that code and
     documents cite are copied under `own-loop-findings/`, each with its hash, and never edited. Older
     records cite `bolna-findings/`, `docs/evidence/bolna-*.md` and `docs/vendor/bolna/`: they left the
     tree with D-1408, and commit `904a6d7c1` holds them.

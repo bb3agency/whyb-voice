@@ -1,4 +1,4 @@
-# Outpero app (app.outpero.com), screen by screen, 28 Nov 2026
+# Competitor A app (app.competitor-a.example), screen by screen, 28 Nov 2026
 
 Account: founder's "Sri Estates" (empty: 1 draft employee "Tarun", 0 calls, 50 credits). Data
 screens therefore show empty states; their structure (filters, columns, KPIs) is recorded.
@@ -9,7 +9,7 @@ Evidence: first-hand, Claude in Chrome. Screenshots in ../shots/ (NN-name-N.jpg)
   employees (count) with the employee list nested under it, Hire an employee; RESULTS: Leads,
   Conversations, Performance; CALLING: Campaigns, Instant leads, Incoming calls; WORKSPACE:
   Numbers & channels, Credits & billing, Settings; Developers; "Prefer the old look? Open the
-  old app" (legacy.outpero.com); credits card "50 · 7–10 min of calls · Add credits".
+  old app" (legacy.competitor-a.example); credits card "50 · 7–10 min of calls · Add credits".
 - Header: breadcrumb, "0 on calls · 0.0/min" live indicator, Take the tour, Help and docs,
   dark theme toggle, Notifications (alt+T). Floating "Ask Swara" and Support and feedback.
 
@@ -20,7 +20,7 @@ The home IS the new-employee card: "What should your next AI employee do?" + lan
 one-line use case each: BFSI; Real estate; Coaching & tuition; Hospital & clinic; Car & bike
 dealership; Interiors & construction; Local services; Jewellery & fashion; Hotels & restaurants;
 Travel & tours; Solar & home improvement; Recruitment & staffing; Wholesale & distribution;
-Other. "Copied a script from another Outpero employee? Paste it here". "Show setup steps".
+Other. "Copied a script from another Competitor A employee? Paste it here". "Show setup steps".
 
 ## #/employees AI employees
 "One employee per job. Give it a number to go live." Chips All / Live / Paused / Draft with
@@ -49,7 +49,7 @@ funnel, Outcomes, By channel, Busiest hours (India time), Employee leaderboard +
 
 ## #/campaigns/new New campaign (reached via "Continue anyway")
 Pre-gate modal "You need a phone number first — you can build the campaign and upload your list,
-but it can't launch until the employee has its own number. The shared Outpero line is only for
+but it can't launch until the employee has its own number. The shared Competitor A line is only for
 test calls." (Continue anyway / Get a number). Form header "Nothing is dialled until you launch."
 Stepper: Who · Contacts · When · Calls at once · Retries · Consent (ticks as sections fill).
 Right sticky Summary (Employee, Calls from, Contacts, Window, Days, Retries, Starts) + "Launch
@@ -97,7 +97,7 @@ browser" (Test call).
 calls use a shared line." Choose a number: Mobile / Landline tabs, search, list of +91 mobile
 numbers each "Mobile · ₹649/mo" (20 of 50, Load more), pick then Next. "Calls at once: 0 of 8
 calls at once". Rules card "Before you start calling": only consenting people, no bought or
-scraped lists; calling hours fixed by Outpero (bulk 9 AM–9 PM, instant callbacks 6 AM–10 PM);
+scraped lists; calling hours fixed by Competitor A (bulk 9 AM–9 PM, instant callbacks 6 AM–10 PM);
 opt-outs added to DNC automatically; "your business is the caller"; DND/DLT may apply; Learn more.
 
 ## #/billing Credits & billing
@@ -153,11 +153,11 @@ General:
 campaigns, and get every outcome back by webhook. Calls keep every rule they follow today —
 your number, calling hours, do-not-call and credits." Tabs Overview / API keys / Webhooks /
 API activity. 3-step onboarding: create key → GET /me then a dry-run call (dials nobody) →
-receive results by webhook. Quickstart in cURL / Node / Python: base https://api.outpero.com/v1,
+receive results by webhook. Quickstart in cURL / Node / Python: base https://api.competitor-a.example/v1,
 Bearer key, Idempotency-Key on writes, POST /v1/calls {employee_id, phone, name, variables,
 dry_run}. At a glance: keys, endpoints, requests and errors (30 days). Downloads: API
-documentation (docs.outpero.com/#api), n8n/Make/Zapier guides (+ n8n workflows to import),
-Postman collection, OpenAPI specification (docs.outpero.com/developers/openapi.json).
+documentation (docs.competitor-a.example/#api), n8n/Make/Zapier guides (+ n8n workflows to import),
+Postman collection, OpenAPI specification (docs.competitor-a.example/developers/openapi.json).
 - Keys: "never put one in a web page or an app people can download".
 - Webhooks: "signed, and retried automatically if your server is down" (Aug: unsigned URL
   token). Add endpoint dialog: URL, description, events: All events including future ones,
@@ -203,7 +203,7 @@ Tabs: Overview · Campaigns · Call script · Training · Actions · Outcomes ·
   Restaurant/café, Quiet room, Retail store) + volume 40%. Voice list filters: language, mood
   (Authoritative, Calm, Clear, Confident, Conversational, Energetic, Expressive, Friendly,
   Professional, Soft, Warm), gender. Premium 31 voices ₹6.8/min "most natural-sounding"
-  (P-codes; "OUTPERO SPECIAL · Great Telugu · <mood>" badges; one-line character notes; groups
+  (P-codes; "COMPETITOR A SPECIAL · Great Telugu · <mood>" badges; one-line character notes; groups
   "Speaks Telugu" / "Other voices — may also speak Telugu"); Standard 23 ₹5/min "great everyday
   quality" (S-codes). Play button per voice. Note under Premium "Worth it for your primary
   customer-facing voice."
@@ -240,5 +240,5 @@ attached", Get a number). "Want a call back" queue ("All clear"). Call log with 
   "Your credit balance is running low — calls stop once it reaches ₹0 — top up any time from
   the Billing page".
 - Search palette (Ctrl/⌘K): "Search employees and pages…" lists employees (with role) and pages.
-- Support bubble (bottom right): "How's the new Outpero?" 5-face rating; "Talk to our team":
+- Support bubble (bottom right): "How's the new Competitor A?" 5-face rating; "Talk to our team":
   Email support, Help & guides. (The separate purple sparkle button is "Ask Swara".)

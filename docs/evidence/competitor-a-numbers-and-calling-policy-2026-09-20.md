@@ -1,19 +1,19 @@
-# Outpero: number supply, identity verification and calling policy — 20 September 2026
+# Competitor A: number supply, identity verification and calling policy — 20 September 2026
 
 **EVIDENCE CLASS: FOUNDER-OBSERVED, FIRST-HAND, 20 September 2026.** Everything in §§1–5 was
-seen by the founder in Outpero's own product and on their own published pages — purchase and
+seen by the founder in Competitor A's own product and on their own published pages — purchase and
 verification screens captured as screenshots, a trial account provisioned, and one inbound
 demo call received and its caller ID read off the handset. No third party reported any of it
 and nothing here is inferred from marketing copy.
 
 **WHAT THIS FILE IS NOT.** These are observations of a competitor's PRODUCT. Nothing here is
-a legal conclusion about Outpero, about their carrier arrangements, or about whether any
+a legal conclusion about Competitor A, about their carrier arrangements, or about whether any
 call described was lawful — we have not seen their registrations, their DLT chain or their
 contracts, and a screen is not a licence. §6 draws conclusions about **our own** design only,
 and marks the regulatory premises it leans on with their own class.
 
-Prior teardowns of the same product: `outpero-teardown-aug2026.md` (authenticated
-walkthrough, 10 Aug 2026) and `outpero-research-log.md` (its raw notes). This file is the
+Prior teardowns of the same product: `competitor-a-teardown-aug2026.md` (authenticated
+walkthrough, 10 Aug 2026) and `competitor-a-research-log.md` (its raw notes). This file is the
 number-supply and calling-policy half, which those did not cover.
 
 ---
@@ -38,11 +38,11 @@ The verification itself, as shown:
 - Required on the **first purchase only**, and **reused** for every later number.
 - **Immutable** once completed.
 
-So the client — not Outpero — is presented as the subscriber of record for numbers bought
+So the client — not Competitor A — is presented as the subscriber of record for numbers bought
 through the platform, and the platform holds one verified identity per account rather than
 one per number.
 
-## 3. Trial accounts are given a number from Outpero's OWN pool
+## 3. Trial accounts are given a number from Competitor A's OWN pool
 
 A trial account provisioned to the founder was handed a number beginning `807383…` from the
 competitor's pool rather than one purchased in the client's name. So the platform runs two
@@ -57,7 +57,7 @@ Two observed facts about that call, kept separate from any conclusion:
 
 - It was a call **marketing their product to a prospect**, i.e. promotional commercial
   communication in substance.
-- The **sender was Outpero themselves**, not a client of theirs. Whatever a client's
+- The **sender was Competitor A themselves**, not a client of theirs. Whatever a client's
   obligations are on the platform, this call was the platform's own outbound marketing.
 
 ## 5. Their published calling policy, in their own terms
@@ -70,7 +70,7 @@ Two observed facts about that call, kept separate from any conclusion:
 | Do-not-call | Automatic do-not-call **on request** |
 | Do-not-call, instant path | Their own page states the DNC list **"is not yet applied to Instant lead calls"** |
 | Do-not-call, bulk path | **Opt-in** on bulk campaigns |
-| Liability | Placed on the client — *"Outpero is the phone, not the business"* |
+| Liability | Placed on the client — *"Competitor A is the phone, not the business"* |
 
 The last three rows are the load-bearing ones and they are the competitor's own words, not a
 characterisation: suppression is opt-in where it is applied at all, and on the instant path
@@ -96,7 +96,7 @@ unknown and are precisely the questions `Settings.number_resale_authorization` g
 ### 6.2 Their 06:00–22:00 instant window is NOT a precedent to copy
 
 Our platform window is **09:00–21:00 IST** (`apps/api/compliance/service.DEFAULT_WINDOW`,
-half-open at the top since D-311). Outpero's instant-callback window runs three hours earlier
+half-open at the top since D-311). Competitor A's instant-callback window runs three hours earlier
 and one hour later, so **06:00–09:00 and 21:00–22:00 both fall inside the band our own rule
 treats as forbidden** for commercial communication.
 
@@ -110,7 +110,7 @@ direction. `trai.gov.in` is egress-blocked from this container.
 
 That caveat cuts one way only. A window that is too narrow costs us dialling hours; a window
 that is too wide is a violation with a timestamp on it. A competitor dialling outside ours is
-therefore not evidence that ours is wrong, and **"Outpero does it" may not be quoted as a
+therefore not evidence that ours is wrong, and **"Competitor A does it" may not be quoted as a
 ground for widening.** If the window is ever widened it will be on the operative direction,
 read.
 
@@ -141,7 +141,7 @@ Their demo call came from an ordinary mobile rather than a registered voice head
 own reading of TRAI direction RG-25/(18)/2023-QoS of 18 Jun 2024
 (`primary-legal-findings-2026-09-20.md` §1) is that a sender may not make promotional, service
 or transactional voice calls from any other 10-digit number. **We do not know what
-registrations Outpero holds**, and one observed caller ID is not a compliance finding about a
+registrations Competitor A holds**, and one observed caller ID is not a compliance finding about a
 company. What it IS: a data point that this is normal practice in our market, which is the
 reason `SERIES_FOR_CLASSIFICATION` refuses `standard` rather than merely warning about it —
 the competitive pressure to allow it is real and arrives as "everyone does this".

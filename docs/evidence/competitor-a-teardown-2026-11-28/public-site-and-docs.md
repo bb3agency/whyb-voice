@@ -1,16 +1,16 @@
-# Outpero public site, docs and API: state on 28 Nov 2026
+# Competitor A public site, docs and API: state on 28 Nov 2026
 
 Read on 28 Nov 2026 from public pages only, without logging in or submitting a form. Each fact names its URL.
 
-Evidence class: VENDOR-PUBLISHED (Outpero's own pages). Summaries are paraphrase, and quotes are kept to 15 words or fewer.
+Evidence class: VENDOR-PUBLISHED (Competitor A's own pages). Summaries are paraphrase, and quotes are kept to 15 words or fewer.
 
 Method:
 - Marketing pages were read through a text fetcher.
-- docs.outpero.com is a JavaScript single-page app, so it was rendered in a real browser.
+- docs.competitor-a.example is a JavaScript single-page app, so it was rendered in a real browser.
   - Each hash route was opened and its body text read after a 2.5 s settle.
   - With a shorter settle (0.7 s), several routes showed the previous route's body. This is the same stale-body effect seen in August; it is a render lag, not stale content.
   - Every route listed below was re-read with the longer settle and showed its own body.
-- The OpenAPI spec was downloaded raw and saved beside this file as `outpero-openapi-2026-11-28.json` (181,263 bytes, OpenAPI 3.1.0, `info.version` 1.0.0).
+- The OpenAPI spec was downloaded raw and saved beside this file as `competitor-a-openapi-2026-11-28.json` (181,263 bytes, OpenAPI 3.1.0, `info.version` 1.0.0).
 
 Baseline compared against: the August 2026 teardown (rememory memories 694cc713, 84146937, 219acb9b, 987bafb4, ab2fac83, 34fa4eaf, b285e97f, b703d8dc, 777dd436) and the 22 Oct 2026 onboarding (ce5860a2).
 
@@ -18,32 +18,32 @@ Baseline compared against: the August 2026 teardown (rememory memories 694cc713,
 
 ## 1. Page and route index
 
-### outpero.com (marketing)
+### competitor-a.example (marketing)
 
 | URL | Purpose | Status 28 Nov |
 |---|---|---|
-| https://outpero.com/ | Home, "AI telecalling software" | Live, redesigned |
-| https://outpero.com/pricing | Pricing | Live |
-| https://outpero.com/voices | Voice samples | Live, NEW since Aug |
-| https://outpero.com/product/instant-leads | Instant leads product | Live, NEW |
-| https://outpero.com/product/campaigns | Bulk campaigns product | Live, NEW |
-| https://outpero.com/product/inbound | Inbound receptionist | Live, NEW (presented as available) |
-| https://outpero.com/partners/apply | Agency partner application | Live, NEW |
-| https://outpero.com/agency | Done-for-you agency services | Live (the old /about content moved here) |
-| https://outpero.com/about | Agency "About OUTPERO" | Live (sitemap lastmod 2026-03-27; not linked from the new nav) |
-| https://outpero.com/ai-employee | Old product page | Live, but now serves the new home-page content; the 99.9% SLA is gone |
-| https://outpero.com/deploy | AP/Telangana landing page, "Hire Andhra & Telangana's Fastest AI Employee" | Live, older copy (sitemap lastmod 2026-03-27) |
-| https://outpero.com/contact | Contact form | Live |
-| https://outpero.com/compare | Index: 35 vendor and 23 alternative comparisons | Live, NEW |
-| https://outpero.com/blog | 118 posts (30 Jul to 22 Oct 2026) | Live, greatly expanded |
-| https://outpero.com/glossary | 103 terms | Live, NEW |
-| https://outpero.com/free-ai-voice-agent | 50-free-credits explainer | Live, NEW |
-| https://outpero.com/telugu-ai-voice-agents | Telugu landing page | Live |
-| https://outpero.com/terms-and-conditions | Terms (marketing-site copy) | Live, updated 14 Oct 2026 |
-| https://outpero.com/privacy-policy | Privacy | Live, updated 14 Oct 2026 |
-| https://outpero.com/refund-policy | Refund | Live, updated 14 Oct 2026 |
-| https://outpero.com/security, /acceptable-use, /privacy, /cookie-policy, /careers | – | HTTP 404 (the policies now live on app.outpero.com; there is no careers page) |
-| https://outpero.com/sitemap.xml | Sitemap | Lastmod range 2026-03-27 to 2026-10-22 |
+| https://competitor-a.example/ | Home, "AI telecalling software" | Live, redesigned |
+| https://competitor-a.example/pricing | Pricing | Live |
+| https://competitor-a.example/voices | Voice samples | Live, NEW since Aug |
+| https://competitor-a.example/product/instant-leads | Instant leads product | Live, NEW |
+| https://competitor-a.example/product/campaigns | Bulk campaigns product | Live, NEW |
+| https://competitor-a.example/product/inbound | Inbound receptionist | Live, NEW (presented as available) |
+| https://competitor-a.example/partners/apply | Agency partner application | Live, NEW |
+| https://competitor-a.example/agency | Done-for-you agency services | Live (the old /about content moved here) |
+| https://competitor-a.example/about | Agency "About COMPETITOR A" | Live (sitemap lastmod 2026-03-27; not linked from the new nav) |
+| https://competitor-a.example/ai-employee | Old product page | Live, but now serves the new home-page content; the 99.9% SLA is gone |
+| https://competitor-a.example/deploy | AP/Telangana landing page, "Hire Andhra & Telangana's Fastest AI Employee" | Live, older copy (sitemap lastmod 2026-03-27) |
+| https://competitor-a.example/contact | Contact form | Live |
+| https://competitor-a.example/compare | Index: 35 vendor and 23 alternative comparisons | Live, NEW |
+| https://competitor-a.example/blog | 118 posts (30 Jul to 22 Oct 2026) | Live, greatly expanded |
+| https://competitor-a.example/glossary | 103 terms | Live, NEW |
+| https://competitor-a.example/free-ai-voice-agent | 50-free-credits explainer | Live, NEW |
+| https://competitor-a.example/telugu-ai-voice-agents | Telugu landing page | Live |
+| https://competitor-a.example/terms-and-conditions | Terms (marketing-site copy) | Live, updated 14 Oct 2026 |
+| https://competitor-a.example/privacy-policy | Privacy | Live, updated 14 Oct 2026 |
+| https://competitor-a.example/refund-policy | Refund | Live, updated 14 Oct 2026 |
+| https://competitor-a.example/security, /acceptable-use, /privacy, /cookie-policy, /careers | – | HTTP 404 (the policies now live on app.competitor-a.example; there is no careers page) |
+| https://competitor-a.example/sitemap.xml | Sitemap | Lastmod range 2026-03-27 to 2026-10-22 |
 
 The sitemap also shows a programmatic-SEO estate:
 
@@ -61,11 +61,11 @@ The sitemap also shows a programmatic-SEO estate:
 | "Alternatives to X" pages | 14 | `/alternatives/*` |
 | Single-keyword landing pages | about 60 (for example /ai-telecaller, /ai-dialer, /white-label-ai-voice-agent, /ai-ivr) | `/{keyword}` |
 
-### docs.outpero.com Help centre (27 topics; "Last updated: 18 October 2026" on every topic)
+### docs.competitor-a.example Help centre (27 topics; "Last updated: 18 October 2026" on every topic)
 
 | Section | Route | Topic |
 |---|---|---|
-| Start here | #overview | What Outpero does |
+| Start here | #overview | What Competitor A does |
 | | #first-employee | Creating your first employee (NEW route) |
 | | #going-live | Going live: what it costs (NEW route) |
 | Your AI employees | #lifecycle | The employee lifecycle |
@@ -93,9 +93,9 @@ The sitemap also shows a programmatic-SEO estate:
 | Reference | #reliability | Reliability & call limits |
 | | #howitfits | How it all fits together |
 
-Policy links in the docs sidebar point to app.outpero.com: /terms, /privacy, /refund, /cookies, /acceptable-use, /security and /contact.
+Policy links in the docs sidebar point to app.competitor-a.example: /terms, /privacy, /refund, /cookies, /acceptable-use, /security and /contact.
 
-### docs.outpero.com API documentation (all NEW since Aug; API v1 dated 16 Oct 2026)
+### docs.competitor-a.example API documentation (all NEW since Aug; API v1 dated 16 Oct 2026)
 
 | Section | Routes |
 |---|---|
@@ -105,14 +105,14 @@ Policy links in the docs sidebar point to app.outpero.com: /terms, /privacy, /re
 | Webhooks | #api/webhooks, #api/webhooks/events, /signatures, /retries |
 | Guides | #api/guides/n8n, /make, /zapier, /pabbly |
 | Resources | #api/downloads, #api/changelog |
-| Downloads | https://docs.outpero.com/developers/openapi.json and https://docs.outpero.com/developers/outpero-v1.postman_collection.json (24,153 bytes, 37 requests in 11 folders) |
-| Dashboard link | https://app.outpero.com/#developers (API keys, webhooks) |
+| Downloads | https://docs.competitor-a.example/developers/openapi.json and https://docs.competitor-a.example/developers/competitor-a-v1.postman_collection.json (24,153 bytes, 37 requests in 11 folders) |
+| Dashboard link | https://app.competitor-a.example/#developers (API keys, webhooks) |
 
 ---
 
 ## 2. Per-page notes: marketing site
 
-### Home (https://outpero.com/)
+### Home (https://competitor-a.example/)
 - **Positioning:** the headline is now "AI telecalling software", with the claim of India's most natural-sounding voice agents.
 - **Languages:** 7 (Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi, English). Telugu is no longer the lead language on the home page.
 - **Sections, in order:**
@@ -127,20 +127,20 @@ Policy links in the docs sidebar point to app.outpero.com: /terms, /privacy, /re
 - **Customer proof:** none beyond the 5,000+ count. The only logos are Sarvam and Cartesia, shown as startup-programme backers.
 - **New nav items:** Voices, Partners, Docs, API.
 
-### Pricing (https://outpero.com/pricing)
+### Pricing (https://competitor-a.example/pricing)
 Pricing is no longer per employee. The full figures are in section 5.
 - There is a worked example of a month's cost (see section 5).
 - The page defines a channel as one concurrent call; extra channels cost ₹649/month each.
 - It lists no top-up packs, bonuses, competitor price table or billing rounding. The August page benchmarked Bolna, Vapi and others by price; that table is gone from /pricing.
 
-### Voices (https://outpero.com/voices, NEW)
+### Voices (https://competitor-a.example/voices, NEW)
 - Claims 600+ voices auditioned, 7 languages native-reviewed, and thousands of tuning calls.
 - Offers 8 samples with named voices: Sneha, Neha, Ankit, Pooja, Rahul, Kavya, Riya, Vishal (IDs P01–P09).
 - Lists behaviours: ambient sound, apologising, graceful exits, back-channel acknowledgements, barge-in, and following the caller's language.
 - "Enhance" rewrites a script to local conventions ("ji"/"aap", lakh/crore).
 - Shows only "Voices from ₹5/min" and no per-tier count. The 22 Oct in-app count was 32 Premium and 23 Standard (ce5860a2).
 
-### Instant leads (https://outpero.com/product/instant-leads, NEW)
+### Instant leads (https://competitor-a.example/product/instant-leads, NEW)
 - Calls each new lead in under 30 seconds; the demo shows the phone ringing at 18 seconds.
 - **Named sources:**
   - Facebook and Instagram Lead Ads;
@@ -154,20 +154,20 @@ Pricing is no longer per employee. The full figures are in section 5.
   - The API docs instead name the events `call.completed` and `call.not_connected`, so the marketing event name differs from the docs.
 - No customer proof.
 
-### Bulk campaigns (https://outpero.com/product/campaigns, NEW)
+### Bulk campaigns (https://competitor-a.example/product/campaigns, NEW)
 - The demo runs a 1,240-row CSV across 3 lines, 10:00–19:00 Mon–Sat, "DND respected". Results come back as Interested / Call back / Not interested / No answer.
 - **Features:** column-to-variable mapping, skipping recently called contacts, holiday skipping, a retry schedule (30 min, then 2 h, then next day), and pause/edit/extend while live.
 - **Throughput for 1,000 contacts:** about 18.1 h on 1 channel, about 6 h on 3, about 1.8 h on 10.
 - Channels cost ₹649/month each.
 - The only compliance claim is DND respected; the page does not mention DLT or consent.
 
-### Inbound (https://outpero.com/product/inbound, NEW)
+### Inbound (https://competitor-a.example/product/inbound, NEW)
 - Presented as available, with no "coming soon" label. The August docs said inbound was not shipped.
 - Answers 24/7, switches language mid-call, transfers hot or unhandled callers to a person, books appointments, sends WhatsApp, and records each call with a summary and captured details.
 - Explicitly "no IVR menu". Claims 0 seconds on hold and about 5 minutes to set up a number.
 - No prices beyond per-minute billing. No customer proof.
 
-### Partners (https://outpero.com/partners/apply, NEW)
+### Partners (https://competitor-a.example/partners/apply, NEW)
 - An application form for agencies reselling AI voice agents.
 - The form asks for:
   - name, agency, email, phone, website and location;
@@ -176,7 +176,7 @@ Pricing is no longer per employee. The full figures are in section 5.
 - There is a "Sign in to the partner portal" link.
 - No commission, margin, tier or white-label terms are published. The sitemap does have /white-label-ai-voice-agent.
 
-### Agency (https://outpero.com/agency) and About (https://outpero.com/about)
+### Agency (https://competitor-a.example/agency) and About (https://competitor-a.example/about)
 Done-for-you packages, matching August's /about:
 
 | Package | Price | Covers |
@@ -188,14 +188,14 @@ Done-for-you packages, matching August's /about:
 
 - Process: a 30-minute call, a fixed-price scope, go-live within 2 weeks, and "results within 30 days".
 - No client names. The stats block shows placeholder zeros ("0 sec", "0 hrs", "0x").
-- /about still names only the founder's first name, through vatsal@outpero.com.
+- /about still names only the founder's first name, through a personal address there.
 
-### Contact (https://outpero.com/contact)
-- Lists email only (support@outpero.com; the visible text reads "ussupport@outpero.com", which is a typo).
+### Contact (https://competitor-a.example/contact)
+- Lists email only (support@competitor-a.example; the visible text reads "ussupport@competitor-a.example", which is a typo).
 - No phone, address or GSTIN on the page.
 - Form fields: name, business, work email, phone, business type, size, calls per month, and what the AI employee should do.
 
-### Compare (https://outpero.com/compare, NEW)
+### Compare (https://competitor-a.example/compare, NEW)
 - Covers 35 named vendors at /compare/vs/*: Indian voice AI, telephony, enterprise, global and developer platforms. Bolna, Vapi, Retell, Bland, OmniDimension, Edesy, Vomyra, SquadStack, Exotel and Ozonetel are among them.
 - Also covers 23 alternatives such as "vs human telecaller" and "vs IVR".
 - Competitor prices it quotes:
@@ -208,7 +208,7 @@ Done-for-you packages, matching August's /about:
   - Twilio ConversationRelay $0.07/min.
 - **/compare/vs/bolna:** Bolna details are dated "checked 30 July 2026". The page concedes Bolna suits teams with engineers who want to pick each layer. It says Bolna leaves DLT and DNC to the developer. The August "Bolna ₹8-10/min robotic Telugu" jab is not on this page.
 
-### Blog (https://outpero.com/blog)
+### Blog (https://competitor-a.example/blog)
 - 118 posts: 1 on 30 Jul, 87 on 14 Oct, 28 on 19 Oct, 2 on 22 Oct 2026.
 - Themes:
   - language "best/cheapest/top companies" posts for Tamil, Malayalam, Kannada, Telugu, Hindi and Marathi;
@@ -219,17 +219,17 @@ Done-for-you packages, matching August's /about:
   - compliance (for example /blog/are-ai-calling-agents-legal-in-india).
 - The latest post is "Free Telugu AI Voice Agent (2026)" (22 Oct).
 
-### Glossary (https://outpero.com/glossary, NEW)
+### Glossary (https://competitor-a.example/glossary, NEW)
 - 103 terms at /glossary/{slug}.
 - Categories: Voice AI 39, Metrics 18, Telephony 19, Language 4 (including Tenglish), Compliance 11 (DLT, TCCCP 2018, DPDP 2023, UCC), Sales 12.
 
-### Free AI voice agent (https://outpero.com/free-ai-voice-agent, NEW)
+### Free AI voice agent (https://competitor-a.example/free-ai-voice-agent, NEW)
 - 50 credits (₹50): about 10 minutes on Standard or about 7 on Premium.
 - Billed on connected time only. No going-live bonus is mentioned.
 - Tells users to test only on their own or consenting colleagues' phones, citing TCCCP 2018.
 - Live languages: Hindi, Telugu, Tamil, Marathi, Kannada, Malayalam, Indian English. Bengali, Gujarati, Punjabi and Odia are stated as not live.
 
-### Telugu (https://outpero.com/telugu-ai-voice-agents)
+### Telugu (https://competitor-a.example/telugu-ai-voice-agents)
 - **Claims:** "Tenglish", neutral spoken Telugu for both Telangana and Andhra, a mid-sentence switch to English, and 0.8–1.3 s average latency.
 - **Comparison:** a ₹18,000/month human telecaller.
 - **Features listed:** caller memory, WhatsApp, Google Calendar, custom API, post-call webhooks, knowledge base.
@@ -237,7 +237,7 @@ Done-for-you packages, matching August's /about:
 - There is a deploy form (not submitted). No customers are named.
 - Prices match /pricing.
 
-### Deploy (https://outpero.com/deploy, older AP/TS landing page)
+### Deploy (https://competitor-a.example/deploy, older AP/TS landing page)
 - Pricing copy: "₹0/mo base salary" and "From ₹5/min", with Value, Standard and Premium tiers named but no per-tier prices.
 - **Claims:**
   - under 800 ms latency "using Cartesia and Sarvam";
@@ -247,44 +247,44 @@ Done-for-you packages, matching August's /about:
 - An unsourced "400%" lead-decay stat. Contact is by WhatsApp. No proof.
 
 ### Legal (marketing-site copies, all "Last updated 14 October 2026")
-- **Terms** (https://outpero.com/terms-and-conditions):
-  - Entity: OpenDG Private Limited, Hyderabad. No GSTIN.
+- **Terms** (https://competitor-a.example/terms-and-conditions):
+  - Entity: its parent company, Hyderabad. No GSTIN.
   - §09: they aim for 99.9% uptime with no guarantee unless agreed in writing.
   - §13 liability cap: fees paid in the 3 months before the event, per 12-month period.
   - §05: TRAI TCCCPR/DLT/NCPR duties sit on the customer.
   - §05/§07: AI and recording disclosures are the customer's duty "where required".
   - §17: exclusive jurisdiction in Hyderabad.
-- **Privacy** (https://outpero.com/privacy-policy):
+- **Privacy** (https://competitor-a.example/privacy-policy):
   - Sub-processors are listed by category only.
   - Some providers process data outside India.
   - Call data is kept while the customer keeps it.
   - The policy is silent on model training.
-  - The grievance contact is support@outpero.com, with no officer named. DPDP 2023 is cited.
-- **Refund** (https://outpero.com/refund-policy):
+  - The grievance contact is support@competitor-a.example, with no officer named. DPDP 2023 is cited.
+- **Refund** (https://competitor-a.example/refund-policy):
   - **Unused paid credits are refundable on account closure if requested within 180 days of the last top-up**, less gateway fees.
   - Wrong call charges can be disputed within 30 days.
   - Response in 3 business days; payout in 7–10 business days.
   - The current month's number and channel charges are not refunded.
 
-### Legal (app.outpero.com Legal Centre, which the docs link to)
-- **Terms** (https://app.outpero.com/terms), "Last updated: 3 November 2026":
+### Legal (app.competitor-a.example Legal Centre, which the docs link to)
+- **Terms** (https://app.competitor-a.example/terms), "Last updated: 3 November 2026":
   - §4: prepaid credits through Razorpay, "no joining fee and no per-employee charge".
   - Number rental and extra channels are recurring deductions from credits, never from a card.
   - The balance never goes negative.
   - §9: no guarantee the service will be uninterrupted.
   - §11: liability capped at fees paid in the 3 months before the claim.
   - §13: exclusive jurisdiction in Hyderabad.
-- **Refund** (https://app.outpero.com/refund), "Last updated: 3 November 2026":
+- **Refund** (https://app.competitor-a.example/refund), "Last updated: 3 November 2026":
   - **Purchased credits are non-refundable and non-transferable**.
   - A number month or channel period already paid is non-refundable.
   - Signup bonus credits may be changed at any time.
   - Refunds only for duplicate charges, credits not delivered, or a verified bug, within 5–7 business days.
   - **This contradicts the marketing-site refund policy** (180-day closure refund).
-- **Acceptable Use** (https://app.outpero.com/acceptable-use), "Last updated: 1 August 2026":
+- **Acceptable Use** (https://app.competitor-a.example/acceptable-use), "Last updated: 1 August 2026":
   - Unchanged in substance since August.
   - The customer must be able to produce the lawful basis, their privacy policy and the recording within 24 hours of a complaint.
   - The customer is responsible for AI and recording disclosure.
-- **Security & Sub-processors** (https://app.outpero.com/security), "Last updated: 25 July 2026":
+- **Security & Sub-processors** (https://app.competitor-a.example/security), "Last updated: 25 July 2026":
   - Unchanged since July, and still mentions "hire-fee checkout".
   - Named providers: Supabase (auth), Razorpay, PostHog EU (setup flow only).
   - Other categories unnamed, with a list "on request".
@@ -293,7 +293,7 @@ Done-for-you packages, matching August's /about:
 
 ---
 
-## 3. Per-route notes: docs.outpero.com Help centre
+## 3. Per-route notes: docs.competitor-a.example Help centre
 
 The overview header claims 3 channels, 27 topics, "3–7 c per minute" and "₹649 per phone number / month".
 
@@ -335,8 +335,8 @@ The overview header claims 3 channels, 27 topics, "3–7 c per minute" and "₹6
   - Switch channel (Instant ↔ Bulk) clears call history.
   - Start from scratch wipes script, training and history but keeps the number, balance and billing.
 - **#instant:** a private intake URL per employee.
-  - **Now protected by an `X-Outpero-Lead-Secret` header.** In August the token sat in the path and the secret header was optional.
-  - Endpoint: `POST https://api.outpero.com/lead-intake/<connection-id>`. Only `phone` is required.
+  - **Now protected by an `X-Competitor-A-Lead-Secret` header.** In August the token sat in the path and the secret header was optional.
+  - Endpoint: `POST https://api.competitor-a.example/lead-intake/<connection-id>`. Only `phone` is required.
   - **Unknown fields are now accepted and ignored**, and only fields matching defined pre-call variables reach the script. August was schemaless.
   - Sources: generic webhook, Google Sheets, Meta Lead Ads via Zapier (still not native), Zapier/Make.
   - Test webhook and a webhook activity log (accepted / deduplicated / rejected).
@@ -411,11 +411,11 @@ The overview header claims 3 channels, 27 topics, "3–7 c per minute" and "₹6
 
 ---
 
-## 4. Public API v1 (NEW; docs.outpero.com/#api, openapi.json)
+## 4. Public API v1 (NEW; docs.competitor-a.example/#api, openapi.json)
 
 - **Base URL and auth**
-  - Base: `https://api.outpero.com/v1`.
-  - Auth: `Authorization: Bearer op_live_…`. Keys are created at Developers → API keys (https://app.outpero.com/#developers).
+  - Base: `https://api.competitor-a.example/v1`.
+  - Auth: `Authorization: Bearer op_live_…`. Keys are created at Developers → API keys (https://app.competitor-a.example/#developers).
   - Keys are shown once, with only a fingerprint stored, and end in a checksum so secret scanners can spot them.
   - Up to 10 keys, each Full access or Read only.
   - Creating a full-access key records the customer's consent confirmation.
@@ -470,8 +470,8 @@ The overview header claims 3 channels, 27 topics, "3–7 c per minute" and "₹6
 - **Versioning** (#api/concepts/versioning): additive-only within v1. Breaking changes go to /v2 with 12 months' notice. Events carry `api_version` (currently "2026-10-16").
 - **Webhooks** (#api/webhooks, /signatures, /retries, /events):
   - https URLs only, with private addresses refused.
-  - Headers: `X-Outpero-Event`, `-Event-Id`, `-Delivery-Id`, `-Timestamp`, `-Signature`.
-  - **Signature:** `sha256=hex(HMAC_SHA256(secret, timestamp + "." + raw_body))`. Reject anything older than 5 minutes. For 24 hours after a rotation, `X-Outpero-Signature-Previous` is also sent.
+  - Headers: `X-Competitor-A-Event`, `-Event-Id`, `-Delivery-Id`, `-Timestamp`, `-Signature`.
+  - **Signature:** `sha256=hex(HMAC_SHA256(secret, timestamp + "." + raw_body))`. Reject anything older than 5 minutes. For 24 hours after a rotation, `X-Competitor-A-Signature-Previous` is also sent.
   - Reply 2xx within 10 s; redirects count as failures.
   - **8 attempts:** immediately, 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h.
   - An endpoint that fails every delivery for 3 days is disabled, with a notice.
@@ -493,7 +493,7 @@ The overview header claims 3 channels, 27 topics, "3–7 c per minute" and "₹6
 
 ## 5. Pricing as of 28 Nov 2026
 
-All prices exclude GST. Source: https://outpero.com/pricing unless another URL is given.
+All prices exclude GST. Source: https://competitor-a.example/pricing unless another URL is given.
 
 | Item | Figure | Source |
 |---|---|---|
@@ -535,17 +535,17 @@ All prices exclude GST. Source: https://outpero.com/pricing unless another URL i
    - This closes most of the integration gaps we listed in August (memory 777dd436): unsigned outbound, fire-once delivery, no published outbound schema.
 6. **The lead intake contract changed.**
    - From the path token `/leads/in/<token>` with an optional secret
-   - to `/lead-intake/<connection-id>` with an `X-Outpero-Lead-Secret` header.
+   - to `/lead-intake/<connection-id>` with an `X-Competitor-A-Lead-Secret` header.
    - Unknown fields are now ignored rather than turned into variables.
 7. **The live-campaign limit rose from 3 to 10 per account.** A per-campaign suppression list was added.
 8. **The 99.9% uptime SLA claim was removed** from the marketing pages (home, /ai-employee).
    - The marketing Terms §09 now says they "aim for" 99.9% with no guarantee.
    - The app Terms §9 still guarantee nothing.
    - The liability cap is unchanged at 3 months of fees.
-9. **There are two divergent policy sets.** outpero.com has Terms, Privacy and Refund dated 14 Oct; app.outpero.com has Terms and Refund dated 3 Nov.
+9. **There are two divergent policy sets.** competitor-a.example has Terms, Privacy and Refund dated 14 Oct; app.competitor-a.example has Terms and Refund dated 3 Nov.
    - The marketing refund policy allows refunds of unused paid credits within 180 days of closure.
    - The app refund policy says purchased credits are non-refundable.
-   - outpero.com/security, /acceptable-use and /cookie now return 404; the app copies are the only ones.
+   - competitor-a.example/security, /acceptable-use and /cookie now return 404; the app copies are the only ones.
    - Security (25 Jul) and AUP (1 Aug) are unchanged.
 10. **A massive programmatic-SEO build went up between 4 and 22 Oct.**
     - About 1,500+ URLs: 118 blog posts, 444 Q&A pages, 103 glossary terms, 58 comparisons, 14 alternatives, 171 city/state pages, 235 industry and industry×city pages, use-case and language pages.
@@ -577,11 +577,11 @@ All prices exclude GST. Source: https://outpero.com/pricing unless another URL i
 
 ## 7. Not readable or not found
 
-- **Status page:** status.outpero.com does not resolve (DNS ENOTFOUND). No public status page was found.
-- **App-store presence, YouTube demo videos, LinkedIn/social:** no listing or channel was found by web search, and the site footer, /about and /questions/what-is-outpero link to none. UNKNOWN whether any exist.
+- **Status page:** status.competitor-a.example does not resolve (DNS ENOTFOUND). No public status page was found.
+- **App-store presence, YouTube demo videos, LinkedIn/social:** no listing or channel was found by web search, and the site footer, /about and /questions/what-is-competitor-a link to none. UNKNOWN whether any exist.
 - **/agency FAQ:** the answers were not in the text extraction.
 - **/partners/apply:** no commercial terms are published.
-- **Sitemap pages not fetched individually:** the 444 /questions, 171 /fastest-employee, 235 industry pages, use-case pages and 57 of the 58 /compare pages. Their titles and counts are from https://outpero.com/sitemap.xml only.
+- **Sitemap pages not fetched individually:** the 444 /questions, 171 /fastest-employee, 235 industry pages, use-case pages and 57 of the 58 /compare pages. Their titles and counts are from https://competitor-a.example/sitemap.xml only.
 - **API sub-pages read in summary only:** the full field lists of /employees, /leads, /campaigns and /webhooks were read from openapi.json and the rendered pages but not transcribed. The raw spec beside this file is the reference.
 - **Guide pages:** #api/guides/make, /zapier and /pabbly were rendered (1.5–1.8k characters each) but not summarised beyond their existence.
 - **Docs render lag:** the stale-body effect from August reproduces at a 0.7 s settle. At a 2.5 s settle every route above returned its own distinct body, and none was left unread.

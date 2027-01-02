@@ -1,11 +1,11 @@
-# Calevate's first-run onboarding against Outpero's, and the research for a better one — 23 October 2026
+# Calevate's first-run onboarding against Competitor A's, and the research for a better one — 23 October 2026
 
 **What this is.** It sets the flow a new Calevate client walks today (main at 318d5208, read from
-the code) beside Outpero's as the founder walked it on 22 Oct 2026
-(`outpero-onboarding-2026-10-22.md`). Then it lists the research that should shape ours and a
+the code) beside Competitor A's as the founder walked it on 22 Oct 2026
+(`competitor-a-onboarding-2026-10-22.md`). Then it lists the research that should shape ours and a
 proposed flow. **The proposal is not built.** It waits for the founder's answers in §6.
 
-The founder's direction, 23 Oct 2026: take Outpero's flow as the inspiration and the core, not a
+The founder's direction, 23 Oct 2026: take Competitor A's flow as the inspiration and the core, not a
 copy, and build a version that is better in function, UI/UX, backend and features, and that is
 backed by research on conversion.
 
@@ -62,7 +62,7 @@ All file references are under `apps/web/src/` and `apps/api/`.
 fields plus 1 menu, and about 24 clicks, including two detours (agreements, pledge) that the flow
 never points to.
 
-## 2. Outpero, 22 Oct 2026 (summary; detail in the evidence file)
+## 2. Competitor A, 22 Oct 2026 (summary; detail in the evidence file)
 
 Sign-up (Google) lands in a setup that takes over the dashboard. On the left is a four-step rail:
 **Set them up → Describe the job → Hear & refine → Train them**, with a live "Your employee" card.
@@ -86,7 +86,7 @@ Sign-up (Google) lands in a setup that takes over the dashboard. On the left is 
 
 ## 3. The distance, item by item
 
-| Moment | Outpero | Calevate today | Gap |
+| Moment | Competitor A | Calevate today | Gap |
 |---|---|---|---|
 | After sign-up | straight into building the agent | 8-step business wizard first | **Large.** Our first impression is a form about hours and branches, not the product |
 | What the client tells us first | the JOB, then the language | hours, branches, services… | Ours asks for facts before the client knows why |
@@ -109,7 +109,7 @@ Sign-up (Google) lands in a setup that takes over the dashboard. On the left is 
 - the agent's name is consistent;
 - calls redacted by default;
 - an honest trial meter;
-- practice tests and suggested fixes after a call (D-844), which Outpero has no equivalent of in
+- practice tests and suggested fixes after a call (D-844), which Competitor A has no equivalent of in
   onboarding;
 - Pip for anyone who prefers to talk it through;
 - compliance enforced on the server (disclosure, DNC, hours, pledge).
@@ -121,14 +121,14 @@ The evidence class is given for each item; hard rule 11 applies.
 1. **Endowed progress.** People given a head start finish more often. Nunes & Drèze, *J. Consumer
    Research* 32(4), 2006, the car-wash cards. The often-quoted "about twice the completion" comes
    from secondary write-ups; the paper itself was not read here (REPORTED). Our meter's "Account
-   created, 1 of 9" already does this. Outpero's rail starts at step 1 with nothing done.
+   created, 1 of 9" already does this. Competitor A's rail starts at step 1 with nothing done.
 2. **The IKEA effect.** People value what they built themselves, **but only if they finish it**.
    Norton, Mochon & Ariely, *J. Consumer Psychology* 2012 (abstract at scholars.duke.edu, read).
    This argues for a few real decisions by the owner, the job, the brief and the call, and against
    a long form they may abandon.
 3. **The labour illusion / operational transparency.** Showing the work being done raises perceived
    value more than a bare progress bar. Buell & Norton, *Management Science* 57(9), 2011; the details
-   come from secondary accounts (REPORTED). Outpero's "Reading your brief → Planning the call →
+   come from secondary accounts (REPORTED). Competitor A's "Reading your brief → Planning the call →
    Choosing a voice" is this effect. Ours should show the real steps it takes: the script, the voice,
    the greeting, the two notice sentences.
 4. **Tours: short and started by the user.**
@@ -136,7 +136,7 @@ The evidence class is given for each item; hard rule 11 applies.
      after 5 steps, below 50%; 7 or more steps, about 16%.
    - Tours the user starts complete far more often than ones that start themselves: 2019, "123% more
      likely"; 2024, 64% against a 33.5% average.
-   - Outpero's 10-step tour starts automatically.
+   - Competitor A's 10-step tour starts automatically.
 5. **Front-loaded tutorials don't help.** NN/g's study of 70 users on 4 apps found deck-of-cards
    tutorials gave no gain in success or time, and users saw the tasks as harder. It recommends
    help in context instead (nngroup.com/articles/mobile-tutorials, read).
@@ -145,7 +145,7 @@ The evidence class is given for each item; hard rule 11 applies.
    the value moment is **hearing your own agent on your own phone**. Everything before the call
    should be only what the call needs.
 7. **One question to personalise.** Hotjar's single question on expertise lifted installs 26% for
-   those who answered (Appcues case study, VENDOR-PUBLISHED). Outpero's job question plays this role.
+   those who answered (Appcues case study, VENDOR-PUBLISHED). Competitor A's job question plays this role.
    We already ask the kind of business at sign-up and could use it more.
 8. **Free test calls get abused.** A free outbound call to any typed number is the voice version of
    SMS pumping and toll fraud (Twilio Verify fraud guidance and others, VENDOR-PUBLISHED).
@@ -175,7 +175,7 @@ stays, reached from the checklist and Settings.
    three-chip picture. On a trial all three are open and test-callable (D-853); the locked "Answer my
    calls" in StartFromJob is fixed. Then the language: a primary, plus the languages it also speaks.
 3. **Tell it about you.** One box, with:
-   - a **trade brief pre-filled from the kind of business given at sign-up**, which Outpero cannot
+   - a **trade brief pre-filled from the kind of business given at sign-up**, which Competitor A cannot
      do because it asks the trade later;
    - template chips for other trades;
    - optionally a microphone.
@@ -185,7 +185,7 @@ stays, reached from the checklist and Settings.
    shown. Pip stays available as "Talk it through with Pip instead".
 4. **The build, shown.** The real steps tick as they happen: writing its script, choosing a voice
    for {language}, writing its greeting, adding the AI notice. The voice is chosen for them, with
-   **"Hear it" and "Change"** on the card before the call. Outpero offers no preview.
+   **"Hear it" and "Change"** on the card before the call. Competitor A offers no preview.
 5. **One consent screen before the call.** The honest words (it's an AI; it knows only what you
    told it; this is version one), **plus, folded into the same screen**:
    - the agreements;
@@ -231,7 +231,7 @@ Asked in the conversation of 23 Oct 2026. The founder's answers, the same day, n
 6. **Speaking the brief is built now.** The owner's recording goes to **Sarvam speech-to-text**.
 7. **Languages: three for now** (Telugu, Hindi, English). The founder said the rest "can be built now
    itself"; what that means is asked in §7.
-8. **A go-live reward** (like Outpero's +300 credits) is **documented as a possible feature only**.
+8. **A go-live reward** (like Competitor A's +300 credits) is **documented as a possible feature only**.
 9. **The test call is shown as the call itself**, with no mock contact list.
 10. **Test calls keep using the 15 free trial minutes** (each capped at 3), and the screen says so
     plainly.
@@ -320,6 +320,6 @@ Not answered yet: Q8 (the sign-up switch) and Q10 ("agent" or "employee"); see �
 ## 7. Possible features recorded, not scheduled
 
 - **Go-live reward.** Bonus credits or minutes when the client first tops up or the agent first goes
-  live on the client's own number (Outpero: +300 credits on going live on own number). The amount,
+  live on the client's own number (Competitor A: +300 credits on going live on own number). The amount,
   the trigger and its money handling (append-only ledger, grant lots that expire per D-840) are for
   the founder.

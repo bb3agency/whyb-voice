@@ -1,17 +1,17 @@
-# Call scripts: Calevate against Outpero — 23 October 2026
+# Call scripts: Calevate against Competitor A — 23 October 2026
 
-**What this is.** It compares the script Outpero's AI wrote for the founder's test agent "Gayatri"
+**What this is.** It compares the script Competitor A's AI wrote for the founder's test agent "Gayatri"
 (Madhav Real Estate, bulk follow-up, Telugu) with how Calevate builds, stores, composes, writes and
-tests scripts today (current main, read from the code). Outpero's side comes from the founder's
-screenshots and Outpero's own "Copy script" JSON export (`bundle_version: 2`), both 22–23 Oct 2026.
-Everything about how Outpero builds it internally is **inferred, not seen**.
+tests scripts today (current main, read from the code). Competitor A's side comes from the founder's
+screenshots and Competitor A's own "Copy script" JSON export (`bundle_version: 2`), both 22–23 Oct 2026.
+Everything about how Competitor A builds it internally is **inferred, not seen**.
 
-Related: `outpero-onboarding-2026-10-22.md`, `onboarding-vs-outpero-2026-10-23.md` (D-855),
+Related: `competitor-a-onboarding-2026-10-22.md`, `onboarding-vs-competitor-a-2026-10-23.md` (D-855),
 `telugu-register-2026-10-21.md`, `docs/PROMPT-GUIDE.md`.
 
 ---
 
-## 1. Outpero's script, as exported
+## 1. Competitor A's script, as exported
 
 - **`first_response`:** "హలో అండి, {{lead_name}} తో మాట్లాడుతున్నానా?" — spoken word for word when the
   call connects. The business, the AI disclosure and the reason come in the first section.
@@ -47,12 +47,12 @@ Related: `outpero-onboarding-2026-10-22.md`, `onboarding-vs-outpero-2026-10-23.m
   - Copy/paste of the script JSON;
   - Swara, which rewrites the whole script from a spoken or typed change.
 - **Inference, not verified (founder, 23 Oct 2026).** The script was written by AI from the template
-  brief plus three answers, so Outpero probably keeps a per-trade writer prompt or skeleton. The
+  brief plus three answers, so Competitor A probably keeps a per-trade writer prompt or skeleton. The
   identical five-step shape, the template-style branch conditions and the uniform
   instruction-plus-example pattern fit that. The quality of the call itself (natural Telugu, the
   handling of half answers, barge-in) depends on their in-call system prompt, model and voice stack,
   which we cannot see. Their stack was REPORTED in August as Sarvam + Cartesia
-  (`outpero-teardown-aug2026.md`). **Which LLM runs their calls is UNKNOWN.**
+  (`competitor-a-teardown-aug2026.md`). **Which LLM runs their calls is UNKNOWN.**
 
 ## 2. Calevate today (from the code; file:line in the conversation's code map)
 
@@ -83,27 +83,27 @@ Related: `outpero-onboarding-2026-10-22.md`, `onboarding-vs-outpero-2026-10-23.m
 - **Telugu register guidance is always on** for every Telugu agent. There is no switch to forget, and
   the founder agrees ("our Telugu should already be enhanced").
 
-**Missing compared with Outpero:**
+**Missing compared with Competitor A:**
 1. **Strictness:** 2 levels (flexible/strict), not 1–5.
 2. **No per-section on/off.**
 3. **No copy/paste of the script as JSON** (import or export).
 4. **Pip takes typed changes only,** not spoken ones.
 5. **Pre-call variables are untyped** (`{key, label, example}`) and live apart from capture fields.
-   Outpero keeps one list with `source pre|capture`, `value_type`, `choices`, phone and lead-name
+   Competitor A keeps one list with `source pre|capture`, `value_type`, `choices`, phone and lead-name
    flags.
 6. **FAQs are not owned by the script.** On save they move into business-wide pinned facts, and the
-   v2 prompt tells the agent to search knowledge first. Outpero fences: "answer ONLY from what's
+   v2 prompt tells the agent to search knowledge first. Competitor A fences: "answer ONLY from what's
    written here".
 7. **No per-trade writer skeleton.** Starters are static per trade, and the AI writer (`script_assist`)
    works from a brief plus five owner questions with no trade-specific step shape. D-855 is wiring
    brief → script now.
 8. **Branches were not native on the engine of the time.** They exist in our data, but the engine
-   took them as free-text conditions, so jumps were sentences the model may or may not follow. This is the same for Outpero as far as we know:
+   took them as free-text conditions, so jumps were sentences the model may or may not follow. This is the same for Competitor A as far as we know:
    their edges are plain-language conditions too.
 
 **Measured, not guessed.** On our production prompt, 36% of Telugu replies contain a textbook word,
 mostly మరియు and వివరాలు (`telugu-register-2026-10-21.md`). No prompt variant beat it. The founder
-judged Outpero's call natural throughout. **That is one call, not a measurement, and their transcript
+judged Competitor A's call natural throughout. **That is one call, not a measurement, and their transcript
 was not scored with our textbook-word matcher.**
 
 ## 3. What could explain the gap (hypotheses, each testable)
@@ -121,9 +121,9 @@ The founder's experience suggests H1 and H2 matter most. **None is proven.**
 
 Asked in the conversation of 23 Oct 2026. The founder's answers, the same day:
 
-1. **No test of Outpero's script inside Calevate.** We take inspiration from Outpero and build
+1. **No test of Competitor A's script inside Calevate.** We take inspiration from Competitor A and build
    something better; we do not run their output.
-2. **The in-call model stays `gemini-3.1-flash-lite`.** The founder states that Outpero runs Gemini
+2. **The in-call model stays `gemini-3.1-flash-lite`.** The founder states that Competitor A runs Gemini
    2.5 Flash and Flash Lite. That is REPORTED by the founder; their in-call model was not seen here.
    H2 is therefore set aside by decision, not by measurement.
 3. **A step plan per trade for the AI script writer, for EVERY client domain,** not only real estate:

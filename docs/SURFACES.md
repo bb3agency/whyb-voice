@@ -2,7 +2,7 @@
 
 Version 1.0 · July 2026. Three parts, per the product framing: the **admin panel**
 (authoritative, operated by us), the **client-facing CRM** (SaaS-like, near-identical per
-client, Outpero is the floor — teardown in BRD §5), and the **integration layer** with
+client, Competitor A is the floor — teardown in BRD §5), and the **integration layer** with
 our own call loop and its carrier (D-1125, D-1408; no compromises).
 
 Status of each section: §1 and §2 are researched FEATURE INVENTORIES that seed the
@@ -53,7 +53,7 @@ Commercials
 
 ## 2. Client CRM (app.whybvoice.com/c/<slug>) — inventory for the build-time discussion
 
-Floor: everything in the Outpero teardown (BRD §5). Already decided: schema-driven
+Floor: everything in the Competitor A teardown (BRD §5). Already decided: schema-driven
 Leads table (D-09), fixed status enum + client/admin-editable schemas (D-460 supersedes
 D-21's admin-only clause), "Call this lead"
 with context note (M1), AI callback on needs-follow-up (M2), outbound sync (D-23),
@@ -67,7 +67,7 @@ Table UX (2026 CRM patterns worth adopting when we build)
 - Bulk actions with the researched guardrails: progress indicator, result summary
   (n succeeded / n failed), inline warnings before destructive/irreversible batches.
 - Faceted filters driven by the extraction schema (enum fields → facet values).
-- Column chooser mirrored in CSV export (choose-what-you-export, Outpero parity).
+- Column chooser mirrored in CSV export (choose-what-you-export, Competitor A parity).
 
 Dashboard (role-adaptive; the 2026 pattern is "prioritized operating surface")
 - Owner default: outcomes + spend (calls, resolved-by-AI %, after-hours captured,
@@ -108,7 +108,7 @@ Trust surfaces (our differentiators made visible)
 - "Why customers call" themes and knowledge-gap-driven "your agent couldn't answer
   these" list — turns T4 refusals into KB update requests.
 
-## 2b. Self-serve surfaces (D-34) + patterns adopted from the Outpero teardown
+## 2b. Self-serve surfaces (D-34) + patterns adopted from the Competitor A teardown
 
 Lands M2 (D-39: schema in M1, surface when a user needs it). These are **additions to the
 same client app** — a self-serve org is the same `organizations` row with a different

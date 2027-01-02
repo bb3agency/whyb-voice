@@ -1,7 +1,7 @@
 """WHICH COLUMNS this client is looking at — the one answer the screen and the file share.
 
 SURFACES §2 asks for a "column chooser mirrored in CSV export (choose-what-you-export,
-Outpero parity)". The word that carries the weight is *mirrored*: a chooser that changes
+Competitor A parity)". The word that carries the weight is *mirrored*: a chooser that changes
 the table and not the download is not a smaller feature, it is a screen and a file that
 disagree about the same request — and this route is the one that carries a whole contact
 list out of the building in one click (`crm.routes.export_leads`, role-gated + audited).
