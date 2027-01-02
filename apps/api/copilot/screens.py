@@ -203,6 +203,24 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         ),
     ),
     Screen(
+        route="/c/{slug}/phone-number",
+        name="Phone numbers",
+        group=None,
+        summary=(
+            "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
+            "it, calls at once, the save-our-number message), and the business's existing "
+            "number forwarded to one of them (phone codes, the forwarding test)."
+        ),
+        aliases=(
+            "phone number",
+            "forwarding",
+            "existing number",
+            "call forwarding",
+            "forward my number",
+            "test forwarding",
+        ),
+    ),
+    Screen(
         route="/c/{slug}/knowledge",
         name="Knowledge",
         group=KNOWLEDGE,
@@ -261,24 +279,6 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         group=INBOUND,
         summary="What each number says when called, and in whose voice.",
         aliases=("incoming calls",),
-    ),
-    Screen(
-        route="/c/{slug}/phone-number",
-        name="Phone numbers",
-        group=None,
-        summary=(
-            "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
-            "it, calls at once, the save-our-number message), and the business's existing "
-            "number forwarded to one of them (phone codes, the forwarding test)."
-        ),
-        aliases=(
-            "phone number",
-            "forwarding",
-            "existing number",
-            "call forwarding",
-            "forward my number",
-            "test forwarding",
-        ),
     ),
     Screen(
         route="/c/{slug}/settings/line-protection",

@@ -27,7 +27,7 @@ def _migration() -> ModuleType:
     return module
 
 
-async def test_old_notes_are_put_right_and_nothing_else_is(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_old_notes_are_put_right_and_nothing_else_is() -> None:
     org = await create_org_with_receptionist(
         name="Dated Traders",
         slug=f"dated-{uuid.uuid4().hex[:8]}",
@@ -46,13 +46,14 @@ async def test_old_notes_are_put_right_and_nothing_else_is(monkeypatch: pytest.M
         ):
             await session.execute(
                 text(
-                    "INSERT INTO calls (id, tenant_id, agent_id, direction, status, started_at, "
-                    "summary, next_step, created_at, updated_at) VALUES (:id, :t, :a, 'outbound', "
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, started_at, "
+                    "summary, next_step, created_at, updated_at) VALUES (:id, :t, :a, :e, 'outbound', "
                     "'completed', :at, 'They said \"call me tomorrow\".', :step, now(), "
                     "'2026-12-21T00:00:00Z')"
                 ),
                 {
                     "id": call_id,
+                    "e": f"dated-{call_id}",
                     "t": tenant_id,
                     "a": agent_id,
                     "at": datetime(2026, 12, 20, 9, 0, tzinfo=UTC),
@@ -60,13 +61,9 @@ async def test_old_notes_are_put_right_and_nothing_else_is(monkeypatch: pytest.M
                 },
             )
 
-        def correct(connection: object) -> None:
-            module = _migration()
-            monkeypatch.setattr(module.op, "get_bind", lambda: connection, raising=False)
-            module.upgrade()
-            module.upgrade()
-
-        await (await session.connection()).run_sync(correct)
+        connection = await session.connection()
+        correct = _migration().correct
+        assert [await connection.run_sync(correct), await connection.run_sync(correct)] == [1, 0]
         rows = {
             row.id: row
             for row in (

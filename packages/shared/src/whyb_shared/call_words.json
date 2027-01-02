@@ -1511,7 +1511,7 @@
     "reading_truth._LEADS_IN": ["about", "and", "or", "as", "the", "a", "an"],
     "reading_truth._WHEN_CLAUSE": ["when", "whenever", "once", "if", "until", "till"],
     "reading_truth._PURPOSE_OPENS": ["to", "about", "regarding", "for", "with"],
-    "reading_truth._WHEN_TOKEN": "^(?:\\d{1,2}(?:[:.]\\d{2})?(?:am|pm|st|nd|rd|th)?|[-,])$",
+    "reading_truth._WHEN_TOKEN": "^(?:20\\d{2}|\\d{1,2}(?:[:.]\\d{2})?(?:am|pm|st|nd|rd|th)?|[-,])$",
     "redaction._DIGIT_WORDS": {
       "జీరో": "0", "వన్": "1", "టూ": "2", "త్రీ": "3", "ఫోర్": "4", "ఫైవ్": "5",
       "సిక్స్": "6", "సెవెన్": "7", "ఎయిట్": "8", "నైన్": "9", "సున్నా": "0", "ఒకటి": "1",
@@ -3764,7 +3764,7 @@
     "reading_truth._HANDOVER_CLAIM": "A clause saying the caller was transferred or put through to a person; without a hand-over that connected it is taken out (reading_truth). Ignoring case. Emptying it switches the hand-over check off.",
     "reading_truth._CALL_BACK_STEP": "A next step that is a call back ('Call them back ...'), whose time is replaced by the call back the platform booked (reading_truth._call_back_purpose). Matched at the start, ignoring case; what it matches must hold 'back'. Emptying it leaves the model's call-back step as written.",
     "reading_truth._WHEN_WORDS": "The words that only say WHEN in a 'Call them back ...' step ('tomorrow', 'evening', weekday and month names); what follows them is the call back's purpose, which is kept (reading_truth._call_back_purpose). Lower case, matched whole. Emptying it keeps the model's time words beside the booked time.",
-    "reading_truth._WHEN_TOKEN": "One word of a call back's time that is a number with the English ending a time or a date takes ('6pm', '5th', '10:30') or a dash or comma between times, skipped with the time words (reading_truth._call_back_purpose). The whole word must match, ignoring case. Emptying it keeps such numbers in the step beside the booked time.",
+    "reading_truth._WHEN_TOKEN": "One word of a call back's time that is a number with the English ending a time or a date takes ('6pm', '5th', '10:30', '2027') or a dash or comma between times, skipped with the time words (reading_truth._call_back_purpose). The whole word must match, ignoring case. Emptying it keeps such numbers in the step beside the booked time.",
     "reading_truth._WHEN_CLAUSE": "Words that open a time said as a clause in a 'Call them back ...' step ('when they have time', 'once they are home'). All of it is time, up to a word of _PURPOSE_OPENS, and is left out beside the booked time (reading_truth._call_back_purpose). Lower case, matched whole. Emptying it leaves the end of such a clause in the step.",
     "reading_truth._PURPOSE_OPENS": "Words that open what a call back is for ('to share the price list', 'about the visit'), read after a time said as a clause (reading_truth._call_back_purpose). Lower case, matched whole. Emptying it drops the purpose after such a clause.",
     "reading_truth._LEADS_IN": "Words that belong to a time only inside it ('at about 6', 'in the evening'): at the end of the time they lead into the purpose ('about the visit') and go back to it (reading_truth._call_back_purpose). Lower case. Emptying it leaves them with the time.",
