@@ -40,7 +40,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, product_email
-from apps.workers.papers_news import whatsapp_answer
+from apps.workers.papers_news import ACCEPTED, NOT_ACCEPTED, whatsapp_answer
 
 log = get_logger(__name__)
 
@@ -59,10 +59,10 @@ _RETRY_S: Final = (60.0, 300.0, 900.0)
 _DECISIONS: Final = {"approve": "verified", "reject": "rejected"}
 #: What the WhatsApp message says to do next. The reviewer's reason is in the email and on the
 #: screen: it may name a document, and a chat is read over a shoulder.
-_WHATSAPP_DO: Final = {
-    "approve": "Get your phone number",
-    "reject": "Open your dashboard to see what to fix",
-    DIGILOCKER_ASKED: "Show who owns the business, through DigiLocker",
+_WHATSAPP: Final = {
+    "approve": (ACCEPTED, "Get your phone number"),
+    "reject": (NOT_ACCEPTED, "Open your dashboard to see what to fix"),
+    DIGILOCKER_ASKED: ("One more step", "Show who owns the business, through DigiLocker"),
 }
 
 
@@ -163,12 +163,9 @@ async def notify_kyc_decision(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     if not delivered:
         raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
     # After the mail, which says the same: a message that fails is not worth a retry.
+    result, do = _WHATSAPP[decision]
     await whatsapp_answer(
-        tenant_id,
-        passed=decision == "approve",
-        business=str(org[1]),
-        checked="Your business",
-        do=_WHATSAPP_DO[decision],
+        tenant_id, result=result, business=str(org[1]), sent_for="Your account", do=do
     )
     log.info(
         "kyc_decision_notice_sent",

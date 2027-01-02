@@ -343,9 +343,8 @@ const MESSAGE_NAME: Record<WarningMessage["key"], string> = {
   payment_received: "Payment received, to the client",
   campaign_round: "Everyone called once, to the client",
   system_alarm: "An urgent alarm, while our email is down",
-  check_passed: "Business approved, to the client",
-  check_failed: "Business not approved yet, to the client",
-  client_kyc_failed: "A client's KYC needs you",
+  documents_result: "The result of its documents, to the client",
+  client_kyc_failed: "A client's documents not accepted",
 };
 
 const MESSAGE_STATE: Record<WarningMessage["status"], { tone: NoticeTone; word: string }> = {

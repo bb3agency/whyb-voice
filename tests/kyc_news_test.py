@@ -160,8 +160,12 @@ async def test_an_approved_client_hears_it_even_where_we_get_the_number_for_it(
     assert "We are getting it for you" in told.client.sent[-1]["body"]
     assert await _bells(tenant_id) == ["Your business is approved"]
     ((to, key, values),) = told.whatsapp
-    assert (to, key) == (OWNER_MOBILE, "check_passed")
-    assert values[2] == "Nothing now. We are getting your number"
+    assert (to, key) == (OWNER_MOBILE, "documents_result")
+    assert values[1:] == (
+        "Your phone number",
+        "Accepted",
+        "Nothing now. We are getting your number",
+    )
     assert told.team.sent == [], "good news needs nobody of ours"
 
     headers = await client_headers(tenant_id)
@@ -184,8 +188,8 @@ async def test_an_approved_client_that_buys_its_own_number_is_told_once_with_tha
     await _tell_decision(hooks, phones, tenant_id)
     assert await _run_news(tenant_id) == ["notify_new_number=sent"]
     assert told.client.sent[-1]["subject"] == "Your business is approved"
-    assert [(key, values[2]) for _, key, values in told.whatsapp] == [
-        ("check_passed", "Choose your number")
+    assert [(key, *values[2:]) for _, key, values in told.whatsapp] == [
+        ("documents_result", "Accepted", "Choose your number")
     ]
 
 
@@ -212,13 +216,18 @@ async def test_a_client_turned_down_is_told_what_to_send_and_we_are_told_whom_to
     for said in (REASON, "Lakshmi Rao", "+91 90", "We asked the client for a fresh certificate."):
         assert said in ours["body"], said
     by_key = {key: values for _, key, values in told.whatsapp}
-    assert set(by_key) == {"check_failed", "client_kyc_failed"}
+    assert set(by_key) == {"documents_result", "client_kyc_failed"}
+    assert by_key["documents_result"][2] == "Not accepted"
     assert by_key["client_kyc_failed"][1:4] == (
-        "Plivo turned down its documents",
+        "Turned down by Plivo",
         REASON,
         "Lakshmi Rao",
     )
-    for client_text in (mail["body"], " ".join(by_key["check_failed"]), *await _bells(tenant_id)):
+    for client_text in (
+        mail["body"],
+        " ".join(by_key["documents_result"]),
+        *await _bells(tenant_id),
+    ):
         assert "Plivo" not in client_text and REASON not in client_text, "D-679"
 
     # Corrected and refused again: the application and its attempt are the same, the news is not.
@@ -322,7 +331,10 @@ async def test_our_own_review_goes_by_whatsapp_too(
     payload = {"tenant_id": str(tenant_id), "decision": "approve"}
     assert await kyc_notices.notify_kyc_decision({}, payload) == "sent"
     ((_, key, values),) = told.whatsapp
-    assert (key, values[1:]) == ("check_passed", ("Your business", "Get your phone number"))
+    assert (key, values[1:]) == (
+        "documents_result",
+        ("Your account", "Accepted", "Get your phone number"),
+    )
 
 
 async def test_the_operators_page_says_whom_to_ring(

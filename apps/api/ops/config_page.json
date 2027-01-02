@@ -2595,11 +2595,11 @@
       },
       {
        "key": "whatsapp_template_client_kyc_failed",
-       "label": "A client's KYC needs you",
-       "description": "Tells our admins whose business check failed, why, and whom to ring.",
+       "label": "A client's documents not accepted",
+       "description": "Tells our admins whose documents were not accepted, why, and whom to ring.",
        "details": "Exactly as Meta knows the message. It is sent only once Meta has approved it.",
        "heading": "To you",
-       "was": "A client's KYC needs you template name"
+       "was": "A client's documents not accepted template name"
       },
       {
        "key": "whatsapp_template_client_paid",
@@ -2658,20 +2658,12 @@
        "was": "Payment received template name"
       },
       {
-       "key": "whatsapp_template_check_passed",
-       "label": "Their check passed",
-       "description": "Tells the client that their business check was approved.",
+       "key": "whatsapp_template_documents_result",
+       "label": "The result of their documents",
+       "description": "Tells the client whether the documents it sent were accepted, and what to do.",
        "details": "Exactly as Meta knows the message. It is sent only once Meta has approved it.",
        "heading": "To clients",
-       "was": "Their check passed template name"
-      },
-      {
-       "key": "whatsapp_template_check_failed",
-       "label": "Their check did not pass",
-       "description": "Tells the client that their business check was not approved yet, and what to do.",
-       "details": "Exactly as Meta knows the message. It is sent only once Meta has approved it.",
-       "heading": "To clients",
-       "was": "Their check did not pass template name"
+       "was": "The result of their documents template name"
       },
       {
        "key": "whatsapp_template_campaign_round",

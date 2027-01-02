@@ -33,26 +33,34 @@ log = get_logger(__name__)
 
 JOB_NAME: Final = PAPERS_NEWS_JOB
 _RETRY_S: Final = (60.0, 300.0, 900.0)
-#: What was checked, in both WhatsApp messages.
-FOR_A_NUMBER: Final = "Your business, for a phone number"
+#: What the documents were sent for, as the WhatsApp message says it.
+FOR_A_NUMBER: Final = "Your phone number"
+ACCEPTED: Final = "Accepted"
+NOT_ACCEPTED: Final = "Not accepted"
+_RESULT: Final = {
+    "accepted": ACCEPTED,
+    "rejected": NOT_ACCEPTED,
+    "suspended": "On hold",
+    "expired": "No longer valid",
+}
 
 
 async def whatsapp_answer(
-    tenant_id: UUID, *, passed: bool, business: str, do: str, checked: str = FOR_A_NUMBER
+    tenant_id: UUID, *, result: str, business: str, do: str, sent_for: str = FOR_A_NUMBER
 ) -> bool:
-    """A business check's outcome, to an owner who agreed to WhatsApp. One try: the email says the
-    same and is tried again."""
+    """The result of the documents a client sent, to an owner who agreed to WhatsApp. One try: the
+    email says the same and is tried again."""
     async with tenant_session(tenant_id) as session:
         destination = await resolve_destination(session, tenant_id)
     if destination is None or destination.opt_in_at is None:
         return False
     try:
         sent = await send_whatsapp(
-            destination, "check_passed" if passed else "check_failed", (business, checked, do)
+            destination, "documents_result", (business, sent_for, result, do)
         )
     except Exception as exc:
         log.warning(
-            "check_whatsapp_failed",
+            "documents_whatsapp_failed",
             extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
         )
         return False
@@ -151,9 +159,7 @@ async def tell_of_number_papers(ctx: dict[str, Any], payload: dict[str, Any]) ->
     )
     if first:
         # Before the email and once: a mail outage must not keep it back, nor a retry repeat it.
-        await whatsapp_answer(
-            tenant_id, passed=status == "accepted", business=journey.client, do=do
-        )
+        await whatsapp_answer(tenant_id, result=_RESULT[status], business=journey.client, do=do)
     if not recipients:
         alert("WORKER_DELIVERY", "new_number_notice_no_address", tenant_id=str(tenant_id))
         return "no_address"
@@ -174,4 +180,12 @@ async def tell_of_number_papers(ctx: dict[str, Any], payload: dict[str, Any]) ->
     return "sent"
 
 
-__all__ = ["FOR_A_NUMBER", "JOB_NAME", "compose", "tell_of_number_papers", "whatsapp_answer"]
+__all__ = [
+    "ACCEPTED",
+    "FOR_A_NUMBER",
+    "JOB_NAME",
+    "NOT_ACCEPTED",
+    "compose",
+    "tell_of_number_papers",
+    "whatsapp_answer",
+]

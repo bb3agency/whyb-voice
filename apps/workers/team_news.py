@@ -87,22 +87,22 @@ _PAPERS: Final[dict[str, tuple[str, str, str]]] = {
     "rejected": (
         "KYC turned down",
         "Plivo did not accept its documents, so it cannot have a number yet.",
-        "Plivo turned down its documents",
+        "Turned down by Plivo",
     ),
     "suspended": (
         "KYC suspended",
         "Plivo suspended its documents. Its calls out are held until you clear it.",
-        "Plivo suspended its documents",
+        "Suspended by Plivo",
     ),
     "expired": (
         "KYC has lapsed",
         "Plivo no longer holds its documents, so they have to be sent again.",
-        "Its documents lapsed at Plivo",
+        "Lapsed at Plivo",
     ),
     "not_filed": (
         "KYC could not be sent",
         "Its documents could not be sent to Plivo, and are not tried again by themselves.",
-        "Its documents could not be sent to Plivo",
+        "Could not be sent to Plivo",
     ),
 }
 

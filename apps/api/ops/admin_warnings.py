@@ -60,8 +60,7 @@ TemplateKey = Literal[
     "payment_received",
     "campaign_round",
     "system_alarm",
-    "check_passed",
-    "check_failed",
+    "documents_result",
     "client_kyc_failed",
 ]
 TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = (
@@ -72,8 +71,7 @@ TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = (
     "payment_received",
     "campaign_round",
     "system_alarm",
-    "check_passed",
-    "check_failed",
+    "documents_result",
     "client_kyc_failed",
 )
 
@@ -99,8 +97,7 @@ def template_name(key: TemplateKey) -> str:
         "payment_received": cfg.whatsapp_template_payment_received,
         "campaign_round": cfg.whatsapp_template_campaign_round,
         "system_alarm": cfg.whatsapp_template_system_alarm,
-        "check_passed": cfg.whatsapp_template_check_passed,
-        "check_failed": cfg.whatsapp_template_check_failed,
+        "documents_result": cfg.whatsapp_template_documents_result,
         "client_kyc_failed": cfg.whatsapp_template_client_kyc_failed,
     }[key]
 
@@ -351,9 +348,8 @@ _CALLED: Final[dict[TemplateKey, str]] = {
     "payment_received": "Payment received",
     "campaign_round": "Everyone called once",
     "system_alarm": "An urgent alarm",
-    "check_passed": "A client's check passed",
-    "check_failed": "A client's check did not pass",
-    "client_kyc_failed": "A client's KYC needs you",
+    "documents_result": "The result of a client's documents",
+    "client_kyc_failed": "A client's documents not accepted",
 }
 
 

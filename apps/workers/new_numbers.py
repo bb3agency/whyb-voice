@@ -54,7 +54,7 @@ from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
-from apps.workers.papers_news import whatsapp_answer
+from apps.workers.papers_news import ACCEPTED, NOT_ACCEPTED, whatsapp_answer
 from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resolve_destination
 
 log = get_logger(__name__)
@@ -133,12 +133,12 @@ async def _whatsapp(tenant_id: UUID, journey: Journey) -> bool:
     other steps go once their approved template is named in the console."""
     if journey.step == "number":
         return await whatsapp_answer(
-            tenant_id, passed=True, business=journey.client, do="Choose your number"
+            tenant_id, result=ACCEPTED, business=journey.client, do="Choose your number"
         )
     if turned_down(journey):
         return await whatsapp_answer(
             tenant_id,
-            passed=False,
+            result=NOT_ACCEPTED,
             business=journey.client,
             do="Send a fresh, clear copy of your certificate",
         )
