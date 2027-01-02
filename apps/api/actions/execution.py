@@ -411,36 +411,9 @@ async def execute_action(
     owns = client is None
     http = client or egress_client(timeout=REQUEST_TIMEOUT_S, follow_redirects=False)
     try:
-        if budget_s is None:
-            result = await _dispatch(
-                session, tool=tool, received=merged, call=facts, client=http, spoken=spoken
-            )
-        else:
-            async with asyncio.timeout(budget_s):
-                result = await _dispatch(
-                    session, tool=tool, received=merged, call=facts, client=http, spoken=spoken
-                )
-    except TimeoutError:
-        result = _refused("timeout")
-    except EgressRefusedError as exc:
-        result = _refused(exc.code)
-    except CredentialUnusableError:
-        result = _refused("credential_unusable")
-    except TokenRefreshUnavailableError as exc:
-        # Not `auth_failed`: that one asks the client to reconnect. This is retried
-        # (`workers/client_actions._transient`) and the connection is left alone.
-        result = _refused("auth_unavailable", status_code=exc.status_code)
-    except ProblemError as exc:
-        # A refusal of ours mid-action (the platform's sign-in app was removed, a builder
-        # refused a config): an answer the agent can say, never a 500 on a live call.
-        result = _refused(exc.code)
-    except UnicodeError:
-        # A header name or a value that cannot be written as a request at all.
-        result = _refused("misconfigured")
-    except httpx.HTTPError as exc:
-        # The error TYPE is safe to surface; the URL/body never are (hard rule 6).
-        result = ExecutionResult(
-            ok=False, payload={"error": "unreachable"}, status=type(exc).__name__
+        result = await _outcome(
+            _dispatch(session, tool=tool, received=merged, call=facts, client=http, spoken=spoken),
+            budget_s=budget_s,
         )
     finally:
         if owns:
@@ -448,31 +421,95 @@ async def execute_action(
     result = replace(result, payload=_bounded(result.payload))
 
     if audit:
-        # DEFERRED so this path writes no DB row (hard rule 3). Ids and outcome only.
-        record = {
-            "tenant_id": str(tool.tenant_id),
-            "agent_id": str(tool.agent_id),
-            "tool_id": str(tool.id),
-            "kind": tool.kind,
-            "provider": tool.provider or "",
-            "status": result.status,
-            "source": source,
-            "call_ref": (
-                f"{JOB_REF_PREFIX}{facts.job_id}" if facts.job_id else facts.call_ref or ""
-            ),
-            "credential_id": None if tool.credential_id is None else str(tool.credential_id),
-            "duration_ms": int((time.monotonic() - started) * 1000),
-            "message_ref": result.message_ref,
-            "to_caller": result.to_caller,
-        }
-        try:
-            await enqueue(ACTION_AUDIT_JOB, record)
-        except Exception as exc:
-            # The booking is made or the message sent by now. Raised, it would undo our own record
-            # of it, tell the caller it failed, and have it done a second time.
-            log.warning("action_record_not_queued", extra={"error": type(exc).__name__})
-            await enqueue_outbox(session, job=ACTION_AUDIT_JOB, payload=record)
+        await _record_run(
+            session, tool=tool, result=result, source=source, call=facts, began=started
+        )
     return result
+
+
+async def run_beside(
+    session: AsyncSession,
+    *,
+    tool: LoadedTool,
+    doing: Callable[[httpx.AsyncClient], Awaitable[ExecutionResult]],
+    job_id: UUID | None,
+) -> ExecutionResult:
+    """Something done on an action's own account apart from any call (a booking moved in our app),
+    refused in `execute_action`'s words. Only one that did not work is put in the action's run log,
+    where Needs attention reads what is lost: the log's other outcomes are those of a call."""
+    began = time.monotonic()
+    async with egress_client(timeout=REQUEST_TIMEOUT_S, follow_redirects=False) as client:
+        result = await _outcome(doing(client))
+    if not result.ok:
+        call = CallFacts(call_ref=None, caller_e164=None, job_id=job_id)
+        await _record_run(
+            session, tool=tool, result=result, source="background", call=call, began=began
+        )
+    return result
+
+
+async def _outcome(
+    running: Awaitable[ExecutionResult], *, budget_s: float | None = None
+) -> ExecutionResult:
+    """What came of it, an ordinary failure told as a refusal."""
+    try:
+        async with asyncio.timeout(budget_s):
+            return await running
+    except TimeoutError:
+        return _refused("timeout")
+    except EgressRefusedError as exc:
+        return _refused(exc.code)
+    except CredentialUnusableError:
+        return _refused("credential_unusable")
+    except TokenRefreshUnavailableError as exc:
+        # Not `auth_failed`: that one asks the client to reconnect. This is retried
+        # (`workers/client_actions._transient`) and the connection is left alone.
+        return _refused("auth_unavailable", status_code=exc.status_code)
+    except ProblemError as exc:
+        # A refusal of ours mid-action (the platform's sign-in app was removed, a builder
+        # refused a config): an answer the agent can say, never a 500 on a live call.
+        return _refused(exc.code)
+    except UnicodeError:
+        # A header name or a value that cannot be written as a request at all.
+        return _refused("misconfigured")
+    except httpx.HTTPError as exc:
+        # The error TYPE is safe to surface; the URL/body never are (hard rule 6).
+        return ExecutionResult(
+            ok=False, payload={"error": "unreachable"}, status=type(exc).__name__
+        )
+
+
+async def _record_run(
+    session: AsyncSession,
+    *,
+    tool: LoadedTool,
+    result: ExecutionResult,
+    source: str,
+    call: CallFacts,
+    began: float,
+) -> None:
+    """DEFERRED so a call's path writes no DB row (hard rule 3). Ids and outcome only."""
+    record = {
+        "tenant_id": str(tool.tenant_id),
+        "agent_id": str(tool.agent_id),
+        "tool_id": str(tool.id),
+        "kind": tool.kind,
+        "provider": tool.provider or "",
+        "status": result.status,
+        "source": source,
+        "call_ref": f"{JOB_REF_PREFIX}{call.job_id}" if call.job_id else call.call_ref or "",
+        "credential_id": None if tool.credential_id is None else str(tool.credential_id),
+        "duration_ms": int((time.monotonic() - began) * 1000),
+        "message_ref": result.message_ref,
+        "to_caller": result.to_caller,
+    }
+    try:
+        await enqueue(ACTION_AUDIT_JOB, record)
+    except Exception as exc:
+        # The booking is made or the message sent by now. Raised, it would undo our own record
+        # of it, tell the caller it failed, and have it done a second time.
+        log.warning("action_record_not_queued", extra={"error": type(exc).__name__})
+        await enqueue_outbox(session, job=ACTION_AUDIT_JOB, payload=record)
 
 
 async def _dispatch(
@@ -2550,5 +2587,6 @@ __all__ = [
     "refresh_was_replaced",
     "reset_access_cache",
     "resolve_values",
+    "run_beside",
     "spoken_time",
 ]

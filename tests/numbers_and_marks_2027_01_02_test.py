@@ -14,6 +14,7 @@ from apps.workers.step_truth import _said_the_close
 from apps.workers.step_writer import everyday
 from whyb_shared.english_figures import in_english_figures
 from whyb_shared.said_aloud import said_aloud
+from whyb_shared.speech_stops import Spoken
 from whyb_shared.spoken_guard import spoken_swapped
 
 
@@ -153,3 +154,22 @@ def test_a_goodbye_after_the_step_before_it_is_the_last_step(
         SimpleNamespace(speaker="caller", text=""),
     ]
     assert _said_the_close(names, set(), reached, turns) is closed  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("said", "marked"),
+    [
+        ("square feet rate ఎంత పడుతుంది?", False),
+        ("What does a square foot cost?", False),
+        ("एक स्क्वेयर फीट का रेट क्या है?", False),
+        ("పేమెంట్ ఎలా చేయాలి?", True),
+        ("Can I pay in instalments?", True),
+        ("डिलीवरी कब होगी?", True),
+        ("டெலிவரி எப்போது?", True),
+    ],
+)
+def test_a_question_about_the_rate_is_not_one_about_delivery_or_payment(
+    said: str, marked: bool
+) -> None:
+    lines = [Spoken("agent", "Tell me."), Spoken("caller", said)]
+    assert contradicted("asked_delivery_or_payment", 1, lines) is not marked

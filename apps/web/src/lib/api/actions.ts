@@ -371,7 +371,7 @@ export function useSheetTimes(
   columns: Readonly<Record<"day" | "time" | "name" | "phone", string>>,
 ): UseQueryResult<SheetTimes> {
   const asked = new URLSearchParams({ worksheet: sheet.worksheet });
-  for (const [part, heading] of Object.entries(columns)) if (heading) asked.set(part, heading);
+  for (const [part, heading] of Object.entries(columns)) if (heading) asked.set(`${part}_heading`, heading);
   return useQuery({
     queryKey: actionKeys.times(session.orgSlug, sheet.credentialId, sheet.spreadsheetId, asked.toString()),
     queryFn: () =>

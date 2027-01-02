@@ -127129,7 +127129,12 @@
         "responses": {
           "200": {
             "content": {
-              "audio/mpeg": {}
+              "audio/mpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
             },
             "description": "Successful Response"
           },
@@ -143380,7 +143385,7 @@
     },
     "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/times": {
       "get": {
-        "description": "`day`, `time`, `name`, `phone`: the headings the owner chose. One left out is matched from\nthe headings themselves.",
+        "description": "The four headings are the ones the owner chose, never what stands under them. One left out is\nmatched from the headings themselves.",
         "operationId": "read_sheet_times_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__times_get",
         "parameters": [
           {
@@ -143416,7 +143421,7 @@
           },
           {
             "in": "query",
-            "name": "day",
+            "name": "day_heading",
             "required": false,
             "schema": {
               "anyOf": [
@@ -143428,12 +143433,12 @@
                   "type": "null"
                 }
               ],
-              "title": "Day"
+              "title": "Day Heading"
             }
           },
           {
             "in": "query",
-            "name": "time",
+            "name": "time_heading",
             "required": false,
             "schema": {
               "anyOf": [
@@ -143445,12 +143450,12 @@
                   "type": "null"
                 }
               ],
-              "title": "Time"
+              "title": "Time Heading"
             }
           },
           {
             "in": "query",
-            "name": "name",
+            "name": "name_heading",
             "required": false,
             "schema": {
               "anyOf": [
@@ -143462,12 +143467,12 @@
                   "type": "null"
                 }
               ],
-              "title": "Name"
+              "title": "Name Heading"
             }
           },
           {
             "in": "query",
-            "name": "phone",
+            "name": "phone_heading",
             "required": false,
             "schema": {
               "anyOf": [
@@ -143479,7 +143484,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Phone"
+              "title": "Phone Heading"
             }
           }
         ],

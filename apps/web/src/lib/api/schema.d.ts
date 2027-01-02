@@ -14685,8 +14685,8 @@ export interface paths {
         };
         /**
          * The free and taken times kept in a tab of the account's own Google Sheet
-         * @description `day`, `time`, `name`, `phone`: the headings the owner chose. One left out is matched from
-         *     the headings themselves.
+         * @description The four headings are the ones the owner chose, never what stands under them. One left out is
+         *     matched from the headings themselves.
          */
         get: operations["read_sheet_times_v1_integrations_google_sheets__credential_id__spreadsheets__spreadsheet_id__times_get"];
         put?: never;
@@ -72026,7 +72026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "audio/mpeg": unknown;
+                    "audio/mpeg": string;
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -83742,10 +83742,10 @@ export interface operations {
         parameters: {
             query: {
                 worksheet: string;
-                day?: string | null;
-                time?: string | null;
-                name?: string | null;
-                phone?: string | null;
+                day_heading?: string | null;
+                time_heading?: string | null;
+                name_heading?: string | null;
+                phone_heading?: string | null;
             };
             header?: never;
             path: {

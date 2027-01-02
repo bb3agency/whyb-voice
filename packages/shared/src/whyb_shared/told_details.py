@@ -9,9 +9,10 @@ cannot come without its line. `extraction.grounded` holds both readings to the s
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import combinations
 from typing import Any, Final
 
 from whyb_shared.calling_window import ist_wall_clock
@@ -22,9 +23,13 @@ from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     caller_language_reason,
+    cited_line,
     language_context,
+    line_speakers,
+    numbered_lines,
     numbered_transcript,
 )
+from whyb_shared.turn_checks import content_words, sound_key
 
 _KINDS: Final = {
     "number": "the figure as they said it, with its unit; a range as the range",
@@ -144,6 +149,52 @@ def once_each(found: ToldDetails, own: Collection[str]) -> ToldDetails:
     )
 
 
+def answers_another(
+    spec: ExtractionSchemaSpec,
+    values: Mapping[str, Any],
+    evidence: Mapping[str, Any],
+    transcript: str,
+) -> set[str]:
+    """The keys of `values` that hold what another detail was asked for: two of them rest on one
+    line of the caller's in the same words, and what was being spoken of names the other. "Tomorrow
+    at two", said of a visit, was filed as when they will buy as well (2 Jan 2027). Nothing where
+    the talk names both or neither: which one they meant is then not known."""
+    lines = numbered_lines(transcript)
+    speakers = line_speakers(transcript)
+    said: dict[int, list[tuple[str, set[str]]]] = {}
+    for key, value in values.items():
+        field = spec.field_by_key(key)
+        cited = evidence.get(key)
+        at = cited_line(cited[-1] if isinstance(cited, list) and cited else cited)
+        if field is None or field.type in ("bool", "enum") or not isinstance(value, str):
+            continue
+        if at is not None and speakers.get(at) == "caller" and (words := content_words(value)):
+            said.setdefault(at, []).append((key, words))
+    wrong: set[str] = set()
+    for at, held in said.items():
+        before = [n for n in range(at - 1, 0, -1) if speakers[n] in ("caller", "agent")]
+        talk = _sounds(" ".join(lines[n - 1].split(":", 1)[-1] for n in (at, *before[:2])))
+        for (one, a), (other, b) in combinations(held, 2):
+            if 2 * len(a & b) < min(len(a), len(b)):
+                continue
+            about_one, about_other = (len(_named(spec, key) & talk) for key in (one, other))
+            if about_one != about_other:
+                wrong.add(other if about_one > about_other else one)
+    return wrong
+
+
+def _named(spec: ExtractionSchemaSpec, key: str) -> set[str]:
+    field = spec.field_by_key(key)
+    return set() if field is None else _sounds(field.label)
+
+
+def _sounds(text: str) -> set[str]:
+    """How the words sound, so that "visit" in a detail's name is the one in a Telugu question. The
+    s of "visit" is written as a z or a j in Indian letters, so the two are one here."""
+    keys = (sound_key(word).replace("s", "g") for word in content_words(text))
+    return {key for key in keys if len(key) > 2}
+
+
 def told(raw: Any) -> ToldDetails:
     """The entries that name a detail, a line and a value; the last of a key stands."""
     out = ToldDetails({}, {}, {})
@@ -162,4 +213,11 @@ def told(raw: Any) -> ToldDetails:
     return out
 
 
-__all__ = ["ToldDetails", "details_prompt", "details_schema", "once_each", "told"]
+__all__ = [
+    "ToldDetails",
+    "answers_another",
+    "details_prompt",
+    "details_schema",
+    "once_each",
+    "told",
+]

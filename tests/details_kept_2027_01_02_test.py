@@ -110,6 +110,24 @@ def test_a_question_with_no_answer_under_it_still_proves_nothing() -> None:
     assert answered_lines("agent: Is it for you?\n") == frozenset()
 
 
+@pytest.mark.parametrize(
+    ("reply", "answers"),
+    [
+        ("ఉండడానికి, ఇది correct గా ఏ area లో వస్తుందండి, ఎక్కడ ఉంటుంది?", True),
+        ("To live in. Where is it?", True),
+        ("रहने के लिए, ये कहाँ है?", True),
+        ("ఎక్కడ ఉంటుంది, ఏ area?", False),
+        ("Okay, where is it?", False),
+        ("Sorry, what did you say?", False),
+        ("What is the price?", False),
+    ],
+)
+def test_an_answer_with_a_question_behind_it_is_an_answer(reply: str, answers: bool) -> None:
+    """FAILS IF: what a caller told us is lost because they asked something in the same breath."""
+    call = f"agent: Is it to live in, or to invest?\ncaller: {reply}\n"
+    assert answered_lines(call) == ({1} if answers else frozenset())
+
+
 async def test_details_the_first_reading_left_out_are_asked_for_alone() -> None:
     """FAILS IF: a call with a right summary and no detail keeps none (three calls of 2 Jan 2027),
     the second request carries the first one's judgements, or the first summary is lost."""
@@ -151,6 +169,50 @@ async def test_a_choice_is_asked_for_by_what_it_means() -> None:
     read = await extract_call(spec, CALL, extractor=runner, moments=MomentsBrief())
     assert read.data == {"use": "Self-use"}
     assert "means what they said: Self-use, Investment" in runner.asked[1]["prompt"]
+
+
+VISIT = ExtractionField(key="visit", label="Visit timing", type="text")
+BUYING = ExtractionField(key="buying", label="Timeline to buy", type="text")
+VISIT_CALL = (
+    "agent: మీరు ఎప్పుడు buy చేయాలనుకుంటున్నారు?\n"
+    "caller: {buying}\n"
+    "agent: సైట్ విజిట్ కి ఏ రోజు వస్తారు అండి?\n"
+    "caller: రేపు afternoon two కి వస్తాను.\n"
+)
+
+
+@pytest.mark.parametrize("second", [False, True])
+async def test_the_day_of_a_visit_is_not_when_they_will_buy(second: bool) -> None:
+    """FAILS IF: "tomorrow", said of the visit, is filed as their time to buy too (6:43 pm)."""
+    spec = ExtractionSchemaSpec(fields=[BUYING, VISIT])
+    both = {"visit": "రేపు afternoon two", "buying": "రేపు"}
+    answers = (
+        (_raw(None), _told(*((key, 4, value) for key, value in both.items())))
+        if second
+        else (_raw([4], **both),)
+    )
+    call = VISIT_CALL.format(buying="ఇంకా చూడలేదు.")
+    read = await extract_call(
+        spec, call, extractor=_Answers(*answers), moments=MomentsBrief(), languages=["te-IN"]
+    )
+    assert read.data == {"visit": "రేపు afternoon two"}
+
+
+async def test_two_details_each_given_on_its_own_line_both_stand() -> None:
+    spec = ExtractionSchemaSpec(fields=[BUYING, VISIT])
+    call = VISIT_CALL.format(buying="రేపు.")
+    raw = {"visit": "రేపు", "buying": "రేపు", "evidence": {"visit": [4], "buying": [2]}}
+    read = await extract_call(spec, call, extractor=_Answers(raw), moments=MomentsBrief())
+    assert read.data == {"visit": "రేపు", "buying": "రేపు"}
+
+
+async def test_a_line_that_names_neither_keeps_both() -> None:
+    """FAILS IF: a detail is dropped on a guess."""
+    call = "agent: When?\ncaller: Tomorrow at two.\n"
+    raw = _raw([2], visit="tomorrow", buying="tomorrow")
+    spec = ExtractionSchemaSpec(fields=[BUYING, VISIT])
+    read = await extract_call(spec, call, extractor=_Answers(raw), moments=MomentsBrief())
+    assert read.data == {"visit": "tomorrow", "buying": "tomorrow"}
 
 
 async def test_the_second_reading_adds_and_never_replaces() -> None:

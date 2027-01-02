@@ -311,7 +311,24 @@ file, tab, heading or right to write on Needs attention, as for a calendar.
 
 **Afterwards** it is an appointment like any other: reminders, WhatsApp, the business's own word. It
 has no Google event of its own; where the business also chose a calendar for its bookings, it is
-written there as one the desk types is. Moving or cancelling it here does not change the sheet.
+written there as one the desk types is.
+
+**Changed here, the sheet follows** (D-1441, `sheet_booking.follow`). A booking made on a call that is
+cancelled, moved or brought back in our app, by anybody, queues `follow_booking_in_sheet` in the same
+transaction; nobody's page or call waits for Google. Under the same lock a booking takes, the worker:
+
+1. empties the name and number of the row at the old time, those two cells only, and only while the
+   row holds this booking's number. A relative under the same number, a name or number the owner
+   wrote over ours, and a row that is gone are left. Where the name was corrected here, the number
+   alone finds the row; where the number was corrected, so does the one they rang from. If rows
+   shifted as it wrote, whoever it emptied by mistake is put back;
+2. writes them into a free row at the new time, as a booking does. With none there, the sheet is left.
+
+It goes by how the booking stands now, so a change told twice or late changes nothing more. Which
+sheet is asked of the agent that booked, as the campaign or line of the call uses it. Google away is
+tried again for about half an hour; a lost connection or a sheet we may not write in is on Needs
+attention as for a call. Not followed: a booking whose caller hid their number, as nothing says which
+row is theirs, and a time that has passed.
 
 **The set-up screen** reads `GET /v1/integrations/google-sheets/{connection}/spreadsheets/{id}/times`:
 headings, the four columns as matched, free and taken times, unreadable rows. No name or number is in

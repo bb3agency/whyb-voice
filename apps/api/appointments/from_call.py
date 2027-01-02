@@ -57,13 +57,18 @@ async def name_held(session: AsyncSession, phone: str | None) -> str | None:
     return str(name) if name else None
 
 
+def one_person(held: str, title: str) -> bool:
+    """Whether the title the agent wrote is for the person whose name we hold."""
+    first = words(held)[:1]
+    return not first or first[0] in words(title)
+
+
 def _whose(held: str | None, title: str | None) -> str | None:
     """Whom the booking is for. The name held for the caller is surer than the title the agent
     wrote, unless that title names somebody else: a mother booking for each of her children."""
     if held is None or title is None:
         return held or title
-    first = words(held)[:1]
-    return held if not first or first[0] in words(title) else title
+    return held if one_person(held, title) else title
 
 
 async def _keep(
@@ -103,4 +108,4 @@ async def _keep(
     return row.id
 
 
-__all__ = ["keep", "name_held"]
+__all__ = ["keep", "name_held", "one_person"]

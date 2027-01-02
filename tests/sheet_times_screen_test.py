@@ -80,19 +80,19 @@ async def test_the_columns_are_matched_and_the_times_say_only_free_or_taken(
 
 
 async def test_a_column_the_owner_chose_is_the_one_used(google: Google, http: AsyncClient) -> None:
-    body = await _times(http, name="Remarks")
+    body = await _times(http, name_heading="Remarks")
     assert body["columns"]["name"] == "Remarks" and body["columns"]["phone"] == "Mobile"
     # Two columns for one thing are not read until one is changed.
-    clash = await _times(http, name="Mobile")
+    clash = await _times(http, name_heading="Mobile")
     assert clash["days"] == [] and clash["free"] == 0
-    gone = await _times(http, name="Guest")
+    gone = await _times(http, name_heading="Guest")
     assert gone["columns"]["name"] is None and gone["days"] == []
 
 
 async def test_a_column_of_names_chosen_for_the_time_shows_nobody(
     google: Google, http: AsyncClient
 ) -> None:
-    body = await _times(http, time="Visitor", name="Remarks")
+    body = await _times(http, time_heading="Visitor", name_heading="Remarks")
     assert body["unread_rows"] >= 1 and {one["holds"] for one in body["unread"]} == {""}
 
 

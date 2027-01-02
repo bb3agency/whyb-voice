@@ -617,7 +617,9 @@ async def get_recording(
 @router.get(
     "/calls/{call_id}/recording/download",
     response_class=Response,
-    responses={200: {"content": {"audio/mpeg": {}}}},
+    responses={
+        200: {"content": {"audio/mpeg": {"schema": {"type": "string", "format": "binary"}}}}
+    },
     # The same permission as playing it (`get_recording` argues why it is `calls:read_raw`):
     # a saved file is the same audio, and it leaves the audit trail's reach once saved.
     openapi_extra=permission_meta("calls:read_raw"),

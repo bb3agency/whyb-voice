@@ -171,18 +171,23 @@ async def read_sheet_times(
     worksheet: Annotated[str, Query(min_length=1, max_length=100)],
     session: Session,
     principal: CredentialOwner,
-    day: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
-    time: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
-    name: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
-    phone: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
+    day_heading: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
+    time_heading: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
+    name_heading: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
+    phone_heading: Annotated[str | None, Query(max_length=_HEADING_MAX)] = None,
 ) -> SheetTimesOut:
-    """`day`, `time`, `name`, `phone`: the headings the owner chose. One left out is matched from
-    the headings themselves."""
+    """The four headings are the ones the owner chose, never what stands under them. One left out is
+    matched from the headings themselves."""
     token = await sheets_token(session, principal, credential_id)
     row_one = await sheet_booking.row_one(spreadsheet_id, worksheet, token=token, ask=ask_sheets)
     headings = _headings(row_one)
     matched = _matched(headings, (await words_here(session)).person)
-    asked: Mapping[Part, str | None] = {"day": day, "time": time, "name": name, "phone": phone}
+    asked: Mapping[Part, str | None] = {
+        "day": day_heading,
+        "time": time_heading,
+        "name": name_heading,
+        "phone": phone_heading,
+    }
     chosen = {
         part: matched[part] if asked[part] is None else _held(headings, asked[part])
         for part in PARTS
