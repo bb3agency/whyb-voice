@@ -212,7 +212,7 @@ describe("a saved script, edited one part at a time", () => {
     const onGenerate = vi.fn();
     const generatePart = { languages: [{ tag: "hi-IN", name: "Hindi" }], initial: "hi-IN", onGenerate };
     render(<ScriptPartsEditor script={FULL} generatePart={generatePart} onSave={() => {}} onClose={() => {}} />);
-    fireEvent.click(toggle("1. Greet"));
+    fireEvent.click(toggle("Greet"));
     fireEvent.click(screen.getByRole("button", { name: "Write Greet in Hindi" }));
     expect(onGenerate).toHaveBeenCalledWith("stages.greet", "hi-IN");
   });
