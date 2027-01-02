@@ -239,7 +239,7 @@ async def test_a_reply_is_made_fit_to_be_said(
     model = Model(ChatOutcome(content="**Call** 9876543210 (our office)."))
     turn = await _try(place.ref, model, monkeypatch, "What is the number?")
     assert "*" not in turn.reply and "(" not in turn.reply
-    assert "9 8 7 6 5, 4 3 2 1 0" in turn.reply
+    assert "nine eight seven six five, four three two one zero" in turn.reply
 
 
 async def test_figures_and_taught_names_read_as_a_call_says_them(

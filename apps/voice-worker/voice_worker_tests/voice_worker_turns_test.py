@@ -153,9 +153,15 @@ def test_a_reply_is_in_the_language_of_its_letters() -> None:
 @pytest.mark.parametrize(
     ("written", "said"),
     [
-        ("Call 9848012345.", "Call 9 8 4 8 0, 1 2 3 4 5."),
-        ("నంబర్ +91 98480-12345 అండి", "నంబర్ 9 8 4 8 0, 1 2 3 4 5 అండి"),
-        ("Your id is 123412341234.", "Your id is 1 2 3 4, 1 2 3 4, 1 2 3 4."),
+        ("Call 9848012345.", "Call nine eight four eight zero, one two three four five."),
+        (
+            "నంబర్ +91 98480-12345 అండి",
+            "నంబర్ nine eight four eight zero, one two three four five అండి",
+        ),
+        (
+            "Your id is 123412341234.",
+            "Your id is one two three four, one two three four, one two three four.",
+        ),
         ("It is ₹1500 on 14 August 2026.", "It is fifteen hundred rupees on 14 August 2026."),
         ("That is 25,00,000 rupees.", "That is twenty five lakhs."),
         ("₹12500000 in all", "one crore twenty five lakhs in all"),

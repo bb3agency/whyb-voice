@@ -25,6 +25,7 @@ from typing import Any, Final, Literal
 
 from pipecat.processors.aggregators.llm_context import LLMContext
 from whyb_shared.events import Speaker
+from whyb_shared.number_reading import number_word
 from whyb_shared.opening_notices import says_ai, says_recorded
 from whyb_shared.speech_stops import Spoken
 from whyb_shared.voice_session import (
@@ -55,6 +56,12 @@ _EARLIER: Final = "#"
 _WORD: Final = re.compile(r"\S+")
 
 
+def _one_digit(word: str) -> bool:
+    """A digit read out on its own, as a figure or as a word ("eight")."""
+    value = number_word(word.strip(".,;:"))
+    return value is not None and 0 <= value <= 9
+
+
 def left_to_say(text: str, heard_s: float, chars_per_s: float) -> str:
     """What to say again of `text` when its sound broke off after `heard_s`: from the word before
     the one it had got to, because the place is an estimate and a word said twice costs less than
@@ -63,7 +70,7 @@ def left_to_say(text: str, heard_s: float, chars_per_s: float) -> str:
     reached = heard_s * chars_per_s
     at = sum(1 for word in words if word.end() <= reached)
     at = max(0, min(at, len(words) - 1) - 1)
-    while at > 0 and all(words[i][0].strip(".,;:").isdigit() for i in (at - 1, at)):
+    while at > 0 and all(_one_digit(words[i][0]) for i in (at - 1, at)):
         at -= 1
     return text[words[at].start() :] if words else ""
 

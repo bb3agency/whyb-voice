@@ -260,6 +260,8 @@ def test_a_broken_sentence_is_taken_up_a_word_before_it_broke(heard_s: float, le
 def test_a_number_read_out_digit_by_digit_is_begun_again() -> None:
     line = "Our number is 9 8 7 6 5, 4 3 2 1 0."
     assert left_to_say(line, 2.2, 14.0) == "9 8 7 6 5, 4 3 2 1 0."
+    spoken = "Our number is nine eight seven six five, four three two one zero."
+    assert left_to_say(spoken, 3.5, 14.0) == spoken.removeprefix("Our number is ")
 
 
 @pytest.mark.parametrize("slow", [False, True])
