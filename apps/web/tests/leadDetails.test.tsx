@@ -98,7 +98,7 @@ function notes(fields: ReturnType<typeof field>[] = [], digest = "d1") {
 
 /** Each campaign's and line's own call outcomes (D-836): none by default, so the lead-field tests stay about fields. */
 function callOutcomes(over: Partial<CallOutcomes> = {}): CallOutcomes {
-  return { max_outcomes: 8, jobs: [], ...over };
+  return { max_outcomes: 8, jobs: [], full: false, ...over };
 }
 
 const STARTING_LINE: CallOutcomes["jobs"][number] = {
@@ -603,6 +603,24 @@ describe("how calls end (D-836)", () => {
     return within(await screen.findByRole("dialog", { name }));
   };
   const nameBox = (ending: ReturnType<typeof within>) => ending.getByRole("textbox", { name: "Outcome name" });
+
+  it("reads a line's endings by themselves where the account has more jobs than the list holds", async () => {
+    await renderClientPage(<LineEndings id="l9" />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE], full: true }),
+      "/v1/call-outcomes/line/l9": { ...STARTING_LINE, id: "l9", starting: false, draft: "done" },
+    });
+    expect(await screen.findByRole("button", { name: "Change Not interested" })).toBeTruthy();
+  });
+
+  it("shows no endings of an archived one, which that read does not know", async () => {
+    await renderClientPage(<LineEndings id="l9" />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE], full: true }),
+      "/v1/call-outcomes/line/l9": problem(404, { title: "Not found" }),
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Endings" })).toBeNull());
+  });
 
   it("says your goal only on an ending that reaches the goal stage, by the business's own name for it", async () => {
     const [buy, not] = STARTING_LINE.outcomes;

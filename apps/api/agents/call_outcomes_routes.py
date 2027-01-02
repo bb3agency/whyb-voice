@@ -1,6 +1,7 @@
 """Each agent's own call outcomes, as the What is noted screen reads and changes them (D-836).
 
     GET  /v1/call-outcomes                      every open campaign and line, with its outcomes
+    GET  /v1/call-outcomes/{kind}/{job_id}        one of them, past the end of that list too
     PUT  /v1/call-outcomes/{kind}/{job_id}        replace one job's outcomes (owner)
     POST /v1/call-outcomes/{kind}/{job_id}/draft  "Write them for me" (owner)
 
@@ -86,6 +87,8 @@ class CallOutcomesJobOut(_Out):
 class CallOutcomesOut(_Out):
     max_outcomes: int
     jobs: list[CallOutcomesJobOut] = Field(max_length=MAX_JOBS)
+    #: It holds all it can, so an older campaign or line may be missing: each is read by itself.
+    full: bool
 
 
 class CallOutcomeIn(BaseModel):
@@ -143,7 +146,24 @@ def _job_out(row: dict[str, object]) -> CallOutcomesJobOut:
 async def get_call_outcomes(session: Session, principal: Reader) -> CallOutcomesOut:
     assert principal.tenant_id is not None
     rows = await service.jobs_with_outcomes(session)
-    return CallOutcomesOut(max_outcomes=MAX_BUSINESS_OUTCOMES, jobs=[_job_out(r) for r in rows])
+    return CallOutcomesOut(
+        max_outcomes=MAX_BUSINESS_OUTCOMES,
+        jobs=[_job_out(r) for r in rows],
+        full=len(rows) >= service.MAX_JOBS,
+    )
+
+
+@router.get(
+    "/{kind}/{job_id}",
+    response_model=CallOutcomesJobOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="How one campaign's or line's calls can end",
+    description="One job of the list above, which stops at the newest ones. 404 once archived.",
+)
+async def get_job_call_outcomes(
+    kind: JobKind, job_id: UUID, session: Session, _: Reader
+) -> CallOutcomesJobOut:
+    return _job_out(await service.job_with_outcomes(session, Job(kind, job_id)))
 
 
 @router.put(

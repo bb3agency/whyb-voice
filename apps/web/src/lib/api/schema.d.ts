@@ -8154,7 +8154,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * How one campaign's or line's calls can end
+         * @description One job of the list above, which stops at the newest ones. 404 once archived.
+         */
+        get: operations["get_job_call_outcomes_v1_call_outcomes__kind___job_id__get"];
         /**
          * Replace how one campaign's or line's calls can end
          * @description Calls already read keep the outcome and name they were given; the next call is read against this list. A saved list is never replaced by the AI draft. Refused (409) when the list changed since `expected_digest` was read.
@@ -25637,6 +25641,8 @@ export interface components {
         };
         /** CallOutcomesOut */
         CallOutcomesOut: {
+            /** Full */
+            full: boolean;
             /** Jobs */
             jobs: components["schemas"]["CallOutcomesJobOut"][];
             /** Max Outcomes */
@@ -70909,6 +70915,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallOutcomesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_job_call_outcomes_v1_call_outcomes__kind___job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "campaign" | "line";
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallOutcomesJobOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

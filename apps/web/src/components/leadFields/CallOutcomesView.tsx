@@ -47,13 +47,13 @@ import {
 } from "@/components/ui";
 import {
   type CallOutcomeIn,
-  type CallOutcomes,
   type CallOutcomesJob,
   type OutcomesJob,
   type LeadMove,
   type SaveCallOutcomes,
   useCallOutcomes,
   useDraftCallOutcomes,
+  useJobCallOutcomes,
   useSaveCallOutcomes,
 } from "@/lib/api/callOutcomes";
 import { useAiWithheld } from "@/lib/api/hooks";
@@ -267,9 +267,13 @@ export function JobCallOutcomes({ kind, jobId, canWrite }: { kind: CallOutcomesJ
   const examples = useVerticalExamples();
   useActionFeedback(save, { errorDisplay: "inline" });
   useActionFeedback(draft, { errorDisplay: "inline-only" });
-  const job = outcomes.data?.jobs.find((each) => each.kind === kind && each.id === jobId);
-  // An archived job is not on the list: its calls are over, so there is nothing to sort.
-  if (outcomes.data && !job) return null;
+  const listed = outcomes.data?.jobs.find((each) => each.kind === kind && each.id === jobId);
+  const past = outcomes.data?.full === true && !listed;
+  const alone = useJobCallOutcomes(session, { kind, id: jobId }, past);
+  const job = listed ?? alone.data ?? undefined;
+  const read = past ? alone : outcomes;
+  // An archived job: its calls are over, so there is nothing to sort.
+  if (past ? alone.data === null : outcomes.data && !job) return null;
   return (
     <FoldSection
       id={`${kind}-endings`}
@@ -278,11 +282,11 @@ export function JobCallOutcomes({ kind, jobId, canWrite }: { kind: CallOutcomesJ
       icon={PhoneOff}
       info={ENDINGS_INFO}
       hint="How its calls can end, and where each puts the person."
-      value={job ? endingsInWords(job) : outcomes.error ? NOT_LOADED() : undefined}
+      value={job ? endingsInWords(job) : read.error ? NOT_LOADED() : undefined}
       done={job !== undefined && !job.starting}
     >
-      {outcomes.error && !job ? (
-        <ProblemNotice what="How its calls can end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />
+      {read.error && !job ? (
+        <ProblemNotice what="How its calls can end did not load." error={read.error} onRetry={() => void read.refetch()} />
       ) : !job ? (
         <Skeleton rows={3} label="Loading how its calls can end" />
       ) : (
@@ -293,7 +297,10 @@ export function JobCallOutcomes({ kind, jobId, canWrite }: { kind: CallOutcomesJ
           save={save}
           draft={draft}
           examples={examples}
-          reload={async () => (await outcomes.refetch({ throwOnError: true })).data ?? outcomes.data!}
+          reload={async () => {
+            if (listed) return (await outcomes.refetch({ throwOnError: true })).data?.jobs.find((each) => each.id === jobId);
+            return (await alone.refetch({ throwOnError: true })).data ?? undefined;
+          }}
         />
       )}
     </FoldSection>
@@ -306,8 +313,8 @@ function endingsInWords(job: CallOutcomesJob): string {
 
 type EditorWrites = {
   save: SaveCallOutcomes;
-  /** Read the lists again now: what "Load the latest" puts the typing onto. Rejects when it cannot. */
-  reload: () => Promise<CallOutcomes>;
+  /** Read this list again now: what "Load the latest" puts the typing onto. Rejects when it cannot. */
+  reload: () => Promise<CallOutcomesJob | undefined>;
   draft: DraftOutcomes;
   /** The account's own examples (`useVerticalExamples`, D-827); trade-neutral without them. */
   examples?: OutcomeExamples;
@@ -444,7 +451,7 @@ function OutcomesEditor({
     );
   };
   const loadLatest = async () => {
-    const latest = (await reload()).jobs.find((each) => each.id === job.id);
+    const latest = await reload();
     if (latest) {
       seen.current = latest.digest;
       setRows((current) => ontoLatest(toRows(base), current, toRows(latest)));

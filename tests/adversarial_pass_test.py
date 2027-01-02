@@ -1376,6 +1376,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
     ),
     ("POST", "/v1/call-outcomes/{kind}/{job_id}/draft", {}, {}),
+    ("GET", "/v1/call-outcomes/{kind}/{job_id}", {}, {}),
     ("POST", "/v1/agents/{agent_id}/deactivate", {}, {}),
     ("POST", "/v1/agents/{agent_id}/archive", {}, {}),
     ("POST", "/v1/agents/{agent_id}/restore", {}, {}),

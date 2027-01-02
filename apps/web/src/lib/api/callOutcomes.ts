@@ -14,7 +14,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { apiRequest, type Session } from "./client";
+import { ApiProblem, apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 import { teamAlertKeys } from "./teamAlerts";
@@ -47,6 +47,25 @@ export function useCallOutcomes(session: Session): UseQueryResult<CallOutcomes> 
     queryKey: callOutcomesKeys.client(session.orgSlug),
     queryFn: () => apiRequest<CallOutcomes>(session, "/v1/call-outcomes"),
     refetchInterval: untilRefused((query) => (drafting(query.state.data) ? DRAFT_POLL_MS : false)),
+  });
+}
+
+/**
+ * One job's own list, for its page. The account's list stops at the newest jobs, so an older one is
+ * read by itself; `null` once it is archived, when its calls are over and there is nothing to sort.
+ */
+export function useJobCallOutcomes(session: Session, job: OutcomesJob, enabled: boolean): UseQueryResult<CallOutcomesJob | null> {
+  return useQuery({
+    queryKey: [...callOutcomesKeys.client(session.orgSlug), job.kind, job.id],
+    queryFn: () =>
+      apiRequest<CallOutcomesJob>(session, outcomesPath(job)).catch((error: unknown) => {
+        if (error instanceof ApiProblem && error.status === 404) return null;
+        throw error;
+      }),
+    enabled,
+    refetchInterval: untilRefused((query: { state: { data?: CallOutcomesJob | null } }) =>
+      query.state.data?.draft === "queued" || query.state.data?.draft === "running" ? DRAFT_POLL_MS : false,
+    ),
   });
 }
 
