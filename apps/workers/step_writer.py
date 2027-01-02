@@ -125,7 +125,7 @@ STEP_INSTRUCTION: Final = (
     "the agent says when the person did not follow: the same action again in fewer, simpler "
     "words, or, in a step that only talks, why it asks. stuck: one smaller hint for the same "
     "action when they cannot do it, never a call "
-    "back, a later call or a hand over. busy: on the first "
+    "back, a later call or a hand over; empty in a step that only talks. busy: on the first "
     "step only, an offer to go on another time, naming no time and never asking them to call; "
     "otherwise empty. Turns are short, and no sentence is said in two parts of the step.\n"
     "Every line is THIS STEP's alone: it names no action, place or thing of another step, nor "
@@ -228,7 +228,7 @@ READ_BACK_RULE: Final = (
 #: answers, so a written line is the question alone. Stated by meaning, for every language.
 TALK_NOTE: Final = (
     "This step only talks: procedure and stuck stay empty. Each turn is its one short question, "
-    f"then a stop; to tell something, a short fact first. {READ_BACK_RULE}"
+    f"then a stop; a fact told comes first. {READ_BACK_RULE}"
 )
 #: For a step that finds out several things people say together (`agents/linked_details`).
 TOGETHER_NOTE: Final = (
