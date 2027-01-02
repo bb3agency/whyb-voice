@@ -24,7 +24,7 @@
   "notes": [
     "You pay nothing for those calls. Nobody is saved and there is no missed call.",
     "You can still call this person. To stop your own calls to them, use [[Do not call]].",
-    "All the numbers you stopped are listed under [[Inbound]], [[Phone numbers]].",
+    "All the numbers you stopped are listed under [[Phone numbers]].",
     "It does not work for a caller who hides their number."
   ],
   "screen": "/c/{slug}/calls",

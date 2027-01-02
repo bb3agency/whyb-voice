@@ -219,6 +219,10 @@ async def test_a_cancelled_one_no_longer_stops_a_call_back_now() -> None:
         ("Call them back once they are home.", ""),
         ("Call them back when they have time to finish the set-up.", ", to finish the set-up"),
         ("Call them back tomorrow evening.", ""),
+        ("Call them back on the evening of 21 December.", ""),
+        ("Call them back in the week of 21 December about the visit.", ", about the visit"),
+        ("Call them back in January 2027 to finish the set-up.", ", to finish the set-up"),
+        ("Call them back in 2027.", ""),
         ("Call them back on Monday about the visit.", ", about the visit"),
     ],
 )

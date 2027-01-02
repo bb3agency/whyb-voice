@@ -22,7 +22,7 @@
     "Nobody to call: add people on [[People]]. Numbers on the do-not-call list do not count.",
     "The box [[This is not cold calling]] is not ticked. It is in the window that starts the campaign.",
     "The agent is not live, or only answers calls. Change it in [[Agent]] on the [[Script]] tab.",
-    "No phone number that can make calls. Open [[Inbound]], then [[Phone numbers]].",
+    "No phone number that can make calls. Open [[Phone numbers]].",
     "A line in the script needs fixing, or it talks about offers.",
     "Your spending limit is reached, the platform fee is unpaid, or new terms wait in [[Agreements]]."
   ],

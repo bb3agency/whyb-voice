@@ -123,7 +123,7 @@ function Papers({
   return (
     <div className="space-y-8">
       {client.application && <Standing application={client.application} to={to} />}
-      {NEEDS_A_CALL.has(client.application?.status ?? "none") && <WhoToCall contact={(detail as unknown as { contact?: Contact }).contact} />}
+      {NEEDS_A_CALL.has(client.application?.status ?? "none") && <WhoToCall contact={detail.contact} />}
       {client.application === null && !open && (
         <NoticeBox
           tone="warn"
@@ -192,14 +192,8 @@ function Papers({
 /** Answers only a person can put right: the client is rung, and helped through it. */
 const NEEDS_A_CALL: ReadonlySet<string> = new Set(["rejected", "suspended", "expired"]);
 
-interface Contact {
-  name: string | null;
-  phone: string | null;
-  email: string | null;
-}
-
 /** The owner, one press away from a call, a WhatsApp message or an email. */
-function WhoToCall({ contact }: { contact: Contact | undefined }) {
+function WhoToCall({ contact }: { contact: JourneyDetail["contact"] }) {
   if (!contact) return null;
   const { name, phone, email } = contact;
   return (

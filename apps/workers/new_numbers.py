@@ -219,6 +219,9 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         if composed is None:
             return "superseded"
         subject, lines, button = composed
+        approved = journey.step == "number" and not payload.get("approved_before")
+        if journey.step == "number" and not approved:
+            subject = "Choose your phone number"
         task = journey.task
         assert task is not None and task.told_at is not None
         await post_bell(
@@ -234,7 +237,7 @@ async def notify_new_number(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     if not recipients:
         alert("WORKER_DELIVERY", "new_number_notice_no_address", tenant_id=str(tenant_id))
         return "no_address"
-    approved, refused = journey.step == "number", turned_down(journey)
+    refused = turned_down(journey)
     message = product_email(
         look="check" if refused else "number",
         tag=("Approved", "brand")

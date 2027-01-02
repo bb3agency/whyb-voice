@@ -418,7 +418,7 @@ async def tell_it_can_choose(session: AsyncSession, *, tenant_id: UUID) -> bool:
         return False
     if not (await read_journey(session, tenant_id=tenant_id)).buys_for_itself:
         return False
-    await tell_client(session, tenant_id=tenant_id)
+    await tell_client(session, tenant_id=tenant_id, approved_before=True)
     return True
 
 

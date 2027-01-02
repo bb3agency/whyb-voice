@@ -17,7 +17,7 @@
   ],
   "answer": "Yes. Your callers keep dialling the same number, and your phone forwards the calls to your agent.",
   "steps": [
-    "Open [[Inbound]], then [[Phone numbers]]. Beside [[Keep the number callers already know]], press [[Set up]], then [[Set it up]].",
+    "Open [[Phone numbers]]. Beside [[Keep the number callers already know]], press [[Set up]], then [[Set it up]].",
     "Type your number, and choose the kind of line and its network.",
     "Choose [[Your phone rings first]] or [[Your agent answers every call]].",
     "Tick the box and press [[Save and show my codes]]. We may email you a code to enter.",

@@ -26,7 +26,7 @@
     "The codes do not work. Set it in your phone's call settings, or ask your phone company."
   ],
   "notes": [
-    "To get there, open [[Inbound]], then [[Phone numbers]]. Press [[Open]] beside [[Keep the number callers already know]].",
+    "To get there, open [[Phone numbers]]. Press [[Open]] beside [[Keep the number callers already know]].",
     "You can run {setting:forwarding_test_daily_cap} tests a day, between 9 am and 9 pm."
   ],
   "screen": "/c/{slug}/phone-number",

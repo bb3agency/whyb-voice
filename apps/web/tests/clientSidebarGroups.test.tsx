@@ -12,7 +12,7 @@ import { CLIENT_SHELL_ROUTES, LEGAL_READY } from "./fixtures/sharedReads";
 
 /*
  * THE CLIENT SIDEBAR: six entries and "Show everything" on a trial with no test minute used, the
- * twelve entries for everyone else (D-1205), and never a hidden screen on a guess.
+ * thirteen entries for everyone else (D-1205), and never a hidden screen on a guess.
  */
 
 const nav = vi.hoisted(() => ({ pathname: "/c/acme" }));
@@ -124,24 +124,24 @@ describe("the trial sidebar", () => {
 });
 
 describe("the full sidebar", () => {
-  const TWELVE = [
-    "Dashboard", "Needs attention", "Agents", "Knowledge", "Campaigns", "Inbound",
+  const ALL_ENTRIES = [
+    "Dashboard", "Needs attention", "Agents", "Phone numbers", "Knowledge", "Campaigns", "Inbound",
     "Calls", "Leads", "Performance", "Integrations", "Billing", "Settings",
   ];
 
   it("shows while the trial read is in flight, so no screen hides on a guess", async () => {
     await renderShell({ "/v1/trial": stillLoading(), "/v1/legal/readiness": LEGAL_READY });
     // The account's own word for its people arrives a moment after the shell.
-    await vi.waitFor(() => expect(linkNames()).toEqual(TWELVE));
+    await vi.waitFor(() => expect(linkNames()).toEqual(ALL_ENTRIES));
     expect(screen.queryByRole("button", { name: "Show everything" })).toBeNull();
   });
 
-  it("is twelve entries, with the agreements count on Settings", async () => {
+  it("is thirteen entries, with the agreements count on Settings", async () => {
     await renderShell({ "/v1/trial": { ...FRESH_TRIAL, minutes_used: 3 } });
     const count = await screen.findByLabelText("4 outstanding");
     expect(count.closest("a")?.getAttribute("href")).toBe("/c/acme/settings");
     expect(within(sidebar()).getAllByRole("link").map((link) => link.getAttribute("href")?.split("/").pop())).toEqual([
-      "acme", "attention", "agents", "knowledge", "campaigns", "inbound", "calls", "leads", "performance", "integrations", "billing", "settings",
+      "acme", "attention", "agents", "phone-number", "knowledge", "campaigns", "inbound", "calls", "leads", "performance", "integrations", "billing", "settings",
     ]);
   });
 

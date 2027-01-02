@@ -29274,6 +29274,18 @@ export interface components {
             /** Phone */
             phone: string;
         };
+        /**
+         * ContactOut
+         * @description The client's owner: whom to ring when its documents are not taken. Operators only.
+         */
+        ContactOut: {
+            /** Email */
+            email: string | null;
+            /** Name */
+            name: string | null;
+            /** Phone */
+            phone: string | null;
+        };
         /** ContactResultOut */
         ContactResultOut: {
             /** Attempts */
@@ -37334,6 +37346,7 @@ export interface components {
         /** JourneyDetailOut */
         JourneyDetailOut: {
             carrier_account?: components["schemas"]["CarrierAccountOut"] | null;
+            contact?: components["schemas"]["ContactOut"] | null;
             journey: components["schemas"]["JourneyOut"];
             /** Legal Name */
             legal_name: string | null;
@@ -54670,7 +54683,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received" | "campaign_round" | "system_alarm";
+            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received" | "campaign_round" | "system_alarm" | "check_passed" | "check_failed" | "client_kyc_failed";
             /** Name */
             name: string;
             /**

@@ -95,6 +95,7 @@ from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import words as _words
+from whyb_shared.dated_words import dated
 from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
     google_openai_compat_base_url,
@@ -2353,8 +2354,13 @@ async def extract_call(
         refusal=refusal_reason,
         outcome=outcome_tag,
     )
+    called_at = setting.called_at if setting is not None else None
+
+    def by_date(note: str) -> str:
+        return dated(note, called_at=called_at) if called_at is not None else note
+
     next_step, next_step_by = settled_next_step(
-        _prose(raw.get("next_step"), limit=300),
+        by_date(_prose(raw.get("next_step"), limit=300)),
         next_step_owner(raw.get("next_step_by")),
         raw.get("next_step_why"),
         callback_requested=callback_requested,
@@ -2362,8 +2368,8 @@ async def extract_call(
     )
     return ExtractionOutput(
         data=outcome.data,
-        summary=_prose(raw.get("summary"), limit=2000),
-        headline=clip_headline(_prose(raw.get("headline"), limit=400)),
+        summary=by_date(_prose(raw.get("summary"), limit=2000)),
+        headline=clip_headline(by_date(_prose(raw.get("headline"), limit=400))),
         next_step=next_step,
         next_step_by=next_step_by,
         sentiment=sentiment if sentiment in ("positive", "neutral", "negative") else "neutral",
@@ -2372,7 +2378,7 @@ async def extract_call(
         refusal_reason=refusal_reason,
         business_outcome=_chosen_key(raw.get("business_outcome"), outcomes),
         goal_reached=goal_reached,
-        goal_reason=goal_reason,
+        goal_reason=by_date(goal_reason),
         out_of_scope=out_of_scope,
         callback_requested=callback_requested,
         requested_callback_date=callback_day(

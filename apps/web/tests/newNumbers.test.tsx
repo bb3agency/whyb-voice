@@ -286,7 +286,7 @@ describe("a business that buys its own number", () => {
       <PhoneNumberPage />,
       phone(newNumber("waiting"), { "/v1/numbers/own/status": SOLD_HERE }),
     );
-    expect(await screen.findByText("Being checked.")).toBeTruthy();
+    expect(await screen.findByText("Your papers are being checked")).toBeTruthy();
     expect(screen.queryByText("Your new number")).toBeNull();
     expect(container.textContent).not.toMatch(/Plivo|Exotel|Bolna/);
     await expectNoA11yViolations(container, "its papers being checked");
@@ -300,7 +300,7 @@ describe("a business that buys its own number", () => {
         "/v1/numbers/own/cities": [{ name: "Hyderabad", available: 4 }],
       }),
     );
-    expect(await screen.findByRole("heading", { name: "3. Buy a number" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Approved. Choose your number" })).toBeTruthy();
     expect(await screen.findByRole("option", { name: "Hyderabad (4 free)" })).toBeTruthy();
     expect(screen.getByText("Pick a Hyderabad one.")).toBeTruthy();
   });
@@ -313,10 +313,9 @@ describe("a business that buys its own number", () => {
         { "/v1/numbers/own/status": { ...SOLD_HERE, business_status: "rejected" } },
       ),
     );
-    expect(await screen.findByText("We need your company or Udyam certificate.")).toBeTruthy();
-    expect(screen.getByText("The certificate we sent was not accepted.")).toBeTruthy();
-    // One thing to do: the three steps are not drawn under it.
-    expect(screen.queryByText("Ask us to correct them")).toBeNull();
+    expect(await screen.findByText("The certificate we sent was not accepted.")).toBeTruthy();
+    expect(screen.getAllByText("Not approved yet")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Talk to us" })).toBeTruthy();
   });
 });
 
@@ -330,17 +329,22 @@ describe("the client's new number", () => {
     );
     fireEvent.click(await ready("Ask for a number"));
     expect(await screen.findByRole("link", { name: "Verify your business" })).toBeTruthy();
-    expect(screen.getByText("Step 1 of 3: your papers")).toBeTruthy();
+    expect(screen.getByText("Verify it").closest("li")?.getAttribute("aria-current")).toBe("step");
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Ask for a number" })).toBeNull();
   });
 
   it.each<[string, NewNumber, RegExp]>([
-    ["waits, with nothing to do", newNumber("waiting"), /We are getting it for you/],
+    ["waits, with nothing to do", newNumber("waiting"), /Nothing to do now/],
     ["has its number, which does not answer yet", newNumber("waiting", { e164: "+918047110001" }), /We will write when it starts answering/],
     ["shows our own words", newNumber("certificate", { certificate: "gst", note: "The 2026 one." }), /The 2026 one/],
   ])("%s", async (_what, task, says) => {
-    const { container } = await renderClientPage(<PhoneNumberPage />, phone(task));
+    const { container } = await renderClientPage(
+      <PhoneNumberPage />,
+      phone(task, {
+        "/v1/numbers/own/status": { ...NOT_SOLD_HERE, kyc_status: "verified", business_status: "submitted" },
+      }),
+    );
     expect(await screen.findByText(says)).toBeTruthy();
     // White label (D-679).
     expect(container.textContent).not.toMatch(/Plivo|Exotel|Bolna/);

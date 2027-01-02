@@ -38,7 +38,7 @@ export interface PathStop {
 export function NumberPath({ stops }: { stops: readonly [PathStop, PathStop, PathStop] }) {
   return (
     <LightBand light="sea">
-      <ol className="grid gap-2 sm:grid-cols-3">
+      <ol aria-label="The way to your number" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {stops.map((stop, at) => {
           const { place, mark: Mark, tint } = LOOK[stop.state];
           const { icon: Icon, name } = STOPS[at]!;

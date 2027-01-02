@@ -265,7 +265,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
     Screen(
         route="/c/{slug}/phone-number",
         name="Phone numbers",
-        group=INBOUND,
+        group=None,
         summary=(
             "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
             "it, calls at once, the save-our-number message), and the business's existing "

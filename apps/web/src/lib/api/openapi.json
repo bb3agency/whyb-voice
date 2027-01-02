@@ -26655,6 +26655,52 @@
         "title": "ContactIn",
         "type": "object"
       },
+      "ContactOut": {
+        "additionalProperties": false,
+        "description": "The client's owner: whom to ring when its documents are not taken. Operators only.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "email"
+        ],
+        "title": "ContactOut",
+        "type": "object"
+      },
       "ContactResultOut": {
         "additionalProperties": false,
         "properties": {
@@ -49410,6 +49456,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/CarrierAccountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContactOut"
               },
               {
                 "type": "null"
@@ -98400,7 +98456,10 @@
               "client_paid",
               "payment_received",
               "campaign_round",
-              "system_alarm"
+              "system_alarm",
+              "check_passed",
+              "check_failed",
+              "client_kyc_failed"
             ],
             "title": "Key",
             "type": "string"

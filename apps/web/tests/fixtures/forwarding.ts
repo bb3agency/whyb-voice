@@ -18,12 +18,25 @@ export const NO_FORWARDING: Forwarding = {
 
 export const NO_FORWARDING_ROUTES = { "/v1/forwarding": NO_FORWARDING };
 
+/** An owner who agreed to WhatsApp alerts. */
+export const WHATSAPP_ALERTS_ON = {
+  status: "granted",
+  phone_e164: "+919000000000",
+  notice_version: "whatsapp-alerts-v1",
+  notice_text: null,
+  current_notice_version: "whatsapp-alerts-v1",
+  current_notice_text: "n",
+  decided_at: null,
+  on_other_accounts: false,
+};
+
 /** The two account-wide settings at the foot of Phone numbers, calls at once and the
- *  save-our-number message, in a quiet state. */
+ *  save-our-number message, in a quiet state, and where its news goes. */
 export const PHONE_NUMBERS_SETTINGS_ROUTES = {
   "/v1/call-lines": { call_lines: 1, in_progress: 0, on_trial: false },
   [CALLER_MESSAGES_PATH]: callerMessages(),
   "/v1/new-number": newNumber("not_started"),
+  "/v1/compliance/whatsapp-alerts": WHATSAPP_ALERTS_ON,
 };
 
 export const LINE = {

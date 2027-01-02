@@ -508,7 +508,7 @@ async def test_a_client_pays_is_verified_and_buys_its_own_number_with_nobody_in_
         phones.decide("accepted")
         await _tell_decision(hooks, phones, tenant_id)
         assert await _run_owed(tenant_id) == ["notify_new_number=sent"]
-        assert mailbox.sent[-1]["subject"] == "Choose your phone number"
+        assert mailbox.sent[-1]["subject"] == "Your business is approved"
         assert (await web.get("/v1/new-number", headers=headers)).json()["step"] == "choose"
         assert (await web.get("/v1/go-live", headers=headers)).json()["number"] == "choose"
 

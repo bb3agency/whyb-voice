@@ -14,7 +14,7 @@
   ],
   "answer": "Give it up from its menu on the Phone numbers screen. It stops ringing at once, and you cannot get it back.",
   "steps": [
-    "Open [[Inbound]], then [[Phone numbers]].",
+    "Open [[Phone numbers]].",
     "Open the menu beside the number and press [[Give up this number]].",
     "Read what it says, then press [[Give it up for good]]."
   ],

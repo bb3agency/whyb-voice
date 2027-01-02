@@ -145,14 +145,7 @@ export function firstPeriodSentence(period: FirstPeriod, inrPerMonth: string | n
  * because nothing in it can be done yet and "Waiting" would read as if we were the ones
  * holding it up.
  */
-type StepState = "done" | "now" | "refused" | "waiting" | "later";
-
-const STEP_BADGE: Record<Exclude<StepState, "later">, { text: string; tone: NoticeTone }> = {
-  done: { text: "Done", tone: "ok" },
-  now: { text: "Next step", tone: "warn" },
-  refused: { text: "Not approved", tone: "stop" },
-  waiting: { text: "Waiting", tone: "neutral" },
-};
+type StepState = "done" | "later";
 
 function StepRow({
   index,
@@ -165,16 +158,13 @@ function StepRow({
   state: StepState;
   children?: ReactNode;
 }) {
-  const badge = state === "later" ? null : STEP_BADGE[state];
   return (
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-2 sm:justify-start">
         <h3 className={`min-w-0 text-body font-semibold ${state === "later" ? "text-ink-muted" : "text-ink"}`}>
           {index}. {title}
         </h3>
-        {badge && (
-          <StatusPill tone={badge.tone}>{badge.text}</StatusPill>
-        )}
+        {state === "done" && <StatusPill tone="ok">Done</StatusPill>}
       </div>
       <div className="mt-1 space-y-2 text-body text-ink-muted empty:hidden">{children}</div>
     </li>
@@ -188,23 +178,6 @@ const KYC_COPY: Record<string, string> = {
   expired: "Your verification has lapsed. Verify again.",
   not_started: "Needs your certificate and the owner's ID.",
 };
-
-/**
- * The business-details application, which is sent for the owner.
- */
-const DETAILS_COPY: Record<string, string> = {
-  none: "We send them for approval. Nothing for you to do.",
-  submitted: "Being checked.",
-  unknown: "Status unclear. We keep checking.",
-};
-
-/** The business-details sentence, from the server's `business_status`. */
-export function detailsSentence(status: OwnNumbersStatus): string {
-  const sent = status.business_status ?? "none";
-  // They go once the account has paid, whatever else is done.
-  if (sent === "none" && !status.paid) return "We send them once you add credit.";
-  return lookup(DETAILS_COPY, sent) ?? DETAILS_COPY.unknown;
-}
 
 /**
  * Before the first payment: say where the account stands, offer the one action that moves
@@ -325,13 +298,13 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
         ? { state: "failed", words: "Not approved yet", under: sent }
         : certificate
           ? { state: "now", words: "One more paper" }
-        : details === "on_hold"
-          ? { state: "held", words: "On hold" }
-          : details === "none"
-            ? status.paid
-              ? { state: "checking", words: "Going out now" }
-              : { state: "locked", words: "After you add credit" }
-            : { state: "checking", words: "Being checked", under: sent };
+          : details === "on_hold"
+            ? { state: "held", words: "On hold" }
+            : details === "none"
+              ? status.paid
+                ? { state: "checking", words: "Going out now" }
+                : { state: "locked", words: "After you add credit" }
+              : { state: "checking", words: "Being checked", under: sent };
 
   const number: PathStop = hasBought
     ? { state: "done", words: "Yours" }
@@ -358,7 +331,7 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
   );
 
   return (
-    <Section panel title="Your phone number">
+    <Section panel title="Your new phone number">
       <div className="space-y-4">
         {children}
         <NumberPath stops={[business, approval, number]} />
@@ -382,10 +355,14 @@ function Journey({ status, certificate, children }: { status: OwnNumbersStatus; 
               {certificate ? (certificate.note ?? "Your certificate was not accepted. Send a fresh, clear copy.") : "Our team is looking at why, and will contact you."}
             </p>
             {certificate?.upload}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
-              <span className="text-body text-ink-muted">Our team knows and can help.</span>
-              {help("Talk to us")}
-            </div>
+            {certificate ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3">
+                <span className="text-body text-ink-muted">Our team knows and can help.</span>
+                {help("Talk to us")}
+              </div>
+            ) : (
+              help("Talk to us")
+            )}
           </PathCard>
         ) : approval.state === "now" && certificate ? (
           <PathCard state="now" title="One more paper from you">
