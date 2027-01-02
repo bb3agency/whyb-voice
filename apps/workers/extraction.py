@@ -137,7 +137,13 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.lead_fields import business_only, core_meaning
 from whyb_shared.said_choice import catch_all, named_choices
-from whyb_shared.told_details import details_prompt, details_schema, once_each, told
+from whyb_shared.told_details import (
+    answers_another,
+    details_prompt,
+    details_schema,
+    once_each,
+    told,
+)
 
 from apps.api.core import provider_health
 from apps.api.core.alerting import record_extraction_failure
@@ -2204,6 +2210,10 @@ def _said_by_them(
         return outcome
     speakers = line_speakers(transcript)
     kept, gone = grounded(spec, outcome.data, evidence, speakers, answered_lines(transcript))
+    if mixed := answers_another(spec, kept, evidence, transcript):
+        log.info("extraction_detail_of_another", extra={"model": model, "dropped": len(mixed)})
+        kept = {key: value for key, value in kept.items() if key not in mixed}
+        outcome = outcome.model_copy(update={"data": kept})
     if not gone:
         return outcome
     log.info(

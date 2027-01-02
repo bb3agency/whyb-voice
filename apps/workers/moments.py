@@ -516,7 +516,7 @@ _BOOKING_LOOKBACK: Final = 6
 
 
 @dataclass(frozen=True, slots=True)
-class _BookingWords:
+class _KindWords:
     said: re.Pattern[str] | None
     scripts: frozenset[int]
 
@@ -526,27 +526,29 @@ def _script(ch: str) -> int:
     return 0 if ord(ch) < _NON_LATIN_FROM else ord(ch) >> 7
 
 
-def _booking_words() -> _BookingWords:
-    listed = [pattern for pattern in table("moments.booking_words").values() if pattern]
-    return _BookingWords(
+def _words_of(key: str) -> _KindWords:
+    listed = [pattern for pattern in table(key).values() if pattern]
+    return _KindWords(
         re.compile("|".join(listed), re.IGNORECASE) if listed else None,
         frozenset(_script(ch) for pattern in listed for ch in pattern if ch.isalpha()),
     )
 
 
-_BOOKING_WORDS: Final = Live(_booking_words)
+_BOOKING_WORDS: Final = Live(lambda: _words_of("moments.booking_words"))
+_DELIVERY_OR_PAYMENT: Final = Live(lambda: _words_of("moments.delivery_or_payment"))
 
 
 def _booking_spoken_of(lines: Sequence[Line]) -> bool:
     """Whether anything that can be booked, ordered or visited, or a time for it, was said in
     `lines`. Yes where they hold letters the word list knows no language of."""
     said = " ".join(line.text for line in lines)
-    known = _BOOKING_WORDS()
-    return (
-        (known.said is not None and known.said.search(said) is not None)
-        or names_an_hour(said)
-        or bool(read_when(said).clocks)
-        or any(_script(ch) not in known.scripts for ch in said if ch.isalpha())
+    return _spoken_of(_BOOKING_WORDS(), said) or names_an_hour(said) or bool(read_when(said).clocks)
+
+
+def _spoken_of(known: _KindWords, said: str) -> bool:
+    """Whether `said` holds one of the words, or letters of a language the list does not know."""
+    return (known.said is not None and known.said.search(said) is not None) or any(
+        _script(ch) not in known.scripts for ch in said if ch.isalpha()
     )
 
 
@@ -592,6 +594,9 @@ def contradicted(kind: str, at: int, lines: Sequence[Line]) -> bool:
         return True
     if kind == "could_not_answer":
         return not left_open(lines, at)
+    if kind == "asked_delivery_or_payment":
+        # The rate of a square foot was marked as one (2 Jan 2027): a price has a mark of its own.
+        return not _spoken_of(_DELIVERY_OR_PAYMENT(), line.text)
     if kind == "booking_agreed":
         return (
             only_ends_the_call(line.speaker, line.text)

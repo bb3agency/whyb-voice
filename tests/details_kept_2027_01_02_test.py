@@ -153,6 +153,50 @@ async def test_a_choice_is_asked_for_by_what_it_means() -> None:
     assert "means what they said: Self-use, Investment" in runner.asked[1]["prompt"]
 
 
+VISIT = ExtractionField(key="visit", label="Visit timing", type="text")
+BUYING = ExtractionField(key="buying", label="Timeline to buy", type="text")
+VISIT_CALL = (
+    "agent: మీరు ఎప్పుడు buy చేయాలనుకుంటున్నారు?\n"
+    "caller: {buying}\n"
+    "agent: సైట్ విజిట్ కి ఏ రోజు వస్తారు అండి?\n"
+    "caller: రేపు afternoon two కి వస్తాను.\n"
+)
+
+
+@pytest.mark.parametrize("second", [False, True])
+async def test_the_day_of_a_visit_is_not_when_they_will_buy(second: bool) -> None:
+    """FAILS IF: "tomorrow", said of the visit, is filed as their time to buy too (6:43 pm)."""
+    spec = ExtractionSchemaSpec(fields=[BUYING, VISIT])
+    both = {"visit": "రేపు afternoon two", "buying": "రేపు"}
+    answers = (
+        (_raw(None), _told(*((key, 4, value) for key, value in both.items())))
+        if second
+        else (_raw([4], **both),)
+    )
+    call = VISIT_CALL.format(buying="ఇంకా చూడలేదు.")
+    read = await extract_call(
+        spec, call, extractor=_Answers(*answers), moments=MomentsBrief(), languages=["te-IN"]
+    )
+    assert read.data == {"visit": "రేపు afternoon two"}
+
+
+async def test_two_details_each_given_on_its_own_line_both_stand() -> None:
+    spec = ExtractionSchemaSpec(fields=[BUYING, VISIT])
+    call = VISIT_CALL.format(buying="రేపు.")
+    raw = {"visit": "రేపు", "buying": "రేపు", "evidence": {"visit": [4], "buying": [2]}}
+    read = await extract_call(spec, call, extractor=_Answers(raw), moments=MomentsBrief())
+    assert read.data == {"visit": "రేపు", "buying": "రేపు"}
+
+
+async def test_a_line_that_names_neither_keeps_both() -> None:
+    """FAILS IF: a detail is dropped on a guess."""
+    call = "agent: When?\ncaller: Tomorrow at two.\n"
+    raw = _raw([2], visit="tomorrow", buying="tomorrow")
+    spec = ExtractionSchemaSpec(fields=[BUYING, VISIT])
+    read = await extract_call(spec, call, extractor=_Answers(raw), moments=MomentsBrief())
+    assert read.data == {"visit": "tomorrow", "buying": "tomorrow"}
+
+
 async def test_the_second_reading_adds_and_never_replaces() -> None:
     first = {"timeline": "two or three months", "evidence": {"timeline": [4]}}
     runner = _Answers(first, _told(("timeline", 2, "now"), ("purpose", 2, "to live in")))
