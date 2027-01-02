@@ -35,7 +35,7 @@ could hold something unsafe, which is exactly the belief that lets one land ther
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -126,8 +126,7 @@ FROM platform_alerts
 -- screen that counted an alarm it could not show said "still happening" above "No alarms in this
 -- window".
 WHERE ((:open_too AND cleared_at IS NULL)
-       OR (last_seen_at >= :since
-           AND (CAST(:until AS timestamptz) IS NULL OR first_seen_at < :until)))
+       OR (last_seen_at >= :since AND first_seen_at < :until))
 -- A screen's own family of codes is filtered HERE, before the LIMIT, so a storm of unrelated
 -- alarms cannot push it off the page. `starts_with`, not LIKE: `_` in a prefix is a wildcard
 -- there.
@@ -176,18 +175,19 @@ async def alert_report(
 ) -> AlertReport:
     """One window of alert episodes, plus the open counts. Two statements, no walk.
 
-    Without `to` the window is the last `days` days to the minute; with it, `days` IST days.
+    The window is `days` IST days ending on `to`, today when left out: the days the screen's own
+    calendar names beside the list.
 
     `code_prefixes` narrows the episodes (not the open counts) to codes that start with one
     of them, for a screen that shows one family of alarms.
     """
     capped = min(max(limit, 1), MAX_LIMIT)
     now = datetime.now(UTC)
-    window = None if to is None else resolve_window(days=days, to=to, now=now)
+    window = resolve_window(days=days, to=to, now=now)
     params = {
-        "since": now - timedelta(days=days) if window is None else window.start_at,
-        "until": None if window is None else window.end_at,
-        "open_too": window is None or window.end == today_ist(now),
+        "since": window.start_at,
+        "until": window.end_at,
+        "open_too": window.end == today_ist(now),
         "limit": capped + 1,
         "prefixes": list(code_prefixes) if code_prefixes is not None else None,
     }

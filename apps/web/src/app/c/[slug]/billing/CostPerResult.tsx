@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Target } from "lucide-react";
 
+import { formatDateRange } from "@/components/arc/ist-dates";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { DatePick, type DateChoice } from "@/components/console/dateChoice";
 import { ProblemNotice, Skeleton, formatCount, formatINR, hasNonZeroDigit } from "@/components/ui";
@@ -120,7 +121,7 @@ function CostFigures({
   const lead = each(window.per_lead_inr, window.leads, words.lead, words.leads, charged);
   return (
     <MetricRow className="gap-y-4">
-      <Metric label={say("Spent")} value={formatINR(window.spent_inr)} hint={say("Last {days} days", { days: window.days })} />
+      <Metric label={say("Spent")} value={formatINR(window.spent_inr)} hint={formatDateRange(window.from_date, window.to_date)} />
       <Metric label={say("Per answered call")} value={call.value} hint={call.hint} />
       <Metric label={say("Per {goal}", { goal: words.lead })} value={lead.value} hint={lead.hint} />
       {labels.length === 0 ? (

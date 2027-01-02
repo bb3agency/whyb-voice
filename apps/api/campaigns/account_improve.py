@@ -420,6 +420,8 @@ async def compare_holders(
                     "WITH held AS MATERIALIZED (SELECT c.tenant_id, c.id::text AS ref, "
                     "COALESCE(c.campaign_id, c.inbound_line_id) AS hid FROM calls c "
                     "WHERE (c.campaign_id = ANY(:c) OR c.inbound_line_id = ANY(:l)) "
+                    # The owner's paid test calls of a line are in none of its figures.
+                    f"AND (c.campaign_id IS NOT NULL OR {REAL_CALL_SQL}) "
                     f"AND {CALLED_SINCE_SQL} AND {_AT} < :until) "
                     "SELECT k.hid, coalesce(-sum(l.delta), 0) AS spent FROM held k "
                     "JOIN credit_ledger l ON l.tenant_id = k.tenant_id AND l.reason = 'usage' "
@@ -593,6 +595,19 @@ def turn_of(mistake: call_mistakes.AgentMistake) -> Turn | None:
     if mistake.state in _TURN:
         return _TURN[mistake.state]
     return "calls" if mistake.calls_since_fix else None
+
+
+def turn_of_kind(mistakes: Sequence[AccountMistake], kind: str, agents: Collection[UUID]) -> Turn:
+    """Whose turn `kind` is for `agents`, the ones Pip repaired it on: another agent of the account
+    may have the same mistake, and whose turn it is there is not said of this repair."""
+    turns = [
+        turn
+        for m in mistakes
+        if m.mistake.kind == kind
+        and m.agent.id in agents
+        and (turn := turn_of(m.mistake)) is not None
+    ]
+    return "owner" if "owner" in turns else turns[0] if turns else "calls"
 
 
 async def account_mistakes(
@@ -787,4 +802,5 @@ __all__ = [
     "number_health",
     "open_mistakes",
     "turn_of",
+    "turn_of_kind",
 ]

@@ -75,7 +75,7 @@ const ROW = { id: "cost-per-result", get title() { return say("Cost per result")
  * Rupees per result over the dates chosen (D-944), as one of the home screen's rows. A
  * lead is a person who showed interest, not everyone called (`crm/lead_definition` on the
  * server). Owner-only like every spend figure: a session without `billing:read` renders
- * nothing and never sends the read. The full card (7 or 30 days, per call and per goal
+ * nothing and never sends the read. The full card (any dates, per call and per goal
  * reached) is on the Billing screen the link opens.
  */
 export function CostPerLead({ session, days, to, href }: { session: Session; days: number; to: string; href: string }) {

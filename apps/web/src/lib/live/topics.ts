@@ -221,6 +221,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     ...SUMMARY,
     // A booking made on a call is a goal, and one the business made itself ends the wait.
     "account-improve",
+    "analytics",
+    "cost-per-result",
     // A booking and its settings are two of the situations, and what is next for its person (D-1418).
     "follow-ups",
     // One day's people, the strip of days, one person's history and the settings of their calls

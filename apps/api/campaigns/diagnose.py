@@ -64,11 +64,14 @@ def _id_column(kind: HolderKind) -> str:
 
 
 def _real_calls(kind: HolderKind) -> str:
-    """The holder kind's calls that are not the owner's test calls or our forwarding checks."""
+    """The holder kind's calls that are not the owner's test calls or our forwarding checks. A
+    campaign's call-back placed through a line names both and ran on the campaign's script, so it is
+    the campaign's alone: counted on the line, its steps were read as the line's."""
     return (
         "TRUE"
         if kind == "campaign"
-        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL"
+        else "NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL "
+        "AND c.campaign_id IS NULL"
     )
 
 

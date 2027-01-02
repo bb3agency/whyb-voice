@@ -124,9 +124,9 @@ async def _read(tenant_id: uuid.UUID, holder: Holder) -> Any:
 def test_each_step_owns_only_the_people_it_lost() -> None:
     steps = diagnose.with_losses(
         [
-            diagnose.StepCount(1, "a", reached=12, not_reached=0, unclear=0),
-            diagnose.StepCount(2, "b", reached=6, not_reached=6, unclear=0),
-            diagnose.StepCount(3, "c", reached=4, not_reached=8, unclear=0),
+            diagnose.StepCount(1, "a", reached=12, not_reached=0, unclear=0, stopped=0),
+            diagnose.StepCount(2, "b", reached=6, not_reached=6, unclear=0, stopped=6),
+            diagnose.StepCount(3, "c", reached=4, not_reached=8, unclear=0, stopped=8),
         ]
     )
     assert [s.lost_here for s in steps] == [0, 6, 2]

@@ -5,6 +5,7 @@ repaired and putting it back (`campaigns/improve_fixes.py`), everything the page
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -232,6 +233,15 @@ def _fix(fix: improve_fixes.FixedMistake, turn: acct.Turn | None) -> FixOut:
     )
 
 
+def _back_turn(
+    fix: improve_fixes.FixedMistake, mistakes: Sequence[acct.AccountMistake]
+) -> acct.Turn | None:
+    """Whose turn a mistake heard again since its repair is; None for one that was not."""
+    if fix.state != "back":
+        return None
+    return acct.turn_of_kind(mistakes, fix.kind, {r.agent_id for r in fix.repairs})
+
+
 async def account_improve(session: AsyncSession, *, include_spend: bool) -> AccountImproveOut:
     now = datetime.now(UTC)
     numbers = await acct.number_health(session, now=now)
@@ -243,11 +253,9 @@ async def account_improve(session: AsyncSession, *, include_spend: bool) -> Acco
         session, repairs, since=acct.window_start(now), until=now
     )
     contacts = await acct.contact_health(session, now=now)
-    turns = {
-        m.mistake.kind: turn for m in mistakes if (turn := acct.turn_of(m.mistake)) is not None
-    }
+    turns = {f.kind: _back_turn(f, mistakes) for f in fixed}
     # One that came back and that only the owner can settle is a card of theirs, not a repair.
-    shown = [f for f in fixed if f.state != "back" or turns.get(f.kind) != "owner"]
+    shown = [f for f in fixed if turns[f.kind] != "owner"]
     back = {f.kind for f in shown if f.state == "back"}
     return AccountImproveOut(
         window_days=acct.WINDOW_DAYS,
@@ -292,7 +300,7 @@ async def account_improve(session: AsyncSession, *, include_spend: bool) -> Acco
             called_too_often=contacts.called_too_often,
             too_often_days=contacts.too_often_days,
         ),
-        fixes=[_fix(f, turns.get(f.kind, "calls") if f.state == "back" else None) for f in shown],
+        fixes=[_fix(f, turns[f.kind]) for f in shown],
         changes=[
             ChangeOut(
                 kind=c.kind,
@@ -499,11 +507,7 @@ async def _detail(session: AsyncSession, kind: str, principal: Principal) -> Fix
     found = await improve_fixes.fix_detail(session, kind)
     turn: acct.Turn | None = None
     if found.fix.state == "back":
-        mistakes = await acct.account_mistakes(session, kinds=[kind])
-        turn = next(
-            (t for m in mistakes if m.mistake.kind == kind and (t := acct.turn_of(m.mistake))),
-            "calls",
-        )
+        turn = _back_turn(found.fix, await acct.account_mistakes(session, kinds=[kind]))
     may = _may(principal)
     return FixDetailOut(
         fix=_fix(found.fix, turn),
